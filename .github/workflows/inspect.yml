@@ -1,0 +1,61 @@
+# Developer tool: prints method signatures and the calls/field accesses inside selected
+# Minecraft methods (Yarn names), so mixin injection points can be chosen correctly.
+# Push a branch named inspect/<anything> containing inspect.txt with lines "fully.qualified.Class method".
+name: Inspect Minecraft methods
+
+on:
+  push:
+    branches: [ 'inspect/**' ]
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare mapped Minecraft
+        run: chmod +x ./gradlew && ./gradlew compileJava --stacktrace || true
+      - name: Inspect
+        shell: bash
+        run: |
+          jar=""
+          for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/MinecraftClient.class'; then jar="$j"; break; fi
+          done
+          echo "jar: $jar" > inspect-output.txt
+          python3 - "$jar" >> inspect-output.txt <<'PY'
+          import subprocess, sys, re
+          jar = sys.argv[1]
+          for line in open('inspect.txt'):
+              line = line.strip()
+              if not line or line.startswith('#'): continue
+              cls, _, method = line.partition(' ')
+              out = subprocess.run(['javap', '-c', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
+              print(f'===== {cls} {method or "*"}')
+              cur = None
+              for l in out.splitlines():
+                  m = re.match(r'^  (\S.*\(.*\).*);$', l)
+                  if m:
+                      sig = m.group(1)
+                      name = re.search(r'(\S+)\(', sig).group(1).split('.')[-1]
+                      cur = sig if (not method or name == method or name.startswith('lambda$' + method + '$')) else None
+                      if cur: print('  ' + sig)
+                      continue
+                  if cur and re.search(r'invoke|getfield|putfield|getstatic|putstatic|return|athrow|monitor', l):
+                      print('    ' + re.sub(r'^\s*', '', l))
+          PY
+      - name: Publish
+        shell: bash
+        run: |
+          branch="inspect-results/${GITHUB_REF_NAME//\//-}"
+          mkdir -p /tmp/out && cp inspect-output.txt /tmp/out/ && cd /tmp/out
+          git init -q -b "$branch" && git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m inspect
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"

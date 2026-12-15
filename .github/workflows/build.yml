@@ -2,7 +2,7 @@ name: Build FrostX
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'dev/**' ]
     tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     permissions:
-      contents: write   # needed only for the GitHub Release step on v* tags
+      contents: write   # releases + the ci-results branch
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -42,7 +42,45 @@ jobs:
           fi
 
       - name: Build
-        run: ./gradlew build --stacktrace ${{ steps.ver.outputs.args }}
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace ${{ steps.ver.outputs.args }} 2>&1 | tee build.log
+
+      # On failure, put the compiler/mixin errors on the run page so they can be read without logs.
+      - name: Report build errors
+        if: failure() && steps.build.outcome == 'failure'
+        shell: bash
+        run: |
+          {
+            echo '## Build failed'
+            echo '```'
+            grep -nE "error:|warning: \[|FAILURE|What went wrong|Could not|Exception|\.java:[0-9]+" build.log | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Machine-readable result on the ci-results/<branch> branch (orphan, one file).
+      - name: Publish CI result
+        if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        shell: bash
+        run: |
+          set +e
+          branch="ci-results/${GITHUB_REF_NAME//\//-}"
+          mkdir -p /tmp/ci && cd /tmp/ci
+          git init -q -b "$branch"
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "run: $GITHUB_RUN_NUMBER"
+            echo "outcome: ${{ steps.build.outcome }}"
+            echo "----"
+            grep -nE "error:|FAILURE|What went wrong|Mixin|Exception|\.java:[0-9]+" "$GITHUB_WORKSPACE/build.log" | head -400
+            echo "---- tail ----"
+            tail -n 80 "$GITHUB_WORKSPACE/build.log"
+          } > result.txt
+          git add result.txt
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "CI result $GITHUB_RUN_NUMBER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
 
       - name: Collect release jar
         shell: bash
@@ -63,7 +101,7 @@ jobs:
       # Every push to main/master gets its own pre-release with the plain .jar attached,
       # so it can be downloaded directly on a phone (artifacts are always zip archives).
       - name: Publish build pre-release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
