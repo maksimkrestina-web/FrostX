@@ -1,0 +1,80 @@
+# ❄ FrostX
+
+**Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
+
+| | |
+|---|---|
+| Minecraft | 1.21.11 "Mounts of Mayhem" |
+| Loader | Fabric Loader ≥ 0.18.4 + Fabric API |
+| Java | 21 |
+| Launchers | Zalith Launcher · Amethyst Launcher · PojavLauncher · Fold Craft Launcher · MojoLauncher (desktop works too) |
+| Mod ID | `frostx` |
+| Output | `FrostX-1.21.11-<version>.jar` |
+
+> ⚠️ **FrostX replaces Sodium.** It is declared incompatible with **Sodium, Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. Remove them first. Iris depends on Sodium and is therefore not usable with FrostX either.
+
+Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling**. When one of them is installed, FrostX automatically skips its own overlapping patches (option *Yield to Other Mods*).
+
+---
+
+## What works in this build (module 1)
+
+- **FrostX Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a touch-friendly tabbed screen:
+  - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**
+  - one-tap presets: **Battery Saver, Balanced, Max FPS, Potato**
+  - tabs **Quality · Terrain · Mobile GPU · Culling · Governor**
+  - every FrostX option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
+  - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
+  - English and Russian translations
+- **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
+- **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.
+- **Adaptive frame-time governor** — measures average and 1 % low frame time plus GC pauses every 0.5 s, steps particles, entity distance and the requested 3D scale down when the target FPS is missed, and back up after recovery (held while the phone reports high temperature). Your own values are remembered and restored when quality recovers, when any options screen opens, and when the game closes.
+- **Telemetry HUD** (`F8` or the Governor tab): FPS, 1 % low, frame time, active 3D scale, GL backend.
+- **First-launch auto preset** chosen from heap size, core count and GL translator.
+
+Options marked in their tooltip as *"takes effect once the render-engine module ships"* are already saved in the config and wired into the GUI; their subsystems (terrain engine, resolution scaler, culling, threading, memory pools, tick optimizations) arrive in the next modules.
+
+## Installation (Android)
+
+1. In your launcher create a **Fabric 1.21.11** instance (Fabric Loader 0.18.4 or newer).
+2. Put `fabric-api-0.141.6+1.21.11.jar` (or newer for 1.21.11) and `FrostX-1.21.11-1.0.0.jar` into the instance's `mods` folder.
+3. Remove Sodium / Iris / VulkanMod if present.
+4. Start the game → *Options → Video Settings* opens FrostX.
+
+Keys (rebind in *Controls*): **O** – open FrostX settings, **F8** – toggle the telemetry HUD.
+
+## Getting the jar from GitHub Actions on a phone
+
+Every push builds the mod. Open the repository → **Actions** → latest **Build FrostX** run → **Artifacts** → download `FrostX-1.21.11-<run>` (a zip containing the jar).
+Pushing a tag such as `v1.0.0` also publishes a **GitHub Release** with the jar attached.
+
+## Building locally
+
+```bash
+./gradlew build
+# -> build/libs/FrostX-1.21.11-1.0.0.jar
+```
+
+Requires JDK 21. The Gradle wrapper (9.2.0) downloads everything else.
+
+## Configuration
+
+`config/frostx.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `frostx.json.broken` and defaults are used.
+
+## Project layout
+
+```
+dev.frostx
+├── FrostXClient            client entrypoint, keybinds, HUD, lifecycle
+├── config                  FrostXConfig (JSON), Preset
+├── core/detect             launcher / SoC / GL translator / GPU detection, DriverProfile
+├── cpu/threading           thermal-aware worker sizing
+├── governor                frame-time tracker, GC + thermal monitors, adaptive governor
+├── gui                     FrostXOptionsScreen, tabs, option widgets, telemetry HUD, Mod Menu
+├── compat                  FrostXMixinPlugin (non-renderer mod interop)
+└── mixin/client            frame hook, Video Settings redirect, accessors
+```
+
+## License
+
+MIT
