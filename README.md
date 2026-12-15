@@ -19,6 +19,9 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
 
 ## What works now
 
+- **FrostX terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
+- **Worker thread budget.** On phones Minecraft's background pool is capped (default: performance cores, leaving 3 cores for render, server and Android) so chunk building and world generation stop starving the render thread.
+- **Frame profiler.** The HUD shows time spent in section culling, chunk updates and terrain draw-list building, and every frame spike over 50 ms is logged to `latest.log` with a breakdown.
 - **Smooth chunk streaming** — finished chunk meshes are uploaded to the GPU within a per-frame time budget (default 2 ms, tightened by the governor during spikes) instead of all at once, and chunk sections in front of the camera are built first. This removes the hitch when many chunks arrive while moving.
 - **CryoGlass Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a hand-drawn, touch-first screen: frosted panels, animated aurora, toggle pills, glowing sliders, kinetic scrolling, impact pills, an inspector card and a live frame-time sparkline:
   - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**

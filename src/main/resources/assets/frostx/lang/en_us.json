@@ -56,7 +56,7 @@
   "key.frostx.open_options": "Open FrostX Settings",
   "key.frostx.toggle_hud": "Toggle FrostX HUD",
   "frostx.option.chunk_update_threads": "Chunk Threads",
-  "frostx.option.chunk_update_threads.desc": "Worker threads that build chunk meshes. Auto keeps cores free for the GL thread, the server tick and Android so the phone does not throttle.",
+  "frostx.option.chunk_update_threads.desc": "Worker threads for chunk building and world generation. Auto keeps cores free for the render thread, the server tick and Android so the phone does not throttle. Applies after restart.",
   "frostx.option.always_defer_chunk_updates": "Defer Chunk Updates",
   "frostx.option.always_defer_chunk_updates.desc": "Never block a frame waiting for a chunk rebuild. Removes stutter when placing or breaking blocks; updates may appear one frame later.",
   "frostx.option.translucency_sorting": "Translucency Sort",
@@ -102,7 +102,7 @@
   "frostx.option.thermal_aware": "Thermal Aware",
   "frostx.option.thermal_aware.desc": "Do not raise quality again while the phone reports high CPU or skin temperature (when Android exposes it).",
   "frostx.option.reserved_cores": "Reserved Cores",
-  "frostx.option.reserved_cores.desc": "CPU cores kept free for the render thread, the server tick and Android. More = cooler phone, slower chunk loading.",
+  "frostx.option.reserved_cores.desc": "CPU cores kept free for the render thread, the server tick and Android when Chunk Threads is Auto. More = cooler phone and smoother frames, slower chunk loading. Applies after restart.",
   "frostx.option.off_heap_cap": "Native Memory Cap",
   "frostx.option.off_heap_cap.desc": "Upper limit for FrostX's native geometry buffers so Android's low-memory killer never closes the game.",
   "frostx.option.telemetry_hud": "Telemetry HUD",
@@ -197,5 +197,11 @@
   "frostx.inspector.after": "On",
   "frostx.inspector.tip": "Tip: %s",
   "frostx.pill.soon": "SOON",
-  "frostx.pill.eco": "Eco"
+  "frostx.pill.eco": "Battery",
+  "frostx.option.directional_face_culling": "Back-Face Section Culling",
+  "frostx.option.directional_face_culling.desc": "FrostX terrain engine, stage 1. Block faces in every chunk section are grouped by direction when the section is built; faces turned away from the camera are never sent to the GPU. Typically removes a third to a half of terrain triangles.",
+  "frostx.option.directional_face_culling.rec": "keep on; turn off only if you see missing faces.",
+  "frostx.option.limit_worker_threads": "Limit Worker Threads",
+  "frostx.option.limit_worker_threads.desc": "Minecraft normally uses every core but one for chunk building and world generation, including the slow power-saving cores, which starves the render thread and causes stutter. FrostX caps the pool using Chunk Threads / Reserved Cores. Applies after restart.",
+  "frostx.option.limit_worker_threads.rec": "keep on for phones."
 }

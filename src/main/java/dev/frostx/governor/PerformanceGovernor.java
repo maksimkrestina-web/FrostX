@@ -31,6 +31,8 @@ public final class PerformanceGovernor {
 
 	private final FrameTimeTracker frames = new FrameTimeTracker();
 	private final GcMonitor gc = new GcMonitor();
+	private final GcMonitor frameGc = new GcMonitor();
+	private long lastFrameNanos;
 
 	private int level;
 	private long windowStart;
@@ -64,6 +66,12 @@ public final class PerformanceGovernor {
 	public void onFrame(MinecraftClient client) {
 		long now = System.nanoTime();
 		frames.onFrameStart(now);
+		if (lastFrameNanos != 0L) {
+			float frameMs = (now - lastFrameNanos) / 1_000_000f;
+			long gcNow = frameGc.deltaMs();
+			FrameProfiler.endFrame(frameMs, hudFrameMs > 0f ? hudFrameMs : frameMs, gcNow);
+		}
+		lastFrameNanos = now;
 
 		if (now - telemetryStamp >= 250_000_000L) {
 			telemetryStamp = now;

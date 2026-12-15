@@ -2,7 +2,9 @@ package dev.frostx.gui;
 
 import dev.frostx.config.FrostXConfig;
 import dev.frostx.core.detect.EnvironmentDetector;
+import dev.frostx.governor.FrameProfiler;
 import dev.frostx.governor.FrostXRuntime;
+import dev.frostx.render.terrain.FaceCulling;
 import dev.frostx.governor.PerformanceGovernor;
 import dev.frostx.gui.cryo.CryoTheme;
 import net.minecraft.client.MinecraftClient;
@@ -29,6 +31,7 @@ public final class FrostXHudOverlay {
 	private static String fpsText = "0";
 	private static String line1 = "";
 	private static String line2 = "";
+	private static String line3 = "";
 	private static int fpsColor = EMERALD;
 
 	private FrostXHudOverlay() {
@@ -49,9 +52,9 @@ public final class FrostXHudOverlay {
 		TextRenderer tr = client.textRenderer;
 		int graphW = GRAPH_FRAMES * BAR_W;
 		int graphH = 18;
-		int textW = Math.max(tr.getWidth(line1), tr.getWidth(line2));
+		int textW = Math.max(Math.max(tr.getWidth(line1), tr.getWidth(line2)), tr.getWidth(line3) - 34);
 		int w = Math.max(graphW, 36 + textW) + PAD * 2;
-		int h = PAD + 16 + 2 + graphH + PAD;
+		int h = PAD + 16 + 2 + graphH + 2 + 9 + PAD;
 
 		int sw = c.getScaledWindowWidth();
 		int sh = c.getScaledWindowHeight();
@@ -87,6 +90,7 @@ public final class FrostXHudOverlay {
 		float targetMs = 1000f / Math.max(10, cfg.targetFps);
 		int targetY = gy + graphH - (int) (Math.min(1f, targetMs / 50f) * graphH);
 		c.fill(gx, targetY, gx + graphW, targetY + 1, 0x557DD3FC);
+		c.drawText(tr, line3, gx, gy + graphH + 3, TEXT_MUTED, false);
 		int n = PerformanceGovernor.get().copyRecentFrames(frames);
 		int start = GRAPH_FRAMES - n;
 		for (int i = 0; i < n; i++) {
@@ -96,6 +100,10 @@ public final class FrostXHudOverlay {
 			int bx = gx + (start + i) * BAR_W;
 			c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
 		}
+	}
+
+	private static String ms(float v) {
+		return Math.round(v * 10f) / 10f + "";
 	}
 
 	private static void rebuild(MinecraftClient client, FrostXConfig cfg) {
@@ -125,5 +133,13 @@ public final class FrostXHudOverlay {
 				.append("  ").append(EnvironmentDetector.get().backend().displayName());
 		if (gov.level() > 0) sb.append("  G").append(gov.level());
 		line2 = sb.toString();
+
+		int submitted = FaceCulling.lastSubmittedQuads();
+		int culled = FaceCulling.lastCulledQuads();
+		int pct = submitted + culled > 0 ? Math.round(100f * culled / (submitted + culled)) : 0;
+		line3 = "cull " + ms(FrameProfiler.smoothed(FrameProfiler.CULL))
+				+ " chunks " + ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS))
+				+ " draw " + ms(FrameProfiler.smoothed(FrameProfiler.DRAW))
+				+ "  faces -" + pct + "%";
 	}
 }

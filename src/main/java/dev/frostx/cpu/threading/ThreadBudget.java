@@ -21,7 +21,9 @@ public final class ThreadBudget {
 		}
 		int available = env.cpuCores() - cfg.reservedCores;
 		if (env.android()) {
-			available = Math.min(available, Math.max(1, env.bigCores()));
+			// never spread workers over every little core, but keep at least half the cores busy-able
+			available = Math.min(available, Math.max(env.bigCores(), env.cpuCores() / 2));
+			return Math.max(2, Math.min(6, available));
 		}
 		return Math.max(1, available);
 	}

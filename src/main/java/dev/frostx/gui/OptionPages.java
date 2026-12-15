@@ -68,6 +68,8 @@ public final class OptionPages {
 					new VanillaOption("vsync", GameOptions::getEnableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
 
 			case TERRAIN -> List.of(
+					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
+							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)),
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
 							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
@@ -83,7 +85,9 @@ public final class OptionPages {
 									ThreadBudget.workerThreads(cfg(), EnvironmentDetector.get()))
 									: Text.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
-							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)).markPending(),
+							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
+					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
+							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
 							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("translucency_sorting", () -> cfg().translucencySorting,
@@ -153,7 +157,7 @@ public final class OptionPages {
 					SliderOption.ofInt("reserved_cores", 1, 4, 1,
 							v -> Text.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().reservedCores, v -> cfg().reservedCores = v,
-							Impact.of(Level.LOW, Target.CPU, Level.HIGH)).markPending(),
+							Impact.of(Level.LOW, Target.CPU, Level.HIGH)),
 					SliderOption.ofInt("off_heap_cap", 64, 1024, 32,
 							v -> Text.literal((int) Math.round(v) + " MB"),
 							() -> cfg().offHeapArenaCapMb, v -> cfg().offHeapArenaCapMb = v,

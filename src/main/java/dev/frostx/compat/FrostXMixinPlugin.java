@@ -52,6 +52,7 @@ public final class FrostXMixinPlugin implements IMixinConfigPlugin {
 			FrostX.LOGGER.warn("[FrostX] Could not read config in mixin plugin, using defaults", t);
 			config = new FrostXConfig();
 		}
+		applyWorkerThreadBudget(config);
 		for (Map.Entry<String, String[]> e : OVERLAPS.entrySet()) {
 			for (String modId : e.getValue()) {
 				if (isLoaded(modId)) {
@@ -59,6 +60,26 @@ public final class FrostXMixinPlugin implements IMixinConfigPlugin {
 							config.yieldToOtherMods ? "disabling" : "keeping (yieldToOtherMods=false)", e.getKey());
 				}
 			}
+		}
+	}
+
+	/**
+	 * Minecraft sizes its main worker pool (chunk meshing, world generation, IO helpers) from the
+	 * {@code max.bg.threads} system property when its Util class initializes, which happens after
+	 * mixin plugins load. On phones the default (cores - 1) spreads work over every little core and
+	 * starves the render and server threads, which shows up as stutter while chunks load.
+	 * A value set by the launcher or the user always wins.
+	 */
+	private static void applyWorkerThreadBudget(FrostXConfig cfg) {
+		try {
+			if (!cfg.limitWorkerThreads || System.getProperty("max.bg.threads") != null) return;
+			dev.frostx.core.detect.EnvironmentInfo env = dev.frostx.core.detect.EnvironmentDetector.detectEarly();
+			if (!env.android()) return;
+			int workers = dev.frostx.cpu.threading.ThreadBudget.workerThreads(cfg, env);
+			System.setProperty("max.bg.threads", Integer.toString(workers));
+			FrostX.LOGGER.info("[FrostX] Worker threads: {} of {} cores ({} performance cores)", workers, env.cpuCores(), env.bigCores());
+		} catch (Throwable t) {
+			FrostX.LOGGER.warn("[FrostX] Could not apply worker thread budget", t);
 		}
 	}
 

@@ -45,6 +45,10 @@ public final class FrostXConfig {
 	public double chunkUploadBudgetMs = 2.0;
 	/** Build chunk sections in front of the camera first. */
 	public boolean cameraPriorityRebuilds = true;
+	/** Skip quad groups that face away from the camera (terrain engine stage 1). */
+	public boolean directionalFaceCulling = true;
+	/** Cap Minecraft's background worker pool on phones (applies after restart). */
+	public boolean limitWorkerThreads = true;
 
 	// ---- Tab 3: Mobile GPU & scaler -----------------------------------------------------------
 	public double renderScale = 1.0;
