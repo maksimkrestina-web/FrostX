@@ -1,0 +1,660 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-133053e06b/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2/minecraft-merged-133053e06b-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2.jar
+===== net.minecraft.util.Util getMaxBackgroundThreads
+  private static int getMaxBackgroundThreads()
+    2: invokestatic  #335                // Method java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;
+    11: invokestatic  #341                // Method java/lang/Integer.parseInt:(Ljava/lang/String;)I
+    28: ireturn
+    29: getstatic     #343                // Field LOGGER:Lorg/slf4j/Logger;
+    53: invokestatic  #349                // Method java/lang/Integer.valueOf:(I)Ljava/lang/Integer;
+    57: invokeinterface #355,  3          // InterfaceMethod org/slf4j/Logger.error:(Ljava/lang/String;[Ljava/lang/Object;)V
+    66: getstatic     #343                // Field LOGGER:Lorg/slf4j/Logger;
+    90: invokestatic  #349                // Method java/lang/Integer.valueOf:(I)Ljava/lang/Integer;
+    94: invokeinterface #355,  3          // InterfaceMethod org/slf4j/Logger.error:(Ljava/lang/String;[Ljava/lang/Object;)V
+    102: ireturn
+===== net.minecraft.util.Util createWorker
+  private static net.minecraft.util.thread.NameableExecutor createWorker(java.lang.String)
+    0: invokestatic  #263                // Method getAvailableBackgroundThreads:()I
+    8: invokestatic  #269                // Method com/google/common/util/concurrent/MoreExecutors.newDirectExecutorService:()Lcom/google/common/util/concurrent/ListeningExecutorService;
+    20: invokespecial #274                // Method java/util/concurrent/atomic/AtomicInteger."<init>":(I)V
+    31: invokedynamic #285,  0            // InvokeDynamic #5:newThread:(Ljava/lang/String;Ljava/util/concurrent/atomic/AtomicInteger;)Ljava/util/concurrent/ForkJoinPool$ForkJoinWorkerThreadFactory;
+    36: invokedynamic #295,  0            // InvokeDynamic #6:uncaughtException:()Ljava/lang/Thread$UncaughtExceptionHandler;
+    42: invokespecial #298                // Method java/util/concurrent/ForkJoinPool."<init>":(ILjava/util/concurrent/ForkJoinPool$ForkJoinWorkerThreadFactory;Ljava/lang/Thread$UncaughtExceptionHandler;Z)V
+    51: invokespecial #305                // Method net/minecraft/util/thread/NameableExecutor."<init>":(Ljava/util/concurrent/ExecutorService;)V
+    54: areturn
+===== net.minecraft.client.render.SectionRenderState declarations
+Compiled from "SectionRenderState.java"
+public final class net.minecraft.client.render.SectionRenderState extends java.lang.Record {
+  private final com.mojang.blaze3d.textures.GpuTextureView textureView;
+  private final java.util.EnumMap<net.minecraft.client.render.BlockRenderLayer, java.util.List<com.mojang.blaze3d.systems.RenderPass$RenderObject<com.mojang.blaze3d.buffers.GpuBufferSlice[]>>> drawsPerLayer;
+  private final int maxIndicesRequired;
+  private final com.mojang.blaze3d.buffers.GpuBufferSlice[] chunkSectionInfos;
+  public net.minecraft.client.render.SectionRenderState(com.mojang.blaze3d.textures.GpuTextureView, java.util.EnumMap<net.minecraft.client.render.BlockRenderLayer, java.util.List<com.mojang.blaze3d.systems.RenderPass$RenderObject<com.mojang.blaze3d.buffers.GpuBufferSlice[]>>>, int, com.mojang.blaze3d.buffers.GpuBufferSlice[]);
+  public void renderSection(net.minecraft.client.render.BlockRenderLayerGroup, net.minecraft.client.gl.GpuSampler);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.mojang.blaze3d.textures.GpuTextureView textureView();
+  public java.util.EnumMap<net.minecraft.client.render.BlockRenderLayer, java.util.List<com.mojang.blaze3d.systems.RenderPass$RenderObject<com.mojang.blaze3d.buffers.GpuBufferSlice[]>>> drawsPerLayer();
+  public int maxIndicesRequired();
+  public com.mojang.blaze3d.buffers.GpuBufferSlice[] chunkSectionInfos();
+  private static java.lang.String method_72171(net.minecraft.client.render.BlockRenderLayerGroup);
+}
+
+===== net.minecraft.client.render.SectionRenderState *
+  public net.minecraft.client.render.SectionRenderState(com.mojang.blaze3d.textures.GpuTextureView, java.util.EnumMap<net.minecraft.client.render.BlockRenderLayer, java.util.List<com.mojang.blaze3d.systems.RenderPass$RenderObject<com.mojang.blaze3d.buffers.GpuBufferSlice[]>>>, int, com.mojang.blaze3d.buffers.GpuBufferSlice[])
+    1: invokespecial #47                 // Method java/lang/Record."<init>":()V
+    6: putfield      #49                 // Field textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
+    11: putfield      #51                 // Field drawsPerLayer:Ljava/util/EnumMap;
+    16: putfield      #53                 // Field maxIndicesRequired:I
+    22: putfield      #55                 // Field chunkSectionInfos:[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;
+    25: return
+  public void renderSection(net.minecraft.client.render.BlockRenderLayerGroup, net.minecraft.client.gl.GpuSampler)
+    0: getstatic     #67                 // Field com/mojang/blaze3d/vertex/VertexFormat$DrawMode.QUADS:Lcom/mojang/blaze3d/vertex/VertexFormat$DrawMode;
+    3: invokestatic  #71                 // Method com/mojang/blaze3d/systems/RenderSystem.getSequentialBuffer:(Lcom/mojang/blaze3d/vertex/VertexFormat$DrawMode;)Lcom/mojang/blaze3d/systems/RenderSystem$ShapeIndexBuffer;
+    8: getfield      #53                 // Field maxIndicesRequired:I
+    20: getfield      #53                 // Field maxIndicesRequired:I
+    23: invokevirtual #75                 // Method com/mojang/blaze3d/systems/RenderSystem$ShapeIndexBuffer.getIndexBuffer:(I)Lcom/mojang/blaze3d/buffers/GpuBuffer;
+    29: getfield      #53                 // Field maxIndicesRequired:I
+    40: invokevirtual #81                 // Method com/mojang/blaze3d/systems/RenderSystem$ShapeIndexBuffer.getIndexType:()Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;
+    46: invokevirtual #89                 // Method net/minecraft/client/render/BlockRenderLayerGroup.getLayers:()[Lnet/minecraft/client/render/BlockRenderLayer;
+    51: invokestatic  #95                 // Method net/minecraft/client/MinecraftClient.getInstance:()Lnet/minecraft/client/MinecraftClient;
+    56: getstatic     #101                // Field net/minecraft/SharedConstants.HOTKEYS:Z
+    64: getfield      #104                // Field net/minecraft/client/MinecraftClient.wireFrame:Z
+    78: invokevirtual #110                // Method net/minecraft/client/render/BlockRenderLayerGroup.getFramebuffer:()Lnet/minecraft/client/gl/Framebuffer;
+    83: invokestatic  #114                // Method com/mojang/blaze3d/systems/RenderSystem.getDevice:()Lcom/mojang/blaze3d/systems/GpuDevice;
+    86: invokeinterface #120,  1          // InterfaceMethod com/mojang/blaze3d/systems/GpuDevice.createCommandEncoder:()Lcom/mojang/blaze3d/systems/CommandEncoder;
+    92: invokedynamic #140,  0            // InvokeDynamic #0:get:(Lnet/minecraft/client/render/BlockRenderLayerGroup;)Ljava/util/function/Supplier;
+    99: invokevirtual #146                // Method net/minecraft/client/gl/Framebuffer.getColorAttachmentView:()Lcom/mojang/blaze3d/textures/GpuTextureView;
+    102: invokestatic  #152                // Method java/util/OptionalInt.empty:()Ljava/util/OptionalInt;
+    107: invokevirtual #155                // Method net/minecraft/client/gl/Framebuffer.getDepthAttachmentView:()Lcom/mojang/blaze3d/textures/GpuTextureView;
+    110: invokestatic  #160                // Method java/util/OptionalDouble.empty:()Ljava/util/OptionalDouble;
+    113: invokeinterface #166,  6          // InterfaceMethod com/mojang/blaze3d/systems/CommandEncoder.createRenderPass:(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPass;
+    122: invokestatic  #170                // Method com/mojang/blaze3d/systems/RenderSystem.bindDefaultUniforms:(Lcom/mojang/blaze3d/systems/RenderPass;)V
+    131: getfield      #176                // Field net/minecraft/client/MinecraftClient.gameRenderer:Lnet/minecraft/client/render/GameRenderer;
+    134: invokevirtual #182                // Method net/minecraft/client/render/GameRenderer.getLightmapTextureManager:()Lnet/minecraft/client/render/LightmapTextureManager;
+    137: invokevirtual #187                // Method net/minecraft/client/render/LightmapTextureManager.getGlTextureView:()Lcom/mojang/blaze3d/textures/GpuTextureView;
+    140: invokestatic  #191                // Method com/mojang/blaze3d/systems/RenderSystem.getSamplerCache:()Lnet/minecraft/client/gl/SamplerCache;
+    143: getstatic     #197                // Field com/mojang/blaze3d/textures/FilterMode.LINEAR:Lcom/mojang/blaze3d/textures/FilterMode;
+    146: invokevirtual #202                // Method net/minecraft/client/gl/SamplerCache.get:(Lcom/mojang/blaze3d/textures/FilterMode;)Lnet/minecraft/client/gl/GpuSampler;
+    149: invokeinterface #206,  4          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.bindTexture:(Ljava/lang/String;Lcom/mojang/blaze3d/textures/GpuTextureView;Lnet/minecraft/client/gl/GpuSampler;)V
+    181: getfield      #51                 // Field drawsPerLayer:Ljava/util/EnumMap;
+    186: invokevirtual #211                // Method java/util/EnumMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+    196: invokeinterface #217,  1          // InterfaceMethod java/util/List.isEmpty:()Z
+    206: getstatic     #223                // Field net/minecraft/client/render/BlockRenderLayer.TRANSLUCENT:Lnet/minecraft/client/render/BlockRenderLayer;
+    214: invokeinterface #227,  1          // InterfaceMethod java/util/List.reversed:()Ljava/util/List;
+    228: getstatic     #233                // Field net/minecraft/client/gl/RenderPipelines.WIREFRAME:Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+    236: invokevirtual #237                // Method net/minecraft/client/render/BlockRenderLayer.getPipeline:()Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+    239: invokeinterface #243,  2          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.setPipeline:(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V
+    249: getfield      #49                 // Field textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
+    253: invokeinterface #206,  4          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.bindTexture:(Ljava/lang/String;Lcom/mojang/blaze3d/textures/GpuTextureView;Lnet/minecraft/client/gl/GpuSampler;)V
+    268: invokestatic  #251                // InterfaceMethod java/util/List.of:(Ljava/lang/Object;)Ljava/util/List;
+    272: getfield      #55                 // Field chunkSectionInfos:[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;
+    275: invokeinterface #255,  6          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.drawMultipleIndexed:(Ljava/util/Collection;Lcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;Ljava/util/Collection;Ljava/lang/Object;)V
+    293: invokeinterface #258,  1          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.close:()V
+    310: invokeinterface #258,  1          // InterfaceMethod com/mojang/blaze3d/systems/RenderPass.close:()V
+    324: invokevirtual #262                // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+    329: athrow
+    330: return
+  public final java.lang.String toString()
+    1: invokedynamic #299,  0            // InvokeDynamic #1:toString:(Lnet/minecraft/client/render/SectionRenderState;)Ljava/lang/String;
+    6: areturn
+  public final int hashCode()
+    1: invokedynamic #304,  0            // InvokeDynamic #1:hashCode:(Lnet/minecraft/client/render/SectionRenderState;)I
+    6: ireturn
+  public final boolean equals(java.lang.Object)
+    2: invokedynamic #310,  0            // InvokeDynamic #1:equals:(Lnet/minecraft/client/render/SectionRenderState;Ljava/lang/Object;)Z
+    7: ireturn
+  public com.mojang.blaze3d.textures.GpuTextureView textureView()
+    1: getfield      #49                 // Field textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
+    4: areturn
+  public java.util.EnumMap<net.minecraft.client.render.BlockRenderLayer, java.util.List<com.mojang.blaze3d.systems.RenderPass$RenderObject<com.mojang.blaze3d.buffers.GpuBufferSlice[]>>> drawsPerLayer()
+    1: getfield      #51                 // Field drawsPerLayer:Ljava/util/EnumMap;
+    4: areturn
+  public int maxIndicesRequired()
+    1: getfield      #53                 // Field maxIndicesRequired:I
+    4: ireturn
+  public com.mojang.blaze3d.buffers.GpuBufferSlice[] chunkSectionInfos()
+    1: getfield      #55                 // Field chunkSectionInfos:[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;
+    4: areturn
+  private static java.lang.String method_72171(net.minecraft.client.render.BlockRenderLayerGroup)
+    1: invokevirtual #318                // Method net/minecraft/client/render/BlockRenderLayerGroup.getName:()Ljava/lang/String;
+    4: invokedynamic #330,  0            // InvokeDynamic #2:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+    9: areturn
+===== net.minecraft.client.render.chunk.Buffers declarations
+Compiled from "Buffers.java"
+public final class net.minecraft.client.render.chunk.Buffers implements java.lang.AutoCloseable {
+  private com.mojang.blaze3d.buffers.GpuBuffer vertexBuffer;
+  private com.mojang.blaze3d.buffers.GpuBuffer indexBuffer;
+  private int indexCount;
+  private com.mojang.blaze3d.vertex.VertexFormat$IndexType indexType;
+  public net.minecraft.client.render.chunk.Buffers(com.mojang.blaze3d.buffers.GpuBuffer, com.mojang.blaze3d.buffers.GpuBuffer, int, com.mojang.blaze3d.vertex.VertexFormat$IndexType);
+  public com.mojang.blaze3d.buffers.GpuBuffer getVertexBuffer();
+  public com.mojang.blaze3d.buffers.GpuBuffer getIndexBuffer();
+  public void setIndexBuffer(com.mojang.blaze3d.buffers.GpuBuffer);
+  public int getIndexCount();
+  public com.mojang.blaze3d.vertex.VertexFormat$IndexType getIndexType();
+  public void setIndexType(com.mojang.blaze3d.vertex.VertexFormat$IndexType);
+  public void setIndexCount(int);
+  public void setVertexBuffer(com.mojang.blaze3d.buffers.GpuBuffer);
+  public void close();
+}
+
+===== net.minecraft.client.render.chunk.ChunkRenderData declarations
+Compiled from "ChunkRenderData.java"
+public class net.minecraft.client.render.chunk.ChunkRenderData implements net.minecraft.client.render.chunk.AbstractChunkRenderData {
+  public static final net.minecraft.client.render.chunk.AbstractChunkRenderData HIDDEN;
+  public static final net.minecraft.client.render.chunk.AbstractChunkRenderData READY;
+  private final java.util.List<net.minecraft.block.entity.BlockEntity> blockEntities;
+  private final net.minecraft.client.render.chunk.ChunkOcclusionData chunkOcclusionData;
+  private final net.minecraft.client.render.BuiltBuffer$SortState translucencySortingData;
+  private net.minecraft.client.render.chunk.NormalizedRelativePos pos;
+  private final java.util.Map<net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.chunk.Buffers> buffersByLayer;
+  public net.minecraft.client.render.chunk.ChunkRenderData(net.minecraft.client.render.chunk.NormalizedRelativePos, net.minecraft.client.render.chunk.SectionBuilder$RenderData);
+  public void setPos(net.minecraft.client.render.chunk.NormalizedRelativePos);
+  public boolean hasPosition(net.minecraft.client.render.chunk.NormalizedRelativePos);
+  public boolean hasData();
+  public boolean containsLayer(net.minecraft.client.render.BlockRenderLayer);
+  public java.util.List<net.minecraft.block.entity.BlockEntity> getBlockEntities();
+  public boolean isVisibleThrough(net.minecraft.util.math.Direction, net.minecraft.util.math.Direction);
+  public net.minecraft.client.render.chunk.Buffers getBuffersForLayer(net.minecraft.client.render.BlockRenderLayer);
+  public void upload(net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BuiltBuffer, long);
+  public void uploadIndexBuffer(net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.util.BufferAllocator$CloseableBuffer, long);
+  public boolean hasTranslucentLayers();
+  public net.minecraft.client.render.BuiltBuffer$SortState getTranslucencySortingData();
+  public void close();
+  private static java.lang.String method_72029(net.minecraft.client.render.BlockRenderLayer, long);
+  private static java.lang.String method_72035(net.minecraft.client.render.BlockRenderLayer, long);
+  private static java.lang.String method_72038(net.minecraft.client.render.BlockRenderLayer, long);
+  private static java.lang.String method_72040(net.minecraft.client.render.BlockRenderLayer, long);
+  private static java.lang.String method_72041(net.minecraft.client.render.BlockRenderLayer, long);
+  static {};
+}
+
+===== net.minecraft.client.render.chunk.AbstractChunkRenderData declarations
+Compiled from "AbstractChunkRenderData.java"
+public interface net.minecraft.client.render.chunk.AbstractChunkRenderData extends java.lang.AutoCloseable {
+  public default boolean hasPosition(net.minecraft.client.render.chunk.NormalizedRelativePos);
+  public default boolean hasData();
+  public default boolean hasTranslucentLayers();
+  public default boolean containsLayer(net.minecraft.client.render.BlockRenderLayer);
+  public default java.util.List<net.minecraft.block.entity.BlockEntity> getBlockEntities();
+  public abstract boolean isVisibleThrough(net.minecraft.util.math.Direction, net.minecraft.util.math.Direction);
+  public default net.minecraft.client.render.chunk.Buffers getBuffersForLayer(net.minecraft.client.render.BlockRenderLayer);
+  public default void close();
+}
+
+===== net.minecraft.client.render.chunk.SectionBuilder declarations
+Compiled from "SectionBuilder.java"
+public class net.minecraft.client.render.chunk.SectionBuilder {
+  private final net.minecraft.client.render.block.BlockRenderManager blockRenderManager;
+  private final net.minecraft.client.render.block.entity.BlockEntityRenderManager blockEntityRenderDispatcher;
+  public net.minecraft.client.render.chunk.SectionBuilder(net.minecraft.client.render.block.BlockRenderManager, net.minecraft.client.render.block.entity.BlockEntityRenderManager);
+  public net.minecraft.client.render.chunk.SectionBuilder$RenderData build(net.minecraft.util.math.ChunkSectionPos, net.minecraft.client.render.chunk.ChunkRendererRegion, com.mojang.blaze3d.systems.VertexSorter, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage);
+  private net.minecraft.client.render.BufferBuilder beginBufferBuilding(java.util.Map<net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BufferBuilder>, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage, net.minecraft.client.render.BlockRenderLayer);
+  private <E extends net.minecraft.block.entity.BlockEntity> void addBlockEntity(net.minecraft.client.render.chunk.SectionBuilder$RenderData, E);
+}
+
+===== net.minecraft.client.render.chunk.SectionBuilder build
+  public net.minecraft.client.render.chunk.SectionBuilder$RenderData build(net.minecraft.util.math.ChunkSectionPos, net.minecraft.client.render.chunk.ChunkRendererRegion, com.mojang.blaze3d.systems.VertexSorter, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage)
+    4: invokespecial #49                 // Method net/minecraft/client/render/chunk/SectionBuilder$RenderData."<init>":()V
+    10: invokevirtual #55                 // Method net/minecraft/util/math/ChunkSectionPos.getMinPos:()Lnet/minecraft/util/math/BlockPos;
+    23: invokevirtual #61                 // Method net/minecraft/util/math/BlockPos.add:(III)Lnet/minecraft/util/math/BlockPos;
+    32: invokespecial #64                 // Method net/minecraft/client/render/chunk/ChunkOcclusionDataBuilder."<init>":()V
+    41: invokespecial #67                 // Method net/minecraft/client/util/math/MatrixStack."<init>":()V
+    46: invokestatic  #72                 // Method net/minecraft/client/render/block/BlockModelRenderer.enableBrightnessCache:()V
+    55: invokespecial #79                 // Method java/util/EnumMap."<init>":(Ljava/lang/Class;)V
+    60: invokestatic  #85                 // InterfaceMethod net/minecraft/util/math/random/Random.create:()Lnet/minecraft/util/math/random/Random;
+    69: invokespecial #88                 // Method it/unimi/dsi/fastutil/objects/ObjectArrayList."<init>":()V
+    78: invokestatic  #92                 // Method net/minecraft/util/math/BlockPos.iterate:(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/math/BlockPos;)Ljava/lang/Iterable;
+    81: invokeinterface #98,  1           // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+    90: invokeinterface #110,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    100: invokeinterface #114,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    113: invokevirtual #118                // Method net/minecraft/client/render/chunk/ChunkRendererRegion.getBlockState:(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/BlockState;
+    120: invokevirtual #123                // Method net/minecraft/block/BlockState.isOpaqueFullCube:()Z
+    130: invokevirtual #127                // Method net/minecraft/client/render/chunk/ChunkOcclusionDataBuilder.markClosed:(Lnet/minecraft/util/math/BlockPos;)V
+    135: invokevirtual #130                // Method net/minecraft/block/BlockState.hasBlockEntity:()Z
+    144: invokevirtual #134                // Method net/minecraft/client/render/chunk/ChunkRendererRegion.getBlockEntity:(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/entity/BlockEntity;
+    159: invokevirtual #138                // Method addBlockEntity:(Lnet/minecraft/client/render/chunk/SectionBuilder$RenderData;Lnet/minecraft/block/entity/BlockEntity;)V
+    164: invokevirtual #142                // Method net/minecraft/block/BlockState.getFluidState:()Lnet/minecraft/fluid/FluidState;
+    171: invokevirtual #147                // Method net/minecraft/fluid/FluidState.isEmpty:()Z
+    179: invokestatic  #153                // Method net/minecraft/client/render/BlockRenderLayers.getFluidLayer:(Lnet/minecraft/fluid/FluidState;)Lnet/minecraft/client/render/BlockRenderLayer;
+    191: invokevirtual #157                // Method beginBufferBuilding:(Ljava/util/Map;Lnet/minecraft/client/render/chunk/BlockBufferAllocatorStorage;Lnet/minecraft/client/render/BlockRenderLayer;)Lnet/minecraft/client/render/BufferBuilder;
+    197: getfield      #38                 // Field blockRenderManager:Lnet/minecraft/client/render/block/BlockRenderManager;
+    209: invokevirtual #163                // Method net/minecraft/client/render/block/BlockRenderManager.renderFluid:(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/BlockRenderView;Lnet/minecraft/client/render/VertexConsumer;Lnet/minecraft/block/BlockState;Lnet/minecraft/fluid/FluidState;)V
+    214: invokevirtual #167                // Method net/minecraft/block/BlockState.getRenderType:()Lnet/minecraft/block/BlockRenderType;
+    217: getstatic     #173                // Field net/minecraft/block/BlockRenderType.MODEL:Lnet/minecraft/block/BlockRenderType;
+    225: invokestatic  #177                // Method net/minecraft/client/render/BlockRenderLayers.getBlockLayer:(Lnet/minecraft/block/BlockState;)Lnet/minecraft/client/render/BlockRenderLayer;
+    237: invokevirtual #157                // Method beginBufferBuilding:(Ljava/util/Map;Lnet/minecraft/client/render/chunk/BlockBufferAllocatorStorage;Lnet/minecraft/client/render/BlockRenderLayer;)Lnet/minecraft/client/render/BufferBuilder;
+    248: invokevirtual #181                // Method net/minecraft/block/BlockState.getRenderingSeed:(Lnet/minecraft/util/math/BlockPos;)J
+    251: invokeinterface #185,  3          // InterfaceMethod net/minecraft/util/math/random/Random.setSeed:(J)V
+    257: getfield      #38                 // Field blockRenderManager:Lnet/minecraft/client/render/block/BlockRenderManager;
+    262: invokevirtual #189                // Method net/minecraft/client/render/block/BlockRenderManager.getModel:(Lnet/minecraft/block/BlockState;)Lnet/minecraft/client/render/model/BlockStateModel;
+    269: invokeinterface #195,  3          // InterfaceMethod net/minecraft/client/render/model/BlockStateModel.addParts:(Lnet/minecraft/util/math/random/Random;Ljava/util/List;)V
+    276: invokevirtual #198                // Method net/minecraft/client/util/math/MatrixStack.push:()V
+    283: invokevirtual #202                // Method net/minecraft/util/math/BlockPos.getX:()I
+    286: invokestatic  #206                // Method net/minecraft/util/math/ChunkSectionPos.getLocalCoord:(I)I
+    292: invokevirtual #209                // Method net/minecraft/util/math/BlockPos.getY:()I
+    295: invokestatic  #206                // Method net/minecraft/util/math/ChunkSectionPos.getLocalCoord:(I)I
+    301: invokevirtual #212                // Method net/minecraft/util/math/BlockPos.getZ:()I
+    304: invokestatic  #206                // Method net/minecraft/util/math/ChunkSectionPos.getLocalCoord:(I)I
+    308: invokevirtual #216                // Method net/minecraft/client/util/math/MatrixStack.translate:(FFF)V
+    312: getfield      #38                 // Field blockRenderManager:Lnet/minecraft/client/render/block/BlockRenderManager;
+    327: invokevirtual #220                // Method net/minecraft/client/render/block/BlockRenderManager.renderBlock:(Lnet/minecraft/block/BlockState;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/BlockRenderView;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;ZLjava/util/List;)V
+    332: invokevirtual #223                // Method net/minecraft/client/util/math/MatrixStack.pop:()V
+    337: invokeinterface #228,  1          // InterfaceMethod java/util/List.clear:()V
+    347: invokeinterface #232,  1          // InterfaceMethod java/util/Map.entrySet:()Ljava/util/Set;
+    352: invokeinterface #235,  1          // InterfaceMethod java/util/Set.iterator:()Ljava/util/Iterator;
+    361: invokeinterface #110,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    371: invokeinterface #114,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    383: invokeinterface #238,  1          // InterfaceMethod java/util/Map$Entry.getKey:()Ljava/lang/Object;
+    395: invokeinterface #241,  1          // InterfaceMethod java/util/Map$Entry.getValue:()Ljava/lang/Object;
+    403: invokevirtual #247                // Method net/minecraft/client/render/BufferBuilder.endNullable:()Lnet/minecraft/client/render/BuiltBuffer;
+    415: getstatic     #251                // Field net/minecraft/client/render/BlockRenderLayer.TRANSLUCENT:Lnet/minecraft/client/render/BlockRenderLayer;
+    429: invokevirtual #255                // Method net/minecraft/client/render/chunk/BlockBufferAllocatorStorage.get:(Lnet/minecraft/client/render/BlockRenderLayer;)Lnet/minecraft/client/util/BufferAllocator;
+    433: invokevirtual #259                // Method net/minecraft/client/render/BuiltBuffer.sortQuads:(Lnet/minecraft/client/util/BufferAllocator;Lcom/mojang/blaze3d/systems/VertexSorter;)Lnet/minecraft/client/render/BuiltBuffer$SortState;
+    436: putfield      #263                // Field net/minecraft/client/render/chunk/SectionBuilder$RenderData.translucencySortingData:Lnet/minecraft/client/render/BuiltBuffer$SortState;
+    441: getfield      #267                // Field net/minecraft/client/render/chunk/SectionBuilder$RenderData.buffers:Ljava/util/Map;
+    448: invokeinterface #271,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    457: invokestatic  #274                // Method net/minecraft/client/render/block/BlockModelRenderer.disableBrightnessCache:()V
+    464: invokevirtual #277                // Method net/minecraft/client/render/chunk/ChunkOcclusionDataBuilder.build:()Lnet/minecraft/client/render/chunk/ChunkOcclusionData;
+    467: putfield      #281                // Field net/minecraft/client/render/chunk/SectionBuilder$RenderData.chunkOcclusionData:Lnet/minecraft/client/render/chunk/ChunkOcclusionData;
+    472: areturn
+===== net.minecraft.client.render.chunk.SectionBuilder$RenderData declarations
+Compiled from "SectionBuilder.java"
+public final class net.minecraft.client.render.chunk.SectionBuilder$RenderData {
+  public final java.util.List<net.minecraft.block.entity.BlockEntity> blockEntities;
+  public final java.util.Map<net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BuiltBuffer> buffers;
+  public net.minecraft.client.render.chunk.ChunkOcclusionData chunkOcclusionData;
+  public net.minecraft.client.render.BuiltBuffer$SortState translucencySortingData;
+  public net.minecraft.client.render.chunk.SectionBuilder$RenderData();
+  public void close();
+}
+
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk declarations
+Compiled from "ChunkBuilder.java"
+public class net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk {
+  public static final int CHUNK_SIZE;
+  public final int index;
+  public final java.util.concurrent.atomic.AtomicReference<net.minecraft.client.render.chunk.AbstractChunkRenderData> currentRenderData;
+  private net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$RebuildTask rebuildTask;
+  private net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$SortTask sortTask;
+  private net.minecraft.util.math.Box boundingBox;
+  private boolean needsRebuild;
+  volatile long sectionPos;
+  final net.minecraft.util.math.BlockPos$Mutable origin;
+  private boolean needsImportantRebuild;
+  private long field_64231;
+  private long field_64453;
+  private boolean field_64454;
+  final net.minecraft.client.render.chunk.ChunkBuilder field_20833;
+  public net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk(net.minecraft.client.render.chunk.ChunkBuilder, int, long);
+  public float method_76298(long);
+  public void method_76548(long);
+  public void method_76547(boolean);
+  public boolean method_76546();
+  private boolean isChunkNonEmpty(long);
+  public boolean shouldBuild();
+  public net.minecraft.util.math.Box getBoundingBox();
+  public java.util.concurrent.CompletableFuture<java.lang.Void> uploadLayer(java.util.Map<net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BuiltBuffer>, net.minecraft.client.render.chunk.ChunkRenderData);
+  public java.util.concurrent.CompletableFuture<java.lang.Void> uploadIndices(net.minecraft.client.render.chunk.ChunkRenderData, net.minecraft.client.util.BufferAllocator$CloseableBuffer, net.minecraft.client.render.BlockRenderLayer);
+  public void setSectionPos(long);
+  public net.minecraft.client.render.chunk.AbstractChunkRenderData getCurrentRenderData();
+  public void clear();
+  public net.minecraft.util.math.BlockPos getOrigin();
+  public long getSectionPos();
+  public void scheduleRebuild(boolean);
+  public void cancelRebuild();
+  public boolean needsRebuild();
+  public boolean needsImportantRebuild();
+  public long getOffsetSectionPos(net.minecraft.util.math.Direction);
+  public void scheduleSort(net.minecraft.client.render.chunk.ChunkBuilder);
+  public boolean hasTranslucentLayer();
+  public boolean isCurrentlySorting();
+  protected void cancel();
+  public net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task createRebuildTask(net.minecraft.client.render.chunk.ChunkRendererRegionBuilder);
+  public void scheduleRebuild(net.minecraft.client.render.chunk.ChunkRendererRegionBuilder);
+  public void rebuild(net.minecraft.client.render.chunk.ChunkRendererRegionBuilder);
+  void setCurrentRenderData(net.minecraft.client.render.chunk.AbstractChunkRenderData);
+  com.mojang.blaze3d.systems.VertexSorter getVertexSorter(net.minecraft.util.math.ChunkSectionPos);
+  private void method_72047(net.minecraft.client.render.chunk.ChunkRenderData, net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.util.BufferAllocator$CloseableBuffer);
+  private void method_72051(java.util.Map, net.minecraft.client.render.chunk.ChunkRenderData);
+  private void method_72048(net.minecraft.client.render.chunk.ChunkRenderData, net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BuiltBuffer);
+}
+
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$RebuildTask declarations
+Compiled from "ChunkBuilder.java"
+class net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$RebuildTask extends net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task {
+  protected final net.minecraft.client.render.chunk.ChunkRendererRegion region;
+  final net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk field_20839;
+  public net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$RebuildTask(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk, net.minecraft.client.render.chunk.ChunkRendererRegion, boolean);
+  protected java.lang.String getName();
+  public java.util.concurrent.CompletableFuture<net.minecraft.client.render.chunk.ChunkBuilder$Result> run(net.minecraft.client.render.chunk.BlockBufferAllocatorStorage);
+  public void cancel();
+  private net.minecraft.client.render.chunk.ChunkBuilder$Result method_72053(net.minecraft.client.render.chunk.ChunkRenderData, java.lang.Void, java.lang.Throwable);
+}
+
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$RebuildTask execute
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk upload
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk uploadIndices
+  public java.util.concurrent.CompletableFuture<java.lang.Void> uploadIndices(net.minecraft.client.render.chunk.ChunkRenderData, net.minecraft.client.util.BufferAllocator$CloseableBuffer, net.minecraft.client.render.BlockRenderLayer)
+    1: getfield      #67                 // Field field_20833:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    4: getfield      #199                // Field net/minecraft/client/render/chunk/ChunkBuilder.stopped:Z
+    11: invokevirtual #265                // Method net/minecraft/client/util/BufferAllocator$CloseableBuffer.close:()V
+    15: invokestatic  #237                // Method java/util/concurrent/CompletableFuture.completedFuture:(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
+    18: areturn
+    23: invokedynamic #273,  0            // InvokeDynamic #2:run:(Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk;Lnet/minecraft/client/render/chunk/ChunkRenderData;Lnet/minecraft/client/render/BlockRenderLayer;Lnet/minecraft/client/util/BufferAllocator$CloseableBuffer;)Ljava/lang/Runnable;
+    29: getfield      #67                 // Field field_20833:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    32: getfield      #251                // Field net/minecraft/client/render/chunk/ChunkBuilder.uploadExecutor:Ljava/util/concurrent/Executor;
+    35: invokestatic  #255                // Method java/util/concurrent/CompletableFuture.runAsync:(Ljava/lang/Runnable;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;
+    38: areturn
+===== net.minecraft.client.render.BuiltBuffer declarations
+Compiled from "BuiltBuffer.java"
+public class net.minecraft.client.render.BuiltBuffer implements java.lang.AutoCloseable {
+  private final net.minecraft.client.util.BufferAllocator$CloseableBuffer buffer;
+  private net.minecraft.client.util.BufferAllocator$CloseableBuffer sortedBuffer;
+  private final net.minecraft.client.render.BuiltBuffer$DrawParameters drawParameters;
+  public net.minecraft.client.render.BuiltBuffer(net.minecraft.client.util.BufferAllocator$CloseableBuffer, net.minecraft.client.render.BuiltBuffer$DrawParameters);
+  private static net.minecraft.client.util.math.Vec3fArray collectCentroids(java.nio.ByteBuffer, int, com.mojang.blaze3d.vertex.VertexFormat);
+  public java.nio.ByteBuffer getBuffer();
+  public java.nio.ByteBuffer getSortedBuffer();
+  public net.minecraft.client.render.BuiltBuffer$DrawParameters getDrawParameters();
+  public net.minecraft.client.render.BuiltBuffer$SortState sortQuads(net.minecraft.client.util.BufferAllocator, com.mojang.blaze3d.systems.VertexSorter);
+  public void close();
+}
+
+===== net.minecraft.client.render.BuiltBuffer$DrawParameters declarations
+Compiled from "BuiltBuffer.java"
+public final class net.minecraft.client.render.BuiltBuffer$DrawParameters extends java.lang.Record {
+  private final com.mojang.blaze3d.vertex.VertexFormat format;
+  private final int vertexCount;
+  private final int indexCount;
+  private final com.mojang.blaze3d.vertex.VertexFormat$DrawMode mode;
+  private final com.mojang.blaze3d.vertex.VertexFormat$IndexType indexType;
+  public net.minecraft.client.render.BuiltBuffer$DrawParameters(com.mojang.blaze3d.vertex.VertexFormat, int, int, com.mojang.blaze3d.vertex.VertexFormat$DrawMode, com.mojang.blaze3d.vertex.VertexFormat$IndexType);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.mojang.blaze3d.vertex.VertexFormat format();
+  public int vertexCount();
+  public int indexCount();
+  public com.mojang.blaze3d.vertex.VertexFormat$DrawMode mode();
+  public com.mojang.blaze3d.vertex.VertexFormat$IndexType indexType();
+}
+
+===== net.minecraft.client.render.WorldRenderer declarations
+Compiled from "WorldRenderer.java"
+public class net.minecraft.client.render.WorldRenderer implements net.minecraft.resource.SynchronousResourceReloader,java.lang.AutoCloseable {
+  private static final net.minecraft.util.Identifier TRANSPARENCY;
+  private static final net.minecraft.util.Identifier ENTITY_OUTLINE;
+  public static final int SECTION_SIZE;
+  public static final int HALF_SECTION_SIZE;
+  public static final int NEARBY_SECTION_DISTANCE;
+  private static final int MIN_TRANSPARENT_SORT_COUNT;
+  private static final float field_64450;
+  private final net.minecraft.client.MinecraftClient client;
+  private final net.minecraft.client.render.entity.EntityRenderManager entityRenderManager;
+  private final net.minecraft.client.render.block.entity.BlockEntityRenderManager blockEntityRenderManager;
+  private final net.minecraft.client.render.BufferBuilderStorage bufferBuilders;
+  private net.minecraft.client.render.SkyRendering skyRendering;
+  private final net.minecraft.client.render.CloudRenderer cloudRenderer;
+  private final net.minecraft.client.render.WorldBorderRendering worldBorderRendering;
+  private final net.minecraft.client.render.WeatherRendering weatherRendering;
+  private final net.minecraft.client.render.SubmittableBatch particleBatch;
+  public final net.minecraft.client.render.debug.DebugRenderer debugRenderer;
+  public final net.minecraft.client.render.debug.GameTestDebugRenderer gameTestDebugRenderer;
+  private net.minecraft.client.world.ClientWorld world;
+  private final net.minecraft.client.render.ChunkRenderingDataPreparer chunkRenderingDataPreparer;
+  private final it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk> builtChunks;
+  private final it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk> nearbyChunks;
+  private net.minecraft.client.render.BuiltChunkStorage chunks;
+  private int ticks;
+  private final it.unimi.dsi.fastutil.ints.Int2ObjectMap<net.minecraft.entity.player.BlockBreakingInfo> blockBreakingInfos;
+  private final it.unimi.dsi.fastutil.longs.Long2ObjectMap<java.util.SortedSet<net.minecraft.entity.player.BlockBreakingInfo>> blockBreakingProgressions;
+  private net.minecraft.client.gl.Framebuffer entityOutlineFramebuffer;
+  private final net.minecraft.client.render.DefaultFramebufferSet framebufferSet;
+  private int cameraChunkX;
+  private int cameraChunkY;
+  private int cameraChunkZ;
+  private double lastCameraX;
+  private double lastCameraY;
+  private double lastCameraZ;
+  private double lastCameraPitch;
+  private double lastCameraYaw;
+  private net.minecraft.client.render.chunk.ChunkBuilder chunkBuilder;
+  private int viewDistance;
+  private boolean captureFrustum;
+  private net.minecraft.client.render.Frustum capturedFrustum;
+  private net.minecraft.util.math.BlockPos lastTranslucencySortCameraPos;
+  private int chunkIndex;
+  private final net.minecraft.client.render.state.WorldRenderState worldRenderState;
+  private final net.minecraft.client.render.command.OrderedRenderCommandQueueImpl entityRenderCommandQueue;
+  private final net.minecraft.client.render.command.RenderDispatcher entityRenderDispatcher;
+  private net.minecraft.client.gl.GpuSampler terrainSampler;
+  private final net.minecraft.world.debug.gizmo.GizmoCollectorImpl gizmoCollector;
+  private net.minecraft.client.render.WorldRenderer$Gizmos gizmos;
+  public net.minecraft.client.render.WorldRenderer(net.minecraft.client.MinecraftClient, net.minecraft.client.render.entity.EntityRenderManager, net.minecraft.client.render.block.entity.BlockEntityRenderManager, net.minecraft.client.render.BufferBuilderStorage, net.minecraft.client.render.state.WorldRenderState, net.minecraft.client.render.command.RenderDispatcher);
+  public void close();
+  public void reload(net.minecraft.resource.ResourceManager);
+  public void loadEntityOutlinePostProcessor();
+  private net.minecraft.client.gl.PostEffectProcessor getTransparencyPostEffectProcessor();
+  public void drawEntityOutlinesFramebuffer();
+  protected boolean canDrawEntityOutlines();
+  public void setWorld(net.minecraft.client.world.ClientWorld);
+  private void clear();
+  public void reload();
+  public void onResized(int, int);
+  public java.lang.String getChunksDebugString();
+  public net.minecraft.client.render.chunk.ChunkBuilder getChunkBuilder();
+  public double getChunkCount();
+  public double getViewDistance();
+  public int getCompletedChunkCount();
+  public void refreshTerrainSampler();
+  public java.lang.String getEntitiesDebugString();
+  private void updateCamera(net.minecraft.client.render.Camera, net.minecraft.client.render.Frustum, boolean);
+  public static net.minecraft.client.render.Frustum offsetFrustum(net.minecraft.client.render.Frustum);
+  private void applyFrustum(net.minecraft.client.render.Frustum);
+  public void addBuiltChunk(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk);
+  private net.minecraft.client.render.Frustum setupFrustum(org.joml.Matrix4f, org.joml.Matrix4f, net.minecraft.util.math.Vec3d);
+  public void render(net.minecraft.client.util.ObjectAllocator, net.minecraft.client.render.RenderTickCounter, boolean, net.minecraft.client.render.Camera, org.joml.Matrix4f, org.joml.Matrix4f, org.joml.Matrix4f, com.mojang.blaze3d.buffers.GpuBufferSlice, org.joml.Vector4f, boolean);
+  private void renderMain(net.minecraft.client.render.FrameGraphBuilder, net.minecraft.client.render.Frustum, org.joml.Matrix4f, com.mojang.blaze3d.buffers.GpuBufferSlice, boolean, net.minecraft.client.render.state.WorldRenderState, net.minecraft.client.render.RenderTickCounter, net.minecraft.util.profiler.Profiler);
+  private void renderParticles(net.minecraft.client.render.FrameGraphBuilder, com.mojang.blaze3d.buffers.GpuBufferSlice);
+  private void renderClouds(net.minecraft.client.render.FrameGraphBuilder, net.minecraft.client.option.CloudRenderMode, net.minecraft.util.math.Vec3d, long, float, int, float);
+  private void renderWeather(net.minecraft.client.render.FrameGraphBuilder, com.mojang.blaze3d.buffers.GpuBufferSlice);
+  private void renderLateDebug(net.minecraft.client.render.FrameGraphBuilder, net.minecraft.client.render.state.CameraRenderState, com.mojang.blaze3d.buffers.GpuBufferSlice, org.joml.Matrix4f);
+  private void fillEntityRenderStates(net.minecraft.client.render.Camera, net.minecraft.client.render.Frustum, net.minecraft.client.render.RenderTickCounter, net.minecraft.client.render.state.WorldRenderState);
+  private void pushEntityRenders(net.minecraft.client.util.math.MatrixStack, net.minecraft.client.render.state.WorldRenderState, net.minecraft.client.render.command.OrderedRenderCommandQueue);
+  private void fillBlockEntityRenderStates(net.minecraft.client.render.Camera, float, net.minecraft.client.render.state.WorldRenderState);
+  private void renderBlockEntities(net.minecraft.client.util.math.MatrixStack, net.minecraft.client.render.state.WorldRenderState, net.minecraft.client.render.command.OrderedRenderCommandQueueImpl);
+  private void fillBlockBreakingProgressRenderState(net.minecraft.client.render.Camera, net.minecraft.client.render.state.WorldRenderState);
+  private void renderBlockDamage(net.minecraft.client.util.math.MatrixStack, net.minecraft.client.render.VertexConsumerProvider$Immediate, net.minecraft.client.render.state.WorldRenderState);
+  private void fillEntityOutlineRenderStates(net.minecraft.client.render.Camera, net.minecraft.client.render.state.WorldRenderState);
+  private void renderTargetBlockOutline(net.minecraft.client.render.VertexConsumerProvider$Immediate, net.minecraft.client.util.math.MatrixStack, boolean, net.minecraft.client.render.state.WorldRenderState);
+  private void checkEmpty(net.minecraft.client.util.math.MatrixStack);
+  private net.minecraft.client.render.entity.state.EntityRenderState getAndUpdateRenderState(net.minecraft.entity.Entity, float);
+  private void translucencySort(net.minecraft.util.math.Vec3d);
+  private void scheduleChunkTranslucencySort(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk, net.minecraft.client.render.chunk.NormalizedRelativePos, net.minecraft.util.math.Vec3d, boolean, boolean);
+  private net.minecraft.client.render.SectionRenderState renderBlockLayers(org.joml.Matrix4fc, double, double, double);
+  public void rotate();
+  public void captureFrustum();
+  public void killFrustum();
+  public void tick(net.minecraft.client.render.Camera);
+  private void updateBlockBreakingProgress();
+  private void removeBlockBreakingInfo(net.minecraft.entity.player.BlockBreakingInfo);
+  private void renderSky(net.minecraft.client.render.FrameGraphBuilder, net.minecraft.client.render.Camera, com.mojang.blaze3d.buffers.GpuBufferSlice);
+  private boolean hasBlindnessOrDarkness(net.minecraft.client.render.Camera);
+  private void updateChunks(net.minecraft.client.render.Camera);
+  private void drawBlockOutline(net.minecraft.client.util.math.MatrixStack, net.minecraft.client.render.VertexConsumer, double, double, double, net.minecraft.client.render.state.OutlineRenderState, int, float);
+  public void updateBlock(net.minecraft.world.BlockView, net.minecraft.util.math.BlockPos, net.minecraft.block.BlockState, net.minecraft.block.BlockState, int);
+  private void scheduleSectionRender(net.minecraft.util.math.BlockPos, boolean);
+  public void scheduleBlockRenders(int, int, int, int, int, int);
+  public void scheduleBlockRerenderIfNeeded(net.minecraft.util.math.BlockPos, net.minecraft.block.BlockState, net.minecraft.block.BlockState);
+  public void scheduleChunkRenders3x3x3(int, int, int);
+  public void scheduleChunkRenders(int, int, int, int, int, int);
+  public void scheduleChunkRender(int, int, int);
+  private void scheduleChunkRender(int, int, int, boolean);
+  public void onChunkUnload(long);
+  public void setBlockBreakingInfo(int, net.minecraft.util.math.BlockPos, int);
+  public boolean isTerrainRenderComplete();
+  public void scheduleNeighborUpdates(net.minecraft.util.math.ChunkPos);
+  public void scheduleTerrainUpdate();
+  public static int getLightmapCoordinates(net.minecraft.world.BlockRenderView, net.minecraft.util.math.BlockPos);
+  public static int getLightmapCoordinates(net.minecraft.client.render.WorldRenderer$BrightnessGetter, net.minecraft.world.BlockRenderView, net.minecraft.block.BlockState, net.minecraft.util.math.BlockPos);
+  public boolean isRenderingReady(net.minecraft.util.math.BlockPos);
+  public net.minecraft.client.gl.Framebuffer getEntityOutlinesFramebuffer();
+  public net.minecraft.client.gl.Framebuffer getTranslucentFramebuffer();
+  public net.minecraft.client.gl.Framebuffer getEntityFramebuffer();
+  public net.minecraft.client.gl.Framebuffer getParticlesFramebuffer();
+  public net.minecraft.client.gl.Framebuffer getWeatherFramebuffer();
+  public net.minecraft.client.gl.Framebuffer getCloudsFramebuffer();
+  public it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk> getBuiltChunks();
+  public net.minecraft.client.render.ChunkRenderingDataPreparer getChunkRenderingDataPreparer();
+  public net.minecraft.client.render.Frustum getCapturedFrustum();
+  public net.minecraft.client.render.CloudRenderer getCloudRenderer();
+  public net.minecraft.world.debug.gizmo.GizmoDrawing$CollectorScope startDrawingGizmos();
+  private void collectGizmos();
+  private static java.util.SortedSet method_22988(long);
+  private static void method_62215(com.mojang.blaze3d.buffers.GpuBufferSlice, net.minecraft.client.render.state.SkyRenderState, net.minecraft.client.render.SkyRendering);
+  private static void method_72156(int, com.mojang.blaze3d.buffers.GpuBufferSlice[], com.mojang.blaze3d.systems.RenderPass$UniformUploader);
+  private void method_75413(com.mojang.blaze3d.buffers.GpuBufferSlice, net.minecraft.client.util.Handle, net.minecraft.client.render.state.CameraRenderState, org.joml.Matrix4f);
+  private void method_62216(com.mojang.blaze3d.buffers.GpuBufferSlice, int, float);
+  private void method_62205(int, net.minecraft.client.option.CloudRenderMode, float, net.minecraft.util.math.Vec3d, long, float);
+  private void method_62213(com.mojang.blaze3d.buffers.GpuBufferSlice, net.minecraft.client.util.Handle, net.minecraft.client.util.Handle);
+  private void method_62214(com.mojang.blaze3d.buffers.GpuBufferSlice, net.minecraft.client.render.state.WorldRenderState, net.minecraft.util.profiler.Profiler, org.joml.Matrix4f, net.minecraft.client.util.Handle, net.minecraft.client.util.Handle, boolean, net.minecraft.client.util.Handle, net.minecraft.client.util.Handle);
+  private void method_62218(org.joml.Vector4f);
+  static {};
+}
+
+===== net.minecraft.client.render.WorldRenderer renderBlockLayers
+  private net.minecraft.client.render.SectionRenderState renderBlockLayers(org.joml.Matrix4fc, double, double, double)
+    1: getfield      #243                // Field builtChunks:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;
+    5: invokevirtual #1786               // Method it/unimi/dsi/fastutil/objects/ObjectArrayList.listIterator:(I)Lit/unimi/dsi/fastutil/objects/ObjectListIterator;
+    17: invokespecial #1791               // Method java/util/EnumMap."<init>":(Ljava/lang/Class;)V
+    25: invokestatic  #1795               // Method net/minecraft/client/render/BlockRenderLayer.values:()[Lnet/minecraft/client/render/BlockRenderLayer;
+    60: invokespecial #1802               // Method java/util/ArrayList."<init>":()V
+    63: invokevirtual #1806               // Method java/util/EnumMap.put:(Ljava/lang/Enum;Ljava/lang/Object;)Ljava/lang/Object;
+    77: invokespecial #1802               // Method java/util/ArrayList."<init>":()V
+    83: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    86: invokevirtual #346                // Method net/minecraft/client/MinecraftClient.getTextureManager:()Lnet/minecraft/client/texture/TextureManager;
+    89: getstatic     #1811               // Field net/minecraft/client/texture/SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE:Lnet/minecraft/util/Identifier;
+    92: invokevirtual #1817               // Method net/minecraft/client/texture/TextureManager.getTexture:(Lnet/minecraft/util/Identifier;)Lnet/minecraft/client/texture/AbstractTexture;
+    95: invokevirtual #1822               // Method net/minecraft/client/texture/AbstractTexture.getGlTextureView:()Lcom/mojang/blaze3d/textures/GpuTextureView;
+    103: invokevirtual #1827               // Method com/mojang/blaze3d/textures/GpuTextureView.getWidth:(I)I
+    111: invokevirtual #1830               // Method com/mojang/blaze3d/textures/GpuTextureView.getHeight:(I)I
+    118: invokeinterface #1831,  1         // InterfaceMethod it/unimi/dsi/fastutil/objects/ObjectListIterator.hasNext:()Z
+    128: invokeinterface #1832,  1         // InterfaceMethod it/unimi/dsi/fastutil/objects/ObjectListIterator.next:()Ljava/lang/Object;
+    140: invokevirtual #633                // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.getCurrentRenderData:()Lnet/minecraft/client/render/chunk/AbstractChunkRenderData;
+    147: invokevirtual #1835               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.getOrigin:()Lnet/minecraft/util/math/BlockPos;
+    152: invokestatic  #1428               // Method net/minecraft/util/Util.getMeasuringTimeMs:()J
+    160: invokestatic  #1795               // Method net/minecraft/client/render/BlockRenderLayer.values:()[Lnet/minecraft/client/render/BlockRenderLayer;
+    191: invokeinterface #1839,  2         // InterfaceMethod net/minecraft/client/render/chunk/AbstractChunkRenderData.getBuffersForLayer:(Lnet/minecraft/client/render/BlockRenderLayer;)Lnet/minecraft/client/render/chunk/Buffers;
+    214: invokeinterface #653,  1          // InterfaceMethod java/util/List.size:()I
+    232: invokespecial #1844               // Method org/joml/Matrix4f."<init>":(Lorg/joml/Matrix4fc;)V
+    237: invokevirtual #1450               // Method net/minecraft/util/math/BlockPos.getX:()I
+    242: invokevirtual #1342               // Method net/minecraft/util/math/BlockPos.getY:()I
+    247: invokevirtual #1452               // Method net/minecraft/util/math/BlockPos.getZ:()I
+    254: invokevirtual #1432               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.method_76298:(J)F
+    261: invokespecial #1847               // Method net/minecraft/client/gl/DynamicUniforms$ChunkSectionsValue."<init>":(Lorg/joml/Matrix4fc;IIIFII)V
+    264: invokeinterface #1388,  2         // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+    272: invokevirtual #1851               // Method net/minecraft/client/render/chunk/Buffers.getIndexBuffer:()Lcom/mojang/blaze3d/buffers/GpuBuffer;
+    280: invokevirtual #1854               // Method net/minecraft/client/render/chunk/Buffers.getIndexCount:()I
+    290: invokevirtual #1854               // Method net/minecraft/client/render/chunk/Buffers.getIndexCount:()I
+    306: invokevirtual #1851               // Method net/minecraft/client/render/chunk/Buffers.getIndexBuffer:()Lcom/mojang/blaze3d/buffers/GpuBuffer;
+    313: invokevirtual #1858               // Method net/minecraft/client/render/chunk/Buffers.getIndexType:()Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;
+    326: invokevirtual #1863               // Method java/util/EnumMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+    339: invokevirtual #1866               // Method net/minecraft/client/render/chunk/Buffers.getVertexBuffer:()Lcom/mojang/blaze3d/buffers/GpuBuffer;
+    349: invokevirtual #1854               // Method net/minecraft/client/render/chunk/Buffers.getIndexCount:()I
+    354: invokedynamic #1879,  0           // InvokeDynamic #8:accept:(I)Ljava/util/function/BiConsumer;
+    359: invokespecial #1882               // Method com/mojang/blaze3d/systems/RenderPass$RenderObject."<init>":(ILcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;IILjava/util/function/BiConsumer;)V
+    362: invokeinterface #1388,  2         // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+    377: invokestatic  #1886               // Method com/mojang/blaze3d/systems/RenderSystem.getDynamicUniforms:()Lnet/minecraft/client/gl/DynamicUniforms;
+    386: invokeinterface #1890,  2         // InterfaceMethod java/util/List.toArray:([Ljava/lang/Object;)[Ljava/lang/Object;
+    394: invokevirtual #1896               // Method net/minecraft/client/gl/DynamicUniforms.writeChunkSections:([Lnet/minecraft/client/gl/DynamicUniforms$ChunkSectionsValue;)[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;
+    411: invokespecial #1901               // Method net/minecraft/client/render/SectionRenderState."<init>":(Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/EnumMap;I[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V
+    414: areturn
+===== net.minecraft.client.render.WorldRenderer getSectionRenderState
+===== net.minecraft.client.render.WorldRenderer prepareSections
+===== com.mojang.blaze3d.systems.RenderPass$RenderObject declarations
+Compiled from "RenderPass.java"
+public final class com.mojang.blaze3d.systems.RenderPass$RenderObject<T> extends java.lang.Record {
+  private final int slot;
+  private final com.mojang.blaze3d.buffers.GpuBuffer vertexBuffer;
+  private final com.mojang.blaze3d.buffers.GpuBuffer indexBuffer;
+  private final com.mojang.blaze3d.vertex.VertexFormat$IndexType indexType;
+  private final int firstIndex;
+  private final int indexCount;
+  private final java.util.function.BiConsumer<T, com.mojang.blaze3d.systems.RenderPass$UniformUploader> uniformUploaderConsumer;
+  public com.mojang.blaze3d.systems.RenderPass$RenderObject(int, com.mojang.blaze3d.buffers.GpuBuffer, com.mojang.blaze3d.buffers.GpuBuffer, com.mojang.blaze3d.vertex.VertexFormat$IndexType, int, int);
+  public com.mojang.blaze3d.systems.RenderPass$RenderObject(int, com.mojang.blaze3d.buffers.GpuBuffer, com.mojang.blaze3d.buffers.GpuBuffer, com.mojang.blaze3d.vertex.VertexFormat$IndexType, int, int, java.util.function.BiConsumer<T, com.mojang.blaze3d.systems.RenderPass$UniformUploader>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int slot();
+  public com.mojang.blaze3d.buffers.GpuBuffer vertexBuffer();
+  public com.mojang.blaze3d.buffers.GpuBuffer indexBuffer();
+  public com.mojang.blaze3d.vertex.VertexFormat$IndexType indexType();
+  public int firstIndex();
+  public int indexCount();
+  public java.util.function.BiConsumer<T, com.mojang.blaze3d.systems.RenderPass$UniformUploader> uniformUploaderConsumer();
+}
+
+===== net.minecraft.client.render.BlockRenderLayerGroup declarations
+Compiled from "BlockRenderLayerGroup.java"
+public final class net.minecraft.client.render.BlockRenderLayerGroup extends java.lang.Enum<net.minecraft.client.render.BlockRenderLayerGroup> {
+  public static final net.minecraft.client.render.BlockRenderLayerGroup OPAQUE;
+  public static final net.minecraft.client.render.BlockRenderLayerGroup TRANSLUCENT;
+  public static final net.minecraft.client.render.BlockRenderLayerGroup TRIPWIRE;
+  private final java.lang.String name;
+  private final net.minecraft.client.render.BlockRenderLayer[] layers;
+  private static final net.minecraft.client.render.BlockRenderLayerGroup[] field_61027;
+  public static net.minecraft.client.render.BlockRenderLayerGroup[] values();
+  public static net.minecraft.client.render.BlockRenderLayerGroup valueOf(java.lang.String);
+  private net.minecraft.client.render.BlockRenderLayerGroup(net.minecraft.client.render.BlockRenderLayer...);
+  public java.lang.String getName();
+  public net.minecraft.client.render.BlockRenderLayer[] getLayers();
+  public net.minecraft.client.gl.Framebuffer getFramebuffer();
+  private static net.minecraft.client.render.BlockRenderLayerGroup[] method_72169();
+  static {};
+}
+
+===== net.minecraft.client.render.ChunkRenderingDataPreparer declarations
+Compiled from "ChunkRenderingDataPreparer.java"
+public class net.minecraft.client.render.ChunkRenderingDataPreparer {
+  private static final org.slf4j.Logger LOGGER;
+  private static final net.minecraft.util.math.Direction[] DIRECTIONS;
+  private static final int DEFAULT_SECTION_DISTANCE;
+  private static final int SECTION_DISTANCE;
+  private static final double CHUNK_INNER_DIAGONAL_LENGTH;
+  private boolean terrainUpdateScheduled;
+  private java.util.concurrent.Future<?> terrainUpdateFuture;
+  private net.minecraft.client.render.BuiltChunkStorage builtChunkStorage;
+  private final java.util.concurrent.atomic.AtomicReference<net.minecraft.client.render.ChunkRenderingDataPreparer$PreparerState> state;
+  private final java.util.concurrent.atomic.AtomicReference<net.minecraft.client.render.ChunkRenderingDataPreparer$Events> events;
+  private final java.util.concurrent.atomic.AtomicBoolean needsUpdate;
+  public net.minecraft.client.render.ChunkRenderingDataPreparer();
+  public void setStorage(net.minecraft.client.render.BuiltChunkStorage);
+  public void scheduleTerrainUpdate();
+  public void collectChunks(net.minecraft.client.render.Frustum, java.util.List<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk>, java.util.List<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk>);
+  public boolean updateFrustum();
+  public void addNeighbors(net.minecraft.util.math.ChunkPos);
+  public void schedulePropagationFrom(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk);
+  public void updateSectionOcclusionGraph(boolean, net.minecraft.client.render.Camera, net.minecraft.client.render.Frustum, java.util.List<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk>, it.unimi.dsi.fastutil.longs.LongOpenHashSet);
+  private void updateTerrain(boolean, net.minecraft.client.render.Camera, net.minecraft.util.math.Vec3d, it.unimi.dsi.fastutil.longs.LongOpenHashSet);
+  private void updateNow(boolean, net.minecraft.client.render.Frustum, java.util.List<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk>, net.minecraft.util.math.Vec3d, it.unimi.dsi.fastutil.longs.LongOpenHashSet);
+  private void scheduleNew(net.minecraft.client.render.ChunkRenderingDataPreparer$PreparerState);
+  private void addNeighbors(net.minecraft.client.render.ChunkRenderingDataPreparer$Events, net.minecraft.util.math.ChunkPos);
+  private void scheduleLater(net.minecraft.client.render.Camera, java.util.Queue<net.minecraft.client.render.ChunkRenderingDataPreparer$ChunkInfo>);
+  private void update(net.minecraft.client.render.ChunkRenderingDataPreparer$RenderableChunks, net.minecraft.util.math.Vec3d, java.util.Queue<net.minecraft.client.render.ChunkRenderingDataPreparer$ChunkInfo>, boolean, java.util.function.Consumer<net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk>, it.unimi.dsi.fastutil.longs.LongOpenHashSet);
+  private boolean isWithinViewDistance(long, long);
+  private net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk getRenderedChunk(long, net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk, net.minecraft.util.math.Direction);
+  public net.minecraft.client.render.ChunkRenderingDataPreparer$ChunkInfo getInfo(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk);
+  public net.minecraft.client.render.chunk.Octree getOctree();
+  private static java.util.List method_52818(long);
+  private static double method_52830(net.minecraft.util.math.BlockPos, net.minecraft.client.render.ChunkRenderingDataPreparer$ChunkInfo);
+  private void method_52829(net.minecraft.client.render.Frustum, net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk);
+  private void method_52820(net.minecraft.client.render.Camera, net.minecraft.util.math.Vec3d, boolean, it.unimi.dsi.fastutil.longs.LongOpenHashSet);
+  private static void method_52838(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk);
+  private static void method_52824(net.minecraft.client.render.ChunkRenderingDataPreparer$PreparerState, net.minecraft.client.render.ChunkRenderingDataPreparer$ChunkInfo);
+  private static void method_62924(java.util.List, java.util.List, net.minecraft.client.render.chunk.Octree$Node, boolean, int, boolean);
+  static {};
+}
+
