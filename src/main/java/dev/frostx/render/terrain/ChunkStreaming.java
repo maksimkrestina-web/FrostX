@@ -66,7 +66,10 @@ public final class ChunkStreaming {
 	/** Called at the start of vanilla {@code ChunkBuilder#upload()} (render thread). */
 	public static void beginFrame() {
 		lastUploadsThisFrame = uploadsThisFrame;
-		enabled = FrostXConfig.get().budgetedChunkUploads;
+		// Only spread uploads while actually playing. On loading screens and menus the game waits
+		// for terrain, so everything is uploaded at once there (otherwise slow devices load longer).
+		MinecraftClient client = MinecraftClient.getInstance();
+		enabled = FrostXConfig.get().budgetedChunkUploads && client.world != null && client.currentScreen == null;
 		frameStart = System.nanoTime();
 		frameBudget = uploadBudgetNanos();
 		uploadsThisFrame = 0;

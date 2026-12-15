@@ -142,7 +142,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          timeout 25m xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log
+          timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log
       - name: Publish game test result
         if: always()
         shell: bash
@@ -156,7 +156,7 @@ jobs:
             echo "commit: $GITHUB_SHA"
             echo "outcome: ${{ steps.gt.outcome }}"
             echo "---- FrostX lines ----"
-            grep -hE "FrostX|Mixin|Exception|Error|error|Caused by|at dev\.frostx" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log "$GITHUB_WORKSPACE"/gametest.log | head -400
+            grep -hE "FrostX|Mixin|Exception|Caused by|at dev\.frostx|World loading finished|AssertionError"  "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log "$GITHUB_WORKSPACE"/gametest.log | head -400
             echo "---- gradle tail ----"
             tail -n 60 "$GITHUB_WORKSPACE"/gametest.log
           } > result.txt
