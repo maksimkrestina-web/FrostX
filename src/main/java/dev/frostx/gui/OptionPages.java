@@ -162,6 +162,10 @@ public final class OptionPages {
 							v -> Text.literal((int) Math.round(v) + " MB"),
 							() -> cfg().offHeapArenaCapMb, v -> cfg().offHeapArenaCapMb = v,
 							Impact.of(Level.NONE, Target.MEMORY, Level.NONE)).markPending(),
+					new BooleanOption("jvm_tuning", () -> cfg().jvmTuning,
+							v -> cfg().jvmTuning = v, Impact.of(Level.HIGH, Target.MEMORY, Level.LOW))
+							.withStatus(() -> Text.translatable("frostx.jvm.status."
+									+ dev.frostx.core.jvm.JvmTuner.status().name().toLowerCase(Locale.ROOT))),
 					new BooleanOption("telemetry_hud", () -> cfg().telemetryHud,
 							v -> cfg().telemetryHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new CycleOption<>("hud_position", Arrays.asList(HudPosition.values()), OptionPages::enumText,

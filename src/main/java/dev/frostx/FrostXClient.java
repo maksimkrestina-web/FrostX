@@ -56,6 +56,7 @@ public final class FrostXClient implements ClientModInitializer {
 	/** Render thread, GL context current, first resource load finished. */
 	private static void onClientStarted(MinecraftClient client) {
 		EnvironmentInfo env = EnvironmentDetector.probeGl();
+		dev.frostx.core.jvm.JvmTuner.applyAsync(env);
 		FrostXConfig cfg = FrostXConfig.get();
 		GameOptions options = client.options;
 		boolean reloadTextures = false;

@@ -49,6 +49,8 @@ public final class FrostXConfig {
 	public boolean directionalFaceCulling = true;
 	/** Cap Minecraft's background worker pool on phones (applies after restart). */
 	public boolean limitWorkerThreads = true;
+	/** Write tuned G1 garbage-collector flags into the launcher profile (Pojav-family launchers). */
+	public boolean jvmTuning = true;
 
 	// ---- Tab 3: Mobile GPU & scaler -----------------------------------------------------------
 	public double renderScale = 1.0;

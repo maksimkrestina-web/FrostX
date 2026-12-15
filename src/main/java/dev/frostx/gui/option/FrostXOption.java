@@ -44,9 +44,19 @@ public abstract class FrostXOption<T> implements OptionControl {
 		return Text.translatable("frostx.option." + key);
 	}
 
+	private Supplier<Text> status;
+
+	/** Adds a live status line under the description (e.g. "active" / "after restart"). */
+	public FrostXOption<T> withStatus(Supplier<Text> status) {
+		this.status = status;
+		return this;
+	}
+
 	@Override
 	public Text description() {
-		return Text.translatable("frostx.option." + key + ".desc");
+		MutableText t = Text.translatable("frostx.option." + key + ".desc");
+		if (status != null) t.append("\n").append(status.get());
+		return t;
 	}
 
 	@Override
