@@ -30,6 +30,14 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
   - every FrostX option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
   - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
   - English and Russian translations
+- **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
+- **Utilities** (Utilities tab, keys under *Controls → FrostX*):
+  - **Zoom** (`C`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
+  - **Free look** (`Left Alt`): third-person camera you can turn without turning your character.
+  - **Full bright**: night-vision lighting, no FPS cost.
+  - **Hide rain and snow**: precipitation is not drawn; sounds stay.
+  - **Info panel**: coordinates, facing, biome, day and time without F3.
+  - **Java GC tuning**: tuned G1 flags written into the launcher profile on Pojav-family launchers (active after a restart).
 - **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
 - **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.
 - **Adaptive frame-time governor** — measures average and 1 % low frame time plus GC pauses every 0.5 s, steps particles, entity distance and the requested 3D scale down when the target FPS is missed, and back up after recovery (held while the phone reports high temperature). Your own values are remembered and restored when quality recovers, when any options screen opens, and when the game closes.

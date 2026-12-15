@@ -842,14 +842,16 @@ public final class FrostXOptionsScreen extends Screen {
 			}
 			int textColor = primary ? 0xFFFFFFFF : active ? ICE : lerpColor(TEXT_DIM, TEXT, hover);
 			String s = label.getString();
-			int iconW = icon != null ? 12 : 0;
 			int textW = textRenderer.getWidth(s);
+			// narrow buttons: icon + text, else text alone, else icon alone
+			boolean withIcon = icon != null && (textW + 12 <= w - 6 || textW > w - 6);
+			int iconW = withIcon ? 12 : 0;
 			boolean showText = iconW + textW <= w - 6;
 			if (!showText) s = "";
 			int contentW = iconW + (showText ? textW : -3);
 			int cx = x + (w - contentW) / 2;
 			int cy = y + (h - 9) / 2;
-			if (icon != null) {
+			if (withIcon) {
 				icon.draw(c, cx, cy, textColor);
 				cx += iconW;
 			}
