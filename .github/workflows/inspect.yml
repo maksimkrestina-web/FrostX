@@ -37,6 +37,11 @@ jobs:
               line = line.strip()
               if not line or line.startswith('#'): continue
               cls, _, method = line.partition(' ')
+              if method == '@decl':
+                  decl = subprocess.run(['javap', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
+                  print(f'===== {cls} declarations')
+                  print(decl)
+                  continue
               out = subprocess.run(['javap', '-c', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
               print(f'===== {cls} {method or "*"}')
               cur = None
