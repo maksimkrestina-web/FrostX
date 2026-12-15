@@ -1,0 +1,109 @@
+package dev.frostx.gametest;
+
+import dev.frostx.FrostX;
+import dev.frostx.config.FrostXConfig;
+import dev.frostx.governor.PerformanceGovernor;
+import dev.frostx.gui.FrostXOptionsScreen;
+import dev.frostx.gui.OptionPages;
+import dev.frostx.render.terrain.FaceCulling;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
+
+/**
+ * Headless end-to-end test run in CI (Xvfb + Mesa): loads a world with FrostX active, checks that
+ * back-face section culling renders exactly like vanilla, captures the CryoGlass screens and
+ * records frame-time statistics while new terrain streams in.
+ */
+public class FrostXClientGameTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			client.options.getViewDistance().setValue(10);
+			FrostXConfig cfg = FrostXConfig.get();
+			cfg.telemetryHud = true;
+			cfg.hudPosition = FrostXConfig.HudPosition.TOP_RIGHT;
+			cfg.directionalFaceCulling = true;
+		});
+
+		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+			world.getServer().runCommand("gamerule doDaylightCycle false");
+			world.getServer().runCommand("gamerule doWeatherCycle false");
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("weather clear");
+			world.getServer().runCommand("tp @a 0 140 0 45 35");
+			world.getClientWorld().waitForChunksRender();
+			context.waitTicks(40);
+			world.getServer().runCommand("tick freeze");
+			context.waitTicks(5);
+
+			// 1) Face culling must not change the image.
+			context.runOnClient(client -> FrostXConfig.get().telemetryHud = false);
+			context.waitTicks(3);
+			Path on = context.takeScreenshot("frostx-terrain-cull-on");
+			int culled = context.computeOnClient(client -> FaceCulling.lastCulledQuads());
+			int submitted = context.computeOnClient(client -> FaceCulling.lastSubmittedQuads());
+			context.runOnClient(client -> FrostXConfig.get().directionalFaceCulling = false);
+			context.waitTicks(3);
+			Path off = context.takeScreenshot("frostx-terrain-cull-off");
+			context.runOnClient(client -> FrostXConfig.get().directionalFaceCulling = true);
+			double diff = imageDiff(on, off);
+			FrostX.LOGGER.info("[FrostX-Test] face culling: culled {} of {} quads ({}%), image difference {}%",
+					culled, culled + submitted, culled + submitted > 0 ? 100 * culled / (culled + submitted) : 0,
+					String.format(java.util.Locale.ROOT, "%.4f", diff * 100));
+			if (diff > 0.03) {
+				throw new AssertionError("Face culling changed the rendered image by " + diff * 100 + "%");
+			}
+
+			// 2) HUD and options screen.
+			context.runOnClient(client -> FrostXConfig.get().telemetryHud = true);
+			context.waitTicks(10);
+			context.takeScreenshot("frostx-hud");
+			for (OptionPages.Tab tab : OptionPages.Tab.values()) {
+				context.setScreen(() -> FrostXOptionsScreen.openOn(null, tab));
+				context.waitTicks(10);
+				context.takeScreenshot("frostx-gui-" + tab.name().toLowerCase(java.util.Locale.ROOT));
+			}
+			context.setScreen(() -> null);
+			world.getServer().runCommand("tick unfreeze");
+
+			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
+			for (int i = 1; i <= 4; i++) {
+				world.getServer().runCommand("tp @a " + (i * 600) + " 140 " + (i * 300) + " " + (i * 70) + " 30");
+				context.waitTicks(100);
+				float avg = context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
+				float low = context.computeOnClient(client -> PerformanceGovernor.get().hudOnePercentLowFps());
+				FrostX.LOGGER.info("[FrostX-Test] streaming step {}: avg frame {} ms, 1% low {} fps", i, avg, low);
+			}
+			world.getClientWorld().waitForChunksRender();
+			context.takeScreenshot("frostx-terrain-streamed");
+		}
+	}
+
+	/** Fraction of pixels that differ noticeably between two screenshots. */
+	private static double imageDiff(Path a, Path b) {
+		try {
+			BufferedImage ia = ImageIO.read(a.toFile());
+			BufferedImage ib = ImageIO.read(b.toFile());
+			if (ia.getWidth() != ib.getWidth() || ia.getHeight() != ib.getHeight()) return 1.0;
+			long differing = 0;
+			for (int y = 0; y < ia.getHeight(); y++) {
+				for (int x = 0; x < ia.getWidth(); x++) {
+					int pa = ia.getRGB(x, y), pb = ib.getRGB(x, y);
+					int d = Math.abs(((pa >> 16) & 0xFF) - ((pb >> 16) & 0xFF))
+							+ Math.abs(((pa >> 8) & 0xFF) - ((pb >> 8) & 0xFF))
+							+ Math.abs((pa & 0xFF) - (pb & 0xFF));
+					if (d > 24) differing++;
+				}
+			}
+			return differing / (double) ((long) ia.getWidth() * ia.getHeight());
+		} catch (IOException e) {
+			throw new AssertionError("Could not read screenshots", e);
+		}
+	}
+}

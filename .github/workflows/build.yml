@@ -116,3 +116,50 @@ jobs:
         with:
           files: dist/*.jar
           generate_release_notes: true
+
+  # Headless end-to-end test on dev branches: starts the real client under Xvfb + Mesa, loads a
+  # world with FrostX, takes screenshots and records frame times. Results go to
+  # ci-results/gametest-<branch> (screenshots + log excerpt).
+  gametest:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/dev/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Mesa / Xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils >/dev/null
+      - name: Run client game test
+        id: gt
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          chmod +x ./gradlew
+          set -o pipefail
+          timeout 25m xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log
+      - name: Publish game test result
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          branch="ci-results/gametest-${GITHUB_REF_NAME//\//-}"
+          mkdir -p /tmp/gt && cd /tmp/gt
+          git init -q -b "$branch"
+          cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/screenshots/*.png . 2>/dev/null
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "outcome: ${{ steps.gt.outcome }}"
+            echo "---- FrostX lines ----"
+            grep -hE "FrostX|Mixin|Exception|Error|error|Caused by|at dev\.frostx" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log "$GITHUB_WORKSPACE"/gametest.log | head -400
+            echo "---- gradle tail ----"
+            tail -n 60 "$GITHUB_WORKSPACE"/gametest.log
+          } > result.txt
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "game test $GITHUB_RUN_NUMBER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"

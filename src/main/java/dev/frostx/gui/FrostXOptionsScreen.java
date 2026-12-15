@@ -99,6 +99,12 @@ public final class FrostXOptionsScreen extends Screen {
 	private final float[] particlePhase = new float[30];
 	private boolean particlesInit;
 
+	/** Opens the screen on a specific tab (used by Mod Menu style deep links and the game tests). */
+	public static FrostXOptionsScreen openOn(Screen parent, Tab tab) {
+		lastTab = tab;
+		return new FrostXOptionsScreen(parent);
+	}
+
 	public FrostXOptionsScreen(Screen parent) {
 		super(Text.translatable("frostx.options.title"));
 		this.parent = parent;
