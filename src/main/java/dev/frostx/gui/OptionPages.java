@@ -23,10 +23,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** Contents of the five tabs of {@link FrostXOptionsScreen}. */
+/** Contents of the tabs of {@link FrostXOptionsScreen}. */
 public final class OptionPages {
 	public enum Tab {
-		GENERAL, TERRAIN, GPU, CULLING, GOVERNOR;
+		GENERAL, UTILITIES, TERRAIN, GPU, CULLING, GOVERNOR;
 
 		public Text title() {
 			return Text.translatable("frostx.tab." + name().toLowerCase(Locale.ROOT));
@@ -67,6 +67,30 @@ public final class OptionPages {
 					new VanillaOption("max_fps", GameOptions::getMaxFps, Impact.of(Level.NONE, Target.NONE, Level.HIGH)),
 					new VanillaOption("vsync", GameOptions::getEnableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
 
+			case UTILITIES -> List.of(
+					new SliderOption("render_scale", 0.25, 1.0, 0.05, OptionPages::percent,
+							() -> cfg().renderScale, v -> cfg().renderScale = v,
+							Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+					new CycleOption<>("upscale_filter", Arrays.asList(UpscaleFilter.values()), OptionPages::enumText,
+							() -> cfg().upscaleFilter, v -> cfg().upscaleFilter = v,
+							Impact.of(Level.NONE, Target.GPU, Level.NONE)),
+					new SliderOption("zoom_level", 2.0, 20.0, 0.5,
+							v -> Text.literal(String.format(Locale.ROOT, "%.1f\u00d7", v)),
+							() -> cfg().zoomLevel, v -> cfg().zoomLevel = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_toggle", () -> cfg().zoomToggle, v -> cfg().zoomToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_smooth", () -> cfg().zoomSmooth, v -> cfg().zoomSmooth = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_scroll", () -> cfg().zoomScroll, v -> cfg().zoomScroll = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_reduce_sensitivity", () -> cfg().zoomReduceSensitivity,
+							v -> cfg().zoomReduceSensitivity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_hide_hand", () -> cfg().zoomHideHand, v -> cfg().zoomHideHand = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("freelook_toggle", () -> cfg().freelookToggle, v -> cfg().freelookToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
+							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
+					new BooleanOption("info_hud", () -> cfg().infoHud, v -> cfg().infoHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_biome", () -> cfg().infoHudBiome, v -> cfg().infoHudBiome = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+
 			case TERRAIN -> List.of(
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
 							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)),
@@ -103,12 +127,6 @@ public final class OptionPages {
 							v -> cfg().skyOptimizations = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)).markPending());
 
 			case GPU -> List.of(
-					new SliderOption("render_scale", 0.5, 1.0, 0.05, OptionPages::percent,
-							() -> cfg().renderScale, v -> cfg().renderScale = v,
-							Impact.of(Level.HIGH, Target.GPU, Level.HIGH)).markPending(),
-					new CycleOption<>("upscale_filter", Arrays.asList(UpscaleFilter.values()), OptionPages::enumText,
-							() -> cfg().upscaleFilter, v -> cfg().upscaleFilter = v,
-							Impact.of(Level.NONE, Target.GPU, Level.NONE)).markPending(),
 					new BooleanOption("animated_texture_culling", () -> cfg().animatedTextureCulling,
 							v -> cfg().animatedTextureCulling = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("inner_face_culling", () -> cfg().innerFaceCulling,
@@ -149,9 +167,11 @@ public final class OptionPages {
 							v -> Text.literal(v + " FPS"),
 							() -> cfg().targetFps, v -> cfg().targetFps = v,
 							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
-					new SliderOption("min_render_scale", 0.5, 1.0, 0.05, OptionPages::percent,
+					new BooleanOption("dynamic_resolution", () -> cfg().dynamicResolution,
+							v -> cfg().dynamicResolution = v, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+					new SliderOption("min_render_scale", 0.25, 1.0, 0.05, OptionPages::percent,
 							() -> cfg().minRenderScale, v -> cfg().minRenderScale = v,
-							Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).markPending(),
+							Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
 					new BooleanOption("thermal_aware", () -> cfg().thermalAware,
 							v -> cfg().thermalAware = v, Impact.of(Level.LOW, Target.NONE, Level.HIGH)),
 					SliderOption.ofInt("reserved_cores", 1, 4, 1,

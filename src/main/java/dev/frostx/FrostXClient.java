@@ -39,8 +39,10 @@ public final class FrostXClient implements ClientModInitializer {
 				"key.frostx.open_options", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
 		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.frostx.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
+		dev.frostx.util.Utilities.registerKeys(category);
 
 		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "telemetry"), FrostXHudOverlay::render);
+		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "info"), dev.frostx.util.InfoHud::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(FrostXClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -100,6 +102,7 @@ public final class FrostXClient implements ClientModInitializer {
 	}
 
 	private static void onEndTick(MinecraftClient client) {
+		dev.frostx.util.Utilities.onTick(client);
 		while (openOptionsKey.wasPressed()) {
 			if (client.currentScreen == null) {
 				client.setScreen(new FrostXOptionsScreen(null));

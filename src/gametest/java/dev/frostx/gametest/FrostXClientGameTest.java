@@ -1,6 +1,10 @@
 package dev.frostx.gametest;
 
 import dev.frostx.FrostX;
+import dev.frostx.governor.FrostXRuntime;
+import dev.frostx.util.FreeLook;
+import dev.frostx.util.Utilities;
+import dev.frostx.util.Zoom;
 import dev.frostx.config.FrostXConfig;
 import dev.frostx.governor.PerformanceGovernor;
 import dev.frostx.gui.FrostXOptionsScreen;
@@ -91,6 +95,72 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 				throw new AssertionError("Face culling changed the rendered image: " + diff * 100 + "% / " + diff2 * 100 + "%");
 			}
 
+			// 1b) Utilities: render scale, zoom, free look (still at viewpoint 2, HUD hidden).
+			context.runOnClient(client -> {
+				FrostXConfig.get().renderScale = 0.5;
+				FrostXConfig.get().upscaleFilter = FrostXConfig.UpscaleFilter.BILINEAR;
+			});
+			context.waitTicks(5);
+			Path half = context.takeScreenshot("frostx-scale-50");
+			double active = context.computeOnClient(client -> FrostXRuntime.activeRenderScale());
+			double scaleDiff = imageDiff(off2, half);
+			FrostX.LOGGER.info("[FrostX-Test] render scale 50%: active {}, difference to native {}%, brightness native {} / scaled {}",
+					active, String.format(java.util.Locale.ROOT, "%.2f", scaleDiff * 100),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(off2)),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(half)));
+			if (Math.abs(active - 0.5) > 0.01) throw new AssertionError("Render scale not applied: " + active);
+			if (Math.abs(brightness(off2) - brightness(half)) > 12) {
+				throw new AssertionError("Scaled world looks wrong (brightness changed)");
+			}
+			context.runOnClient(client -> {
+				FrostXConfig.get().renderScale = 0.25;
+				FrostXConfig.get().upscaleFilter = FrostXConfig.UpscaleFilter.NEAREST;
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("frostx-scale-25-nearest");
+			context.runOnClient(client -> {
+				FrostXConfig.get().renderScale = 1.0;
+				FrostXConfig.get().upscaleFilter = FrostXConfig.UpscaleFilter.BILINEAR;
+			});
+			context.waitTicks(5);
+			double back = context.computeOnClient(client -> FrostXRuntime.activeRenderScale());
+			Path again = context.takeScreenshot("frostx-scale-100-again");
+			double backDiff = imageDiff(off2, again);
+			FrostX.LOGGER.info("[FrostX-Test] back to native: active {}, difference {}%", back,
+					String.format(java.util.Locale.ROOT, "%.4f", backDiff * 100));
+			if (back < 0.999 || backDiff > 0.03) throw new AssertionError("Native rendering not restored");
+
+			context.getInput().holdKey(Utilities.zoomKey());
+			context.waitTicks(20);
+			double zoomFactor = context.computeOnClient(client -> Zoom.factor());
+			context.takeScreenshot("frostx-zoom-4x");
+			context.getInput().scroll(1);
+			context.waitTicks(20);
+			double zoomScrolled = context.computeOnClient(client -> Zoom.factor());
+			context.getInput().releaseKey(Utilities.zoomKey());
+			context.waitTicks(20);
+			double zoomOff = context.computeOnClient(client -> Zoom.factor());
+			FrostX.LOGGER.info("[FrostX-Test] zoom: held {}x, after scroll {}x, released {}x", zoomFactor, zoomScrolled, zoomOff);
+			if (zoomFactor < 3.5 || zoomScrolled <= zoomFactor || zoomOff > 1.01) throw new AssertionError("Zoom misbehaves");
+
+			float yawBefore = context.computeOnClient(client -> client.player.getYaw());
+			context.getInput().holdKey(Utilities.freelookKey());
+			context.waitTicks(5);
+			context.getInput().moveCursor(400, 0);
+			context.waitTicks(5);
+			boolean third = context.computeOnClient(client -> !client.options.getPerspective().isFirstPerson());
+			float yawDuring = context.computeOnClient(client -> client.player.getYaw());
+			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
+			context.takeScreenshot("frostx-freelook");
+			context.getInput().releaseKey(Utilities.freelookKey());
+			context.waitTicks(5);
+			boolean firstAgain = context.computeOnClient(client -> client.options.getPerspective().isFirstPerson());
+			FrostX.LOGGER.info("[FrostX-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
+					third, yawBefore, yawDuring, camYaw, firstAgain);
+			if (!third || Math.abs(yawDuring - yawBefore) > 0.01f || !firstAgain) {
+				throw new AssertionError("Free look misbehaves");
+			}
+
 			// 2) HUD and options screen.
 			context.runOnClient(client -> {
 				FrostXConfig.get().telemetryHud = true;
@@ -105,6 +175,28 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			}
 			context.setScreen(() -> null);
 			world.getServer().runCommand("tick unfreeze");
+
+			// 2b) Full bright at night, info panel.
+			world.getServer().runCommand("time set 18000");
+			context.runOnClient(client -> client.options.hudHidden = true);
+			context.waitTicks(20);
+			Path night = context.takeScreenshot("frostx-night");
+			context.runOnClient(client -> FrostXConfig.get().fullbright = true);
+			context.waitTicks(20);
+			Path bright = context.takeScreenshot("frostx-night-fullbright");
+			FrostX.LOGGER.info("[FrostX-Test] full bright: brightness {} -> {}",
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(night)),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(bright)));
+			if (brightness(bright) < brightness(night) + 5) throw new AssertionError("Full bright had no effect");
+			context.runOnClient(client -> {
+				FrostXConfig.get().fullbright = false;
+				FrostXConfig.get().infoHud = true;
+				client.options.hudHidden = false;
+			});
+			world.getServer().runCommand("time set 6000");
+			context.waitTicks(20);
+			context.takeScreenshot("frostx-info-hud");
+			context.runOnClient(client -> FrostXConfig.get().infoHud = false);
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
 			for (int i = 1; i <= 4; i++) {
@@ -143,6 +235,25 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.waitTicks(100);
 		}
 		FrostX.LOGGER.info("[FrostX-Test] terrain {} never completed", label);
+	}
+
+	/** Mean luminance (0-255) of a screenshot. */
+	private static double brightness(Path p) {
+		try {
+			java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(p.toFile());
+			long sum = 0;
+			int n = 0;
+			for (int y = 0; y < img.getHeight(); y += 2) {
+				for (int x = 0; x < img.getWidth(); x += 2) {
+					int rgb = img.getRGB(x, y);
+					sum += (((rgb >> 16) & 255) * 3 + ((rgb >> 8) & 255) * 6 + (rgb & 255)) / 10;
+					n++;
+				}
+			}
+			return n == 0 ? 0 : (double) sum / n;
+		} catch (java.io.IOException e) {
+			throw new AssertionError("Could not read screenshot", e);
+		}
 	}
 
 	/** Fraction of pixels that differ noticeably between two screenshots. */

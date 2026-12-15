@@ -55,6 +55,24 @@ public final class FrostXConfig {
 	// ---- Tab 3: Mobile GPU & scaler -----------------------------------------------------------
 	public double renderScale = 1.0;
 	public UpscaleFilter upscaleFilter = UpscaleFilter.BILINEAR;
+	/** Let the frame-time governor lower the 3D resolution below {@link #renderScale} when FPS drops. */
+	public boolean dynamicResolution = false;
+	/** Set once the resolution scaler shipped; older configs had a render scale that did nothing yet. */
+	public boolean scalerIntroduced = false;
+
+	// Utilities
+	public double zoomLevel = 4.0;
+	public boolean zoomToggle = false;
+	public boolean zoomSmooth = true;
+	public boolean zoomScroll = true;
+	public boolean zoomReduceSensitivity = true;
+	public boolean zoomHideHand = true;
+	public boolean freelookToggle = false;
+	public boolean fullbright = false;
+	public boolean hideWeather = false;
+	public boolean infoHud = false;
+	public boolean infoHudBiome = true;
+	public boolean infoHudTime = true;
 	public boolean animatedTextureCulling = true;
 	public boolean innerFaceCulling = true;
 	public boolean glErrorSuppression = true;
@@ -130,8 +148,14 @@ public final class FrostXConfig {
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
 		chunkUpdateThreads = clamp(chunkUpdateThreads, 0, 8);
 		chunkUploadBudgetMs = clamp(chunkUploadBudgetMs, 0.5, 8.0);
-		renderScale = clamp(renderScale, 0.5, 1.0);
-		minRenderScale = clamp(minRenderScale, 0.5, 1.0);
+		if (!scalerIntroduced) {
+			// The scale slider existed before the scaler did; start from native resolution once.
+			renderScale = 1.0;
+			scalerIntroduced = true;
+		}
+		renderScale = clamp(renderScale, 0.25, 1.0);
+		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
+		minRenderScale = clamp(minRenderScale, 0.25, 1.0);
 		entityLodDistance = clamp(entityLodDistance, 16, 128);
 		maxRenderedEntities = clamp(maxRenderedEntities, 32, 1024);
 		mergeRadius = clamp(mergeRadius, 0.5, 4.0);

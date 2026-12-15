@@ -207,7 +207,7 @@ public final class FrostXOptionsScreen extends Screen {
 
 	private void initTabs() {
 		Tab[] tabs = Tab.values();
-		Icons[] icons = {Icons.SUN, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 		int avail = width - 2 * M;
 		int w = Math.min(120, (avail - (tabs.length - 1) * 4) / tabs.length);
 		int total = tabs.length * w + (tabs.length - 1) * 4;

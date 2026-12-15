@@ -190,7 +190,9 @@ public final class PerformanceGovernor {
 		setParticles = particles.getValue();
 		setEntityDistance = entityDistance.getValue();
 
-		double scale = Math.max(cfg.minRenderScale, Math.min(cfg.renderScale, cfg.renderScale - 0.08 * level));
+		double scale = cfg.dynamicResolution
+				? Math.max(Math.min(cfg.minRenderScale, cfg.renderScale), cfg.renderScale - 0.08 * level)
+				: cfg.renderScale;
 		FrostXRuntime.requestRenderScale(scale);
 	}
 
