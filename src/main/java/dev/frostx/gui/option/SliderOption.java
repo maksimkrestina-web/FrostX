@@ -1,7 +1,5 @@
 package dev.frostx.gui.option;
 
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
 
 import java.util.function.Consumer;
@@ -14,6 +12,7 @@ public final class SliderOption extends FrostXOption<Double> {
 	private final double max;
 	private final double step;
 	private final DoubleFunction<Text> format;
+	private double previewValue = Double.NaN;
 
 	public SliderOption(String key, double min, double max, double step, DoubleFunction<Text> format,
 			Supplier<Double> getter, Consumer<Double> setter, Impact impact) {
@@ -35,37 +34,41 @@ public final class SliderOption extends FrostXOption<Double> {
 		return Math.max(min, Math.min(max, snapped));
 	}
 
-	private double toNormalized(double v) {
-		return max <= min ? 0.0 : (Math.max(min, Math.min(max, v)) - min) / (max - min);
+	private double current() {
+		return Double.isNaN(previewValue) ? get() : previewValue;
 	}
 
 	@Override
-	public ClickableWidget createWidget(int x, int y, int width) {
-		Slider slider = new Slider(x, y, width, toNormalized(get()));
-		slider.setTooltip(tooltip());
-		return slider;
+	public Kind kind() {
+		return Kind.SLIDER;
 	}
 
-	private final class Slider extends SliderWidget {
-		Slider(int x, int y, int width, double normalized) {
-			super(x, y, width, 20, Text.empty(), normalized);
-			updateMessage();
-		}
+	@Override
+	public double progress() {
+		return max <= min ? 0.0 : (Math.max(min, Math.min(max, current())) - min) / (max - min);
+	}
 
-		private double current() {
-			SliderOption o = SliderOption.this;
-			return o.snap(o.min + this.value * (o.max - o.min));
-		}
+	@Override
+	public void preview(double progress) {
+		previewValue = snap(min + Math.max(0.0, Math.min(1.0, progress)) * (max - min));
+	}
 
-		@Override
-		protected void updateMessage() {
-			SliderOption o = SliderOption.this;
-			this.setMessage(o.label().append(": ").append(o.format.apply(current())));
+	@Override
+	public void commit() {
+		if (!Double.isNaN(previewValue)) {
+			set(previewValue);
+			previewValue = Double.NaN;
 		}
+	}
 
-		@Override
-		protected void applyValue() {
-			SliderOption.this.set(current());
-		}
+	@Override
+	public void step(int direction) {
+		previewValue = Double.NaN;
+		set(snap(get() + (direction < 0 ? -step : step)));
+	}
+
+	@Override
+	public Text valueText() {
+		return format.apply(current());
 	}
 }

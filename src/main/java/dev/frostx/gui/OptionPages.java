@@ -11,7 +11,7 @@ import dev.frostx.gui.option.CycleOption;
 import dev.frostx.gui.option.Impact;
 import dev.frostx.gui.option.Impact.Level;
 import dev.frostx.gui.option.Impact.Target;
-import dev.frostx.gui.option.OptionEntry;
+import dev.frostx.gui.option.OptionControl;
 import dev.frostx.gui.option.SliderOption;
 import dev.frostx.gui.option.VanillaOption;
 import net.minecraft.client.option.GameOptions;
@@ -48,87 +48,95 @@ public final class OptionPages {
 		return Text.translatable("frostx.value." + e.name().toLowerCase(Locale.ROOT));
 	}
 
-	public static List<OptionEntry> entries(Tab tab) {
+	public static List<OptionControl> entries(Tab tab) {
 		return switch (tab) {
 			case GENERAL -> List.of(
-					new VanillaOption(GameOptions::getViewDistance),
-					new VanillaOption(GameOptions::getSimulationDistance),
-					new VanillaOption(GameOptions::getGamma),
-					new VanillaOption(GameOptions::getBiomeBlendRadius),
-					new VanillaOption(GameOptions::getChunkFade),
-					new VanillaOption(GameOptions::getAo),
-					new VanillaOption(GameOptions::getCloudRenderMode),
-					new VanillaOption(GameOptions::getCloudRenderDistance),
-					new VanillaOption(GameOptions::getParticles),
-					new VanillaOption(GameOptions::getEntityShadows),
-					new VanillaOption(GameOptions::getMipmapLevels),
-					new VanillaOption(GameOptions::getTextureFiltering),
-					new VanillaOption(GameOptions::getMaxAnisotropy),
-					new VanillaOption(GameOptions::getMaxFps),
-					new VanillaOption(GameOptions::getEnableVsync));
+					new VanillaOption("view_distance", GameOptions::getViewDistance, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
+					new VanillaOption("simulation_distance", GameOptions::getSimulationDistance, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)),
+					new VanillaOption("brightness", GameOptions::getGamma, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("biome_blend", GameOptions::getBiomeBlendRadius, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
+					new VanillaOption("chunk_fade", GameOptions::getChunkFade, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("smooth_lighting", GameOptions::getAo, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+					new VanillaOption("clouds", GameOptions::getCloudRenderMode, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("cloud_distance", GameOptions::getCloudRenderDistance, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("particles", GameOptions::getParticles, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
+					new VanillaOption("entity_shadows", GameOptions::getEntityShadows, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("mipmaps", GameOptions::getMipmapLevels, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)),
+					new VanillaOption("texture_filtering", GameOptions::getTextureFiltering, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("anisotropy", GameOptions::getMaxAnisotropy, Impact.of(Level.MEDIUM, Target.MEMORY, Level.MEDIUM)),
+					new VanillaOption("max_fps", GameOptions::getMaxFps, Impact.of(Level.NONE, Target.NONE, Level.HIGH)),
+					new VanillaOption("vsync", GameOptions::getEnableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
 
 			case TERRAIN -> List.of(
-					new VanillaOption(GameOptions::getChunkBuilderMode),
+					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
+							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
+					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
+							v -> Text.literal(String.format(Locale.ROOT, "%.2f ms", v)),
+							() -> cfg().chunkUploadBudgetMs, v -> cfg().chunkUploadBudgetMs = v,
+							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)),
+					new BooleanOption("camera_priority_rebuilds", () -> cfg().cameraPriorityRebuilds,
+							v -> cfg().cameraPriorityRebuilds = v, Impact.of(Level.LOW, Target.CPU, Level.NONE)),
+					new VanillaOption("chunk_builder", GameOptions::getChunkBuilderMode, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					SliderOption.ofInt("chunk_update_threads", 0, 8, 1,
 							v -> v < 0.5
 									? Text.translatable("frostx.value.auto_threads",
 									ThreadBudget.workerThreads(cfg(), EnvironmentDetector.get()))
 									: Text.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
-							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)).pending(),
+							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)).markPending(),
 					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
-							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).pending(),
+							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("translucency_sorting", () -> cfg().translucencySorting,
-							v -> cfg().translucencySorting = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)).pending(),
+							v -> cfg().translucencySorting = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("compact_vertex_format", () -> cfg().compactVertexFormat,
-							v -> cfg().compactVertexFormat = v, Impact.of(Level.HIGH, Target.MEMORY, Level.MEDIUM)).pending(),
+							v -> cfg().compactVertexFormat = v, Impact.of(Level.HIGH, Target.MEMORY, Level.MEDIUM)).markPending(),
 					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
 							() -> cfg().drawBackend, v -> cfg().drawBackend = v,
-							Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).pending(),
+							Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("fog_culling", () -> cfg().fogCulling,
-							v -> cfg().fogCulling = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).pending(),
+							v -> cfg().fogCulling = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("sky_optimizations", () -> cfg().skyOptimizations,
-							v -> cfg().skyOptimizations = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)).pending());
+							v -> cfg().skyOptimizations = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)).markPending());
 
 			case GPU -> List.of(
 					new SliderOption("render_scale", 0.5, 1.0, 0.05, OptionPages::percent,
 							() -> cfg().renderScale, v -> cfg().renderScale = v,
-							Impact.of(Level.HIGH, Target.GPU, Level.HIGH)).pending(),
+							Impact.of(Level.HIGH, Target.GPU, Level.HIGH)).markPending(),
 					new CycleOption<>("upscale_filter", Arrays.asList(UpscaleFilter.values()), OptionPages::enumText,
 							() -> cfg().upscaleFilter, v -> cfg().upscaleFilter = v,
-							Impact.of(Level.NONE, Target.GPU, Level.NONE)).pending(),
+							Impact.of(Level.NONE, Target.GPU, Level.NONE)).markPending(),
 					new BooleanOption("animated_texture_culling", () -> cfg().animatedTextureCulling,
-							v -> cfg().animatedTextureCulling = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)).pending(),
+							v -> cfg().animatedTextureCulling = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("inner_face_culling", () -> cfg().innerFaceCulling,
-							v -> cfg().innerFaceCulling = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).pending(),
+							v -> cfg().innerFaceCulling = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("gl_error_suppression", () -> cfg().glErrorSuppression,
-							v -> cfg().glErrorSuppression = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).pending(),
+							v -> cfg().glErrorSuppression = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
 							v -> cfg().autoDriverWorkarounds = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
-					new VanillaOption(GameOptions::getImprovedTransparency),
-					new VanillaOption(GameOptions::getCutoutLeaves),
-					new VanillaOption(GameOptions::getWeatherRadius));
+					new VanillaOption("improved_transparency", GameOptions::getImprovedTransparency, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+					new VanillaOption("cutout_leaves", GameOptions::getCutoutLeaves, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("weather_radius", GameOptions::getWeatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)));
 
 			case CULLING -> List.of(
 					new BooleanOption("async_occlusion_culling", () -> cfg().asyncOcclusionCulling,
-							v -> cfg().asyncOcclusionCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).pending(),
+							v -> cfg().asyncOcclusionCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("block_entity_baking", () -> cfg().blockEntityBaking,
-							v -> cfg().blockEntityBaking = v, Impact.of(Level.HIGH, Target.CPU, Level.MEDIUM)).pending(),
-					new VanillaOption(GameOptions::getEntityDistanceScaling),
+							v -> cfg().blockEntityBaking = v, Impact.of(Level.HIGH, Target.CPU, Level.MEDIUM)).markPending(),
+					new VanillaOption("entity_distance", GameOptions::getEntityDistanceScaling, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
 					SliderOption.ofInt("entity_lod_distance", 16, 128, 8,
 							v -> Text.translatable("frostx.value.blocks", (int) Math.round(v)),
 							() -> cfg().entityLodDistance, v -> cfg().entityLodDistance = v,
-							Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).pending(),
+							Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
 					SliderOption.ofInt("max_rendered_entities", 32, 1024, 32,
 							v -> Text.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().maxRenderedEntities, v -> cfg().maxRenderedEntities = v,
-							Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)).pending(),
+							Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("merge_items_xp", () -> cfg().mergeItemsAndXp,
-							v -> cfg().mergeItemsAndXp = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).pending(),
+							v -> cfg().mergeItemsAndXp = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
 					new SliderOption("merge_radius", 0.5, 4.0, 0.25,
 							v -> Text.translatable("frostx.value.blocks", String.format(Locale.ROOT, "%.2f", v)),
 							() -> cfg().mergeRadius, v -> cfg().mergeRadius = v,
-							Impact.of(Level.LOW, Target.CPU, Level.LOW)).pending());
+							Impact.of(Level.LOW, Target.CPU, Level.LOW)).markPending());
 
 			case GOVERNOR -> List.of(
 					new BooleanOption("governor", () -> cfg().governorEnabled,
@@ -139,17 +147,17 @@ public final class OptionPages {
 							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
 					new SliderOption("min_render_scale", 0.5, 1.0, 0.05, OptionPages::percent,
 							() -> cfg().minRenderScale, v -> cfg().minRenderScale = v,
-							Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).pending(),
+							Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("thermal_aware", () -> cfg().thermalAware,
 							v -> cfg().thermalAware = v, Impact.of(Level.LOW, Target.NONE, Level.HIGH)),
 					SliderOption.ofInt("reserved_cores", 1, 4, 1,
 							v -> Text.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().reservedCores, v -> cfg().reservedCores = v,
-							Impact.of(Level.LOW, Target.CPU, Level.HIGH)).pending(),
+							Impact.of(Level.LOW, Target.CPU, Level.HIGH)).markPending(),
 					SliderOption.ofInt("off_heap_cap", 64, 1024, 32,
 							v -> Text.literal((int) Math.round(v) + " MB"),
 							() -> cfg().offHeapArenaCapMb, v -> cfg().offHeapArenaCapMb = v,
-							Impact.of(Level.NONE, Target.MEMORY, Level.NONE)).pending(),
+							Impact.of(Level.NONE, Target.MEMORY, Level.NONE)).markPending(),
 					new BooleanOption("telemetry_hud", () -> cfg().telemetryHud,
 							v -> cfg().telemetryHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new CycleOption<>("hud_position", Arrays.asList(HudPosition.values()), OptionPages::enumText,
@@ -166,7 +174,7 @@ public final class OptionPages {
 	public static List<SimpleOption<?>> allVanilla(GameOptions options) {
 		List<SimpleOption<?>> out = new ArrayList<>();
 		for (Tab tab : Tab.values()) {
-			for (OptionEntry entry : entries(tab)) {
+			for (OptionControl entry : entries(tab)) {
 				if (entry instanceof VanillaOption v) {
 					out.add(v.option(options));
 				}

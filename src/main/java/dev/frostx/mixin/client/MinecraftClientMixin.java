@@ -4,6 +4,7 @@ import dev.frostx.config.FrostXConfig;
 import dev.frostx.governor.PerformanceGovernor;
 import dev.frostx.gui.FrostXOptionsScreen;
 import dev.frostx.gui.ScreenRedirect;
+import dev.frostx.render.terrain.ChunkStreaming;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
@@ -20,7 +21,9 @@ public abstract class MinecraftClientMixin {
 	/** Frame timing for the governor and telemetry HUD (render thread). */
 	@Inject(method = "render(Z)V", at = @At("HEAD"))
 	private void frostx$onFrameStart(boolean tick, CallbackInfo ci) {
-		PerformanceGovernor.get().onFrame((MinecraftClient) (Object) this);
+		MinecraftClient self = (MinecraftClient) (Object) this;
+		PerformanceGovernor.get().onFrame(self);
+		ChunkStreaming.updateCamera(self);
 	}
 
 	/**

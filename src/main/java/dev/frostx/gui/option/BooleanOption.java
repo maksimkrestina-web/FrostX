@@ -1,9 +1,6 @@
 package dev.frostx.gui.option;
 
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -13,20 +10,23 @@ public final class BooleanOption extends FrostXOption<Boolean> {
 		super(key, getter, setter, impact);
 	}
 
-	private Text message() {
-		boolean on = get();
-		return label().append(": ").append(Text.translatable(on ? "options.on" : "options.off")
-				.formatted(on ? Formatting.GREEN : Formatting.RED));
+	@Override
+	public Kind kind() {
+		return Kind.TOGGLE;
 	}
 
 	@Override
-	public ClickableWidget createWidget(int x, int y, int width) {
-		return ButtonWidget.builder(message(), button -> {
-					set(!get());
-					button.setMessage(message());
-				})
-				.dimensions(x, y, width, 20)
-				.tooltip(tooltip())
-				.build();
+	public boolean isOn() {
+		return get();
+	}
+
+	@Override
+	public void toggle() {
+		set(!get());
+	}
+
+	@Override
+	public Text valueText() {
+		return Text.translatable(get() ? "options.on" : "options.off");
 	}
 }

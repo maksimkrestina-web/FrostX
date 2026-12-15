@@ -9,7 +9,7 @@ import dev.frostx.core.detect.GraphicsBackend;
 import dev.frostx.governor.PerformanceGovernor;
 import dev.frostx.governor.ThermalProbe;
 import dev.frostx.gui.FrostXOptionsScreen;
-import dev.frostx.gui.TelemetryHud;
+import dev.frostx.gui.FrostXHudOverlay;
 import dev.frostx.mixin.client.MinecraftClientInvoker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -39,7 +39,7 @@ public final class FrostXClient implements ClientModInitializer {
 		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.frostx.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
 
-		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "telemetry"), TelemetryHud::render);
+		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "telemetry"), FrostXHudOverlay::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(FrostXClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {

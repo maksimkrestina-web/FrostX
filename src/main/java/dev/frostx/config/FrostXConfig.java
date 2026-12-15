@@ -40,6 +40,11 @@ public final class FrostXConfig {
 	public DrawBackend drawBackend = DrawBackend.AUTO;
 	public boolean fogCulling = true;
 	public boolean skyOptimizations = true;
+	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
+	public boolean budgetedChunkUploads = true;
+	public double chunkUploadBudgetMs = 2.0;
+	/** Build chunk sections in front of the camera first. */
+	public boolean cameraPriorityRebuilds = true;
 
 	// ---- Tab 3: Mobile GPU & scaler -----------------------------------------------------------
 	public double renderScale = 1.0;
@@ -118,6 +123,7 @@ public final class FrostXConfig {
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
 		chunkUpdateThreads = clamp(chunkUpdateThreads, 0, 8);
+		chunkUploadBudgetMs = clamp(chunkUploadBudgetMs, 0.5, 8.0);
 		renderScale = clamp(renderScale, 0.5, 1.0);
 		minRenderScale = clamp(minRenderScale, 0.5, 1.0);
 		entityLodDistance = clamp(entityLodDistance, 16, 128);

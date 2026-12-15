@@ -17,9 +17,10 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
 
 ---
 
-## What works in this build (module 1)
+## What works now
 
-- **FrostX Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a touch-friendly tabbed screen:
+- **Smooth chunk streaming** — finished chunk meshes are uploaded to the GPU within a per-frame time budget (default 2 ms, tightened by the governor during spikes) instead of all at once, and chunk sections in front of the camera are built first. This removes the hitch when many chunks arrive while moving.
+- **CryoGlass Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a hand-drawn, touch-first screen: frosted panels, animated aurora, toggle pills, glowing sliders, kinetic scrolling, impact pills, an inspector card and a live frame-time sparkline:
   - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**
   - one-tap presets: **Battery Saver, Balanced, Max FPS, Potato**
   - tabs **Quality · Terrain · Mobile GPU · Culling · Governor**
@@ -29,7 +30,7 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
 - **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
 - **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.
 - **Adaptive frame-time governor** — measures average and 1 % low frame time plus GC pauses every 0.5 s, steps particles, entity distance and the requested 3D scale down when the target FPS is missed, and back up after recovery (held while the phone reports high temperature). Your own values are remembered and restored when quality recovers, when any options screen opens, and when the game closes.
-- **Telemetry HUD** (`F8` or the Governor tab): FPS, 1 % low, frame time, active 3D scale, GL backend.
+- **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
 - **First-launch auto preset** chosen from heap size, core count and GL translator.
 
 Options marked in their tooltip as *"takes effect once the render-engine module ships"* are already saved in the config and wired into the GUI; their subsystems (terrain engine, resolution scaler, culling, threading, memory pools, tick optimizations) arrive in the next modules.

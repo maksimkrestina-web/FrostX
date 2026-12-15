@@ -213,6 +213,11 @@ public final class PerformanceGovernor {
 		return 2;
 	}
 
+	/** Recent frame times for graphs (render thread only). */
+	public int copyRecentFrames(float[] out) {
+		return frames.copyRecent(out);
+	}
+
 	public int level() {
 		return level;
 	}

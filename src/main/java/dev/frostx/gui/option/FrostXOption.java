@@ -1,9 +1,7 @@
 package dev.frostx.gui.option;
 
-import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -13,7 +11,7 @@ import java.util.function.Supplier;
  * Getter/setter always go through {@code FrostXConfig.get()} so Undo/Reset (which swap the
  * config instance) are picked up immediately.
  */
-public abstract class FrostXOption<T> implements OptionEntry {
+public abstract class FrostXOption<T> implements OptionControl {
 	protected final String key;
 	protected final Supplier<T> getter;
 	protected final Consumer<T> setter;
@@ -29,26 +27,36 @@ public abstract class FrostXOption<T> implements OptionEntry {
 
 	/**
 	 * Marks options whose subsystem ships in a later FrostX module: the value is stored and the
-	 * tooltip says so, instead of pretending the option already changes anything.
+	 * UI says so, instead of pretending the option already changes anything.
 	 */
-	public FrostXOption<T> pending() {
+	public FrostXOption<T> markPending() {
 		this.pending = true;
 		return this;
 	}
 
+	@Override
+	public boolean pending() {
+		return pending;
+	}
+
+	@Override
 	public MutableText label() {
 		return Text.translatable("frostx.option." + key);
 	}
 
-	protected Tooltip tooltip() {
-		MutableText t = Text.translatable("frostx.option." + key + ".desc");
-		t.append("\n\n");
-		t.append(impact.lines());
-		if (pending) {
-			t.append("\n\n");
-			t.append(Text.translatable("frostx.status.pending").formatted(Formatting.GOLD));
-		}
-		return Tooltip.of(t);
+	@Override
+	public Text description() {
+		return Text.translatable("frostx.option." + key + ".desc");
+	}
+
+	@Override
+	public Text recommendation() {
+		return Text.translatable("frostx.option." + key + ".rec");
+	}
+
+	@Override
+	public Impact impact() {
+		return impact;
 	}
 
 	protected T get() {

@@ -1,9 +1,6 @@
 package dev.frostx.gui.option;
 
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -22,19 +19,21 @@ public final class CycleOption<T> extends FrostXOption<T> {
 		this.valueText = valueText;
 	}
 
-	private Text message() {
-		return label().append(": ").append(valueText.apply(get()).copy().formatted(Formatting.AQUA));
+	@Override
+	public Kind kind() {
+		return Kind.CYCLE;
 	}
 
 	@Override
-	public ClickableWidget createWidget(int x, int y, int width) {
-		return ButtonWidget.builder(message(), button -> {
-					int idx = values.indexOf(get());
-					set(values.get((idx + 1) % values.size()));
-					button.setMessage(message());
-				})
-				.dimensions(x, y, width, 20)
-				.tooltip(tooltip())
-				.build();
+	public void cycle(int direction) {
+		int idx = values.indexOf(get());
+		int n = values.size();
+		int next = idx < 0 ? 0 : Math.floorMod(idx + (direction < 0 ? -1 : 1), n);
+		set(values.get(next));
+	}
+
+	@Override
+	public Text valueText() {
+		return valueText.apply(get());
 	}
 }

@@ -41,6 +41,20 @@ public final class FrameTimeTracker {
 		lastFrameNanos = 0L;
 	}
 
+	/**
+	 * Copies the newest frame times (oldest first) into {@code out} and returns how many were copied.
+	 * Used by the sparkline and the HUD graph; no allocation.
+	 */
+	public int copyRecent(float[] out) {
+		int n = Math.min(out.length, count);
+		int idx = (head - n) & (CAPACITY - 1);
+		for (int i = 0; i < n; i++) {
+			out[i] = samples[idx];
+			idx = (idx + 1) & (CAPACITY - 1);
+		}
+		return n;
+	}
+
 	public long framesTotal() {
 		return framesTotal;
 	}
