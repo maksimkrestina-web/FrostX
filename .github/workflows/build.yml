@@ -60,6 +60,18 @@ jobs:
           path: dist/*.jar
           if-no-files-found: error
 
+      # Every push to main/master gets its own pre-release with the plain .jar attached,
+      # so it can be downloaded directly on a phone (artifacts are always zip archives).
+      - name: Publish build pre-release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: FrostX build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: dist/*.jar
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
