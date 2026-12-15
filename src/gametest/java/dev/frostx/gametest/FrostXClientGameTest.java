@@ -25,6 +25,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			client.options.getViewDistance().setValue(10);
+			client.options.getChunkFade().setValue(0.0);
 			FrostXConfig cfg = FrostXConfig.get();
 			cfg.telemetryHud = true;
 			cfg.hudPosition = FrostXConfig.HudPosition.TOP_RIGHT;
@@ -36,7 +37,8 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("gamerule doWeatherCycle false");
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("weather clear");
-			world.getServer().runCommand("tp @a 0 140 0 45 35");
+			world.getServer().runCommand("tp @a 0 -50 0 45 20");
+			context.waitTicks(60);
 			waitForTerrain(context, "spawn");
 			context.waitTicks(40);
 			world.getServer().runCommand("tick freeze");
@@ -74,12 +76,13 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
 			for (int i = 1; i <= 4; i++) {
-				world.getServer().runCommand("tp @a " + (i * 600) + " 140 " + (i * 300) + " " + (i * 70) + " 30");
+				world.getServer().runCommand("tp @a " + (i * 600) + " -50 " + (i * 300) + " " + (i * 70) + " 20");
 				context.waitTicks(100);
 				float avg = context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
 				float low = context.computeOnClient(client -> PerformanceGovernor.get().hudOnePercentLowFps());
 				FrostX.LOGGER.info("[FrostX-Test] streaming step {}: avg frame {} ms, 1% low {} fps", i, avg, low);
 			}
+			context.waitTicks(60);
 			waitForTerrain(context, "streamed");
 			context.takeScreenshot("frostx-terrain-streamed");
 		}
@@ -99,7 +102,8 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 						+ " budget=" + FrostXConfig.get().budgetedChunkUploads;
 			});
 			FrostX.LOGGER.info("[FrostX-Test] terrain {} t={}s {}", label, second, state);
-			if (context.computeOnClient(client -> client.worldRenderer.isTerrainRenderComplete())) return;
+			if (second >= 5 && context.computeOnClient(client -> client.worldRenderer.isTerrainRenderComplete()
+					&& client.worldRenderer.getCompletedChunkCount() > 50)) return;
 			if (second == 40) {
 				FrostX.LOGGER.info("[FrostX-Test] still loading after 40 s, disabling upload budget");
 				context.runOnClient(client -> FrostXConfig.get().budgetedChunkUploads = false);

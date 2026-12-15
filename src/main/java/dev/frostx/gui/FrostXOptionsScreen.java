@@ -42,7 +42,7 @@ import static dev.frostx.gui.cryo.CryoTheme.*;
  */
 public final class FrostXOptionsScreen extends Screen {
 	private static final int M = 8;           // outer margin
-	private static final int HEADER_H = 34;
+	private static final int HEADER_H = 24;
 	private static final int ROW_H = 20;
 	private static final int CARD_H = 30;
 	private static final int CARD_GAP = 4;
@@ -134,15 +134,15 @@ public final class FrostXOptionsScreen extends Screen {
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 		buildBadges();
 
-		sparkW = Math.min(140, Math.max(70, width / 5));
-		sparkH = 24;
+		sparkW = Math.min(130, Math.max(64, width / 5));
+		sparkH = 18;
 		sparkX = width - M - sparkW;
-		sparkY = 5;
+		sparkY = 3;
 
 		presetsY = HEADER_H + 4;
 		tabsY = presetsY + ROW_H + 4;
 		footerY = height - FOOTER_H + 3;
-		int bodyTop = tabsY + ROW_H + 8;
+		int bodyTop = tabsY + ROW_H + 6;
 		int bodyBottom = footerY - 6;
 
 		sideInspector = width >= 500;
@@ -156,14 +156,13 @@ public final class FrostXOptionsScreen extends Screen {
 			bodyY = bodyTop;
 			bodyH = insH;
 		} else {
-			insH = 50;
-			insX = M;
-			insW = width - 2 * M;
-			insY = bodyBottom - insH;
+			// Narrow phones: no separate inspector; tapping a card's title expands it in place.
+			insH = 0;
+			insW = 0;
 			bodyX = M;
 			bodyW = width - 2 * M;
 			bodyY = bodyTop;
-			bodyH = Math.max(CARD_H, insY - 6 - bodyTop);
+			bodyH = Math.max(CARD_H, bodyBottom - bodyTop);
 		}
 		columns = bodyW >= 440 ? 2 : 1;
 		colW = (bodyW - 6 - (columns - 1) * 6) / columns;
@@ -264,7 +263,23 @@ public final class FrostXOptionsScreen extends Screen {
 		return a.label().getString().equals(b.label().getString());
 	}
 
+	/** Positions cards; in single-column (phone) mode expanded cards push the following ones down. */
+	private void layoutCards() {
+		int y = 0;
+		for (Card card : cards) {
+			if (columns == 1) {
+				card.layoutY = y;
+				y += card.height() + CARD_GAP;
+			} else {
+				card.layoutY = card.row * (CARD_H + CARD_GAP);
+			}
+		}
+	}
+
 	private int contentHeight() {
+		if (cards.isEmpty()) return 0;
+		Card last = cards.get(cards.size() - 1);
+		if (columns == 1) return last.layoutY + last.height() + 6;
 		int rows = (cards.size() + columns - 1) / columns;
 		return rows * (CARD_H + CARD_GAP) - CARD_GAP + 6;
 	}
@@ -383,7 +398,7 @@ public final class FrostXOptionsScreen extends Screen {
 		if (!inBody(mx, my)) return null;
 		for (Card c : cards) {
 			int cy = c.y();
-			if (mx >= c.x() && mx < c.x() + colW && my >= cy && my < cy + CARD_H) return c;
+			if (mx >= c.x() && mx < c.x() + colW && my >= cy && my < cy + c.height()) return c;
 		}
 		return null;
 	}
@@ -428,6 +443,9 @@ public final class FrostXOptionsScreen extends Screen {
 							tapDir = mx < c.controlX() + c.controlW() / 3.0 ? -1 : 1;
 						}
 					}
+				} else if (!sideInspector) {
+					tapCard = c;
+					tapDir = 0; // expand / collapse details
 				}
 			}
 			return true;
@@ -474,8 +492,15 @@ public final class FrostXOptionsScreen extends Screen {
 		}
 		if (tapCard != null && !listMoved) {
 			OptionControl ctl = tapCard.control;
-			if (ctl.kind() == OptionControl.Kind.TOGGLE) ctl.toggle();
-			else ctl.cycle(tapDir);
+			if (tapDir == 0) {
+				boolean open = !tapCard.expanded;
+				for (Card other : cards) other.expanded = false;
+				tapCard.expanded = open;
+			} else if (ctl.kind() == OptionControl.Kind.TOGGLE) {
+				ctl.toggle();
+			} else {
+				ctl.cycle(tapDir);
+			}
 			click();
 			handled = true;
 		}
@@ -518,6 +543,9 @@ public final class FrostXOptionsScreen extends Screen {
 		lastNanos = now;
 		time += dt;
 
+		for (Card card : cards) card.expand = approach(card.expand, card.expanded ? 1f : 0f, 12f, dt);
+		layoutCards();
+		scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
 		if (!listPressed) {
 			scroll = approach(scroll, scrollTarget, 16f, dt);
 		}
@@ -562,6 +590,7 @@ public final class FrostXOptionsScreen extends Screen {
 		// header glass band
 		c.fill(0, 0, width, HEADER_H, PANEL);
 		c.fill(0, HEADER_H - 1, width, HEADER_H, BORDER);
+		c.fill(0, HEADER_H, width, tabsY + ROW_H + 3, 0x400B1017);
 		// animated aurora along the top edge
 		int strip = 4;
 		for (int x = 0; x < width; x += strip) {
@@ -577,9 +606,9 @@ public final class FrostXOptionsScreen extends Screen {
 		int vx = M + 13 + textRenderer.getWidth("FrostX") + 4;
 		c.drawText(textRenderer, version, vx, 8, TEXT_MUTED, false);
 
-		// device badges
-		int bx = M;
-		int by = 20;
+		// device badges on the same row
+		int bx = vx + textRenderer.getWidth(version) + 8;
+		int by = 6;
 		int limit = sparkX - 8;
 		for (Badge badge : badges) {
 			String text = textRenderer.trimToWidth(badge.text(), 90);
@@ -636,7 +665,7 @@ public final class FrostXOptionsScreen extends Screen {
 		c.enableScissor(bodyX, bodyY, bodyX + bodyW, bodyY + bodyH);
 		for (Card card : cards) {
 			int y = card.y();
-			if (y + CARD_H < bodyY || y > bodyY + bodyH) {
+			if (y + card.height() < bodyY || y > bodyY + bodyH) {
 				card.animate(dt, false);
 				continue;
 			}
@@ -656,6 +685,7 @@ public final class FrostXOptionsScreen extends Screen {
 	}
 
 	private void drawInspector(DrawContext c) {
+		if (!sideInspector) return;
 		Card card = hovered != null ? hovered : selected;
 		glass(c, insX, insY, insW, insH, PANEL, BORDER);
 		if (card == null) {
@@ -831,7 +861,12 @@ public final class FrostXOptionsScreen extends Screen {
 	private final class Card {
 		final OptionControl control;
 		final int col, row;
-		float hover, knob = -1f, fill = -1f, barAnim = 1f, select;
+		float hover, knob = -1f, fill = -1f, barAnim = 1f, select, expand;
+		boolean expanded;
+		int layoutY;
+		private List<OrderedText> details;
+		private int detailsWidth = -1;
+		private int detailColor;
 
 		Card(OptionControl control, int col, int row) {
 			this.control = control;
@@ -844,7 +879,31 @@ public final class FrostXOptionsScreen extends Screen {
 		}
 
 		int y() {
-			return bodyY + 3 + row * (CARD_H + CARD_GAP) - Math.round(scroll);
+			return bodyY + 3 + layoutY - Math.round(scroll);
+		}
+
+		int height() {
+			if (expand <= 0.001f) return CARD_H;
+			return CARD_H + Math.round(detailHeight() * easeOutCubic(expand));
+		}
+
+		private List<OrderedText> details() {
+			int w = colW - 16;
+			if (details == null || detailsWidth != w) {
+				detailsWidth = w;
+				List<OrderedText> lines = new ArrayList<>(textRenderer.wrapLines(control.description(), w));
+				Text tip = control.pending()
+						? Text.translatable("frostx.status.pending")
+						: Text.translatable("frostx.inspector.tip", control.recommendation());
+				detailColor = lines.size();
+				lines.addAll(textRenderer.wrapLines(tip, w));
+				details = lines;
+			}
+			return details;
+		}
+
+		private int detailHeight() {
+			return details().size() * 10 + 6;
 		}
 
 		int controlW() {
@@ -886,10 +945,22 @@ public final class FrostXOptionsScreen extends Screen {
 			boolean isHovered = hovered == this;
 			animate(dt, isHovered);
 
-			int border = lerpColor(BORDER, BORDER_HI, Math.max(hover * 0.6f, select));
-			glass(c, x, y, colW, CARD_H, lerpColor(PANEL, 0xF0162434, hover), border);
+			int h = height();
+			int border = lerpColor(BORDER, BORDER_HI, Math.max(hover * 0.6f, Math.max(select, expand)));
+			glass(c, x, y, colW, h, lerpColor(PANEL, 0xF0162434, hover), border);
 			if (select > 0.01f) {
 				c.fill(x + 1, y + 3, x + 3, y + CARD_H - 3, withAlpha(CYAN, select));
+			}
+			if (h > CARD_H + 2) {
+				List<OrderedText> lines = details();
+				int ly = y + CARD_H - 1;
+				c.fill(x + 8, ly - 1, x + colW - 8, ly, 0x331E293B);
+				for (int i = 0; i < lines.size(); i++) {
+					int lineY = ly + 3 + i * 10;
+					if (lineY + 9 > y + h) break;
+					int color = i < detailColor ? TEXT_DIM : (control.pending() ? AMBER : LIME);
+					c.drawText(textRenderer, lines.get(i), x + 8, lineY, withAlpha(color, Math.min(1f, expand * 1.5f)), false);
+				}
 			}
 
 			int textMax = controlX() - x - 14;
