@@ -13,9 +13,9 @@ import dev.frostx.FrostX;
  * second. Render thread only.
  */
 public final class FrameProfiler {
-	public static final int CULL = 0, CHUNKS = 1, DRAW = 2;
-	private static final int PHASES = 3;
-	private static final String[] NAMES = {"cull", "chunks", "draw"};
+	public static final int CULL = 0, CHUNKS = 1, DRAW = 2, TICK = 3, LIGHT = 4, WORLD = 5, SWAP = 6;
+	private static final int PHASES = 7;
+	private static final String[] NAMES = {"cull", "chunks", "draw", "tick", "light", "world", "swap"};
 
 	private static final long[] start = new long[PHASES];
 	private static final long[] accum = new long[PHASES];
@@ -27,7 +27,7 @@ public final class FrameProfiler {
 	}
 
 	public static void begin(int phase) {
-		start[phase] = System.nanoTime();
+		if (start[phase] == 0L) start[phase] = System.nanoTime();
 	}
 
 	public static void end(int phase) {
@@ -49,9 +49,10 @@ public final class FrameProfiler {
 			long now = System.currentTimeMillis();
 			if (now - lastLogMs > 1000L) {
 				lastLogMs = now;
-				FrostX.LOGGER.info("[FrostX] Frame spike {} ms (avg {} ms): cull {} ms, chunks {} ms, draw {} ms, gc {} ms, other {} ms",
-						fmt(frameMs), fmt(avgMs), fmt(last[CULL]), fmt(last[CHUNKS]), fmt(last[DRAW]), gcMs,
-						fmt(Math.max(0f, frameMs - last[CULL] - last[CHUNKS] - last[DRAW] - gcMs)));
+				float other = Math.max(0f, frameMs - last[TICK] - last[WORLD] - last[SWAP] - gcMs);
+				FrostX.LOGGER.info("[FrostX] Frame spike {} ms (avg {} ms): gc {} | tick {} (light {}) | world {} [cull {}, chunks {}, draw {}] | swap {} | other {}",
+						fmt(frameMs), fmt(avgMs), gcMs, fmt(last[TICK]), fmt(last[LIGHT]), fmt(last[WORLD]),
+						fmt(last[CULL]), fmt(last[CHUNKS]), fmt(last[DRAW]), fmt(last[SWAP]), fmt(other));
 			}
 		}
 	}

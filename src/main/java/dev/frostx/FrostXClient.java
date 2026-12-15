@@ -32,6 +32,7 @@ public final class FrostXClient implements ClientModInitializer {
 		FrostXConfig.get();
 		EnvironmentDetector.detectEarly();
 		ThermalProbe.start();
+		dev.frostx.governor.AllocationMonitor.start();
 
 		KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(FrostX.MOD_ID, "main"));
 		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
