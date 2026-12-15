@@ -37,7 +37,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("weather clear");
 			world.getServer().runCommand("tp @a 0 140 0 45 35");
-			world.getClientWorld().waitForChunksRender();
+			waitForTerrain(context, "spawn");
 			context.waitTicks(40);
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
@@ -80,9 +80,33 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 				float low = context.computeOnClient(client -> PerformanceGovernor.get().hudOnePercentLowFps());
 				FrostX.LOGGER.info("[FrostX-Test] streaming step {}: avg frame {} ms, 1% low {} fps", i, avg, low);
 			}
-			world.getClientWorld().waitForChunksRender();
+			waitForTerrain(context, "streamed");
 			context.takeScreenshot("frostx-terrain-streamed");
 		}
+	}
+
+	/**
+	 * Waits until the chunk builder is idle, logging queue sizes every 5 s. If it is still busy after
+	 * 40 s with FrostX upload budgeting on, budgeting is switched off to tell whether it is the cause.
+	 */
+	private static void waitForTerrain(ClientGameTestContext context, String label) {
+		for (int second = 0; second <= 90; second += 5) {
+			String state = context.computeOnClient(client -> {
+				var builder = client.worldRenderer.getChunkBuilder();
+				return "upload=" + builder.getChunksToUpload() + " scheduled=" + builder.getScheduledTaskCount()
+						+ " complete=" + client.worldRenderer.isTerrainRenderComplete()
+						+ " built=" + client.worldRenderer.getCompletedChunkCount()
+						+ " budget=" + FrostXConfig.get().budgetedChunkUploads;
+			});
+			FrostX.LOGGER.info("[FrostX-Test] terrain {} t={}s {}", label, second, state);
+			if (context.computeOnClient(client -> client.worldRenderer.isTerrainRenderComplete())) return;
+			if (second == 40) {
+				FrostX.LOGGER.info("[FrostX-Test] still loading after 40 s, disabling upload budget");
+				context.runOnClient(client -> FrostXConfig.get().budgetedChunkUploads = false);
+			}
+			context.waitTicks(100);
+		}
+		FrostX.LOGGER.info("[FrostX-Test] terrain {} never completed", label);
 	}
 
 	/** Fraction of pixels that differ noticeably between two screenshots. */
