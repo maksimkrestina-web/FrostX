@@ -49,6 +49,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 					"setblock 5 -45 5 oak_stairs",
 					"setblock 6 -45 5 anvil",
 					"fill 2 -60 30 2 -40 30 oak_fence"};
+			world.getServer().runCommand("gamemode creative @a");
 			for (String cmd : build) world.getServer().runCommand(cmd);
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
 			context.waitTicks(60);
@@ -58,7 +59,10 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 
 			// 1) Face culling must not change the image.
-			context.runOnClient(client -> FrostXConfig.get().telemetryHud = false);
+			context.runOnClient(client -> {
+				FrostXConfig.get().telemetryHud = false;
+				client.options.hudHidden = true;
+			});
 			context.waitTicks(3);
 			Path on = context.takeScreenshot("frostx-terrain-cull-on");
 			int culled = context.computeOnClient(client -> FaceCulling.lastCulledQuads());
@@ -88,7 +92,10 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			}
 
 			// 2) HUD and options screen.
-			context.runOnClient(client -> FrostXConfig.get().telemetryHud = true);
+			context.runOnClient(client -> {
+				FrostXConfig.get().telemetryHud = true;
+				client.options.hudHidden = false;
+			});
 			context.waitTicks(10);
 			context.takeScreenshot("frostx-hud");
 			for (OptionPages.Tab tab : OptionPages.Tab.values()) {
