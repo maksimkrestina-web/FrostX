@@ -89,7 +89,7 @@ public final class OptionPages {
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
-							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).markPending(),
+							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					new BooleanOption("translucency_sorting", () -> cfg().translucencySorting,
 							v -> cfg().translucencySorting = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("compact_vertex_format", () -> cfg().compactVertexFormat,

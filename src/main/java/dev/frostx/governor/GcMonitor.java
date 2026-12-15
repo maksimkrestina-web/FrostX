@@ -9,6 +9,7 @@ import java.util.List;
  * in which case the monitor silently reports zero.
  */
 public final class GcMonitor {
+	private static boolean loggedOnce;
 	private final List<GarbageCollectorMXBean> beans;
 	private long lastTotalMs;
 
@@ -21,6 +22,13 @@ public final class GcMonitor {
 		}
 		this.beans = found;
 		this.lastTotalMs = totalMs();
+		if (!loggedOnce) {
+			loggedOnce = true;
+			StringBuilder names = new StringBuilder();
+			for (GarbageCollectorMXBean b : found) names.append(b.getName()).append("; ");
+			dev.frostx.FrostX.LOGGER.info("[FrostX] Garbage collectors: {} max heap {} MB", names.length() == 0 ? "unknown" : names,
+					Runtime.getRuntime().maxMemory() / (1024 * 1024));
+		}
 	}
 
 	public boolean available() {

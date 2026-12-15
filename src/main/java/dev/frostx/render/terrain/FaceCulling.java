@@ -3,6 +3,7 @@ package dev.frostx.render.terrain;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderPass;
 import dev.frostx.config.FrostXConfig;
+import dev.frostx.core.detect.EnvironmentDetector;
 
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,11 @@ public final class FaceCulling {
 	private static final Map<GpuBuffer, FaceRanges> BY_VERTEX_BUFFER = new WeakHashMap<>();
 	private static double camX, camY, camZ;
 	private static boolean enabled;
+	private static boolean allowSplit;
+	// render-thread scratch, reused every section (no per-frame garbage)
+	private static final boolean[] VISIBLE = new boolean[FaceRanges.GROUPS];
+	private static final int[] RANGE_START = new int[FaceRanges.GROUPS];
+	private static final int[] RANGE_END = new int[FaceRanges.GROUPS];
 
 	// statistics for the HUD (per frame)
 	private static int quadsSubmitted, quadsCulled;
@@ -45,13 +51,22 @@ public final class FaceCulling {
 		camY = y;
 		camZ = z;
 		enabled = FrostXConfig.get().directionalFaceCulling;
+		allowSplit = EnvironmentDetector.get().driver().allowMultiDrawIndirect();
 		lastSubmitted = quadsSubmitted;
 		lastCulled = quadsCulled;
 		quadsSubmitted = 0;
 		quadsCulled = 0;
 	}
 
-	/** Replacement for {@code list.add(element)} inside renderBlockLayers. */
+	/**
+	 * Replacement for {@code list.add(element)} inside renderBlockLayers. Allocation-free except for
+	 * the replacement draw objects themselves.
+	 * <p>
+	 * On GL translators (MobileGlues, GL4ES, ANGLE...) every extra draw call is expensive, so the
+	 * section is always drawn with ONE draw covering the smallest contiguous range of visible face
+	 * groups (groups at either end that face away are dropped for free). Splitting into several
+	 * draws is only allowed where multi-draw is cheap (desktop GL, Zink).
+	 */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static boolean add(List list, Object element) {
 		if (!enabled || !(element instanceof RenderPass.RenderObject<?> ro) || ro.indexBuffer() != null) {
@@ -62,26 +77,51 @@ public final class FaceCulling {
 			return list.add(element);
 		}
 
-		boolean[] visible = visibleGroups(r);
+		computeVisible(r);
 		int culled = 0;
-		for (int g = 0; g < FaceRanges.GROUPS; g++) if (!visible[g]) culled += r.count[g];
+		int first = -1;
+		int last = -1;
+		for (int g = 0; g < FaceRanges.GROUPS; g++) {
+			if (!VISIBLE[g]) {
+				culled += r.count[g];
+			} else if (r.count[g] > 0) {
+				if (first < 0) first = g;
+				last = g;
+			}
+		}
+		if (first < 0) {
+			quadsCulled += r.totalQuads; // every face of this layer points away from the camera
+			return true;
+		}
 		if (culled < MIN_SAVED_QUADS) {
 			quadsSubmitted += r.totalQuads;
 			return list.add(element);
 		}
 
+		if (!allowSplit) {
+			int s = r.start[first];
+			int e = r.start[last] + r.count[last];
+			int drawn = e - s;
+			if (r.totalQuads - drawn < MIN_SAVED_QUADS) {
+				quadsSubmitted += r.totalQuads;
+				return list.add(element);
+			}
+			quadsSubmitted += drawn;
+			quadsCulled += r.totalQuads - drawn;
+			return list.add(new RenderPass.RenderObject(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
+					ro.firstIndex() + s * 6, drawn * 6, ro.uniformUploaderConsumer()));
+		}
+
 		// merge visible groups into contiguous ranges
-		int[] rs = new int[FaceRanges.GROUPS];
-		int[] re = new int[FaceRanges.GROUPS];
 		int n = 0;
 		for (int g = 0; g < FaceRanges.GROUPS; g++) {
-			if (!visible[g] || r.count[g] == 0) continue;
+			if (!VISIBLE[g] || r.count[g] == 0) continue;
 			int s = r.start[g];
 			int e = s + r.count[g];
-			if (n > 0 && re[n - 1] == s) re[n - 1] = e;
+			if (n > 0 && RANGE_END[n - 1] == s) RANGE_END[n - 1] = e;
 			else {
-				rs[n] = s;
-				re[n] = e;
+				RANGE_START[n] = s;
+				RANGE_END[n] = e;
 				n++;
 			}
 		}
@@ -93,21 +133,19 @@ public final class FaceCulling {
 		quadsSubmitted += r.totalQuads - culled;
 		for (int i = 0; i < n; i++) {
 			list.add(new RenderPass.RenderObject(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
-					ro.firstIndex() + rs[i] * 6, (re[i] - rs[i]) * 6, ro.uniformUploaderConsumer()));
+					ro.firstIndex() + RANGE_START[i] * 6, (RANGE_END[i] - RANGE_START[i]) * 6, ro.uniformUploaderConsumer()));
 		}
 		return true;
 	}
 
-	private static boolean[] visibleGroups(FaceRanges r) {
-		boolean[] v = new boolean[FaceRanges.GROUPS];
-		v[FaceRanges.UNASSIGNED] = true;
-		v[FaceRanges.POS_X] = camX >= r.originX - MARGIN;
-		v[FaceRanges.NEG_X] = camX <= r.originX + 16 + MARGIN;
-		v[FaceRanges.POS_Y] = camY >= r.originY - MARGIN;
-		v[FaceRanges.NEG_Y] = camY <= r.originY + 16 + MARGIN;
-		v[FaceRanges.POS_Z] = camZ >= r.originZ - MARGIN;
-		v[FaceRanges.NEG_Z] = camZ <= r.originZ + 16 + MARGIN;
-		return v;
+	private static void computeVisible(FaceRanges r) {
+		VISIBLE[FaceRanges.UNASSIGNED] = true;
+		VISIBLE[FaceRanges.POS_X] = camX >= r.originX - MARGIN;
+		VISIBLE[FaceRanges.NEG_X] = camX <= r.originX + 16 + MARGIN;
+		VISIBLE[FaceRanges.POS_Y] = camY >= r.originY - MARGIN;
+		VISIBLE[FaceRanges.NEG_Y] = camY <= r.originY + 16 + MARGIN;
+		VISIBLE[FaceRanges.POS_Z] = camZ >= r.originZ - MARGIN;
+		VISIBLE[FaceRanges.NEG_Z] = camZ <= r.originZ + 16 + MARGIN;
 	}
 
 	public static int lastSubmittedQuads() {
