@@ -1,0 +1,157 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-2ae02fda0f/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2/minecraft-merged-2ae02fda0f-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2.jar
+===== net.minecraft.client.render.chunk.ChunkBuilder upload
+  public void upload()
+    1: getfield      #77                 // Field uploadQueue:Ljava/util/Queue;
+    4: invokeinterface #256,  1          // InterfaceMethod java/util/Queue.poll:()Ljava/lang/Object;
+    18: invokeinterface #260,  1          // InterfaceMethod java/lang/Runnable.run:()V
+    27: getfield      #107                // Field renderQueue:Ljava/util/Queue;
+    30: invokeinterface #256,  1          // InterfaceMethod java/util/Queue.poll:()Ljava/lang/Object;
+    44: invokeinterface #265,  1          // InterfaceMethod net/minecraft/client/render/chunk/AbstractChunkRenderData.close:()V
+    52: return
+===== net.minecraft.client.render.chunk.ChunkBuilder scheduleRunTasks
+  private void scheduleRunTasks()
+    1: getfield      #171                // Field stopped:Z
+    8: getfield      #132                // Field buffersPool:Lnet/minecraft/client/render/chunk/BlockBufferBuilderPool;
+    11: invokevirtual #177                // Method net/minecraft/client/render/chunk/BlockBufferBuilderPool.hasNoAvailableBuilder:()Z
+    17: return
+    19: getfield      #69                 // Field scheduler:Lnet/minecraft/client/render/chunk/ChunkRenderTaskScheduler;
+    23: getfield      #114                // Field cameraPosition:Lnet/minecraft/util/math/Vec3d;
+    26: invokevirtual #181                // Method net/minecraft/client/render/chunk/ChunkRenderTaskScheduler.dequeueNearest:(Lnet/minecraft/util/math/Vec3d;)Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;
+    34: return
+    36: getfield      #132                // Field buffersPool:Lnet/minecraft/client/render/chunk/BlockBufferBuilderPool;
+    39: invokevirtual #184                // Method net/minecraft/client/render/chunk/BlockBufferBuilderPool.acquire:()Lnet/minecraft/client/render/chunk/BlockBufferAllocatorStorage;
+    42: invokestatic  #83                 // Method java/util/Objects.requireNonNull:(Ljava/lang/Object;)Ljava/lang/Object;
+    51: invokedynamic #199,  0            // InvokeDynamic #2:get:(Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;Lnet/minecraft/client/render/chunk/BlockBufferAllocatorStorage;)Ljava/util/function/Supplier;
+    57: getfield      #134                // Field executor:Lnet/minecraft/util/thread/NameableExecutor;
+    61: invokevirtual #203                // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.getName:()Ljava/lang/String;
+    64: invokevirtual #209                // Method net/minecraft/util/thread/NameableExecutor.named:(Ljava/lang/String;)Ljava/util/concurrent/Executor;
+    67: invokestatic  #215                // Method java/util/concurrent/CompletableFuture.supplyAsync:(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;
+    70: invokedynamic #226,  0            // InvokeDynamic #3:apply:()Ljava/util/function/Function;
+    75: invokevirtual #230                // Method java/util/concurrent/CompletableFuture.thenCompose:(Ljava/util/function/Function;)Ljava/util/concurrent/CompletableFuture;
+    81: invokedynamic #243,  0            // InvokeDynamic #4:accept:(Lnet/minecraft/client/render/chunk/ChunkBuilder;Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;Lnet/minecraft/client/render/chunk/BlockBufferAllocatorStorage;)Ljava/util/function/BiConsumer;
+    86: invokevirtual #247                // Method java/util/concurrent/CompletableFuture.whenComplete:(Ljava/util/function/BiConsumer;)Ljava/util/concurrent/CompletableFuture;
+    90: return
+===== net.minecraft.client.render.chunk.ChunkBuilder send
+  public void send(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task)
+    1: getfield      #171                // Field stopped:Z
+    7: return
+    9: getfield      #143                // Field consecutiveExecutor:Lnet/minecraft/util/thread/SimpleConsecutiveExecutor;
+    14: invokedynamic #286,  0            // InvokeDynamic #5:run:(Lnet/minecraft/client/render/chunk/ChunkBuilder;Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;)Ljava/lang/Runnable;
+    19: invokevirtual #155                // Method net/minecraft/util/thread/SimpleConsecutiveExecutor.send:(Ljava/lang/Runnable;)V
+    22: return
+===== net.minecraft.client.render.chunk.ChunkBuilder getChunksToUpload
+  public int getChunksToUpload()
+    1: getfield      #77                 // Field uploadQueue:Ljava/util/Queue;
+    4: invokeinterface #319,  1          // InterfaceMethod java/util/Queue.size:()I
+    9: ireturn
+===== net.minecraft.client.render.WorldRenderer updateChunks
+  private void updateChunks(net.minecraft.client.render.Camera)
+    0: invokestatic  #683                // Method net/minecraft/util/profiler/Profilers.get:()Lnet/minecraft/util/profiler/Profiler;
+    8: invokeinterface #691,  2          // InterfaceMethod net/minecraft/util/profiler/Profiler.push:(Ljava/lang/String;)V
+    17: invokespecial #2031               // Method net/minecraft/client/render/chunk/ChunkRendererRegionBuilder."<init>":()V
+    22: invokevirtual #740                // Method net/minecraft/client/render/Camera.getBlockPos:()Lnet/minecraft/util/math/BlockPos;
+    27: invokestatic  #2037               // Method com/google/common/collect/Lists.newArrayList:()Ljava/util/ArrayList;
+    33: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    36: getfield      #400                // Field net/minecraft/client/MinecraftClient.options:Lnet/minecraft/client/option/GameOptions;
+    39: invokevirtual #2040               // Method net/minecraft/client/option/GameOptions.getChunkFade:()Lnet/minecraft/client/option/SimpleOption;
+    42: invokevirtual #516                // Method net/minecraft/client/option/SimpleOption.getValue:()Ljava/lang/Object;
+    48: invokevirtual #1312               // Method java/lang/Double.doubleValue:()D
+    55: invokestatic  #2044               // Method net/minecraft/util/math/MathHelper.floor:(D)I
+    62: getfield      #243                // Field builtChunks:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;
+    65: invokevirtual #619                // Method it/unimi/dsi/fastutil/objects/ObjectArrayList.iterator:()Lit/unimi/dsi/fastutil/objects/ObjectListIterator;
+    72: invokeinterface #626,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    82: invokeinterface #629,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    94: invokevirtual #2047               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.needsRebuild:()Z
+    102: invokevirtual #633                // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.getCurrentRenderData:()Lnet/minecraft/client/render/chunk/AbstractChunkRenderData;
+    105: getstatic     #2052               // Field net/minecraft/client/render/chunk/ChunkRenderData.HIDDEN:Lnet/minecraft/client/render/chunk/AbstractChunkRenderData;
+    113: invokevirtual #2055               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.shouldBuild:()Z
+    121: invokevirtual #1755               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.getSectionPos:()J
+    124: invokestatic  #2058               // Method net/minecraft/util/math/ChunkSectionPos.from:(J)Lnet/minecraft/util/math/ChunkSectionPos;
+    127: invokevirtual #2061               // Method net/minecraft/util/math/ChunkSectionPos.getCenterPos:()Lnet/minecraft/util/math/BlockPos;
+    136: invokevirtual #2065               // Method net/minecraft/util/math/BlockPos.getSquaredDistance:(Lnet/minecraft/util/math/Vec3i;)D
+    161: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    164: getfield      #400                // Field net/minecraft/client/MinecraftClient.options:Lnet/minecraft/client/option/GameOptions;
+    167: invokevirtual #2070               // Method net/minecraft/client/option/GameOptions.getChunkBuilderMode:()Lnet/minecraft/client/option/SimpleOption;
+    170: invokevirtual #516                // Method net/minecraft/client/option/SimpleOption.getValue:()Ljava/lang/Object;
+    173: getstatic     #2076               // Field net/minecraft/client/render/ChunkBuilderMode.NEARBY:Lnet/minecraft/client/render/ChunkBuilderMode;
+    186: invokevirtual #2079               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.needsImportantRebuild:()Z
+    203: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    206: getfield      #400                // Field net/minecraft/client/MinecraftClient.options:Lnet/minecraft/client/option/GameOptions;
+    209: invokevirtual #2070               // Method net/minecraft/client/option/GameOptions.getChunkBuilderMode:()Lnet/minecraft/client/option/SimpleOption;
+    212: invokevirtual #516                // Method net/minecraft/client/option/SimpleOption.getValue:()Ljava/lang/Object;
+    215: getstatic     #2082               // Field net/minecraft/client/render/ChunkBuilderMode.PLAYER_AFFECTED:Lnet/minecraft/client/render/ChunkBuilderMode;
+    223: invokevirtual #2079               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.needsImportantRebuild:()Z
+    235: invokevirtual #2085               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.method_76546:()Z
+    244: invokevirtual #2089               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.method_76548:(J)V
+    254: invokevirtual #2089               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.method_76548:(J)V
+    260: invokevirtual #2092               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.method_76547:(Z)V
+    272: invokeinterface #691,  2          // InterfaceMethod net/minecraft/util/profiler/Profiler.push:(Ljava/lang/String;)V
+    278: getfield      #472                // Field chunkBuilder:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    284: invokevirtual #2098               // Method net/minecraft/client/render/chunk/ChunkBuilder.rebuild:(Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk;Lnet/minecraft/client/render/chunk/ChunkRendererRegionBuilder;)V
+    289: invokevirtual #2101               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.cancelRebuild:()V
+    293: invokeinterface #734,  1          // InterfaceMethod net/minecraft/util/profiler/Profiler.pop:()V
+    305: invokeinterface #1388,  2         // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+    318: invokeinterface #899,  2          // InterfaceMethod net/minecraft/util/profiler/Profiler.swap:(Ljava/lang/String;)V
+    324: getfield      #472                // Field chunkBuilder:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    327: invokevirtual #2106               // Method net/minecraft/client/render/chunk/ChunkBuilder.upload:()V
+    334: invokeinterface #899,  2          // InterfaceMethod net/minecraft/util/profiler/Profiler.swap:(Ljava/lang/String;)V
+    341: invokeinterface #1403,  1         // InterfaceMethod java/util/List.iterator:()Ljava/util/Iterator;
+    350: invokeinterface #626,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    360: invokeinterface #629,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    373: invokevirtual #2112               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.scheduleRebuild:(Lnet/minecraft/client/render/chunk/ChunkRendererRegionBuilder;)V
+    378: invokevirtual #2101               // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk.cancelRebuild:()V
+    388: invokeinterface #899,  2          // InterfaceMethod net/minecraft/util/profiler/Profiler.swap:(Ljava/lang/String;)V
+    395: invokevirtual #547                // Method net/minecraft/client/render/Camera.getCameraPos:()Lnet/minecraft/util/math/Vec3d;
+    398: invokevirtual #2116               // Method translucencySort:(Lnet/minecraft/util/math/Vec3d;)V
+    402: invokeinterface #734,  1          // InterfaceMethod net/minecraft/util/profiler/Profiler.pop:()V
+    407: return
+===== net.minecraft.client.render.chunk.ChunkRenderTaskScheduler *
+  public net.minecraft.client.render.chunk.ChunkRenderTaskScheduler()
+    1: invokespecial #28                 // Method java/lang/Object."<init>":()V
+    6: putfield      #30                 // Field remainingPrioritizableTasks:I
+    14: invokespecial #33                 // Method it/unimi/dsi/fastutil/objects/ObjectArrayList."<init>":()V
+    17: putfield      #35                 // Field queue:Ljava/util/List;
+    20: return
+  public synchronized void enqueue(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task)
+    1: getfield      #35                 // Field queue:Ljava/util/List;
+    5: invokeinterface #46,  2           // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+    11: return
+  public synchronized net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task dequeueNearest(net.minecraft.util.math.Vec3d)
+    15: getfield      #35                 // Field queue:Ljava/util/List;
+    18: invokeinterface #57,  1           // InterfaceMethod java/util/List.listIterator:()Ljava/util/ListIterator;
+    27: invokeinterface #65,  1           // InterfaceMethod java/util/ListIterator.hasNext:()Z
+    37: invokeinterface #69,  1           // InterfaceMethod java/util/ListIterator.nextIndex:()I
+    46: invokeinterface #73,  1           // InterfaceMethod java/util/ListIterator.next:()Ljava/lang/Object;
+    58: getfield      #77                 // Field net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.cancelled:Ljava/util/concurrent/atomic/AtomicBoolean;
+    61: invokevirtual #82                 // Method java/util/concurrent/atomic/AtomicBoolean.get:()Z
+    69: invokeinterface #85,  1           // InterfaceMethod java/util/ListIterator.remove:()V
+    79: invokevirtual #89                 // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.getOrigin:()Lnet/minecraft/util/math/BlockPos;
+    83: invokevirtual #95                 // Method net/minecraft/util/math/BlockPos.getSquaredDistance:(Lnet/minecraft/util/math/Position;)D
+    90: invokevirtual #98                 // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.isPrioritized:()Z
+    113: invokevirtual #98                 // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.isPrioritized:()Z
+    170: getfield      #30                 // Field remainingPrioritizableTasks:I
+    186: getfield      #30                 // Field remainingPrioritizableTasks:I
+    191: putfield      #30                 // Field remainingPrioritizableTasks:I
+    196: invokevirtual #101                // Method remove:(I)Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;
+    199: areturn
+    202: putfield      #30                 // Field remainingPrioritizableTasks:I
+    207: invokevirtual #101                // Method remove:(I)Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;
+    210: areturn
+  public int size()
+    1: getfield      #35                 // Field queue:Ljava/util/List;
+    4: invokeinterface #117,  1          // InterfaceMethod java/util/List.size:()I
+    9: ireturn
+  private net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task remove(int)
+    5: getfield      #35                 // Field queue:Ljava/util/List;
+    9: invokeinterface #121,  2          // InterfaceMethod java/util/List.remove:(I)Ljava/lang/Object;
+    17: areturn
+    19: areturn
+  public synchronized void cancelAll()
+    1: getfield      #35                 // Field queue:Ljava/util/List;
+    4: invokeinterface #126,  1          // InterfaceMethod java/util/List.iterator:()Ljava/util/Iterator;
+    11: invokeinterface #129,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    20: invokeinterface #130,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    30: invokevirtual #133                // Method net/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task.cancel:()V
+    37: getfield      #35                 // Field queue:Ljava/util/List;
+    40: invokeinterface #136,  1          // InterfaceMethod java/util/List.clear:()V
+    45: return
