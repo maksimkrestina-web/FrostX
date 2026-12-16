@@ -16,7 +16,7 @@ import java.util.Comparator;
  * packed in spatial order, which also keeps neighbouring sections adjacent so their draws merge.
  */
 final class RegionArena {
-	private static final int MIN_CAPACITY_QUADS = 8192;
+	private static final int MIN_CAPACITY_QUADS = 1024;
 	private static final int USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_COPY_SRC;
 	private static final Comparator<ArenaSlice> BY_OFFSET = Comparator.comparingInt(s -> s.offset);
 	private static final Comparator<ArenaSlice> BY_LOCAL = Comparator.comparingInt(s -> s.localIndex);
@@ -65,6 +65,9 @@ final class RegionArena {
 			capacity = 0;
 			used = 0;
 			return true;
+		}
+		if (capacity > MIN_CAPACITY_QUADS * 4 && used * 4L < capacity) {
+			repack(0); // mostly empty after sections unloaded: give the memory back
 		}
 		return false;
 	}
