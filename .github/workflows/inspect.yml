@@ -33,9 +33,27 @@ jobs:
           python3 - "$jar" >> inspect-output.txt <<'PY'
           import subprocess, sys, re
           jar = sys.argv[1]
+          import glob, os, zipfile
+          jars = [j for j in glob.glob('.gradle/**/*.jar', recursive=True) + glob.glob(os.path.expanduser('~/.gradle/caches/fabric-loom/**/*.jar'), recursive=True)]
           for line in open('inspect.txt'):
               line = line.strip()
               if not line or line.startswith('#'): continue
+              if line.startswith('res '):
+                  pat = line[4:]
+                  shown = set()
+                  for j in jars:
+                      try:
+                          z = zipfile.ZipFile(j)
+                      except Exception:
+                          continue
+                      for n in z.namelist():
+                          if re.fullmatch(pat, n) and n not in shown:
+                              shown.add(n)
+                              print(f'===== resource {n} ({os.path.basename(j)})')
+                              print(z.read(n).decode('utf-8', 'replace'))
+                  continue
+              full = line.endswith(' @full')
+              if full: line = line[:-6]
               cls, _, method = line.partition(' ')
               if method == '@decl':
                   decl = subprocess.run(['javap', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
@@ -53,7 +71,7 @@ jobs:
                       cur = sig if (not method or name == method or name.startswith('lambda$' + method + '$')) else None
                       if cur: print('  ' + sig)
                       continue
-                  if cur and re.search(r'invoke|getfield|putfield|getstatic|putstatic|return|athrow|monitor', l):
+                  if cur and (full or re.search(r'invoke|getfield|putfield|getstatic|putstatic|return|athrow|monitor', l)):
                       print('    ' + re.sub(r'^\s*', '', l))
           PY
       - name: Publish
