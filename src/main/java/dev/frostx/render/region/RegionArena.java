@@ -16,7 +16,7 @@ import java.util.Comparator;
  * packed in spatial order, which also keeps neighbouring sections adjacent so their draws merge.
  */
 final class RegionArena {
-	private static final int MIN_CAPACITY_QUADS = 2048;
+	private static final int MIN_CAPACITY_QUADS = 8192;
 	private static final int USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_COPY_SRC;
 	private static final Comparator<ArenaSlice> BY_OFFSET = Comparator.comparingInt(s -> s.offset);
 	private static final Comparator<ArenaSlice> BY_LOCAL = Comparator.comparingInt(s -> s.localIndex);
@@ -90,7 +90,9 @@ final class RegionArena {
 	/** Rebuilds into a buffer with room for {@code extra} more quads, sections packed in spatial order. */
 	private void repack(int extra) {
 		int needed = used + extra;
-		int newCapacity = Math.max(MIN_CAPACITY_QUADS, (int) Math.min(Integer.MAX_VALUE / 2, (long) needed * 3 / 2));
+		// mostly full: double (few repacks while a region streams in); fragmented: compact with 50 % headroom
+		long target = used > capacity * 3L / 4 ? Math.max((long) capacity * 2, (long) needed * 3 / 2) : (long) needed * 3 / 2;
+		int newCapacity = (int) Math.max(MIN_CAPACITY_QUADS, Math.min(Integer.MAX_VALUE / 4, target));
 		GpuBuffer fresh = RenderSystem.getDevice().createBuffer(
 				() -> "FrostX region " + region.rx + "," + region.ry + "," + region.rz + " layer " + layerIndex,
 				USAGE, (long) newCapacity * quadBytes);

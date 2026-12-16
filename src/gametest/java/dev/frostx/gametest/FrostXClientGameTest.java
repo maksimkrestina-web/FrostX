@@ -105,6 +105,21 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			FrostX.LOGGER.info("[FrostX-Test] back to regions: image difference {}%, draw calls {}",
 					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
 					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
+			// chunk fade-in: fading sections get their own uniform block inside the region path
+			context.runOnClient(client -> {
+				client.options.getChunkFade().setValue(1.0);
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "fade");
+			context.waitTicks(60);
+			Path faded = context.takeScreenshot("frostx-terrain-regions-fade");
+			double fadeDiff = imageDiff(regions, faded);
+			FrostX.LOGGER.info("[FrostX-Test] chunk fade with regions: image difference after fade-in {}%",
+					String.format(java.util.Locale.ROOT, "%.4f", fadeDiff * 100));
+			context.runOnClient(client -> client.options.getChunkFade().setValue(0.0));
+			context.waitTicks(5);
+			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
 			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
 				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
