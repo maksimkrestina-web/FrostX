@@ -16,7 +16,7 @@ import java.util.Comparator;
  * packed in spatial order, which also keeps neighbouring sections adjacent so their draws merge.
  */
 final class RegionArena {
-	private static final int MIN_CAPACITY_QUADS = 1024;
+	private static final int MIN_CAPACITY_QUADS = 2048;
 	private static final int USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_COPY_SRC;
 	private static final Comparator<ArenaSlice> BY_OFFSET = Comparator.comparingInt(s -> s.offset);
 	private static final Comparator<ArenaSlice> BY_LOCAL = Comparator.comparingInt(s -> s.localIndex);
@@ -28,6 +28,7 @@ final class RegionArena {
 	GpuBuffer buffer;
 	int capacity;
 	int used;
+	boolean pendingMaintenance;
 	/** Live slices sorted by offset. */
 	final ArrayList<ArenaSlice> live = new ArrayList<>();
 
@@ -56,9 +57,17 @@ final class RegionArena {
 		encoder.writeToBuffer(buffer.slice((long) slice.offset * quadBytes, (long) slice.quads * quadBytes), data);
 	}
 
-	/** Returns true when the arena became empty (its buffer is released). */
-	boolean free(ArenaSlice slice) {
+	/** Frees the slice's space. Releasing or shrinking the buffer is left to {@link #maintain()}. */
+	void free(ArenaSlice slice) {
 		if (live.remove(slice)) used -= slice.quads;
+	}
+
+	/**
+	 * Once per frame for arenas that lost sections: release an empty buffer, or shrink one that is
+	 * mostly empty. Deferred so a section that is rebuilt (freed, then allocated again in the same
+	 * upload) does not recreate the buffer. Returns true when the arena is gone.
+	 */
+	boolean maintain() {
 		if (live.isEmpty()) {
 			if (buffer != null) buffer.close();
 			buffer = null;
@@ -67,7 +76,7 @@ final class RegionArena {
 			return true;
 		}
 		if (capacity > MIN_CAPACITY_QUADS * 4 && used * 4L < capacity) {
-			repack(0); // mostly empty after sections unloaded: give the memory back
+			repack(0);
 		}
 		return false;
 	}

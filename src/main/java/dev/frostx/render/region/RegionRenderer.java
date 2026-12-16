@@ -47,6 +47,7 @@ public final class RegionRenderer {
 	@SuppressWarnings("unchecked")
 	private static final ArrayList<Region>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>()};
 	private static final ArrayList<RenderPass.RenderObject<Object>> OBJECTS = new ArrayList<>();
+	private static final ArrayList<RegionArena> MAINTENANCE = new ArrayList<>();
 	@SuppressWarnings("unchecked")
 	private static BiConsumer<Object, RenderPass.UniformUploader>[] consumers = new BiConsumer[256];
 
@@ -199,11 +200,24 @@ public final class RegionRenderer {
 			MinecraftClient.getInstance().execute(() -> release(slice));
 			return;
 		}
-		RegionArena arena = slice.arena;
-		if (arena.free(slice)) {
+		slice.arena.free(slice);
+		if (!slice.arena.pendingMaintenance) {
+			slice.arena.pendingMaintenance = true;
+			MAINTENANCE.add(slice.arena);
+		}
+	}
+
+	/** Releases emptied arenas and shrinks mostly empty ones (a few per frame). */
+	private static void maintain() {
+		for (int n = 0; n < 8 && !MAINTENANCE.isEmpty(); n++) {
+			RegionArena arena = MAINTENANCE.remove(MAINTENANCE.size() - 1);
+			arena.pendingMaintenance = false;
 			Region region = arena.region;
-			if (region.arenas[arena.layerIndex] == arena) region.arenas[arena.layerIndex] = null;
-			if (region.isEmpty()) REGIONS.remove(region.key);
+			if (region.arenas[arena.layerIndex] != arena) continue;
+			if (arena.maintain()) {
+				region.arenas[arena.layerIndex] = null;
+				if (region.isEmpty()) REGIONS.remove(region.key);
+			}
 		}
 	}
 
@@ -227,6 +241,13 @@ public final class RegionRenderer {
 
 	/** Start of every client frame (outside any render pass). */
 	public static void onFrameStart(MinecraftClient client) {
+		if (!MAINTENANCE.isEmpty()) {
+			try {
+				maintain();
+			} catch (Throwable t) {
+				fail("maintenance", t);
+			}
+		}
 		if (reloadRequested) {
 			reloadRequested = false;
 			if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
