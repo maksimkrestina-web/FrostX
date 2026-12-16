@@ -11,6 +11,19 @@ public abstract class BuiltBufferMixin implements FaceRangeHolder {
 	@Unique
 	private FaceRanges frostx$faceRanges;
 
+	@Unique
+	private boolean frostx$regionShifted;
+
+	@Override
+	public boolean frostx$isRegionShifted() {
+		return frostx$regionShifted;
+	}
+
+	@Override
+	public void frostx$setRegionShifted(boolean shifted) {
+		this.frostx$regionShifted = shifted;
+	}
+
 	@Override
 	public FaceRanges frostx$getFaceRanges() {
 		return frostx$faceRanges;

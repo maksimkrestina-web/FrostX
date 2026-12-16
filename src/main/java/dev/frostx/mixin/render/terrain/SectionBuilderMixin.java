@@ -10,6 +10,8 @@ import net.minecraft.client.render.chunk.SectionBuilder;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import dev.frostx.render.region.RegionRenderer;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -23,11 +25,18 @@ import java.util.Map;
  */
 @Mixin(SectionBuilder.class)
 public abstract class SectionBuilderMixin {
+	@Unique
+	private static final ThreadLocal<int[]> frostx$section = ThreadLocal.withInitial(() -> new int[3]);
+
 	@Inject(method = "build", at = @At("HEAD"))
 	private void frostx$beginSection(ChunkSectionPos sectionPos, ChunkRendererRegion region, VertexSorter sorter,
 			BlockBufferAllocatorStorage allocators, CallbackInfoReturnable<?> cir) {
 		BlockPos min = sectionPos.getMinPos();
 		FaceSorter.beginSection(min.getX(), min.getY(), min.getZ());
+		int[] s = frostx$section.get();
+		s[0] = sectionPos.getSectionX();
+		s[1] = sectionPos.getSectionY();
+		s[2] = sectionPos.getSectionZ();
 	}
 
 	@Redirect(method = "build",
@@ -39,6 +48,12 @@ public abstract class SectionBuilderMixin {
 				FaceSorter.sortIfEligible(layer, built);
 			} catch (RuntimeException e) {
 				// never break chunk building; the section simply renders without face culling
+			}
+			try {
+				int[] s = frostx$section.get();
+				RegionRenderer.prepareOnWorker(layer, built, s[0], s[1], s[2]);
+			} catch (RuntimeException e) {
+				// the upload path shifts the vertices itself if this did not happen
 			}
 		}
 		return map.put(key, value);

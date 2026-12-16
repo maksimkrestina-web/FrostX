@@ -1,19 +1,37 @@
 package dev.frostx.mixin.render.terrain;
 
+import dev.frostx.render.region.RegionRenderer;
 import dev.frostx.render.terrain.FaceCulling;
 import dev.frostx.render.terrain.FaceRangeHolder;
 import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.chunk.Buffers;
 import net.minecraft.client.render.chunk.ChunkRenderData;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Links the face ranges of an uploaded layer to the GPU vertex buffer that holds it. */
+import java.util.Map;
+
+/**
+ * Opaque and cutout layers go into the region renderer's shared buffers instead of a buffer per
+ * section; other layers keep vanilla's upload and get their face ranges linked for culling.
+ */
 @Mixin(ChunkRenderData.class)
 public abstract class ChunkRenderDataMixin {
+	@Shadow
+	@Final
+	private Map<BlockRenderLayer, Buffers> buffersByLayer;
+
+	@Inject(method = "upload(Lnet/minecraft/client/render/BlockRenderLayer;Lnet/minecraft/client/render/BuiltBuffer;J)V",
+			at = @At("HEAD"), cancellable = true)
+	private void frostx$regionUpload(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {
+		if (RegionRenderer.upload(buffersByLayer, layer, built, sectionPos)) ci.cancel();
+	}
+
 	@Inject(method = "upload(Lnet/minecraft/client/render/BlockRenderLayer;Lnet/minecraft/client/render/BuiltBuffer;J)V",
 			at = @At("RETURN"))
 	private void frostx$linkFaceRanges(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {

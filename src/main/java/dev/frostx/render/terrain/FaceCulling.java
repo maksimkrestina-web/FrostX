@@ -138,6 +138,34 @@ public final class FaceCulling {
 		return true;
 	}
 
+	/**
+	 * Region renderer: the smallest contiguous quad span that contains every face group facing the
+	 * camera, packed as {@code start << 32 | end}; -1 if nothing faces the camera.
+	 */
+	public static long visibleSpan(FaceRanges r) {
+		if (!enabled) {
+			quadsSubmitted += r.totalQuads;
+			return r.totalQuads;
+		}
+		computeVisible(r);
+		int first = -1, last = -1;
+		for (int g = 0; g < FaceRanges.GROUPS; g++) {
+			if (VISIBLE[g] && r.count[g] > 0) {
+				if (first < 0) first = g;
+				last = g;
+			}
+		}
+		if (first < 0) {
+			quadsCulled += r.totalQuads;
+			return -1;
+		}
+		int s = r.start[first];
+		int e = r.start[last] + r.count[last];
+		quadsSubmitted += e - s;
+		quadsCulled += r.totalQuads - (e - s);
+		return ((long) s << 32) | e;
+	}
+
 	private static void computeVisible(FaceRanges r) {
 		VISIBLE[FaceRanges.UNASSIGNED] = true;
 		VISIBLE[FaceRanges.POS_X] = camX >= r.originX - MARGIN;

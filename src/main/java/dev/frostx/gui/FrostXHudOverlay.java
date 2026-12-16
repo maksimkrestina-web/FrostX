@@ -140,6 +140,7 @@ public final class FrostXHudOverlay {
 		line3 = "cull " + ms(FrameProfiler.smoothed(FrameProfiler.CULL))
 				+ " chunks " + ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS))
 				+ " draw " + ms(FrameProfiler.smoothed(FrameProfiler.DRAW))
-				+ "  faces -" + pct + "%";
+				+ "  faces -" + pct + "%"
+				+ "  dc " + dev.frostx.render.region.RegionRenderer.lastDrawCalls();
 	}
 }

@@ -92,6 +92,11 @@ public final class OptionPages {
 					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
+					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
+							() -> cfg().drawBackend, v -> {
+								if (cfg().drawBackend != v) dev.frostx.render.region.RegionRenderer.requestReload();
+								cfg().drawBackend = v;
+							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
 							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)),
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
@@ -118,9 +123,7 @@ public final class OptionPages {
 							v -> cfg().translucencySorting = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)).markPending(),
 					new BooleanOption("compact_vertex_format", () -> cfg().compactVertexFormat,
 							v -> cfg().compactVertexFormat = v, Impact.of(Level.HIGH, Target.MEMORY, Level.MEDIUM)).markPending(),
-					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
-							() -> cfg().drawBackend, v -> cfg().drawBackend = v,
-							Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).markPending(),
+
 					new BooleanOption("fog_culling", () -> cfg().fogCulling,
 							v -> cfg().fogCulling = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)).markPending(),
 					new BooleanOption("sky_optimizations", () -> cfg().skyOptimizations,

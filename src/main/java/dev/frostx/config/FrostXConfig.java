@@ -99,7 +99,8 @@ public final class FrostXConfig {
 	/** When true, FrostX mixins that overlap with Lithium/FerriteCore/etc. are skipped. */
 	public boolean yieldToOtherMods = true;
 
-	public enum DrawBackend { AUTO, BATCHED_GLES, MDI }
+	/** AUTO and REGIONS use the FrostX region renderer; VANILLA keeps a buffer and draw per section. */
+	public enum DrawBackend { AUTO, REGIONS, VANILLA }
 
 	public enum UpscaleFilter { NEAREST, BILINEAR }
 

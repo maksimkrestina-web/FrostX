@@ -44,8 +44,6 @@
   "frostx.value.auto_threads": "Авто (%s)",
   "frostx.value.blocks": "%s блоков",
   "frostx.value.auto": "Авто",
-  "frostx.value.batched_gles": "Пакетами (GLES)",
-  "frostx.value.mdi": "Multi-Draw",
   "frostx.value.nearest": "Чёткий",
   "frostx.value.bilinear": "Сглаженный",
   "frostx.value.top_left": "Слева сверху",
@@ -63,8 +61,8 @@
   "frostx.option.translucency_sorting.desc": "Сортирует грани воды, льда и цветного стекла по расстоянию до камеры, чтобы они смешивались правильно. Немного нагружает CPU при движении.",
   "frostx.option.compact_vertex_format": "Компактные вершины",
   "frostx.option.compact_vertex_format.desc": "Квантованные 16-битные вершины ландшафта с упакованными нормалями, UV и светом. Снижает нагрузку на шину памяти мобильных GPU примерно на 40-50%.",
-  "frostx.option.draw_backend": "Режим отрисовки",
-  "frostx.option.draw_backend.desc": "Как отправляется ландшафт. «Авто» выбирает multi-draw на подходящих драйверах Zink/ANGLE/ПК и безопасную пакетную отрисовку на GL4ES и MobileGlues.",
+  "frostx.option.draw_backend": "Рендер ландшафта",
+  "frostx.option.draw_backend.desc": "«Регионы» (как в Sodium): твёрдые и cutout-меши чанков из 8×4×8 секций лежат в одном буфере с одним блоком uniform, соседние секции рисуются одним вызовом, и драйвер делает за кадр в разы меньше работы. «Ванильный»: свой буфер и свой вызов на каждую секцию. «Авто» = «Регионы». При смене загруженные чанки перестраиваются.",
   "frostx.option.fog_culling": "Отсечение в тумане",
   "frostx.option.fog_culling.desc": "Пропускает секции чанков, полностью скрытые туманом, ещё до отправки на GPU.",
   "frostx.option.sky_optimizations": "Упрощённое небо",
@@ -266,5 +264,7 @@
   "frostx.info.dir.west": "запад",
   "frostx.info.dir.east": "восток",
   "frostx.info.dir.up": "вверх",
-  "frostx.info.dir.down": "вниз"
+  "frostx.info.dir.down": "вниз",
+  "frostx.value.regions": "Регионы",
+  "frostx.value.vanilla": "Ванильный"
 }

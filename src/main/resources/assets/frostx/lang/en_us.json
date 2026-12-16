@@ -44,8 +44,6 @@
   "frostx.value.auto_threads": "Auto (%s)",
   "frostx.value.blocks": "%s blocks",
   "frostx.value.auto": "Auto",
-  "frostx.value.batched_gles": "Batched GLES",
-  "frostx.value.mdi": "Multi-Draw",
   "frostx.value.nearest": "Nearest",
   "frostx.value.bilinear": "Bilinear",
   "frostx.value.top_left": "Top Left",
@@ -63,8 +61,8 @@
   "frostx.option.translucency_sorting.desc": "Sorts water, ice and stained glass faces by camera distance so they blend correctly. Costs a little CPU when moving.",
   "frostx.option.compact_vertex_format": "Compact Vertices",
   "frostx.option.compact_vertex_format.desc": "Quantized 16-bit terrain vertices with packed normals, UVs and light. Cuts memory-bus traffic by roughly 40-50% on mobile GPUs.",
-  "frostx.option.draw_backend": "Draw Backend",
-  "frostx.option.draw_backend.desc": "How terrain is submitted. Auto picks multi-draw on capable Zink/ANGLE/desktop drivers and safe batched draws on GL4ES and MobileGlues.",
+  "frostx.option.draw_backend": "Terrain Renderer",
+  "frostx.option.draw_backend.desc": "Regions (Sodium-style): solid and cutout chunk meshes of 8×4×8 sections share one buffer and one uniform block, neighbouring sections are drawn with one call, so the driver does a fraction of the work per frame. Vanilla: one buffer and one draw per section. Auto = Regions. Changing it rebuilds the loaded chunks.",
   "frostx.option.fog_culling": "Fog Culling",
   "frostx.option.fog_culling.desc": "Skips chunk sections fully hidden by fog before they reach the GPU.",
   "frostx.option.sky_optimizations": "Sky Optimizations",
@@ -126,7 +124,7 @@
   "frostx.option.always_defer_chunk_updates.rec": "On for smooth play.",
   "frostx.option.translucency_sorting.rec": "On unless water looks fine to you without it.",
   "frostx.option.compact_vertex_format.rec": "On.",
-  "frostx.option.draw_backend.rec": "Auto.",
+  "frostx.option.draw_backend.rec": "keep Auto.",
   "frostx.option.fog_culling.rec": "On.",
   "frostx.option.sky_optimizations.rec": "On.",
   "frostx.option.render_scale.rec": "75–85% on a 2K screen, 100% on an HD screen.",
@@ -266,5 +264,7 @@
   "frostx.info.dir.west": "West",
   "frostx.info.dir.east": "East",
   "frostx.info.dir.up": "Up",
-  "frostx.info.dir.down": "Down"
+  "frostx.info.dir.down": "Down",
+  "frostx.value.regions": "Regions",
+  "frostx.value.vanilla": "Vanilla"
 }

@@ -2,6 +2,7 @@ package dev.frostx.gametest;
 
 import dev.frostx.FrostX;
 import dev.frostx.governor.FrostXRuntime;
+import dev.frostx.render.region.RegionRenderer;
 import dev.frostx.util.FreeLook;
 import dev.frostx.util.Utilities;
 import dev.frostx.util.Zoom;
@@ -62,11 +63,54 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
 
-			// 1) Face culling must not change the image.
+			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
 			context.runOnClient(client -> {
 				FrostXConfig.get().telemetryHud = false;
 				client.options.hudHidden = true;
 			});
+			context.waitTicks(20);
+			Path regions = context.takeScreenshot("frostx-terrain-regions");
+			int regionDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
+			int batched = context.computeOnClient(client -> RegionRenderer.lastSectionsBatched());
+			String arenaInfo = context.computeOnClient(client -> String.format(java.util.Locale.ROOT,
+					"%d regions, arenas %.1f MB (%.1f MB used), %d repacks", RegionRenderer.regionCount(),
+					RegionRenderer.arenaBytes() / 1048576.0, RegionRenderer.usedBytes() / 1048576.0, RegionRenderer.repackCount()));
+			float regionMs = measureFrameMs(context);
+			context.runOnClient(client -> {
+				FrostXConfig.get().drawBackend = FrostXConfig.DrawBackend.VANILLA;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "vanilla-path");
+			context.waitTicks(20);
+			Path vanillaPath = context.takeScreenshot("frostx-terrain-vanilla-path");
+			int vanillaDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
+			int leftover = context.computeOnClient(client -> RegionRenderer.regionCount());
+			float vanillaMs = measureFrameMs(context);
+			double pathDiff = imageDiff(regions, vanillaPath);
+			FrostX.LOGGER.info("[FrostX-Test] region renderer: {} draw calls for {} sections ({}), vanilla path: {} draw calls, "
+							+ "{} regions left after switching, frame {} ms vs {} ms, image difference {}%",
+					regionDraws, batched, arenaInfo, vanillaDraws, leftover,
+					String.format(java.util.Locale.ROOT, "%.2f", regionMs), String.format(java.util.Locale.ROOT, "%.2f", vanillaMs),
+					String.format(java.util.Locale.ROOT, "%.4f", pathDiff * 100));
+			context.runOnClient(client -> {
+				FrostXConfig.get().drawBackend = FrostXConfig.DrawBackend.AUTO;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "regions-again");
+			context.waitTicks(20);
+			Path regions2 = context.takeScreenshot("frostx-terrain-regions-again");
+			double againDiff = imageDiff(regions, regions2);
+			FrostX.LOGGER.info("[FrostX-Test] back to regions: image difference {}%, draw calls {}",
+					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
+					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
+			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
+			if (pathDiff > 0.03 || againDiff > 0.03) {
+				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
+			}
+
+			// 1) Face culling must not change the image.
 			context.waitTicks(3);
 			Path on = context.takeScreenshot("frostx-terrain-cull-on");
 			int culled = context.computeOnClient(client -> FaceCulling.lastCulledQuads());
@@ -235,6 +279,12 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.waitTicks(100);
 		}
 		FrostX.LOGGER.info("[FrostX-Test] terrain {} never completed", label);
+	}
+
+	/** Average frame time over about three seconds. */
+	private static float measureFrameMs(ClientGameTestContext context) {
+		context.waitTicks(60);
+		return context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
 	}
 
 	/** Mean luminance (0-255) of a screenshot. */

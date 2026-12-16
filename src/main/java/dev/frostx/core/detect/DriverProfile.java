@@ -59,14 +59,8 @@ public record DriverProfile(
 		return new DriverProfile(mdi, persistent, !persistent, true, mipmaps, noAniso, why.toString());
 	}
 
-	/** Resolves the user's draw-backend choice against what this driver can safely do. */
+	/** Resolves the user's draw-backend choice: the region renderer works on every GL backend. */
 	public FrostXConfig.DrawBackend resolve(FrostXConfig.DrawBackend requested) {
-		if (requested == FrostXConfig.DrawBackend.MDI && !allowMultiDrawIndirect) {
-			return FrostXConfig.DrawBackend.BATCHED_GLES;
-		}
-		if (requested == FrostXConfig.DrawBackend.AUTO) {
-			return allowMultiDrawIndirect ? FrostXConfig.DrawBackend.MDI : FrostXConfig.DrawBackend.BATCHED_GLES;
-		}
-		return requested;
+		return requested == FrostXConfig.DrawBackend.VANILLA ? requested : FrostXConfig.DrawBackend.REGIONS;
 	}
 }

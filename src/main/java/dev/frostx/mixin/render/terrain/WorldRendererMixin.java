@@ -3,6 +3,7 @@ package dev.frostx.mixin.render.terrain;
 import dev.frostx.config.FrostXConfig;
 import dev.frostx.governor.FrameProfiler;
 import dev.frostx.render.terrain.FaceCulling;
+import dev.frostx.render.region.RegionRenderer;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.ChunkBuilderMode;
@@ -25,11 +26,13 @@ public abstract class WorldRendererMixin {
 			CallbackInfoReturnable<?> cir) {
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
+		RegionRenderer.beginFrame();
 	}
 
 	@Inject(method = "renderBlockLayers", at = @At("RETURN"))
 	private void frostx$endDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
 			CallbackInfoReturnable<?> cir) {
+		RegionRenderer.endCollect();
 		FrameProfiler.end(FrameProfiler.DRAW);
 	}
 
@@ -38,6 +41,7 @@ public abstract class WorldRendererMixin {
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
 	@SuppressWarnings("rawtypes")
 	private boolean frostx$cullFaces(List list, Object element) {
+		if (RegionRenderer.tryHandle(list, element)) return true;
 		return FaceCulling.add(list, element);
 	}
 
