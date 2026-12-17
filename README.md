@@ -31,6 +31,8 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
   - every FrostX option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
   - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
   - English and Russian translations
+- **Less garbage while saving chunks.** Vanilla allocates a new 16 KB array for every chunk section it writes to disk; in a CI profile of singleplayer play that was over half of all memory allocated by background threads. FrostX reuses one buffer per thread (−58 % background allocation), which means fewer and shorter GC pauses.
+- **Particle cap** (default 4000 instead of 16384 per type) and **pause menu FPS limit** (default 30) to keep the phone cool.
 - **Leaves culling.** Faces between neighbouring leaf blocks are skipped even with see-through leaves (vanilla only does this with opaque leaves).
 - **More HUD utilities:** look-at panel (block / mob name and health), equipment durability panel, low-durability warning, death coordinates in chat (click to copy) and in the info panel, light level, FPS and ping in the info panel.
 - **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
