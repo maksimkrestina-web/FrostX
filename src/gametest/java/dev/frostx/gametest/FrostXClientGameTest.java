@@ -54,9 +54,9 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 					"setblock 5 -45 5 oak_stairs",
 					"setblock 6 -45 5 anvil",
 					"fill 2 -60 30 2 -40 30 oak_fence",
-					"fill -55 -61 -66 -55 -48 -54 stone",
-					"setblock -50 -60 -57 chest",
-					"summon armor_stand -50 -60 -60 {NoGravity:1b}",
+					"fill -25 -61 28 -25 -48 40 stone",
+					"setblock -20 -60 31 chest",
+					"summon armor_stand -20 -60 34 {NoGravity:1b}",
 					"give @a diamond_pickaxe[damage=1555]",
 					"item replace entity @a armor.chest with iron_chestplate"};
 			world.getServer().runCommand("gamemode creative @a");
@@ -263,7 +263,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tick unfreeze");
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
-			world.getServer().runCommand("tp @a -62 -60 -60 -90 0");
+			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
 			context.runOnClient(client -> client.options.hudHidden = true);
 			context.waitTicks(40);
 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
@@ -278,7 +278,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 				FrostXConfig.get().entityCulling = true;
 				FrostXConfig.get().blockEntityCulling = true;
 			});
-			world.getServer().runCommand("fill -55 -61 -66 -55 -48 -54 air");
+			world.getServer().runCommand("fill -25 -61 28 -25 -48 40 air");
 			context.waitTicks(40);
 			boolean[] open = context.computeOnClient(client -> occlusionState(client));
 			context.takeScreenshot("frostx-entity-culling-open");
@@ -367,7 +367,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 				entity = ((dev.frostx.render.cull.Cullable) e).frostx$isOccluded();
 			}
 		}
-		net.minecraft.block.entity.BlockEntity be = client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(-50, -60, -57));
+		net.minecraft.block.entity.BlockEntity be = client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(-20, -60, 31));
 		boolean chest = be != null && ((dev.frostx.render.cull.Cullable) be).frostx$isOccluded();
 		return new boolean[]{entity, chest};
 	}
