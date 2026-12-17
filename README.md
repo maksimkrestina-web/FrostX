@@ -65,6 +65,9 @@ governor drops the expensive parts when FPS falls.
 Terrain and sky: waving leaves, vines, grass, flowers and crops (strength per type, wind speed); shader water
 (wave height, ripples, sky reflection and glints, transparency, color); sun rays, sun and moon glow and a
 better sky. Terrain effects patch the game's own terrain shader in memory, so resource packs keep working.
+Sun shadows: a shadow map is drawn from the sun straight out of the region renderer's buffers and applied
+from the depth buffer (deferred), with darkness, distance, resolution (512–4096), softness, update rate and
+detailed leaf shadows. Shadows need Nitrogenium's own world renderer (not in Sodium companion mode).
 
 ## Shaders (Iris)
 
