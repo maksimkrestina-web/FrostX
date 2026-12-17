@@ -62,6 +62,9 @@ softness, radius), depth fog (density, start, ground fog, sky fog, automatic or 
 contrast-adaptive sharpening, chromatic aberration, film grain and outlines. Styles: Light (phones),
 Balanced, Cinematic, Vivid, Warm, Cold, Noir; any change makes it Custom. With *Lighten under load* the
 governor drops the expensive parts when FPS falls.
+Terrain and sky: waving leaves, vines, grass, flowers and crops (strength per type, wind speed); shader water
+(wave height, ripples, sky reflection and glints, transparency, color); sun rays, sun and moon glow and a
+better sky. Terrain effects patch the game's own terrain shader in memory, so resource packs keep working.
 
 ## Shaders (Iris)
 
