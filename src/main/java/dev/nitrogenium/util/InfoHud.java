@@ -49,6 +49,10 @@ public final class InfoHud {
 		boolean right = cfg.telemetryHud && cfg.hudPosition == NitrogeniumConfig.HudPosition.TOP_LEFT;
 		int x = right ? c.getScaledWindowWidth() - w - 4 : 4;
 		int y = 4;
+		if (dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom > 0
+				&& x < dev.nitrogenium.gui.NitrogeniumHudOverlay.topX1 && x + w > dev.nitrogenium.gui.NitrogeniumHudOverlay.topX0) {
+			y = dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom + 3; // below the FPS panel
+		}
 
 		CryoTheme.glass(c, x, y, w, h, 0xA60B1017, CryoTheme.BORDER);
 		int ty = y + PAD;
