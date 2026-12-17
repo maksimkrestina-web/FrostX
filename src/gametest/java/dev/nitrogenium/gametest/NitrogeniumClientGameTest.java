@@ -437,7 +437,11 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOff)));
 			// stage 3: sun shadows (morning sun from the east, pillar and leaves cast onto the grass)
 			world.getServer().runCommand("time set 2500");
-			world.getServer().runCommand("tp @a 14 -55 -6 60 40");
+			world.getServer().runCommand("fill 60 -60 60 60 -52 60 oak_log");
+			world.getServer().runCommand("fill 57 -52 57 63 -49 63 oak_leaves[persistent=true] replace air");
+			world.getServer().runCommand("tp @a 70 -48 50 50 32");
+			context.waitTicks(40);
+			waitForTerrain(context, "shadow-scene");
 			context.runOnClient(client -> {
 				var sh = NitrogeniumConfig.get().shaders;
 				sh.sunRays = false;
