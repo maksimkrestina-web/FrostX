@@ -58,4 +58,45 @@ public abstract class SectionBuilderMixin {
 		}
 		return map.put(key, value);
 	}
+
+	/** Tags leaves and plants for the built-in terrain shader (waving). */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "build", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/render/block/BlockRenderManager;renderBlock(Lnet/minecraft/block/BlockState;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/BlockRenderView;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;ZLjava/util/List;)V"))
+	private void nitrogenium$tagBlock(net.minecraft.client.render.block.BlockRenderManager manager, net.minecraft.block.BlockState state,
+			BlockPos pos, net.minecraft.world.BlockRenderView world, net.minecraft.client.util.math.MatrixStack matrices,
+			net.minecraft.client.render.VertexConsumer consumer, boolean cull, java.util.List<?> parts,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		int tag = dev.nitrogenium.render.terrain.TerrainShader.tagging() ? dev.nitrogenium.render.terrain.TerrainMaterial.classify(state) : 0;
+		if (tag != 0 && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
+			t.nitrogenium$setMaterial(tag, ChunkSectionPos.getLocalCoord(pos.getY()));
+			try {
+				original.call(manager, state, pos, world, matrices, consumer, cull, parts);
+			} finally {
+				t.nitrogenium$setMaterial(0, 0);
+			}
+		} else {
+			original.call(manager, state, pos, world, matrices, consumer, cull, parts);
+		}
+	}
+
+	/** Tags water for the built-in terrain shader. */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "build", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/render/block/BlockRenderManager;renderFluid(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/BlockRenderView;Lnet/minecraft/client/render/VertexConsumer;Lnet/minecraft/block/BlockState;Lnet/minecraft/fluid/FluidState;)V"))
+	private void nitrogenium$tagFluid(net.minecraft.client.render.block.BlockRenderManager manager, BlockPos pos,
+			net.minecraft.world.BlockRenderView world, net.minecraft.client.render.VertexConsumer consumer,
+			net.minecraft.block.BlockState state, net.minecraft.fluid.FluidState fluid,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		boolean water = dev.nitrogenium.render.terrain.TerrainShader.tagging()
+				&& fluid.isIn(net.minecraft.registry.tag.FluidTags.WATER);
+		if (water && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
+			t.nitrogenium$setMaterial(dev.nitrogenium.render.terrain.TerrainMaterial.WATER, 0);
+			try {
+				original.call(manager, pos, world, consumer, state, fluid);
+			} finally {
+				t.nitrogenium$setMaterial(0, 0);
+			}
+		} else {
+			original.call(manager, pos, world, consumer, state, fluid);
+		}
+	}
 }

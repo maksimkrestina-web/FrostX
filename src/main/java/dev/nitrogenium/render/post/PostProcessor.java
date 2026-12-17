@@ -32,15 +32,20 @@ import java.nio.ByteBuffer;
  * Any GL error at init switches the chain off and the reason is shown in the options screen.
  */
 public final class PostProcessor {
-	private static final int UNITS = 3;
+	private static final int UNITS = 4;
 
 	private static boolean initialized;
 	private static String failure;
-	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg;
 	private static int vao;
 
 	private static final Target depthTarget = new Target(false);
 	private static final Target outTarget = new Target(false);
+	private static final Target raysTarget = new Target(true);
+	private static final float[] invProj = new float[16];
+	private static final float[] invViewRot = new float[16];
+	private static final float[] sunColor = {1f, 0.9f, 0.8f};
+	private static float sunX = 0.5f, sunY = 0.5f, sunVisible;
 	private static Target[] down = new Target[0];
 	private static Target[] up = new Target[0];
 	private static int mainFbo;
@@ -115,7 +120,7 @@ public final class PostProcessor {
 	}
 
 	private static boolean needsDepth(ShaderSettings s) {
-		return s.fog || s.outline > 0;
+		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0;
 	}
 
 	private static void init() {
@@ -127,6 +132,7 @@ public final class PostProcessor {
 			downProg = GlProgram.create("bloom_down", vs, GlProgram.source("bloom_down.fsh"));
 			upProg = GlProgram.create("bloom_up", vs, GlProgram.source("bloom_up.fsh"));
 			compositeProg = GlProgram.create("composite", vs, GlProgram.source("composite.fsh"));
+			raysProg = GlProgram.create("rays", vs, GlProgram.source("rays.fsh"));
 			vao = GL30.glGenVertexArrays();
 			mainFbo = GL30.glGenFramebuffers();
 			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
@@ -245,10 +251,6 @@ public final class PostProcessor {
 			fogCaptured = true;
 		}
 		ShaderSettings s = settings();
-		if (!needsDepth(s)) return;
-		if (!initialized) init();
-		if (failure != null) return;
-
 		Matrix4f proj = null, viewRot = null;
 		for (Matrix4f m : matrices) {
 			if (m == null) continue;
@@ -257,6 +259,12 @@ public final class PostProcessor {
 		}
 		if (proj == null) return;
 		if (viewRot == null) viewRot = new Matrix4f();
+		new Matrix4f(proj).invert().get(invProj);
+		new Matrix4f(viewRot).invert().get(invViewRot);
+		updateSun(client, proj, viewRot);
+		if (!needsDepth(s)) return;
+		if (!initialized) init();
+		if (failure != null) return;
 
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
@@ -269,8 +277,8 @@ public final class PostProcessor {
 			GL20.glUseProgram(depthProg.id);
 			bindTex(0, ((GlTexture) fb.getDepthAttachment()).getGlId());
 			depthProg.set("DepthTex", 0);
-			depthProg.set("InvProj", new Matrix4f(proj).invert().get(new float[16]));
-			depthProg.set("InvViewRot", new Matrix4f(viewRot).invert().get(new float[16]));
+			depthProg.set("InvProj", invProj);
+			depthProg.set("InvViewRot", invViewRot);
 			depthProg.set("Far", far);
 			draw();
 			depthValid = true;
@@ -301,6 +309,20 @@ public final class PostProcessor {
 			int bloomTex = 0;
 			if (bloom) bloomTex = buildBloom(s, scene, w, h);
 
+			boolean rays = s.sunRays && s.sunRaysIntensity > 0 && depthValid && sunVisible > 0.01f && !reduced;
+			if (rays) {
+				raysTarget.ensure(Math.max(1, w / 2), Math.max(1, h / 2));
+				raysTarget.bindAsOutput();
+				GL20.glUseProgram(raysProg.id);
+				bindTex(0, scene);
+				bindTex(1, depthTarget.tex);
+				raysProg.set("Scene", 0);
+				raysProg.set("DepthInfo", 1);
+				raysProg.set("SunPos", sunX, sunY);
+				raysProg.set("Length", (float) s.sunRaysLength);
+				draw();
+			}
+
 			outTarget.ensure(w, h);
 			outTarget.bindAsOutput();
 			GlProgram p = compositeProg;
@@ -308,6 +330,9 @@ public final class PostProcessor {
 			bindTex(0, scene);
 			bindTex(1, bloomTex);
 			bindTex(2, depthValid ? depthTarget.tex : 0);
+			bindTex(3, rays ? raysTarget.tex : 0);
+			p.set("Rays", 3);
+			p.set("UseRays", rays ? 1 : 0);
 			p.set("Scene", 0);
 			p.set("Bloom", 1);
 			p.set("DepthInfo", 2);
@@ -426,7 +451,76 @@ public final class PostProcessor {
 		p.set("Aberration", reduced ? 0f : (float) s.chromaticAberration);
 		p.set("Grain", reduced ? 0f : (float) s.filmGrain);
 		p.set("Outline", (float) s.outline);
+		p.set("RaysIntensity", (float) s.sunRaysIntensity);
+		p.set("SunColor", sunColor[0], sunColor[1], sunColor[2]);
+		p.set("SunPos", sunX, sunY);
+		p.set("SunVisible", sunVisible);
+		p.set("SunGlow", (float) s.sunGlow);
+		p.set("SkyEnhance", (float) s.skyEnhance);
+		p.set("InvProj", invProj);
+		p.set("InvViewRot", invViewRot);
 		p.set("OutlineThickness", (float) s.outlineThickness);
+	}
+
+	/**
+	 * Sun (or moon at night) position on screen, color and strength. Overworld only; rain dims it.
+	 */
+	private static void updateSun(MinecraftClient client, Matrix4f proj, Matrix4f viewRot) {
+		sunVisible = 0f;
+		var world = client.world;
+		if (world == null || world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
+		long time = world.getTimeOfDay();
+		double f = ((time / 24000.0) - 0.25) % 1.0;
+		if (f < 0) f += 1.0;
+		double d = 0.5 - Math.cos(f * Math.PI) / 2.0;
+		double angle = (f * 2.0 + d) / 3.0 * Math.PI * 2.0;
+		float dx = (float) -Math.sin(angle), dy = (float) Math.cos(angle);
+		float strength = 1f;
+		boolean moon = dy < -0.02f;
+		if (moon) {
+			dx = -dx;
+			dy = -dy;
+			strength = 0.22f;
+		}
+		float elevation = dy;
+		strength *= smooth(-0.04f, 0.12f, elevation);
+		strength *= 1f - world.getRainGradient(1f) * 0.85f;
+		if (strength <= 0.001f) return;
+		org.joml.Vector4f clip = new org.joml.Vector4f(dx * 100f, dy * 100f, 0f, 1f);
+		viewRot.transform(clip);
+		clip.w = 1f;
+		proj.transform(clip);
+		if (clip.w <= 1e-4f) return;
+		sunX = clip.x / clip.w * 0.5f + 0.5f;
+		sunY = clip.y / clip.w * 0.5f + 0.5f;
+		// fade out when the sun is far off-screen
+		float off = Math.max(Math.max(-sunX, sunX - 1f), Math.max(-sunY, sunY - 1f));
+		strength *= 1f - smooth(0.0f, 0.6f, off);
+		sunVisible = strength;
+		if (moon) {
+			sunColor[0] = 0.55f;
+			sunColor[1] = 0.65f;
+			sunColor[2] = 0.9f;
+		} else {
+			float warm = 1f - smooth(0.05f, 0.45f, elevation);
+			sunColor[0] = 1f;
+			sunColor[1] = 0.93f - 0.4f * warm;
+			sunColor[2] = 0.82f - 0.6f * warm;
+		}
+	}
+
+	private static float smooth(float a, float b, float x) {
+		float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+		return t * t * (3f - 2f * t);
+	}
+
+	/** Multiplier used to tint water: white blended towards the hue. */
+	public static float[] tintMultiplier(double hue, double strength) {
+		float[] c = hsv(hue, 0.7, 1.0);
+		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+		float k = 1f / Math.max(l, 1e-3f);
+		float st = (float) strength;
+		return new float[]{1f + (c[0] * k - 1f) * st, 1f + (c[1] * k - 1f) * st, 1f + (c[2] * k - 1f) * st};
 	}
 
 	/** Split-toning color with luma 0.5, so multiplying by 2 keeps brightness. */

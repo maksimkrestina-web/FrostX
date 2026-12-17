@@ -12,6 +12,7 @@ import dev.nitrogenium.gui.option.CycleOption;
 import dev.nitrogenium.gui.option.Impact;
 import dev.nitrogenium.gui.option.Impact.Level;
 import dev.nitrogenium.gui.option.Impact.Target;
+import dev.nitrogenium.gui.option.NitrogeniumOption;
 import dev.nitrogenium.gui.option.OptionControl;
 import dev.nitrogenium.gui.option.SliderOption;
 import dev.nitrogenium.gui.option.VanillaOption;
@@ -222,6 +223,24 @@ public final class OptionPages {
 				sl("shader_fog_hue", 0, 360, 5, OptionPages::hue, () -> sh().fogHue, v -> sh().fogHue = v),
 				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
 				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
+
+				((NitrogeniumOption<Boolean>) tg("shader_waving", () -> sh().waving, v -> sh().waving = v)).withStatus(OptionPages::sodiumStatus),
+				sl("shader_waving_leaves", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingLeaves, v -> sh().wavingLeaves = v),
+				sl("shader_waving_plants", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingPlants, v -> sh().wavingPlants = v),
+				sl("shader_wind", 0.2, 3, 0.1, OptionPages::times, () -> sh().windSpeed, v -> sh().windSpeed = v),
+				((NitrogeniumOption<Boolean>) tg("shader_water", () -> sh().water, v -> sh().water = v)).withStatus(OptionPages::sodiumStatus),
+				sl("shader_water_waves", 0, 1, 0.05, OptionPages::percent, () -> sh().waterWaves, v -> sh().waterWaves = v),
+				sl("shader_water_ripples", 0, 1, 0.05, OptionPages::percent, () -> sh().waterRipples, v -> sh().waterRipples = v),
+				sl("shader_water_reflection", 0, 1, 0.05, OptionPages::percent, () -> sh().waterReflection, v -> sh().waterReflection = v),
+				sl("shader_water_clarity", 0, 1, 0.05, OptionPages::percent, () -> sh().waterClarity, v -> sh().waterClarity = v),
+				sl("shader_water_tint_hue", 0, 360, 5, OptionPages::hue, () -> sh().waterTintHue, v -> sh().waterTintHue = v),
+				sl("shader_water_tint", 0, 1, 0.05, OptionPages::percent, () -> sh().waterTintStrength, v -> sh().waterTintStrength = v),
+
+				tg("shader_sun_rays", () -> sh().sunRays, v -> sh().sunRays = v),
+				sl("shader_sun_rays_intensity", 0, 2, 0.05, OptionPages::percent, () -> sh().sunRaysIntensity, v -> sh().sunRaysIntensity = v),
+				sl("shader_sun_rays_length", 0.2, 1, 0.05, OptionPages::percent, () -> sh().sunRaysLength, v -> sh().sunRaysLength = v),
+				sl("shader_sun_glow", 0, 1, 0.05, OptionPages::percent, () -> sh().sunGlow, v -> sh().sunGlow = v),
+				sl("shader_sky", 0, 1, 0.05, OptionPages::percent, () -> sh().skyEnhance, v -> sh().skyEnhance = v),
 
 				sl("shader_vignette", 0, 1, 0.05, OptionPages::percent, () -> sh().vignette, v -> sh().vignette = v),
 				sl("shader_vignette_radius", 0.2, 1.2, 0.05, OptionPages::decimal, () -> sh().vignetteRadius, v -> sh().vignetteRadius = v),

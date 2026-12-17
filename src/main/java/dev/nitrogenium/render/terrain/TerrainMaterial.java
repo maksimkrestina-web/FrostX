@@ -1,0 +1,51 @@
+package dev.nitrogenium.render.terrain;
+
+import net.minecraft.block.BlockState;
+import net.minecraft.block.LeavesBlock;
+import net.minecraft.block.PlantBlock;
+import net.minecraft.block.TallPlantBlock;
+import net.minecraft.block.VineBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.state.property.Properties;
+
+/**
+ * Material tags for the built-in terrain shader, carried in the vertex color alpha (which terrain
+ * never uses: cutout reads the texture alpha, and the shader restores 1.0):
+ * <ul>
+ *   <li>254 leaves and vines (the whole block sways)</li>
+ *   <li>252 water</li>
+ *   <li>230..250 plants: 230 + height above the ground in tenths of a block (0..2), so the shader
+ *       keeps the roots still and moves the tips</li>
+ * </ul>
+ */
+public final class TerrainMaterial {
+	public static final int NONE = 0;
+	public static final int LEAVES = 254;
+	public static final int WATER = 252;
+	public static final int PLANT = 230;
+
+	private TerrainMaterial() {
+	}
+
+	/** 0 = untagged, LEAVES, or PLANT (+10 when the block is the upper half of a tall plant). */
+	public static int classify(BlockState state) {
+		var b = state.getBlock();
+		if (b instanceof LeavesBlock || b instanceof VineBlock) return LEAVES;
+		if (b instanceof PlantBlock) {
+			if (b instanceof TallPlantBlock && state.contains(Properties.DOUBLE_BLOCK_HALF)
+					&& state.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+				return PLANT + 10;
+			}
+			return PLANT;
+		}
+		return NONE;
+	}
+
+	/** Alpha byte for a vertex of a tagged block. */
+	public static int alpha(int tag, float vertexY, float baseY) {
+		if (tag == LEAVES || tag == WATER) return tag;
+		float h = Math.max(0f, Math.min(1f, vertexY - baseY));
+		int extra = tag - PLANT; // 0 or 10
+		return Math.min(250, PLANT + extra + Math.round(h * 10f));
+	}
+}

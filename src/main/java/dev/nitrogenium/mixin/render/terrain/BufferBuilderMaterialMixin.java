@@ -1,0 +1,51 @@
+package dev.nitrogenium.mixin.render.terrain;
+
+import dev.nitrogenium.render.terrain.MaterialTagged;
+import dev.nitrogenium.render.terrain.TerrainMaterial;
+import net.minecraft.client.render.BufferBuilder;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Writes the material tag of the block being meshed into the vertex alpha. */
+@Mixin(BufferBuilder.class)
+public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
+	@Unique
+	private int nitrogenium$tag;
+	@Unique
+	private float nitrogenium$baseY;
+	@Unique
+	private float nitrogenium$lastY;
+
+	@Override
+	public void nitrogenium$setMaterial(int tag, float baseY) {
+		nitrogenium$tag = tag;
+		nitrogenium$baseY = baseY;
+	}
+
+	@ModifyVariable(method = "vertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private int nitrogenium$tagBulk(int color, float x, float y, float z) {
+		if (nitrogenium$tag == 0) return color;
+		return (color & 0x00FFFFFF) | (TerrainMaterial.alpha(nitrogenium$tag, y, nitrogenium$baseY) << 24);
+	}
+
+	@Inject(method = "vertex(FFF)Lnet/minecraft/client/render/VertexConsumer;", at = @At("HEAD"))
+	private void nitrogenium$rememberY(float x, float y, float z, CallbackInfoReturnable<?> cir) {
+		nitrogenium$lastY = y;
+	}
+
+	@ModifyVariable(method = "color(IIII)Lnet/minecraft/client/render/VertexConsumer;", at = @At("HEAD"), argsOnly = true, ordinal = 3)
+	private int nitrogenium$tagAlpha(int alpha) {
+		if (nitrogenium$tag == 0) return alpha;
+		return TerrainMaterial.alpha(nitrogenium$tag, nitrogenium$lastY, nitrogenium$baseY);
+	}
+
+	@ModifyVariable(method = "color(I)Lnet/minecraft/client/render/VertexConsumer;", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private int nitrogenium$tagArgb(int argb) {
+		if (nitrogenium$tag == 0) return argb;
+		return (argb & 0x00FFFFFF) | (TerrainMaterial.alpha(nitrogenium$tag, nitrogenium$lastY, nitrogenium$baseY) << 24);
+	}
+}

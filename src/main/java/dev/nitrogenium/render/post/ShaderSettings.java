@@ -61,6 +61,26 @@ public final class ShaderSettings {
 	public double outline = 0.0;         // 0..1
 	public double outlineThickness = 1.0; // 1..3 px
 
+	// terrain (waving, water)
+	public boolean waving = true;
+	public double wavingLeaves = 0.5;    // 0..1
+	public double wavingPlants = 0.6;    // 0..1
+	public double windSpeed = 1.0;       // 0.2..3
+	public boolean water = true;
+	public double waterWaves = 0.5;      // 0..1
+	public double waterRipples = 0.6;    // 0..1
+	public double waterReflection = 0.6; // 0..1
+	public double waterClarity = 0.3;    // 0..1
+	public double waterTintHue = 190;
+	public double waterTintStrength = 0.0;
+
+	// sky
+	public boolean sunRays = true;
+	public double sunRaysIntensity = 0.5; // 0..2
+	public double sunRaysLength = 0.6;    // 0.2..1
+	public double sunGlow = 0.4;          // 0..1
+	public double skyEnhance = 0.4;       // 0..1
+
 	// performance
 	public boolean autoReduce = true;    // governor drops bloom/aberration/sharpen when FPS falls
 
@@ -100,6 +120,19 @@ public final class ShaderSettings {
 		filmGrain = clamp(filmGrain, 0, 1);
 		outline = clamp(outline, 0, 1);
 		outlineThickness = clamp(outlineThickness, 1, 3);
+		wavingLeaves = clamp(wavingLeaves, 0, 1);
+		wavingPlants = clamp(wavingPlants, 0, 1);
+		windSpeed = clamp(windSpeed, 0.2, 3);
+		waterWaves = clamp(waterWaves, 0, 1);
+		waterRipples = clamp(waterRipples, 0, 1);
+		waterReflection = clamp(waterReflection, 0, 1);
+		waterClarity = clamp(waterClarity, 0, 1);
+		waterTintHue = clamp(waterTintHue, 0, 360);
+		waterTintStrength = clamp(waterTintStrength, 0, 1);
+		sunRaysIntensity = clamp(sunRaysIntensity, 0, 2);
+		sunRaysLength = clamp(sunRaysLength, 0.2, 1);
+		sunGlow = clamp(sunGlow, 0, 1);
+		skyEnhance = clamp(skyEnhance, 0, 1);
 	}
 
 	private static double clamp(double v, double lo, double hi) {
@@ -119,8 +152,10 @@ public final class ShaderSettings {
 		switch (p) {
 			case OFF -> {
 			}
-			case LIGHT -> { // phones: one pass, no bloom
+			case LIGHT -> { // phones: one pass, no bloom, no rays
 				bloom = false;
+				sunRays = false;
+				waterRipples = 0.4;
 				tonemap = Tonemap.FILMIC;
 				contrast = 1.06;
 				saturation = 1.1;
@@ -143,6 +178,8 @@ public final class ShaderSettings {
 				sharpen = 0.2;
 			}
 			case CINEMATIC -> {
+				sunRaysIntensity = 0.8;
+				sunGlow = 0.6;
 				tonemap = Tonemap.AGX;
 				exposure = 0.1;
 				contrast = 1.12;
@@ -176,6 +213,8 @@ public final class ShaderSettings {
 				vignette = 0.15;
 			}
 			case WARM -> {
+				sunRaysIntensity = 0.8;
+				sunGlow = 0.6;
 				tonemap = Tonemap.ACES;
 				exposure = 0.15;
 				temperature = 0.45;
@@ -194,6 +233,8 @@ public final class ShaderSettings {
 				vignette = 0.3;
 			}
 			case COLD -> {
+				waterTintHue = 200;
+				waterTintStrength = 0.3;
 				tonemap = Tonemap.ACES;
 				temperature = -0.45;
 				saturation = 0.95;
@@ -210,6 +251,8 @@ public final class ShaderSettings {
 				vignette = 0.3;
 			}
 			case NOIR -> {
+				sunRays = false;
+				skyEnhance = 0;
 				tonemap = Tonemap.FILMIC;
 				saturation = 0.0;
 				contrast = 1.3;
@@ -262,5 +305,21 @@ public final class ShaderSettings {
 		filmGrain = s.filmGrain;
 		outline = s.outline;
 		outlineThickness = s.outlineThickness;
+		waving = s.waving;
+		wavingLeaves = s.wavingLeaves;
+		wavingPlants = s.wavingPlants;
+		windSpeed = s.windSpeed;
+		water = s.water;
+		waterWaves = s.waterWaves;
+		waterRipples = s.waterRipples;
+		waterReflection = s.waterReflection;
+		waterClarity = s.waterClarity;
+		waterTintHue = s.waterTintHue;
+		waterTintStrength = s.waterTintStrength;
+		sunRays = s.sunRays;
+		sunRaysIntensity = s.sunRaysIntensity;
+		sunRaysLength = s.sunRaysLength;
+		sunGlow = s.sunGlow;
+		skyEnhance = s.skyEnhance;
 	}
 }

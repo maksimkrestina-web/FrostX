@@ -1,0 +1,222 @@
+package dev.nitrogenium.render.terrain;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.compat.Compat;
+import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.render.post.ShaderSettings;
+import net.minecraft.client.MinecraftClient;
+
+import java.util.Locale;
+
+/**
+ * Built-in terrain effects (waving leaves and plants, animated water). The game's own
+ * {@code core/terrain} shader source is patched when it is handed to the GPU device, so resource
+ * packs that do not touch that shader keep working and nothing is overwritten on disk. Settings
+ * become {@code #define}s; when they change the pipeline cache is cleared and the shaders recompile.
+ */
+public final class TerrainShader {
+	private static volatile String applied;
+	private static boolean taggedBuild;
+	private static boolean warned;
+
+	private TerrainShader() {
+	}
+
+	private static ShaderSettings s() {
+		return NitrogeniumConfig.get().shaders;
+	}
+
+	/** Whether chunk meshing should write material tags. */
+	public static boolean tagging() {
+		ShaderSettings s = s();
+		return s.enabled && (s.waving || s.water) && !Compat.shadersActive();
+	}
+
+	private static String fmt(double v) {
+		return String.format(Locale.ROOT, "%.4f", v);
+	}
+
+	/** The #define block for the current settings (empty = vanilla look). */
+	public static String defines() {
+		ShaderSettings s = s();
+		if (!s.enabled) return "";
+		StringBuilder b = new StringBuilder();
+		if (s.waving) {
+			b.append("#define NITRO_WAVING\n");
+			b.append("#define NITRO_LEAVES ").append(fmt(s.wavingLeaves)).append('\n');
+			b.append("#define NITRO_PLANTS ").append(fmt(s.wavingPlants)).append('\n');
+			b.append("#define NITRO_WIND ").append(fmt(s.windSpeed)).append('\n');
+		}
+		if (s.water) {
+			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
+			b.append("#define NITRO_WATER\n");
+			b.append("#define NITRO_WATER_WAVES ").append(fmt(s.waterWaves)).append('\n');
+			b.append("#define NITRO_WATER_RIPPLES ").append(fmt(s.waterRipples)).append('\n');
+			b.append("#define NITRO_WATER_REFLECT ").append(fmt(s.waterReflection)).append('\n');
+			b.append("#define NITRO_WATER_CLARITY ").append(fmt(s.waterClarity)).append('\n');
+			b.append("#define NITRO_WATER_TINT vec3(").append(fmt(tint[0])).append(", ").append(fmt(tint[1])).append(", ")
+					.append(fmt(tint[2])).append(")\n");
+		}
+		return b.toString();
+	}
+
+	/** Called every frame on the render thread: recompiles and re-meshes when settings changed. */
+	public static void onFrame(MinecraftClient client) {
+		String want = defines();
+		if (applied != null && !want.equals(applied)) {
+			applied = want;
+			try {
+				RenderSystem.getDevice().clearPipelineCache();
+				Nitrogenium.LOGGER.info("[Nitrogenium] Terrain shader settings changed, recompiling");
+			} catch (Throwable t) {
+				Nitrogenium.LOGGER.warn("[Nitrogenium] Could not clear the pipeline cache", t);
+			}
+		}
+		boolean tag = tagging();
+		if (tag != taggedBuild) {
+			taggedBuild = tag;
+			if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
+		}
+	}
+
+	// ---------------------------------------------------------------- source patching
+
+	private static final String VSH_HELPERS = """
+			out float nitroTag;
+			out vec3 nitroRel;
+			out vec3 nitroWorld;
+			out float nitroSkyLight;
+
+			vec3 nitroWave(vec3 world, float tag) {
+			    vec3 d = vec3(0.0);
+			#ifdef NITRO_WAVING
+			    float t = GameTime * 1200.0 * NITRO_WIND;
+			    if (tag > 253.5 && tag < 254.5) {
+			        float ph = world.x * 0.7 + world.z * 0.5 + world.y * 0.3;
+			        d.x = sin(t * 1.7 + ph) * 0.6 + sin(t * 2.9 + ph * 1.3) * 0.4;
+			        d.y = sin(t * 2.3 + ph * 0.8) * 0.3;
+			        d.z = cos(t * 1.9 + ph * 1.1) * 0.6;
+			        d *= NITRO_LEAVES * 0.06;
+			    } else if (tag > 229.5 && tag < 250.5) {
+			        float h = (tag - 230.0) / 10.0;
+			        float ph = world.x * 0.9 + world.z * 0.7;
+			        float gust = 0.6 + 0.4 * sin(t * 0.37 + world.x * 0.05 + world.z * 0.04);
+			        d.x = (sin(t * 2.1 + ph) * 0.7 + sin(t * 3.7 + ph * 1.7) * 0.3) * gust;
+			        d.z = cos(t * 1.8 + ph * 1.2) * 0.5 * gust;
+			        d *= NITRO_PLANTS * 0.12 * h * h;
+			    }
+			#endif
+			    return d;
+			}
+
+			""";
+
+	private static final String VSH_AFTER_POS = """
+
+			    float nitroT = floor(Color.a * 255.0 + 0.5);
+			    vec3 nitroW = vec3(ChunkPosition) + Position;
+			    pos += nitroWave(nitroW, nitroT);
+			#ifdef NITRO_WATER
+			    if (abs(nitroT - 252.0) < 0.5 && fract(nitroW.y) > 0.01) {
+			        float wt = GameTime * 1200.0;
+			        float w = sin(nitroW.x * 0.8 + wt * 1.6) * 0.5 + sin(nitroW.z * 0.6 + wt * 1.3 + nitroW.x * 0.3) * 0.5;
+			        pos.y += (w - 1.0) * 0.04 * NITRO_WATER_WAVES;
+			    }
+			#endif
+			    nitroTag = nitroT;
+			    nitroRel = pos;
+			    nitroWorld = nitroW;
+			""";
+
+	private static final String VSH_AFTER_COLOR = """
+
+			    if (nitroT > 229.5 && nitroT < 254.5) vertexColor.a = 1.0;
+			    vec4 nitroLm = minecraft_sample_lightmap(Sampler2, UV2);
+			    nitroSkyLight = max(nitroLm.r, max(nitroLm.g, nitroLm.b));
+			""";
+
+	private static final String FSH_HELPERS = """
+			in float nitroTag;
+			in vec3 nitroRel;
+			in vec3 nitroWorld;
+			in float nitroSkyLight;
+
+			float nitroWaterHeight(vec2 p, float t) {
+			    return sin(p.x * 3.1 + t * 2.0) * 0.5 + sin(p.y * 2.7 - t * 1.7 + p.x * 0.6) * 0.5
+			         + sin((p.x + p.y) * 5.3 + t * 3.1) * 0.25 + sin((p.x - p.y) * 7.9 - t * 2.6) * 0.15;
+			}
+
+			""";
+
+	private static final String FSH_AFTER_COLOR = """
+
+			#ifdef NITRO_WATER
+			    if (abs(nitroTag - 252.0) < 0.5) {
+			        float t = GameTime * 1200.0;
+			        vec2 p = nitroWorld.xz;
+			        float e = 0.04;
+			        float h0 = nitroWaterHeight(p, t);
+			        float hx = (nitroWaterHeight(p + vec2(e, 0.0), t) - h0) / e;
+			        float hz = (nitroWaterHeight(p + vec2(0.0, e), t) - h0) / e;
+			        vec3 n = normalize(vec3(-hx * NITRO_WATER_RIPPLES * 0.08, 1.0, -hz * NITRO_WATER_RIPPLES * 0.08));
+			        vec3 v = normalize(nitroRel);
+			        float cosT = clamp(dot(-v, n), 0.0, 1.0);
+			        float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
+			        vec3 sky = FogColor.rgb * (0.5 + 0.7 * nitroSkyLight);
+			        vec3 base = color.rgb * NITRO_WATER_TINT;
+			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.4, 0.0, 1.0));
+			        vec3 r = reflect(v, n);
+			        float spec = pow(max(dot(r, normalize(vec3(0.35, 0.8, 0.25))), 0.0), 90.0);
+			        color.rgb += spec * NITRO_WATER_REFLECT * nitroSkyLight * (0.4 + dot(FogColor.rgb, vec3(0.4)));
+			        color.a = clamp(mix(color.a, color.a * 0.55, NITRO_WATER_CLARITY) + fres * 0.35, 0.0, 1.0);
+			    }
+			#endif
+			""";
+
+	private static String insertDefines(String src) {
+		String defs = defines();
+		applied = defs;
+		if (defs.isEmpty()) return src;
+		int nl = src.indexOf('\n');
+		if (nl < 0 || !src.startsWith("#version")) return defs + src;
+		return src.substring(0, nl + 1) + defs + src.substring(nl + 1);
+	}
+
+	/** Patches vanilla core/terrain; returns the source unchanged if it is not the expected shader. */
+	public static String patch(String src, boolean vertex) {
+		try {
+			if (vertex) {
+				String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
+				String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
+				int main = src.lastIndexOf("void main()");
+				int pos = src.indexOf(posLine);
+				int col = src.indexOf(colorLine);
+				if (main < 0 || pos < main || col < main) return unexpected(src);
+				String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
+						+ src.substring(pos + posLine.length(), col + colorLine.length()) + VSH_AFTER_COLOR
+						+ src.substring(col + colorLine.length());
+				return insertDefines(out);
+			} else {
+				int main = src.lastIndexOf("void main()");
+				if (main < 0) return unexpected(src);
+				int colorEnd = src.indexOf("* vertexColor;", main);
+				if (colorEnd < 0) return unexpected(src);
+				colorEnd += "* vertexColor;".length();
+				String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
+				return insertDefines(out);
+			}
+		} catch (Throwable t) {
+			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not patch the terrain shader", t);
+			return src;
+		}
+	}
+
+	private static String unexpected(String src) {
+		if (!warned) {
+			warned = true;
+			Nitrogenium.LOGGER.warn("[Nitrogenium] core/terrain shader is not the vanilla one (resource pack?), terrain effects are off");
+		}
+		return src;
+	}
+}

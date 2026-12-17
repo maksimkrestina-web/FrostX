@@ -40,6 +40,16 @@ uniform float Sharpen;
 uniform float Aberration;
 uniform float Grain;
 uniform float Outline;
+uniform sampler2D Rays;
+uniform int UseRays;
+uniform float RaysIntensity;
+uniform vec3 SunColor;
+uniform vec2 SunPos;
+uniform float SunVisible;
+uniform float SunGlow;
+uniform float SkyEnhance;
+uniform mat4 InvProj;
+uniform mat4 InvViewRot;
 uniform float OutlineThickness;
 
 in vec2 uv;
@@ -133,6 +143,16 @@ void main() {
             c = mix(c, c * 0.15, edge * Outline);
         }
 
+        if (sky && SkyEnhance > 0.0) {
+            vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+            vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
+            float elev = dir.y;
+            float lum = luma(c);
+            vec3 deep = mix(vec3(lum), c, 1.35) * vec3(0.9, 0.97, 1.12);
+            c = mix(c, clamp(deep, 0.0, 1.0), SkyEnhance * smoothstep(0.0, 0.7, elev));
+            c += SunColor * 0.18 * SkyEnhance * exp(-abs(elev) * 7.0) * SunVisible;
+        }
+
         if (FogDensity > 0.0) {
             float f;
             if (sky) {
@@ -149,6 +169,16 @@ void main() {
             }
             c = mix(c, FogColor, clamp(f, 0.0, 1.0));
         }
+    }
+
+    if (SunVisible > 0.0 && SunGlow > 0.0) {
+        vec2 q = uv - SunPos;
+        q.x *= float(sceneSize.x) / float(sceneSize.y);
+        float glow = exp(-length(q) * 5.0) * 0.5 + exp(-length(q) * 18.0) * 0.5;
+        c += SunColor * glow * SunGlow * SunVisible * 0.6;
+    }
+    if (UseRays == 1) {
+        c += texture(Rays, uv).rgb * SunColor * RaysIntensity * SunVisible;
     }
 
     if (UseBloom == 1) {
