@@ -179,7 +179,8 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private void buildBadges() {
 		badges.clear();
 		EnvironmentInfo env = EnvironmentDetector.get();
-		badges.add(new Badge(Icons.PHONE, env.launcher().displayName(), ICE));
+		badges.add(new Badge(Icons.PHONE, env.launcher() == dev.nitrogenium.core.detect.Launcher.DESKTOP
+				? Text.translatable("nitrogenium.launcher.desktop").getString() : env.launcher().displayName(), ICE));
 		badges.add(new Badge(Icons.CHIP, env.gpuLabel(), VIOLET));
 		badges.add(new Badge(Icons.LAYERS, env.backend().displayName(), CYAN));
 		String ram = env.deviceRamMb() > 0
@@ -752,10 +753,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			cx = pillText(c, cx, y, "FPS " + "+".repeat(imp.fps().ordinal()), EMERALD, x + maxW);
 		}
 		String target = switch (imp.target()) {
-			case GPU -> "GPU";
-			case CPU -> "CPU";
-			case MEMORY -> "RAM";
-			case GPU_CPU -> "GPU+CPU";
+			case GPU -> Text.translatable("nitrogenium.pill.gpu").getString();
+			case CPU -> Text.translatable("nitrogenium.pill.cpu").getString();
+			case MEMORY -> Text.translatable("nitrogenium.pill.memory").getString();
+			case GPU_CPU -> Text.translatable("nitrogenium.pill.gpu_cpu").getString();
 			case NONE -> null;
 		};
 		if (target != null) {

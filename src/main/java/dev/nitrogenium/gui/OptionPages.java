@@ -108,7 +108,7 @@ public final class OptionPages {
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
 							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
-							v -> Text.literal(String.format(Locale.ROOT, "%.2f ms", v)),
+							v -> Text.translatable("nitrogenium.unit.ms", String.format(Locale.ROOT, "%.1f", v)),
 							() -> cfg().chunkUploadBudgetMs, v -> cfg().chunkUploadBudgetMs = v,
 							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)),
 					new BooleanOption("camera_priority_rebuilds", () -> cfg().cameraPriorityRebuilds,

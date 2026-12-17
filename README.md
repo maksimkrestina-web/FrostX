@@ -1,4 +1,6 @@
-# ❄ Nitrogenium
+# Nitrogenium
+
+*Formerly FrostX. Settings from `config/frostx.json` are carried over automatically on first start; remove the old FrostX jar (Fabric refuses to load both).* · [Русская версия](README_RU.md)
 
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
@@ -19,7 +21,7 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 
 ## What works now
 
-- **Region renderer (Sodium-style terrain path).** Opaque and cutout chunk meshes of 8×4×8 sections share one GPU buffer per layer, vertices are stored relative to the region, and the whole region uses one uniform block, so neighbouring sections are drawn with a single call. In the CI test scene the image is pixel-identical to vanilla with 24–54 draw calls instead of 284; each remaining draw also skips vanilla's per-section buffer switch and vertex-attribute setup, which is where GLES translators such as MobileGlues spend their time. Vanilla shaders and pipelines are used, so resource-pack core shaders keep working; translucent and tripwire layers stay on vanilla's path. *Terrain → Terrain Renderer* switches between Regions and Vanilla.
+- **Region renderer (Sodium-style terrain path).** Opaque and cutout chunk meshes of 8×4×8 sections share one GPU buffer per layer, vertices are stored relative to the region, and the whole region uses one uniform block, so neighbouring sections are drawn with a single call. In the CI test scene the image is pixel-identical to vanilla with 24–54 draw calls instead of 284; each remaining draw also skips vanilla's per-section buffer switch and vertex-attribute setup, which is where GLES translators such as MobileGlues spend their time. Vanilla shaders and pipelines are used, so resource-pack core shaders keep working; translucent and tripwire layers stay on vanilla's path. *World → World Rendering* switches between Nitrogenium and Vanilla.
 - **Nitrogenium terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
 - **Worker thread budget.** On phones Minecraft's background pool is capped (default: performance cores, leaving 3 cores for render, server and Android) so chunk building and world generation stop starving the render thread.
 - **Frame profiler.** The HUD shows time spent in section culling, chunk updates and terrain draw-list building, and every frame spike over 50 ms is logged to `latest.log` with a breakdown.
@@ -27,7 +29,7 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **CryoGlass Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a hand-drawn, touch-first screen: frosted panels, animated aurora, toggle pills, glowing sliders, kinetic scrolling, impact pills, an inspector card and a live frame-time sparkline:
   - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**
   - one-tap presets: **Battery Saver, Balanced, Max FPS, Potato**
-  - tabs **Quality · Terrain · Mobile GPU · Culling · Governor**
+  - tabs **Quality · Utilities · World · GPU · Culling · Governor** (unfinished features are not shown)
   - every Nitrogenium option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
   - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
   - English and Russian translations
@@ -49,8 +51,6 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Adaptive frame-time governor** — measures average and 1 % low frame time plus GC pauses every 0.5 s, steps particles, entity distance and the requested 3D scale down when the target FPS is missed, and back up after recovery (held while the phone reports high temperature). Your own values are remembered and restored when quality recovers, when any options screen opens, and when the game closes.
 - **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
 - **First-launch auto preset** chosen from heap size, core count and GL translator.
-
-Options marked in their tooltip as *"takes effect once the render-engine module ships"* are already saved in the config and wired into the GUI; their subsystems (terrain engine, resolution scaler, culling, threading, memory pools, tick optimizations) arrive in the next modules.
 
 ## Installation (Android)
 
