@@ -164,6 +164,11 @@ public final class OptionPages {
 									: Text.translatable("frostx.value.blocks", (int) Math.round(v)),
 							() -> cfg().blockEntityDistance, v -> cfg().blockEntityDistance = v,
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
+					SliderOption.ofInt("max_particles", 500, 16384, 500,
+							v -> v >= 16384 ? Text.translatable("frostx.value.vanilla_particles")
+									: Text.literal(Integer.toString((int) Math.round(v))),
+							() -> cfg().maxParticles, v -> cfg().maxParticles = v,
+							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					SliderOption.ofInt("particle_distance", 16, 128, 8,
 							v -> v >= 128 ? Text.translatable("frostx.value.unlimited")
 									: Text.translatable("frostx.value.blocks", (int) Math.round(v)),
@@ -194,6 +199,10 @@ public final class OptionPages {
 							v -> Text.literal(v + " FPS"),
 							() -> cfg().targetFps, v -> cfg().targetFps = v,
 							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
+					new CycleOption<>("menu_fps_limit", List.of(0, 15, 30, 60),
+							v -> v == 0 ? Text.translatable("frostx.value.unlimited") : Text.literal(v + " FPS"),
+							() -> cfg().menuFpsLimit, v -> cfg().menuFpsLimit = v,
+							Impact.of(Level.LOW, Target.GPU_CPU, Level.HIGH)),
 					new BooleanOption("dynamic_resolution", () -> cfg().dynamicResolution,
 							v -> cfg().dynamicResolution = v, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
 					new SliderOption("min_render_scale", 0.25, 1.0, 0.05, OptionPages::percent,

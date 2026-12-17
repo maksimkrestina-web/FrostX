@@ -163,6 +163,9 @@ jobs:
           git init -q -b "$branch"
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/screenshots/*.png . 2>/dev/null
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log . 2>/dev/null
+          if [ -f "$GITHUB_WORKSPACE"/build/run/clientGameTest/frostx.jfr ]; then
+            python3 "$GITHUB_WORKSPACE"/.github/scripts/jfr_summary.py "$GITHUB_WORKSPACE"/build/run/clientGameTest/frostx.jfr > jfr-summary.txt 2>&1
+          fi
           {
             echo "commit: $GITHUB_SHA"
             echo "outcome: ${{ steps.gt.outcome }}"

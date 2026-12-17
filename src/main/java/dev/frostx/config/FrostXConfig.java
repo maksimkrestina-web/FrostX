@@ -68,6 +68,10 @@ public final class FrostXConfig {
 	public int blockEntityDistance = 64;
 	/** Blocks; 128 = unlimited. */
 	public int particleDistance = 64;
+	/** 16384 = vanilla. */
+	public int maxParticles = 4000;
+	/** FPS while a pause or settings screen is open in a world; 0 = no limit. */
+	public int menuFpsLimit = 30;
 
 	/** Skip faces between neighbouring leaf blocks even with see-through leaves. */
 	public boolean leavesCulling = true;
@@ -178,6 +182,8 @@ public final class FrostXConfig {
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
 		blockEntityDistance = Math.max(16, Math.min(64, blockEntityDistance));
 		particleDistance = Math.max(16, Math.min(128, particleDistance));
+		maxParticles = Math.max(500, Math.min(16384, maxParticles));
+		if (menuFpsLimit != 0 && menuFpsLimit != 15 && menuFpsLimit != 30 && menuFpsLimit != 60) menuFpsLimit = 30;
 		minRenderScale = clamp(minRenderScale, 0.25, 1.0);
 		entityLodDistance = clamp(entityLodDistance, 16, 128);
 		maxRenderedEntities = clamp(maxRenderedEntities, 32, 1024);
