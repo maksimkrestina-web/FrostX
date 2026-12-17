@@ -31,6 +31,8 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
   - every FrostX option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
   - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
   - English and Russian translations
+- **Leaves culling.** Faces between neighbouring leaf blocks are skipped even with see-through leaves (vanilla only does this with opaque leaves).
+- **More HUD utilities:** look-at panel (block / mob name and health), equipment durability panel, low-durability warning, death coordinates in chat (click to copy) and in the info panel, light level, FPS and ping in the info panel.
 - **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
 - **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
 - **Utilities** (Utilities tab, keys under *Controls → FrostX*):
@@ -56,6 +58,16 @@ Options marked in their tooltip as *"takes effect once the render-engine module 
 4. Start the game → *Options → Video Settings* opens FrostX.
 
 Keys (rebind in *Controls*): **O** – open FrostX settings, **F8** – toggle the telemetry HUD.
+
+## Installation (PC)
+
+FrostX works the same on Windows, Linux and macOS with any Fabric launcher (official launcher with the Fabric installer, Prism, MultiMC, Modrinth App, CurseForge):
+
+1. Install Fabric Loader 0.18.4+ for Minecraft 1.21.11 and put Fabric API (`0.141.6+1.21.11` or newer for 1.21.11) into `mods`.
+2. Put `FrostX-1.21.11-<version>.jar` into `mods`. Remove Sodium / Embeddium / VulkanMod: FrostX replaces the terrain renderer and refuses to load next to them.
+3. On high refresh monitors set *Governor → Target FPS* to 144, 165 or 240, or turn the governor off.
+
+The Android-only parts (launcher detection, GL translator workarounds, writing Java GC flags into Pojav-family launcher profiles) stay inactive on PC.
 
 ## Getting the jar from GitHub Actions on a phone
 

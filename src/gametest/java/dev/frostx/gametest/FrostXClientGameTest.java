@@ -310,6 +310,7 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 				client.options.hudHidden = false;
 			});
 			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
 			context.waitTicks(20);
 			context.takeScreenshot("frostx-info-hud");
 			context.runOnClient(client -> FrostXConfig.get().infoHud = false);

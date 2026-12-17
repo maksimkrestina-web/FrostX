@@ -71,6 +71,10 @@ public final class HudExtras {
 		int h = hasIcon || detail != null ? 22 : 14;
 		int x = (c.getScaledWindowWidth() - w) / 2;
 		int y = 3;
+		if (dev.frostx.gui.FrostXHudOverlay.topBottom > 0
+				&& x < dev.frostx.gui.FrostXHudOverlay.topX1 && x + w > dev.frostx.gui.FrostXHudOverlay.topX0) {
+			y = dev.frostx.gui.FrostXHudOverlay.topBottom + 3; // below the telemetry card
+		}
 		CryoTheme.glass(c, x, y, w, h, 0xA60B1017, CryoTheme.BORDER);
 		int tx = x + 5;
 		if (hasIcon) {

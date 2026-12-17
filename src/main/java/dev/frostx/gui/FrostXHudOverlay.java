@@ -37,7 +37,11 @@ public final class FrostXHudOverlay {
 	private FrostXHudOverlay() {
 	}
 
+	/** Area taken at the top of the screen in the last frame (x0, x1, bottom), for other panels. */
+	public static int topX0, topX1, topBottom;
+
 	public static void render(DrawContext c, RenderTickCounter tickCounter) {
+		topBottom = 0;
 		FrostXConfig cfg = FrostXConfig.get();
 		if (!cfg.telemetryHud) return;
 		MinecraftClient client = MinecraftClient.getInstance();
@@ -68,6 +72,11 @@ public final class FrostXHudOverlay {
 			case BOTTOM_LEFT, BOTTOM_RIGHT -> sh - h - margin - 24; // above the hotbar
 		};
 
+		if (y < sh / 2) {
+			topX0 = x;
+			topX1 = x + w;
+			topBottom = y + h;
+		}
 		CryoTheme.glass(c, x, y, w, h, 0xB30B1017, BORDER);
 		c.fill(x + 1, y, x + w - 1, y + 1, alpha(fpsColor, 0xCC));
 
