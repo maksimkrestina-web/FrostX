@@ -29,9 +29,10 @@ public final class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		HudLayout.editing = true;
-		int bw = 110;
+		Text resetLabel = Text.translatable("nitrogenium.editor.reset");
+		int bw = Math.max(90, textRenderer.getWidth(resetLabel) + 16);
 		int y = height - 26;
-		addDrawableChild(ButtonWidget.builder(Text.translatable("nitrogenium.editor.reset"), b -> {
+		addDrawableChild(ButtonWidget.builder(resetLabel, b -> {
 			double[][] p = NitrogeniumConfig.get().hudPositions;
 			for (double[] pos : p) {
 				pos[0] = -1;

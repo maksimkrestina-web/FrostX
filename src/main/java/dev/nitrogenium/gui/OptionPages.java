@@ -120,7 +120,10 @@ public final class OptionPages {
 							v -> cfg().zoomReduceSensitivity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("zoom_hide_hand", () -> cfg().zoomHideHand, v -> cfg().zoomHideHand = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("freelook_toggle", () -> cfg().freelookToggle, v -> cfg().freelookToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE))
+							.withStatus(() -> dev.nitrogenium.compat.Compat.shadersActive()
+									? Text.translatable("nitrogenium.status.shader_light").formatted(net.minecraft.util.Formatting.GOLD)
+									: Text.empty()),
 					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
 							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
 					new BooleanOption("durability_warning", () -> cfg().durabilityWarning, v -> cfg().durabilityWarning = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),

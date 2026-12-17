@@ -52,6 +52,22 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
 - **First-launch auto preset** chosen from heap size, core count and GL translator.
 
+## Shaders (Iris)
+
+Shader packs on Fabric need Iris, and Iris needs Sodium. Nitrogenium works next to them in **companion mode**:
+install Sodium + Iris + Nitrogenium together. Sodium then draws the world, Iris runs the shader pack, and
+Nitrogenium keeps the utilities, panels, governor, entity/particle culling, memory and JVM tuning.
+Nitrogenium's own terrain options and render scale pause in this mode (the options screen says so), and a
+**Shaders** button appears in the Quality tab. Phones with Adreno 650-class GPUs can run light packs
+(MakeUp Ultra Fast, Complementary Potato) at reduced render distance.
+
+## Interface and temperatures
+
+The **Interface** tab turns every line of every panel on or off, sets panel size and background, and opens an
+editor where panels are dragged with a finger or mouse (double tap resets one). Temperatures: Android reads
+`/sys` thermal zones and the battery (some vendors hide them); Linux reads hwmon; NVIDIA GPUs are read through
+`nvidia-smi` on Windows and Linux. CPU temperature on Windows and macOS needs admin rights and is not shown.
+
 ## Installation (Android)
 
 1. In your launcher create a **Fabric 1.21.11** instance (Fabric Loader 0.18.4 or newer).

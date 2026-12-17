@@ -210,11 +210,38 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		Tab[] tabs = Tab.values();
 		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 		int avail = width - 2 * M;
-		int w = Math.min(120, (avail - (tabs.length - 1) * 4) / tabs.length);
-		int total = tabs.length * w + (tabs.length - 1) * 4;
-		int x = (width - total) / 2;
+		int gap = 4;
+		// size tabs to their labels so every name fits; fall back to equal widths on tiny screens
+		int[] ws = new int[tabs.length];
+		int sum = 0;
+		for (int i = 0; i < tabs.length; i++) {
+			ws[i] = textRenderer.getWidth(tabs[i].title()) + 12 + 8;
+			sum += ws[i];
+		}
+		sum += (tabs.length - 1) * gap;
+		if (sum > avail) {
+			// text without icons
+			sum = 0;
+			for (int i = 0; i < tabs.length; i++) {
+				ws[i] = textRenderer.getWidth(tabs[i].title()) + 8;
+				sum += ws[i];
+			}
+			sum += (tabs.length - 1) * gap;
+			if (sum > avail) {
+				int w = (avail - (tabs.length - 1) * gap) / tabs.length;
+				java.util.Arrays.fill(ws, w);
+				sum = tabs.length * w + (tabs.length - 1) * gap;
+			}
+		} else {
+			// spread spare room evenly, capped like before
+			int extra = Math.min((avail - sum) / tabs.length, 40);
+			for (int i = 0; i < tabs.length; i++) ws[i] += extra;
+			sum += extra * tabs.length;
+		}
+		int x = (width - sum) / 2;
 		for (int i = 0; i < tabs.length; i++) {
 			Tab t = tabs[i];
+			int w = ws[i];
 			Btn b = new Btn(x, tabsY, w, ROW_H, t.title(), icons[i], () -> switchTab(t));
 			b.tab = t;
 			b.flat = true;
@@ -224,7 +251,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				underlineW = w;
 				underlineInit = true;
 			}
-			x += w + 4;
+			x += w + gap;
 		}
 	}
 

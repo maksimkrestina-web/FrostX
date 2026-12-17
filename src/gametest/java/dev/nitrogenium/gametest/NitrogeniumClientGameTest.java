@@ -372,7 +372,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] full bright: brightness {} -> {}",
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(night)),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(bright)));
-			if (brightness(bright) < brightness(night) + 5) throw new AssertionError("Full bright had no effect");
+			if (!companion && brightness(bright) < brightness(night) + 5) throw new AssertionError("Full bright had no effect");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().fullbright = false;
 				NitrogeniumConfig.get().infoHud = true;
@@ -405,6 +405,10 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	 * 40 s with Nitrogenium upload budgeting on, budgeting is switched off to tell whether it is the cause.
 	 */
 	private static void waitForTerrain(ClientGameTestContext context, String label) {
+		if (dev.nitrogenium.compat.Compat.SODIUM) {
+			context.waitTicks(100); // Sodium has its own chunk pipeline; give it time instead
+			return;
+		}
 		for (int second = 0; second <= 90; second += 5) {
 			String state = context.computeOnClient(client -> {
 				var builder = client.worldRenderer.getChunkBuilder();
