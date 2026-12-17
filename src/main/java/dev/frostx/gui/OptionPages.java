@@ -87,7 +87,13 @@ public final class OptionPages {
 					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
 							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
+					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("durability_warning", () -> cfg().durabilityWarning, v -> cfg().durabilityWarning = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud", () -> cfg().infoHud, v -> cfg().infoHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_light", () -> cfg().infoHudLight, v -> cfg().infoHudLight = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_fps", () -> cfg().infoHudFps, v -> cfg().infoHudFps = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud_biome", () -> cfg().infoHudBiome, v -> cfg().infoHudBiome = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
@@ -145,6 +151,10 @@ public final class OptionPages {
 			case CULLING -> List.of(
 					new BooleanOption("entity_culling", () -> cfg().entityCulling,
 							v -> cfg().entityCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.LOW)),
+					new BooleanOption("leaves_culling", () -> cfg().leavesCulling, v -> {
+								if (cfg().leavesCulling != v) dev.frostx.render.region.RegionRenderer.requestReload();
+								cfg().leavesCulling = v;
+							}, Impact.of(Level.HIGH, Target.GPU, Level.LOW)),
 					new BooleanOption("block_entity_culling", () -> cfg().blockEntityCulling,
 							v -> cfg().blockEntityCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.LOW)),
 					new BooleanOption("cull_players", () -> cfg().cullPlayers,
@@ -180,7 +190,7 @@ public final class OptionPages {
 			case GOVERNOR -> List.of(
 					new BooleanOption("governor", () -> cfg().governorEnabled,
 							v -> cfg().governorEnabled = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
-					new CycleOption<>("target_fps", List.of(30, 60, 90, 120),
+					new CycleOption<>("target_fps", List.of(30, 60, 90, 120, 144, 165, 240),
 							v -> Text.literal(v + " FPS"),
 							() -> cfg().targetFps, v -> cfg().targetFps = v,
 							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),

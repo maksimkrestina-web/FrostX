@@ -43,6 +43,7 @@ public final class FrostXClient implements ClientModInitializer {
 
 		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "telemetry"), FrostXHudOverlay::render);
 		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "info"), dev.frostx.util.InfoHud::render);
+		HudElementRegistry.addLast(Identifier.of(FrostX.MOD_ID, "extras"), dev.frostx.util.HudExtras::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(FrostXClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -103,6 +104,7 @@ public final class FrostXClient implements ClientModInitializer {
 
 	private static void onEndTick(MinecraftClient client) {
 		dev.frostx.util.Utilities.onTick(client);
+		dev.frostx.util.Reminders.onTick(client);
 		while (openOptionsKey.wasPressed()) {
 			if (client.currentScreen == null) {
 				client.setScreen(new FrostXOptionsScreen(null));

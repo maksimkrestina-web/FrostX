@@ -56,7 +56,9 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 					"fill 2 -60 30 2 -40 30 oak_fence",
 					"fill -55 -61 -66 -55 -48 -54 stone",
 					"setblock -50 -60 -57 chest",
-					"summon armor_stand -50 -60 -60 {NoGravity:1b}"};
+					"summon armor_stand -50 -60 -60 {NoGravity:1b}",
+					"give @a diamond_pickaxe[damage=1555]",
+					"item replace entity @a armor.chest with iron_chestplate"};
 			world.getServer().runCommand("gamemode creative @a");
 			for (String cmd : build) world.getServer().runCommand(cmd);
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
@@ -123,6 +125,28 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> client.options.getChunkFade().setValue(0.0));
 			context.waitTicks(5);
 			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
+			// leaves culling: mesh size with and without inner leaf faces
+			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			context.runOnClient(client -> {
+				FrostXConfig.get().leavesCulling = false;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "leaves-off");
+			context.waitTicks(20);
+			long leavesOff = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			Path leavesOffShot = context.takeScreenshot("frostx-leaves-culling-off");
+			context.runOnClient(client -> {
+				FrostXConfig.get().leavesCulling = true;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "leaves-on");
+			context.waitTicks(20);
+			FrostX.LOGGER.info("[FrostX-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
+					leavesOn / 1024, leavesOff / 1024,
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
+			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
 			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
 				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
@@ -281,6 +305,8 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				FrostXConfig.get().fullbright = false;
 				FrostXConfig.get().infoHud = true;
+				FrostXConfig.get().lookAtHud = true;
+				FrostXConfig.get().durabilityHud = true;
 				client.options.hudHidden = false;
 			});
 			world.getServer().runCommand("time set 6000");

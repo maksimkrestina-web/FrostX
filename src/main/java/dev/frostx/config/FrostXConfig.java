@@ -69,7 +69,18 @@ public final class FrostXConfig {
 	/** Blocks; 128 = unlimited. */
 	public int particleDistance = 64;
 
+	/** Skip faces between neighbouring leaf blocks even with see-through leaves. */
+	public boolean leavesCulling = true;
+
 	// Utilities
+	public boolean lookAtHud = false;
+	public boolean durabilityHud = false;
+	public boolean durabilityWarning = true;
+	public boolean deathCoordinates = true;
+	public boolean infoHudLight = true;
+	public boolean infoHudFps = true;
+	public int lastDeathX, lastDeathY, lastDeathZ;
+	public String lastDeathDimension;
 	public double zoomLevel = 4.0;
 	public boolean zoomToggle = false;
 	public boolean zoomSmooth = true;
@@ -173,7 +184,7 @@ public final class FrostXConfig {
 		mergeRadius = clamp(mergeRadius, 0.5, 4.0);
 		reservedCores = clamp(reservedCores, 1, 4);
 		offHeapArenaCapMb = clamp(offHeapArenaCapMb, 64, 1024);
-		if (targetFps != 30 && targetFps != 60 && targetFps != 90 && targetFps != 120) {
+		if (!java.util.Set.of(30, 60, 90, 120, 144, 165, 240).contains(targetFps)) {
 			targetFps = 60;
 		}
 		configVersion = CURRENT_VERSION;

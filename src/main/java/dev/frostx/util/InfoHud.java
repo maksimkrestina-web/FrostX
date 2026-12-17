@@ -80,6 +80,26 @@ public final class InfoHud {
 					lines.add(Text.translatable("frostx.info.biome",
 							Text.translatable(Util.createTranslationKey("biome", key.getValue())))));
 		}
+		if (cfg.infoHudLight && world != null) {
+			int block = world.getLightLevel(net.minecraft.world.LightType.BLOCK, pos);
+			int sky = world.getLightLevel(net.minecraft.world.LightType.SKY, pos);
+			// mobs spawn on blocks with block light 0
+			lines.add(Text.translatable("frostx.info.light", Text.literal(Integer.toString(block))
+					.formatted(block == 0 ? net.minecraft.util.Formatting.RED : net.minecraft.util.Formatting.YELLOW), sky));
+		}
+		if (cfg.infoHudFps) {
+			String fps = client.getCurrentFps() + " FPS";
+			if (!client.isInSingleplayer() && client.getNetworkHandler() != null && client.player != null) {
+				var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+				if (entry != null) fps += "  " + entry.getLatency() + " ms";
+			}
+			lines.add(Text.literal(fps));
+		}
+		if (cfg.deathCoordinates && cfg.lastDeathDimension != null && world != null
+				&& cfg.lastDeathDimension.equals(world.getRegistryKey().getValue().toString())) {
+			lines.add(Text.translatable("frostx.info.death",
+					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).formatted(net.minecraft.util.Formatting.GRAY));
+		}
 		if (cfg.infoHudTime && world != null) {
 			long time = world.getTimeOfDay();
 			long day = time / 24000L + 1;
