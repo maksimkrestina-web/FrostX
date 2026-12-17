@@ -334,7 +334,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tick unfreeze");
 
 			// 2-shaders) Built-in shaders: every style against the plain image.
-			world.getServer().runCommand("tp @a 8 -40 -10 -30 12");
+			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
 			world.getServer().runCommand("setblock 4 -44 0 glowstone");
 			world.getServer().runCommand("setblock 4 -43 0 lava");
 			context.runOnClient(client -> client.options.hudHidden = true);

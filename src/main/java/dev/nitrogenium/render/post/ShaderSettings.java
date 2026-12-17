@@ -153,7 +153,8 @@ public final class ShaderSettings {
 				highlightHue = 35;
 				highlightTone = 0.2;
 				bloom = true;
-				bloomIntensity = 0.45;
+				bloomIntensity = 0.3;
+				bloomThreshold = 0.82;
 				bloomRadius = 6;
 				fog = true;
 				fogDensity = 0.25;

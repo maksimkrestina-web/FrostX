@@ -206,53 +206,78 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		}
 	}
 
+	private static final Icons[] TAB_ICONS = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+
 	private void initTabs() {
 		Tab[] tabs = Tab.values();
-		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
-		int avail = width - 2 * M;
-		int gap = 4;
-		// size tabs to their labels so every name fits; fall back to equal widths on tiny screens
-		int[] ws = new int[tabs.length];
-		int sum = 0;
-		for (int i = 0; i < tabs.length; i++) {
-			ws[i] = textRenderer.getWidth(tabs[i].title()) + 12 + 8;
-			sum += ws[i];
-		}
-		sum += (tabs.length - 1) * gap;
-		if (sum > avail) {
-			// text without icons
-			sum = 0;
-			for (int i = 0; i < tabs.length; i++) {
-				ws[i] = textRenderer.getWidth(tabs[i].title()) + 8;
-				sum += ws[i];
-			}
-			sum += (tabs.length - 1) * gap;
-			if (sum > avail) {
-				int w = (avail - (tabs.length - 1) * gap) / tabs.length;
-				java.util.Arrays.fill(ws, w);
-				sum = tabs.length * w + (tabs.length - 1) * gap;
-			}
-		} else {
-			// spread spare room evenly, capped like before
-			int extra = Math.min((avail - sum) / tabs.length, 40);
-			for (int i = 0; i < tabs.length; i++) ws[i] += extra;
-			sum += extra * tabs.length;
-		}
-		int x = (width - sum) / 2;
+		int[][] geo = tabGeometry();
 		for (int i = 0; i < tabs.length; i++) {
 			Tab t = tabs[i];
-			int w = ws[i];
-			Btn b = new Btn(x, tabsY, w, ROW_H, t.title(), icons[i], () -> switchTab(t));
+			Btn b = new Btn(geo[i][0], tabsY, geo[i][1], ROW_H, t.title(), TAB_ICONS[i], () -> switchTab(t));
 			b.tab = t;
 			b.flat = true;
 			buttons.add(b);
 			if (t == tab && !underlineInit) {
-				underlineX = x;
-				underlineW = w;
+				underlineX = geo[i][0];
+				underlineW = geo[i][1];
 				underlineInit = true;
 			}
-			x += w + gap;
 		}
+	}
+
+	/** Re-flows the tab row after switching, so the active tab always shows its name. */
+	private void relayoutTabs() {
+		int[][] geo = tabGeometry();
+		for (Btn b : buttons) {
+			if (b.tab == null) continue;
+			int i = b.tab.ordinal();
+			b.x = geo[i][0];
+			b.w = geo[i][1];
+		}
+	}
+
+	/**
+	 * Tab x/width. Everything with icon and name if it fits; else names only; else the active tab
+	 * keeps icon and name and the others shrink to icons.
+	 */
+	private int[][] tabGeometry() {
+		Tab[] tabs = Tab.values();
+		int n = tabs.length;
+		int avail = width - 2 * M;
+		int gap = 4;
+		int[] ws = new int[n];
+		int sum = (n - 1) * gap;
+		for (int i = 0; i < n; i++) {
+			ws[i] = textRenderer.getWidth(tabs[i].title()) + 12 + 8;
+			sum += ws[i];
+		}
+		if (sum <= avail) {
+			int extra = Math.min((avail - sum) / n, 40);
+			for (int i = 0; i < n; i++) ws[i] += extra;
+			sum += extra * n;
+		} else {
+			sum = (n - 1) * gap;
+			for (int i = 0; i < n; i++) {
+				ws[i] = textRenderer.getWidth(tabs[i].title()) + 8;
+				sum += ws[i];
+			}
+			if (sum > avail) {
+				int active = tab.ordinal();
+				int activeW = textRenderer.getWidth(tabs[active].title()) + 12 + 10;
+				int rest = Math.max(16, (avail - activeW - (n - 1) * gap) / (n - 1));
+				activeW = Math.max(activeW, avail - rest * (n - 1) - (n - 1) * gap);
+				for (int i = 0; i < n; i++) ws[i] = i == active ? activeW : rest;
+				sum = activeW + rest * (n - 1) + (n - 1) * gap;
+			}
+		}
+		int[][] out = new int[n][2];
+		int x = (width - sum) / 2;
+		for (int i = 0; i < n; i++) {
+			out[i][0] = x;
+			out[i][1] = ws[i];
+			x += ws[i] + gap;
+		}
+		return out;
 	}
 
 	private void initFooter() {
@@ -330,6 +355,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		tab = t;
 		scroll = scrollTarget = 0;
 		selected = null;
+		relayoutTabs();
 		buildCards();
 	}
 
@@ -830,7 +856,8 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	/** Hand-drawn button: preset chip, tab or footer action. */
 	private final class Btn {
-		final int x, y, w, h;
+		int x, w;
+		final int y, h;
 		final Text label;
 		final Icons icon;
 		final Runnable action;
