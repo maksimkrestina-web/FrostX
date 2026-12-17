@@ -12,6 +12,16 @@ public final class ShaderSettings {
 
 	public enum FogColorMode { AUTO, CUSTOM }
 
+	public enum ShadowRes {
+		R512(512), R1024(1024), R2048(2048), R4096(4096);
+
+		public final int size;
+
+		ShadowRes(int size) {
+			this.size = size;
+		}
+	}
+
 	public boolean enabled = false;
 	public Preset preset = Preset.OFF;
 
@@ -81,6 +91,15 @@ public final class ShaderSettings {
 	public double sunGlow = 0.4;          // 0..1
 	public double skyEnhance = 0.4;       // 0..1
 
+	// shadows
+	public boolean shadows = false;
+	public double shadowStrength = 0.45;  // 0..1
+	public double shadowDistance = 64;    // 24..160 blocks
+	public ShadowRes shadowResolution = ShadowRes.R2048;
+	public double shadowSoftness = 0.5;   // 0..1
+	public int shadowInterval = 1;        // redraw every N frames, 1..4
+	public boolean shadowLeaves = true;
+
 	// performance
 	public boolean autoReduce = true;    // governor drops bloom/aberration/sharpen when FPS falls
 
@@ -88,6 +107,11 @@ public final class ShaderSettings {
 		if (preset == null) preset = Preset.OFF;
 		if (tonemap == null) tonemap = Tonemap.ACES;
 		if (fogColorMode == null) fogColorMode = FogColorMode.AUTO;
+		if (shadowResolution == null) shadowResolution = ShadowRes.R2048;
+		shadowStrength = clamp(shadowStrength, 0, 1);
+		shadowDistance = clamp(shadowDistance, 24, 160);
+		shadowSoftness = clamp(shadowSoftness, 0, 1);
+		shadowInterval = (int) clamp(shadowInterval, 1, 4);
 		exposure = clamp(exposure, -2, 2);
 		whitePoint = clamp(whitePoint, 1, 4);
 		brightness = clamp(brightness, -0.3, 0.3);
@@ -163,6 +187,7 @@ public final class ShaderSettings {
 				vignette = 0.2;
 			}
 			case BALANCED -> {
+				shadows = true;
 				tonemap = Tonemap.ACES;
 				exposure = 0.15;
 				contrast = 1.05;
@@ -178,6 +203,9 @@ public final class ShaderSettings {
 				sharpen = 0.2;
 			}
 			case CINEMATIC -> {
+				shadows = true;
+				shadowStrength = 0.55;
+				shadowDistance = 96;
 				sunRaysIntensity = 0.8;
 				sunGlow = 0.6;
 				tonemap = Tonemap.AGX;
@@ -202,6 +230,7 @@ public final class ShaderSettings {
 				chromaticAberration = 0.1;
 			}
 			case VIVID -> {
+				shadows = true;
 				tonemap = Tonemap.FILMIC;
 				exposure = 0.2;
 				contrast = 1.15;
@@ -213,6 +242,7 @@ public final class ShaderSettings {
 				vignette = 0.15;
 			}
 			case WARM -> {
+				shadows = true;
 				sunRaysIntensity = 0.8;
 				sunGlow = 0.6;
 				tonemap = Tonemap.ACES;
@@ -233,6 +263,7 @@ public final class ShaderSettings {
 				vignette = 0.3;
 			}
 			case COLD -> {
+				shadows = true;
 				waterTintHue = 200;
 				waterTintStrength = 0.3;
 				tonemap = Tonemap.ACES;
@@ -251,6 +282,7 @@ public final class ShaderSettings {
 				vignette = 0.3;
 			}
 			case NOIR -> {
+				shadows = true;
 				sunRays = false;
 				skyEnhance = 0;
 				tonemap = Tonemap.FILMIC;
@@ -321,5 +353,12 @@ public final class ShaderSettings {
 		sunRaysLength = s.sunRaysLength;
 		sunGlow = s.sunGlow;
 		skyEnhance = s.skyEnhance;
+		shadows = s.shadows;
+		shadowStrength = s.shadowStrength;
+		shadowDistance = s.shadowDistance;
+		shadowResolution = s.shadowResolution;
+		shadowSoftness = s.shadowSoftness;
+		shadowInterval = s.shadowInterval;
+		shadowLeaves = s.shadowLeaves;
 	}
 }

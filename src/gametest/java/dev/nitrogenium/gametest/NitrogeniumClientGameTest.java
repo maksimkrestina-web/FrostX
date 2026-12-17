@@ -435,6 +435,32 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] sun: visible {}, rays+glow vs none {}%, brightness {} vs {}",
 					String.format(java.util.Locale.ROOT, "%.2f", sunVis), String.format(java.util.Locale.ROOT, "%.2f", imageDiff(raysOn, raysOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOff)));
+			// stage 3: sun shadows (morning sun from the east, pillar and leaves cast onto the grass)
+			world.getServer().runCommand("time set 2500");
+			world.getServer().runCommand("tp @a 14 -55 -6 60 40");
+			context.runOnClient(client -> {
+				var sh = NitrogeniumConfig.get().shaders;
+				sh.sunRays = false;
+				sh.sunGlow = 0;
+				sh.shadows = true;
+				sh.shadowStrength = 0.6;
+			});
+			context.waitTicks(30);
+			Path shadowOn = context.takeScreenshot("nitrogenium-shader-shadows-on");
+			boolean sv = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.shadowsValid());
+			int sdraws = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.drawCalls());
+			String sfail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.region.ShadowRenderer.failure()));
+			float sms = measureFrameMs(context);
+			float spass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.shadows = false);
+			context.waitTicks(6);
+			Path shadowOff = context.takeScreenshot("nitrogenium-shader-shadows-off");
+			float offMs = measureFrameMs(context);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shadows: valid {}, failure {}, {} draws, frame {} ms vs {} ms without, difference {}%, brightness {} vs {}",
+					sv, sfail, sdraws, String.format(java.util.Locale.ROOT, "%.1f", sms), String.format(java.util.Locale.ROOT, "%.1f", offMs),
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(shadowOn, shadowOff) * 100),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOff)));
+			if (!companion && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tick freeze");
 			context.runOnClient(client -> {

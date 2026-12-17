@@ -148,6 +148,15 @@ public final class OptionPages {
 				+ "." + e.name().toLowerCase(Locale.ROOT));
 	}
 
+	private static Text shadowStatus() {
+		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
+		if (fail != null) return Text.translatable("nitrogenium.status.shader_failed", fail).formatted(net.minecraft.util.Formatting.RED);
+		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
+			return Text.translatable("nitrogenium.status.shadows_need_regions").formatted(net.minecraft.util.Formatting.GOLD);
+		}
+		return Text.empty();
+	}
+
 	private static Text shaderStatus() {
 		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
 		if (fail != null) return Text.translatable("nitrogenium.status.shader_failed", fail).formatted(net.minecraft.util.Formatting.RED);
@@ -241,6 +250,26 @@ public final class OptionPages {
 				sl("shader_sun_rays_length", 0.2, 1, 0.05, OptionPages::percent, () -> sh().sunRaysLength, v -> sh().sunRaysLength = v),
 				sl("shader_sun_glow", 0, 1, 0.05, OptionPages::percent, () -> sh().sunGlow, v -> sh().sunGlow = v),
 				sl("shader_sky", 0, 1, 0.05, OptionPages::percent, () -> sh().skyEnhance, v -> sh().skyEnhance = v),
+
+				new BooleanOption("shader_shadows", () -> sh().shadows, v -> {
+					sh().shadows = v;
+					touched();
+				}, FREE).withStatus(OptionPages::shadowStatus),
+				sl("shader_shadow_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowStrength, v -> sh().shadowStrength = v),
+				sl("shader_shadow_distance", 24, 160, 8, v -> Text.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
+						() -> sh().shadowDistance, v -> sh().shadowDistance = v),
+				new CycleOption<>("shader_shadow_resolution", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.ShadowRes.values()),
+						r -> Text.literal(r.size + "×" + r.size), () -> sh().shadowResolution, v -> {
+							sh().shadowResolution = v;
+							touched();
+						}, FREE),
+				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
+				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
+						() -> sh().shadowInterval, v -> {
+							sh().shadowInterval = v;
+							touched();
+						}, FREE),
+				tg("shader_shadow_leaves", () -> sh().shadowLeaves, v -> sh().shadowLeaves = v),
 
 				sl("shader_vignette", 0, 1, 0.05, OptionPages::percent, () -> sh().vignette, v -> sh().vignette = v),
 				sl("shader_vignette_radius", 0.2, 1.2, 0.05, OptionPages::decimal, () -> sh().vignetteRadius, v -> sh().vignetteRadius = v),

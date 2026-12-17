@@ -32,7 +32,7 @@ import java.nio.ByteBuffer;
  * Any GL error at init switches the chain off and the reason is shown in the options screen.
  */
 public final class PostProcessor {
-	private static final int UNITS = 4;
+	private static final int UNITS = 5;
 
 	private static boolean initialized;
 	private static String failure;
@@ -46,6 +46,9 @@ public final class PostProcessor {
 	private static final float[] invViewRot = new float[16];
 	private static final float[] sunColor = {1f, 0.9f, 0.8f};
 	private static float sunX = 0.5f, sunY = 0.5f, sunVisible;
+	private static final org.joml.Vector3f lightDir = new org.joml.Vector3f(0, 1, 0);
+	private static float lightStrength;
+	private static boolean shadowsValid;
 	private static Target[] down = new Target[0];
 	private static Target[] up = new Target[0];
 	private static int mainFbo;
@@ -110,6 +113,10 @@ public final class PostProcessor {
 		return failure;
 	}
 
+	public static boolean shadowsValid() {
+		return shadowsValid;
+	}
+
 	public static float sunVisible() {
 		return sunVisible;
 	}
@@ -124,7 +131,7 @@ public final class PostProcessor {
 	}
 
 	private static boolean needsDepth(ShaderSettings s) {
-		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0;
+		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows;
 	}
 
 	private static void init() {
@@ -153,7 +160,9 @@ public final class PostProcessor {
 		final int[] viewport = new int[4];
 		final int[] textures = new int[UNITS];
 		final int[] samplers = new int[UNITS];
-		boolean blend, depthTest, cull, scissor, depthMask;
+		boolean blend, depthTest, cull, scissor, depthMask, polyOffset;
+		int arrayBuffer, depthFunc;
+		float polyFactor, polyUnits, clearDepth;
 		final boolean[] colorMask = new boolean[4];
 	}
 
@@ -185,6 +194,12 @@ public final class PostProcessor {
 		s.cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		s.scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
 		s.depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+		s.polyOffset = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
+		s.polyFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
+		s.polyUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
+		s.arrayBuffer = GL11.glGetInteger(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING);
+		s.depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+		s.clearDepth = GL11.glGetFloat(GL11.GL_DEPTH_CLEAR_VALUE);
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			ByteBuffer b = stack.malloc(16);
 			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, b);
@@ -204,7 +219,7 @@ public final class PostProcessor {
 		for (int i = UNITS - 1; i >= 0; i--) {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
-			if (samplersSupported && s.samplers[i] != 0) GL33.glBindSampler(i, s.samplers[i]);
+			if (samplersSupported) GL33.glBindSampler(i, s.samplers[i]);
 		}
 		GL13.glActiveTexture(s.activeTex);
 		GL20.glUseProgram(s.program);
@@ -217,6 +232,11 @@ public final class PostProcessor {
 		toggle(GL11.GL_CULL_FACE, s.cull);
 		toggle(GL11.GL_SCISSOR_TEST, s.scissor);
 		GL11.glDepthMask(s.depthMask);
+		toggle(GL11.GL_POLYGON_OFFSET_FILL, s.polyOffset);
+		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
+		GL11.glDepthFunc(s.depthFunc);
+		GL11.glClearDepth(s.clearDepth);
+		org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, s.arrayBuffer);
 		GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
 	}
 
@@ -272,6 +292,16 @@ public final class PostProcessor {
 
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
+		shadowsValid = false;
+		if (s.shadows && lightStrength > 0.01f) {
+			save();
+			try {
+				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
+						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves);
+			} finally {
+				restore();
+			}
+		}
 		far = Math.max(32f, client.options.getClampedViewDistance() * 16f);
 		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
 		save();
@@ -335,6 +365,22 @@ public final class PostProcessor {
 			bindTex(1, bloomTex);
 			bindTex(2, depthValid ? depthTarget.tex : 0);
 			bindTex(3, rays ? raysTarget.tex : 0);
+			boolean shadows = shadowsValid && depthValid;
+			bindTex(4, shadows ? dev.nitrogenium.render.region.ShadowRenderer.texture() : 0);
+			p.set("ShadowMap", 4);
+			p.set("UseShadows", shadows ? 1 : 0);
+			if (shadows) {
+				var cam = client.gameRenderer.getCamera().getCameraPos();
+				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(new float[16]));
+				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
+						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
+						(float) (cam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
+				p.set("LightDir", lightDir.x, lightDir.y, lightDir.z);
+				p.set("ShadowStrength", (float) (s.shadowStrength * lightStrength));
+				p.set("ShadowSoftness", (float) s.shadowSoftness);
+				p.set("ShadowDistance", (float) s.shadowDistance);
+				p.set("ShadowTexel", 1f / s.shadowResolution.size);
+			}
 			p.set("Rays", 3);
 			p.set("UseRays", rays ? 1 : 0);
 			p.set("Scene", 0);
@@ -471,6 +517,7 @@ public final class PostProcessor {
 	 */
 	private static void updateSun(MinecraftClient client, Matrix4f proj, Matrix4f viewRot) {
 		sunVisible = 0f;
+		lightStrength = 0f;
 		var world = client.world;
 		if (world == null || world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
 		long time = world.getTimeOfDay();
@@ -490,6 +537,8 @@ public final class PostProcessor {
 		strength *= smooth(-0.04f, 0.12f, elevation);
 		strength *= 1f - world.getRainGradient(1f) * 0.85f;
 		if (strength <= 0.001f) return;
+		lightDir.set(dx, dy, 0.08f).normalize();
+		lightStrength = strength;
 		org.joml.Vector4f clip = new org.joml.Vector4f(dx * 100f, dy * 100f, 0f, 1f);
 		viewRot.transform(clip);
 		clip.w = 1f;

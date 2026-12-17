@@ -1,0 +1,296 @@
+package dev.nitrogenium.render.region;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.nitrogenium.Nitrogenium;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.GlGpuBuffer;
+import net.minecraft.client.texture.AbstractTexture;
+import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.texture.SpriteAtlasTexture;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+
+import java.nio.ByteBuffer;
+
+/**
+ * Sun shadow map drawn straight from the region arenas (solid and cutout layers) with raw GL:
+ * an orthographic depth render from the sun around the camera. The post chain then reconstructs
+ * each pixel's position from depth and compares it with this map (deferred shadows), so the
+ * game's own shaders stay untouched. Caller saves and restores GL state.
+ */
+public final class ShadowRenderer {
+	private static int program, vao, fbo, depthTex, size, sampler;
+	private static int locLight, locOffset, locAtlas, locAlpha;
+	private static String failure;
+	private static final Matrix4f lightMat = new Matrix4f();
+	private static final Vector3f origin = new Vector3f();
+	private static int originX, originY, originZ;
+	private static boolean valid;
+	private static int frameCounter;
+	private static int lastDrawCalls;
+
+	private ShadowRenderer() {
+	}
+
+	public static String failure() {
+		return failure;
+	}
+
+	public static boolean valid() {
+		return valid && failure == null;
+	}
+
+	public static int texture() {
+		return depthTex;
+	}
+
+	public static int drawCalls() {
+		return lastDrawCalls;
+	}
+
+	/** World (block) coordinates of the origin the shadow matrix is relative to. */
+	public static int originX() {
+		return originX;
+	}
+
+	public static int originY() {
+		return originY;
+	}
+
+	public static int originZ() {
+		return originZ;
+	}
+
+	/** Maps a position relative to {@link #originX()}.. into light clip space. */
+	public static Matrix4f matrix() {
+		return lightMat;
+	}
+
+	public static void invalidate() {
+		valid = false;
+	}
+
+	private static void init() {
+		String vs = """
+				#version 330 core
+				layout(location = 0) in vec3 Position;
+				layout(location = 1) in vec2 UV0;
+				uniform mat4 LightMat;
+				uniform vec3 Offset;
+				out vec2 uv;
+				void main() {
+				    uv = UV0;
+				    gl_Position = LightMat * vec4(Position + Offset, 1.0);
+				}
+				""";
+		String fs = """
+				#version 330 core
+				uniform sampler2D Atlas;
+				uniform int AlphaTest;
+				in vec2 uv;
+				out vec4 fragColor;
+				void main() {
+				    if (AlphaTest == 1 && texture(Atlas, uv).a < 0.5) discard;
+				    fragColor = vec4(1.0);
+				}
+				""";
+		int v = compile(GL20.GL_VERTEX_SHADER, vs);
+		int f = compile(GL20.GL_FRAGMENT_SHADER, fs);
+		program = GL20.glCreateProgram();
+		GL20.glAttachShader(program, v);
+		GL20.glAttachShader(program, f);
+		GL20.glLinkProgram(program);
+		GL20.glDeleteShader(v);
+		GL20.glDeleteShader(f);
+		if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == 0) {
+			throw new IllegalStateException("shadow link: " + GL20.glGetProgramInfoLog(program));
+		}
+		locLight = GL20.glGetUniformLocation(program, "LightMat");
+		locOffset = GL20.glGetUniformLocation(program, "Offset");
+		locAtlas = GL20.glGetUniformLocation(program, "Atlas");
+		locAlpha = GL20.glGetUniformLocation(program, "AlphaTest");
+		vao = GL30.glGenVertexArrays();
+		try {
+			sampler = org.lwjgl.opengl.GL33.glGenSamplers();
+			org.lwjgl.opengl.GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+			org.lwjgl.opengl.GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+		} catch (Throwable t) {
+			sampler = 0;
+		}
+		fbo = GL30.glGenFramebuffers();
+		depthTex = GL11.glGenTextures();
+	}
+
+	private static int compile(int type, String src) {
+		int s = GL20.glCreateShader(type);
+		GL20.glShaderSource(s, src);
+		GL20.glCompileShader(s);
+		if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) {
+			throw new IllegalStateException("shadow compile: " + GL20.glGetShaderInfoLog(s));
+		}
+		return s;
+	}
+
+	private static void ensureSize(int res) {
+		if (size == res) return;
+		size = res;
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTex);
+		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, res, res, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL30.GL_CLAMP_TO_EDGE);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL30.GL_CLAMP_TO_EDGE);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+		GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTex, 0);
+		GL20.glDrawBuffers(GL11.GL_NONE);
+		GL11.glReadBuffer(GL11.GL_NONE);
+		int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
+		if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+			throw new IllegalStateException("shadow framebuffer incomplete: 0x" + Integer.toHexString(status));
+		}
+	}
+
+	/**
+	 * Renders the shadow map if due. {@code lightDir} points towards the sun (world space).
+	 * Returns true if a usable map exists.
+	 */
+	public static boolean render(MinecraftClient client, Vector3f lightDir, int resolution, float distance, int interval, boolean leaves) {
+		if (failure != null) return false;
+		if (!RegionRenderer.enabled()) {
+			valid = false;
+			return false;
+		}
+		if (valid && interval > 1 && (frameCounter++ % interval) != 0) return true;
+		try {
+			if (program == 0) init();
+			ensureSize(resolution);
+
+			var cam = client.gameRenderer.getCamera().getCameraPos();
+			originX = (int) Math.floor(cam.x);
+			originY = (int) Math.floor(cam.y);
+			originZ = (int) Math.floor(cam.z);
+			Vector3f center = new Vector3f((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
+
+			Vector3f dir = new Vector3f(lightDir).normalize();
+			Vector3f up = Math.abs(dir.y) > 0.99f ? new Vector3f(1, 0, 0) : new Vector3f(0, 0, 1);
+			Matrix4f view = new Matrix4f().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
+			// snap the centre to whole shadow texels so the map does not shimmer while moving
+			Vector4f c = view.transform(new Vector4f(center, 1f));
+			float texel = 2f * distance / resolution;
+			c.x = (float) Math.floor(c.x / texel) * texel;
+			c.y = (float) Math.floor(c.y / texel) * texel;
+			float depthRange = Math.max(256f, distance * 3f);
+			lightMat.identity()
+					.ortho(-distance, distance, -distance, distance, -depthRange, depthRange)
+					.translate(-c.x, -c.y, -c.z)
+					.mul(view);
+
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			GL11.glViewport(0, 0, resolution, resolution);
+			GL11.glEnable(GL11.GL_DEPTH_TEST);
+			GL11.glDepthFunc(GL11.GL_LESS);
+			GL11.glDepthMask(true);
+			GL11.glColorMask(false, false, false, false);
+			GL11.glClearDepth(1.0);
+			GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+			GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+			GL11.glPolygonOffset(1.5f, 3.0f);
+			GL11.glDisable(GL11.GL_CULL_FACE);
+
+			GL20.glUseProgram(program);
+			float[] m = lightMat.get(new float[16]);
+			GL20.glUniformMatrix4fv(locLight, false, m);
+			int atlas = atlasTexture(client);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
+			if (sampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, sampler);
+			GL20.glUniform1i(locAtlas, 0);
+
+			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
+			int maxQuads = 0;
+			for (Region r : RegionRenderer.regions()) {
+				for (RegionArena a : r.arenas) if (a != null) maxQuads = Math.max(maxQuads, a.capacity);
+			}
+			if (maxQuads == 0) {
+				valid = true;
+				return true;
+			}
+			var indexBuffer = seq.getIndexBuffer(maxQuads * 6);
+			boolean intIndices = seq.getIndexType() == VertexFormat.IndexType.INT;
+			int indexType = intIndices ? GL11.GL_UNSIGNED_INT : GL11.GL_UNSIGNED_SHORT;
+			int indexSize = intIndices ? 4 : 2;
+
+			GL30.glBindVertexArray(vao);
+			GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlGpuBuffer) indexBuffer).id);
+			GL20.glEnableVertexAttribArray(0);
+
+			float reach = distance + 128f;
+			int draws = 0;
+			for (Region r : RegionRenderer.regions()) {
+				// regions overlapping the shadow box (horizontally) around the camera
+				float rx0 = r.originX - originX, rz0 = r.originZ - originZ;
+				float rx1 = rx0 + Region.SIZE_X * 16, rz1 = rz0 + Region.SIZE_Z * 16;
+				if (rx1 < center.x - reach || rx0 > center.x + reach || rz1 < center.z - reach || rz0 > center.z + reach) continue;
+				GL20.glUniform3f(locOffset, r.originX - originX, r.originY - originY, r.originZ - originZ);
+				for (int li = 0; li < r.arenas.length; li++) {
+					RegionArena a = r.arenas[li];
+					if (a == null || a.buffer == null || a.live.isEmpty() || a.buffer.isClosed()) continue;
+					boolean alpha = li == 1 && leaves && a.uvOffset >= 0 && atlas != 0;
+					GL20.glUniform1i(locAlpha, alpha ? 1 : 0);
+					GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlGpuBuffer) a.buffer).id);
+					GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, a.positionOffset);
+					if (a.uvOffset >= 0) {
+						GL20.glEnableVertexAttribArray(1);
+						GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, a.uvOffset);
+					} else {
+						GL20.glDisableVertexAttribArray(1);
+					}
+					// merge neighbouring slices into one draw
+					int runStart = -1, runEnd = -1;
+					for (ArenaSlice s : a.live) {
+						if (s.offset == runEnd) {
+							runEnd = s.offset + s.quads;
+							continue;
+						}
+						if (runStart >= 0) {
+							GL11.glDrawElements(GL11.GL_TRIANGLES, (runEnd - runStart) * 6, indexType, (long) runStart * 6 * indexSize);
+							draws++;
+						}
+						runStart = s.offset;
+						runEnd = s.offset + s.quads;
+					}
+					if (runStart >= 0) {
+						GL11.glDrawElements(GL11.GL_TRIANGLES, (runEnd - runStart) * 6, indexType, (long) runStart * 6 * indexSize);
+						draws++;
+					}
+				}
+			}
+			lastDrawCalls = draws;
+			valid = true;
+			return true;
+		} catch (Throwable t) {
+			failure = t.getMessage() == null ? t.toString() : t.getMessage();
+			valid = false;
+			Nitrogenium.LOGGER.error("[Nitrogenium] Shadows disabled", t);
+			return false;
+		}
+	}
+
+	private static int atlasTexture(MinecraftClient client) {
+		try {
+			AbstractTexture tex = client.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
+			return tex != null && tex.getGlTexture() instanceof GlTexture gl ? gl.getGlId() : 0;
+		} catch (Throwable t) {
+			return 0;
+		}
+	}
+}

@@ -24,6 +24,9 @@ final class RegionArena {
 	final Region region;
 	final int layerIndex;
 	final int quadBytes;
+	final int vertexStride;
+	/** Byte offsets of position and texture coordinates in a vertex (-1 if missing), for the shadow pass. */
+	int positionOffset = 0, uvOffset = -1;
 	@Nullable
 	GpuBuffer buffer;
 	int capacity;
@@ -36,6 +39,7 @@ final class RegionArena {
 		this.region = region;
 		this.layerIndex = layerIndex;
 		this.quadBytes = vertexStride * 4;
+		this.vertexStride = vertexStride;
 	}
 
 	ArenaSlice allocate(long sectionPos, int localIndex, int quads, @Nullable FaceRanges ranges) {

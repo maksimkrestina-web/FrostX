@@ -50,6 +50,15 @@ uniform float SunGlow;
 uniform float SkyEnhance;
 uniform mat4 InvProj;
 uniform mat4 InvViewRot;
+uniform sampler2D ShadowMap;
+uniform int UseShadows;
+uniform mat4 ShadowMat;
+uniform vec3 CamRel;
+uniform vec3 LightDir;
+uniform float ShadowStrength;
+uniform float ShadowSoftness;
+uniform float ShadowDistance;
+uniform float ShadowTexel;
 uniform float OutlineThickness;
 
 in vec2 uv;
@@ -140,6 +149,31 @@ void main() {
             float edge = abs(dl + dr + du + dd - 4.0 * d.x) / max(d.x, 1e-3);
             edge = smoothstep(0.15, 0.6, edge);
             c = mix(c, c * 0.15, edge * Outline);
+        }
+
+        if (UseShadows == 1 && !sky && ShadowStrength > 0.0) {
+            vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+            vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
+            vec3 rel = CamRel + dir * dist;
+            float horiz = length(rel.xz - CamRel.xz);
+            float fade = 1.0 - smoothstep(ShadowDistance * 0.75, ShadowDistance * 0.95, horiz);
+            if (fade > 0.0) {
+                rel += LightDir * (0.08 + dist * 0.004);
+                vec4 sc = ShadowMat * vec4(rel, 1.0);
+                vec3 p = sc.xyz / sc.w * 0.5 + 0.5;
+                if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0 && p.z < 1.0) {
+                    float radius = mix(0.5, 2.5, ShadowSoftness) * ShadowTexel;
+                    float lit = 0.0;
+                    for (int sx = -1; sx <= 1; sx++) {
+                        for (int sy = -1; sy <= 1; sy++) {
+                            float d = texture(ShadowMap, p.xy + vec2(sx, sy) * radius).r;
+                            lit += p.z - 0.0004 > d ? 0.0 : 1.0;
+                        }
+                    }
+                    float shade = 1.0 - lit / 9.0;
+                    c *= 1.0 - ShadowStrength * shade * fade;
+                }
+            }
         }
 
         if (sky && SkyEnhance > 0.0) {

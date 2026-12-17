@@ -148,6 +148,15 @@ public final class RegionRenderer {
 			RegionArena arena = region.arenas[li];
 			if (arena == null || arena.quadBytes != stride * 4) {
 				arena = new RegionArena(region, li, stride);
+				try {
+					var fmt = params.format();
+					arena.positionOffset = fmt.contains(com.mojang.blaze3d.vertex.VertexFormatElement.POSITION)
+							? fmt.getOffset(com.mojang.blaze3d.vertex.VertexFormatElement.POSITION) : 0;
+					arena.uvOffset = fmt.contains(com.mojang.blaze3d.vertex.VertexFormatElement.UV0)
+							? fmt.getOffset(com.mojang.blaze3d.vertex.VertexFormatElement.UV0) : -1;
+				} catch (Throwable ignored) {
+					// shadows fall back to position at offset 0 without alpha testing
+				}
 				region.arenas[li] = arena;
 			}
 			int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
@@ -427,6 +436,11 @@ public final class RegionRenderer {
 
 	public static int lastSectionsBatched() {
 		return lastSectionsBatched;
+	}
+
+	/** Regions for the shadow pass (render thread only). */
+	static Iterable<Region> regions() {
+		return REGIONS.values();
 	}
 
 	public static int regionCount() {
