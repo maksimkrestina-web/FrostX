@@ -157,7 +157,7 @@ jobs:
           set -o pipefail
           for attempt in 1 2; do
             rm -rf build/run/clientGameTest/screenshots
-            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; then
+            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest -PkeepRunDir=${{ matrix.variant == 'iris' }} --stacktrace 2>&1 | tee gametest.log; then
               exit 0
             fi
             # the integrated server sometimes stalls at "Preparing spawn area" on CI runners: retry only that
