@@ -31,6 +31,9 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			client.options.getViewDistance().setValue(10);
 			client.options.getChunkFade().setValue(0.0);
+			// the loading screen's background blur takes seconds per frame on a software GPU, and the
+			// game test runs client and server in lock-step, so world generation crawls without this
+			client.options.getMenuBackgroundBlurriness().setValue(0);
 			FrostXConfig cfg = FrostXConfig.get();
 			cfg.telemetryHud = true;
 			cfg.hudPosition = FrostXConfig.HudPosition.TOP_RIGHT;
