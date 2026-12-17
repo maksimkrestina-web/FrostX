@@ -1,0 +1,150 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-133053e06b/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2/minecraft-merged-133053e06b-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2.jar
+===== net.minecraft.world.chunk.PalettedContainer repack
+  private static <T> int[] repack(net.minecraft.util.collection.PaletteStorage, net.minecraft.world.chunk.Palette<T>, net.minecraft.world.chunk.Palette<T>)
+    Code:
+    0: aload_0
+    1: invokeinterface #538,  1          // InterfaceMethod net/minecraft/util/collection/PaletteStorage.getSize:()I
+    6: newarray       int
+    8: astore_3
+    9: aload_0
+    10: aload_3
+    11: invokeinterface #542,  2          // InterfaceMethod net/minecraft/util/collection/PaletteStorage.writePaletteIndices:([I)V
+    16: invokestatic  #273                // InterfaceMethod net/minecraft/world/chunk/PaletteResizeListener.throwing:()Lnet/minecraft/world/chunk/PaletteResizeListener;
+    19: astore        4
+    21: iconst_m1
+    22: istore        5
+    24: iconst_m1
+    25: istore        6
+    27: iconst_0
+    28: istore        7
+    30: iload         7
+    32: aload_3
+    33: arraylength
+    34: if_icmpge     84
+    37: aload_3
+    38: iload         7
+    40: iaload
+    41: istore        8
+    43: iload         8
+    45: iload         5
+    47: if_icmpeq     72
+    50: iload         8
+    52: istore        5
+    54: aload_2
+    55: aload_1
+    56: iload         8
+    58: invokeinterface #301,  2          // InterfaceMethod net/minecraft/world/chunk/Palette.get:(I)Ljava/lang/Object;
+    63: aload         4
+    65: invokeinterface #209,  3          // InterfaceMethod net/minecraft/world/chunk/Palette.index:(Ljava/lang/Object;Lnet/minecraft/world/chunk/PaletteResizeListener;)I
+    70: istore        6
+    72: aload_3
+    73: iload         7
+    75: iload         6
+    77: iastore
+    78: iinc          7, 1
+    81: goto          30
+    84: aload_3
+    85: areturn
+    
+===== net.minecraft.world.chunk.PalettedContainer serialize
+  public net.minecraft.world.chunk.ReadableContainer$Serialized<T> serialize(net.minecraft.world.chunk.PaletteProvider<T>)
+    Code:
+    0: aload_0
+    1: invokevirtual #282                // Method lock:()V
+    4: aload_0
+    5: getfield      #184                // Field data:Lnet/minecraft/world/chunk/PalettedContainer$Data;
+    8: getfield      #265                // Field net/minecraft/world/chunk/PalettedContainer$Data.storage:Lnet/minecraft/util/collection/PaletteStorage;
+    11: astore_2
+    12: aload_0
+    13: getfield      #184                // Field data:Lnet/minecraft/world/chunk/PalettedContainer$Data;
+    16: getfield      #203                // Field net/minecraft/world/chunk/PalettedContainer$Data.palette:Lnet/minecraft/world/chunk/Palette;
+    19: astore_3
+    20: new           #460                // class net/minecraft/world/chunk/BiMapPalette
+    23: dup
+    24: aload_2
+    25: invokeinterface #510,  1          // InterfaceMethod net/minecraft/util/collection/PaletteStorage.getElementBits:()I
+    30: invokespecial #511                // Method net/minecraft/world/chunk/BiMapPalette."<init>":(I)V
+    33: astore        4
+    35: aload_1
+    36: invokevirtual #238                // Method net/minecraft/world/chunk/PaletteProvider.getSize:()I
+    39: istore        5
+    41: aload_2
+    42: aload_3
+    43: aload         4
+    45: invokestatic  #470                // Method repack:(Lnet/minecraft/util/collection/PaletteStorage;Lnet/minecraft/world/chunk/Palette;Lnet/minecraft/world/chunk/Palette;)[I
+    48: astore        6
+    50: aload_1
+    51: aload         4
+    53: invokevirtual #512                // Method net/minecraft/world/chunk/BiMapPalette.getSize:()I
+    56: invokevirtual #406                // Method net/minecraft/world/chunk/PaletteProvider.createTypeFromSize:(I)Lnet/minecraft/world/chunk/PaletteType;
+    59: astore        7
+    61: aload         7
+    63: invokeinterface #409,  1          // InterfaceMethod net/minecraft/world/chunk/PaletteType.bitsInStorage:()I
+    68: istore        9
+    70: iload         9
+    72: ifeq          106
+    75: new           #25                 // class net/minecraft/util/collection/PackedIntegerArray
+    78: dup
+    79: iload         9
+    81: iload         5
+    83: aload         6
+    85: invokespecial #473                // Method net/minecraft/util/collection/PackedIntegerArray."<init>":(II[I)V
+    88: astore        10
+    90: aload         10
+    92: invokevirtual #513                // Method net/minecraft/util/collection/PackedIntegerArray.getData:()[J
+    95: invokestatic  #519                // Method java/util/Arrays.stream:([J)Ljava/util/stream/LongStream;
+    98: invokestatic  #522                // Method java/util/Optional.of:(Ljava/lang/Object;)Ljava/util/Optional;
+    101: astore        8
+    103: goto          111
+    106: invokestatic  #525                // Method java/util/Optional.empty:()Ljava/util/Optional;
+    109: astore        8
+    111: new           #20                 // class net/minecraft/world/chunk/ReadableContainer$Serialized
+    114: dup
+    115: aload         4
+    117: invokevirtual #528                // Method net/minecraft/world/chunk/BiMapPalette.getElements:()Ljava/util/List;
+    120: aload         8
+    122: iload         9
+    124: invokespecial #531                // Method net/minecraft/world/chunk/ReadableContainer$Serialized."<init>":(Ljava/util/List;Ljava/util/Optional;I)V
+    127: astore        10
+    129: aload_0
+    130: invokevirtual #290                // Method unlock:()V
+    133: aload         10
+    135: areturn
+    136: astore        11
+    138: aload_0
+    139: invokevirtual #290                // Method unlock:()V
+    142: aload         11
+    144: athrow
+    Exception table:
+    from    to  target type
+    4   129   136   any
+    136   138   136   any
+    
+===== net.minecraft.util.collection.PackedIntegerArray declarations
+Compiled from "PackedIntegerArray.java"
+public class net.minecraft.util.collection.PackedIntegerArray implements net.minecraft.util.collection.PaletteStorage {
+  private static final int[] INDEX_PARAMETERS;
+  private final long[] data;
+  private final int elementBits;
+  private final long maxValue;
+  private final int size;
+  private final int elementsPerLong;
+  private final int indexScale;
+  private final int indexOffset;
+  private final int indexShift;
+  public net.minecraft.util.collection.PackedIntegerArray(int, int, int[]);
+  public net.minecraft.util.collection.PackedIntegerArray(int, int);
+  public net.minecraft.util.collection.PackedIntegerArray(int, int, long[]);
+  private int getStorageIndex(int);
+  public int swap(int, int);
+  public void set(int, int);
+  public int get(int);
+  public long[] getData();
+  public int getSize();
+  public int getElementBits();
+  public void forEach(java.util.function.IntConsumer);
+  public void writePaletteIndices(int[]);
+  public net.minecraft.util.collection.PaletteStorage copy();
+  static {};
+}
+
