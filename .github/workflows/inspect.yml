@@ -37,6 +37,22 @@ jobs:
               line = line.strip()
               if not line or line.startswith('#'): continue
               cls, _, method = line.partition(' ')
+              if cls == '@file':
+                  import glob, zipfile, os
+                  found = False
+                  for j in glob.glob('.gradle/**/*.jar', recursive=True) + glob.glob(os.path.expanduser('~/.gradle/caches/fabric-loom/**/*.jar'), recursive=True):
+                      try:
+                          with zipfile.ZipFile(j) as z:
+                              if method in z.namelist():
+                                  print(f'===== file {method} (from {j})')
+                                  print(z.read(method).decode('utf-8', 'replace'))
+                                  found = True
+                                  break
+                      except Exception:
+                          pass
+                  if not found:
+                      print(f'===== file {method} NOT FOUND')
+                  continue
               if method == '@decl':
                   decl = subprocess.run(['javap', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
                   print(f'===== {cls} declarations')
