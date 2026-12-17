@@ -139,7 +139,9 @@ jobs:
       - name: Prepare shader pack (iris variant)
         if: matrix.variant == 'iris'
         run: |
-          mkdir -p build/run/clientGameTest/shaderpacks build/run/clientGameTest/config
+          mkdir -p build/run/clientGameTest/shaderpacks build/run/clientGameTest/config build/run/clientGameTest/mods
+          curl -sSfL -o build/run/clientGameTest/mods/sodium.jar "https://cdn.modrinth.com/data/AANobbMI/versions/YDluZZCl/sodium-fabric-0.8.15%2Bmc1.21.11.jar"
+          curl -sSfL -o build/run/clientGameTest/mods/iris.jar "https://cdn.modrinth.com/data/YL57xq9U/versions/ka9PDlsN/iris-fabric-1.10.8%2Bmc1.21.11.jar"
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties
       - name: Install Mesa / Xvfb
@@ -155,7 +157,7 @@ jobs:
           set -o pipefail
           for attempt in 1 2; do
             rm -rf build/run/clientGameTest/screenshots
-            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest -PwithIris=${{ matrix.variant == 'iris' }} --stacktrace 2>&1 | tee gametest.log; then
+            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; then
               exit 0
             fi
             # the integrated server sometimes stalls at "Preparing spawn area" on CI runners: retry only that

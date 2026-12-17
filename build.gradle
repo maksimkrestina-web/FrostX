@@ -27,13 +27,6 @@ fabricApi {
 
 repositories {
 	maven {
-		name = 'Modrinth'
-		url = 'https://api.modrinth.com/maven'
-		content {
-			includeGroup 'maven.modrinth'
-		}
-	}
-	maven {
 		name = 'TerraformersMC'
 		url = 'https://maven.terraformersmc.com/releases/'
 		content {
@@ -49,11 +42,6 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Mod Menu: only the API is needed at compile time. Nitrogenium works without it.
-	// Companion-mode test (CI: -PwithIris=true): Sodium draws the world, Iris loads shader packs.
-	if (project.findProperty('withIris') == 'true') {
-		modLocalRuntime "maven.modrinth:sodium:mc1.21.11-0.8.15-fabric"
-		modLocalRuntime "maven.modrinth:iris:1.10.8+1.21.11-fabric"
-	}
 	modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
 		transitive = false
 	}
