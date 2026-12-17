@@ -57,7 +57,7 @@ for ev in events("jdk.ExecutionSample"):
 print("== allocation by thread (MB, sampled weight)")
 for t, w in alloc_by_thread.most_common(8):
     print(f"{w/1048576:10.1f}  {t}")
-for t in ("Render thread", "Worker-Main", "Server thread", "FrostX-Occlusion"):
+for t in [t for t, _ in alloc_by_thread.most_common(4)]:
     if t not in alloc_sites:
         continue
     print(f"\n== allocation sites: {t}")
@@ -69,7 +69,7 @@ for t in ("Render thread", "Worker-Main", "Server thread", "FrostX-Occlusion"):
 print("\n== CPU samples by thread")
 for t, n in cpu_by_thread.most_common(8):
     print(f"{n:8d}  {t}")
-for t in ("Render thread", "Worker-Main"):
+for t in [t for t, _ in cpu_by_thread.most_common(3)]:
     if t not in cpu_sites:
         continue
     print(f"\n== CPU top frames: {t}")
