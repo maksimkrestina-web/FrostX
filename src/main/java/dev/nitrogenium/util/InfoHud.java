@@ -2,6 +2,7 @@ package dev.nitrogenium.util;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -34,38 +35,42 @@ public final class InfoHud {
 		if (cam == null) return;
 
 		long now = System.currentTimeMillis();
-		if (now - lastBuild >= 100L || lines.isEmpty()) {
+		if (now - lastBuild >= 100L) {
 			lastBuild = now;
 			rebuild(client, cam, cfg);
 		}
 
+		if (lines.isEmpty()) return;
 		TextRenderer tr = client.textRenderer;
 		int w = 0;
 		for (Text t : lines) w = Math.max(w, tr.getWidth(t));
 		w += PAD * 2;
 		int h = lines.size() * 10 + PAD * 2 - 1;
 
-		// stay clear of the telemetry card: move right only when it occupies the top-left corner
+		int sw = c.getScaledWindowWidth();
+		int pw = HudLayout.scaled(w);
+		// automatic place: top-left, or top-right when the FPS panel sits top-left; below the FPS panel if they meet
 		boolean right = cfg.telemetryHud && cfg.hudPosition == NitrogeniumConfig.HudPosition.TOP_LEFT;
-		int x = right ? c.getScaledWindowWidth() - w - 4 : 4;
-		int y = 4;
-		if (dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom > 0
-				&& x < dev.nitrogenium.gui.NitrogeniumHudOverlay.topX1 && x + w > dev.nitrogenium.gui.NitrogeniumHudOverlay.topX0) {
-			y = dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom + 3; // below the FPS panel
-		}
+		int defX = right ? sw - pw - 4 : 4;
+		int below = HudLayout.bottomOfTopPanel(HudLayout.Panel.TELEMETRY, defX, defX + pw);
+		int defY = below > 0 ? below + 3 : 4;
 
-		CryoTheme.glass(c, x, y, w, h, 0xA60B1017, CryoTheme.BORDER);
-		int ty = y + PAD;
+		HudLayout.begin(c, HudLayout.Panel.INFO, defX, defY, w, h);
+		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
+		int ty = PAD;
 		for (Text t : lines) {
-			c.drawText(tr, t, x + PAD, ty, 0xFFE6F2FF, true);
+			c.drawText(tr, t, PAD, ty, 0xFFE6F2FF, true);
 			ty += 10;
 		}
+		HudLayout.end(c);
 	}
 
 	private static void rebuild(MinecraftClient client, Entity cam, NitrogeniumConfig cfg) {
 		lines.clear();
 		BlockPos pos = cam.getBlockPos();
-		lines.add(Text.literal(String.format(Locale.ROOT, "X %d   Y %d   Z %d", pos.getX(), pos.getY(), pos.getZ())));
+		if (cfg.infoHudCoords) {
+			lines.add(Text.literal(String.format(Locale.ROOT, "X %d   Y %d   Z %d", pos.getX(), pos.getY(), pos.getZ())));
+		}
 
 		Direction facing = cam.getHorizontalFacing();
 		String axis = switch (facing) {
@@ -75,8 +80,10 @@ public final class InfoHud {
 			case EAST -> "+X";
 			default -> "";
 		};
-		lines.add(Text.translatable("nitrogenium.info.facing",
-				Text.translatable("nitrogenium.info.dir." + facing.asString()), axis));
+		if (cfg.infoHudFacing) {
+			lines.add(Text.translatable("nitrogenium.info.facing",
+					Text.translatable("nitrogenium.info.dir." + facing.asString()), axis));
+		}
 
 		World world = client.world;
 		if (cfg.infoHudBiome && world != null) {
@@ -103,6 +110,10 @@ public final class InfoHud {
 				&& cfg.lastDeathDimension.equals(world.getRegistryKey().getValue().toString())) {
 			lines.add(Text.translatable("nitrogenium.info.death",
 					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).formatted(net.minecraft.util.Formatting.GRAY));
+		}
+		if (cfg.infoHudTemperature) {
+			Text t = dev.nitrogenium.gui.hud.Temperatures.line(true);
+			if (t != null) lines.add(t);
 		}
 		if (cfg.infoHudTime && world != null) {
 			long time = world.getTimeOfDay();

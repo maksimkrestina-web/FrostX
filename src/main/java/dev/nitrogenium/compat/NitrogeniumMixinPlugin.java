@@ -37,6 +37,14 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"cull.LeavesBlock", new String[]{"moreculling"},
 			"cull.Particle", new String[]{"particlecore"});
 
+	/**
+	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would
+	 * patch the same render methods. Sodium (and Iris on top of it) draws the world in this mode.
+	 */
+	private static final Map<String, String[]> HARD_CONFLICTS = Map.of(
+			"render.terrain.", new String[]{"sodium"},
+			"util.FramebufferOverride", new String[]{"iris"});
+
 	/** package prefix -> config switch. Always-on packages are not listed. */
 	private static final Map<String, java.util.function.Predicate<NitrogeniumConfig>> TOGGLES = Map.of(
 			"render.culling.entity.", cfg -> cfg.asyncOcclusionCulling,
@@ -55,6 +63,9 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			config = new NitrogeniumConfig();
 		}
 		applyWorkerThreadBudget(config);
+		if (isLoaded("sodium")) {
+			Nitrogenium.LOGGER.info("[Nitrogenium] Sodium detected: companion mode, Sodium{} draws the world", isLoaded("iris") ? " + Iris (shaders)" : "");
+		}
 		for (Map.Entry<String, String[]> e : OVERLAPS.entrySet()) {
 			for (String modId : e.getValue()) {
 				if (isLoaded(modId)) {
@@ -95,6 +106,13 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 		if (!mixinClassName.startsWith(ROOT)) return true;
 		String rel = mixinClassName.substring(ROOT.length());
 
+		for (Map.Entry<String, String[]> e : HARD_CONFLICTS.entrySet()) {
+			if (rel.startsWith(e.getKey())) {
+				for (String modId : e.getValue()) {
+					if (isLoaded(modId)) return false;
+				}
+			}
+		}
 		if (config.yieldToOtherMods) {
 			for (Map.Entry<String, String[]> e : OVERLAPS.entrySet()) {
 				if (rel.startsWith(e.getKey())) {

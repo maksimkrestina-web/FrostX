@@ -4,6 +4,7 @@ import dev.nitrogenium.Nitrogenium;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -11,21 +12,35 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Best-effort Android/Linux thermal reader. Many Android 10+ devices hide thermal zones from apps;
- * then {@link #isHot()} is always false and the governor relies on frame times alone.
- * <p>
- * Reads happen on a low-priority daemon thread every few seconds, never on the render thread.
+ * Temperature monitor for phones and PCs, read on a low-priority daemon thread every two seconds.
+ * <ul>
+ * <li>Android and Linux: {@code /sys/class/thermal} zones (CPU, GPU, skin, battery) and the
+ * battery's own sensor. Many Android 10+ phones hide some or all of these from apps.</li>
+ * <li>Linux PCs: {@code /sys/class/hwmon} (k10temp, coretemp, zenpower for the CPU; amdgpu,
+ * nouveau, radeon for the GPU).</li>
+ * <li>NVIDIA graphics cards on Windows and Linux: {@code nvidia-smi}, which ships with the driver.</li>
+ * </ul>
+ * Windows and macOS do not expose CPU temperature to a normal (non-admin) process, so it stays
+ * unavailable there. Every value is NaN when unknown.
  */
 public final class ThermalProbe {
-	private static final Path ROOT = Path.of("/sys/class/thermal");
-	private static final float CPU_HOT_C = 80f;
-	private static final float SKIN_HOT_C = 43f;
+	private static final boolean ANDROID = System.getProperty("java.vendor", "").toLowerCase(Locale.ROOT).contains("android")
+			|| System.getenv("POJAV_RENDERER") != null || System.getenv("ANDROID_ROOT") != null
+			|| System.getProperty("pojav.path.minecraft") != null;
 
 	private static volatile float cpuC = Float.NaN;
-	private static volatile float skinC = Float.NaN;
+	private static volatile float gpuC = Float.NaN;
+	private static volatile float deviceC = Float.NaN;
+	private static volatile boolean deviceIsBattery;
 	private static volatile boolean started;
+
+	private enum Kind { CPU, GPU, SKIN, BATTERY }
+
+	private record Source(Path file, Kind kind, float divisor) {
+	}
 
 	private ThermalProbe() {
 	}
@@ -33,78 +48,186 @@ public final class ThermalProbe {
 	public static synchronized void start() {
 		if (started) return;
 		started = true;
-		List<Zone> zones = discover();
-		if (zones.isEmpty()) {
-			Nitrogenium.LOGGER.info("[Nitrogenium] No readable thermal zones; governor uses frame times only");
-			return;
-		}
-		Thread t = new Thread(() -> loop(zones), "Nitrogenium-Thermal");
+		Thread t = new Thread(ThermalProbe::run, "Nitrogenium-Thermal");
 		t.setDaemon(true);
 		t.setPriority(Thread.MIN_PRIORITY);
 		t.start();
 	}
 
-	public static boolean isHot() {
-		float c = cpuC;
-		float s = skinC;
-		return (!Float.isNaN(c) && c >= CPU_HOT_C) || (!Float.isNaN(s) && s >= SKIN_HOT_C);
-	}
-
-	/** Highest CPU/SoC temperature in °C, or NaN when unavailable. */
+	/** Highest CPU / SoC temperature in °C, or NaN. */
 	public static float cpuTemperature() {
 		return cpuC;
 	}
 
-	private record Zone(Path temp, boolean skin) {
+	/** GPU temperature in °C, or NaN. */
+	public static float gpuTemperature() {
+		return gpuC;
 	}
 
-	private static List<Zone> discover() {
-		List<Zone> zones = new ArrayList<>();
-		if (!Files.isDirectory(ROOT)) return zones;
-		try (DirectoryStream<Path> dirs = Files.newDirectoryStream(ROOT, "thermal_zone*")) {
-			for (Path dir : dirs) {
-				String type = readLine(dir.resolve("type"));
-				if (type == null || readCelsius(dir.resolve("temp")) == null) continue;
-				String t = type.toLowerCase(Locale.ROOT);
-				boolean skin = t.contains("skin") || t.contains("battery") || t.contains("quiet");
-				boolean cpu = t.contains("cpu") || t.contains("soc") || t.contains("tsens") || t.contains("cluster")
-						|| t.contains("big") || t.contains("gpu");
-				if (skin || cpu) zones.add(new Zone(dir.resolve("temp"), skin));
-			}
-		} catch (IOException | RuntimeException ignored) {
-			// unreadable
-		}
-		return zones;
+	/** Battery (or, if no battery sensor, phone body) temperature in °C, or NaN. */
+	public static float deviceTemperature() {
+		return deviceC;
 	}
 
-	private static void loop(List<Zone> zones) {
+	public static boolean deviceIsBattery() {
+		return deviceIsBattery;
+	}
+
+	public static boolean isAndroid() {
+		return ANDROID;
+	}
+
+	public static boolean anyAvailable() {
+		return !Float.isNaN(cpuC) || !Float.isNaN(gpuC) || !Float.isNaN(deviceC);
+	}
+
+	/** CPU temperature from which the game should stop raising quality. */
+	public static float cpuHot() {
+		return ANDROID ? 80f : 90f;
+	}
+
+	public static float gpuHot() {
+		return ANDROID ? 80f : 85f;
+	}
+
+	public static float deviceHot() {
+		return deviceIsBattery ? 42f : 44f;
+	}
+
+	public static boolean isHot() {
+		return over(cpuC, cpuHot()) || over(gpuC, gpuHot()) || over(deviceC, deviceHot());
+	}
+
+	private static boolean over(float v, float limit) {
+		return !Float.isNaN(v) && v >= limit;
+	}
+
+	// ------------------------------------------------------------------ worker
+
+	private static void run() {
+		List<Source> sources = discover();
+		boolean nvidia = !ANDROID && nvidiaSmi() != null;
+		Nitrogenium.LOGGER.info("[Nitrogenium] Temperature sensors: {} readable{}", sources.size(),
+				nvidia ? " + nvidia-smi" : "");
+		if (sources.isEmpty() && !nvidia) return;
+		long lastNvidia = 0;
 		while (true) {
-			float maxCpu = Float.NaN;
-			float maxSkin = Float.NaN;
-			for (Zone z : zones) {
-				Float c = readCelsius(z.temp());
+			float cpu = Float.NaN, gpu = Float.NaN, skin = Float.NaN, battery = Float.NaN;
+			for (Source s : sources) {
+				Float c = read(s);
 				if (c == null) continue;
-				if (z.skin()) maxSkin = Float.isNaN(maxSkin) ? c : Math.max(maxSkin, c);
-				else maxCpu = Float.isNaN(maxCpu) ? c : Math.max(maxCpu, c);
+				switch (s.kind()) {
+					case CPU -> cpu = max(cpu, c);
+					case GPU -> gpu = max(gpu, c);
+					case SKIN -> skin = max(skin, c);
+					case BATTERY -> battery = max(battery, c);
+				}
 			}
-			cpuC = maxCpu;
-			skinC = maxSkin;
+			if (nvidia && System.currentTimeMillis() - lastNvidia >= 4000) {
+				lastNvidia = System.currentTimeMillis();
+				Float g = nvidiaSmi();
+				if (g == null) nvidia = false;
+				else gpu = max(gpu, g);
+			} else if (nvidia && !Float.isNaN(gpuC)) {
+				gpu = max(gpu, gpuC);
+			}
+			cpuC = cpu;
+			gpuC = gpu;
+			deviceIsBattery = !Float.isNaN(battery);
+			deviceC = deviceIsBattery ? battery : skin;
 			try {
-				Thread.sleep(3000L);
+				Thread.sleep(2000L);
 			} catch (InterruptedException e) {
 				return;
 			}
 		}
 	}
 
-	private static Float readCelsius(Path p) {
-		String s = readLine(p);
-		if (s == null) return null;
+	private static float max(float a, float b) {
+		return Float.isNaN(a) ? b : Math.max(a, b);
+	}
+
+	private static List<Source> discover() {
+		List<Source> list = new ArrayList<>();
+		Path thermal = Path.of("/sys/class/thermal");
+		if (Files.isDirectory(thermal)) {
+			try (DirectoryStream<Path> dirs = Files.newDirectoryStream(thermal, "thermal_zone*")) {
+				for (Path dir : dirs) {
+					String type = readLine(dir.resolve("type"));
+					if (type == null) continue;
+					String t = type.toLowerCase(Locale.ROOT);
+					Kind kind;
+					if (t.contains("gpu")) kind = Kind.GPU;
+					else if (t.contains("battery")) kind = Kind.BATTERY;
+					else if (t.contains("skin") || t.contains("quiet") || t.contains("xo_therm")) kind = Kind.SKIN;
+					else if (t.contains("cpu") || t.contains("soc") || t.contains("tsens") || t.contains("cluster")
+							|| t.contains("big") || t.contains("x86_pkg") || t.contains("acpitz") || t.contains("apc")) kind = Kind.CPU;
+					else continue;
+					Source s = new Source(dir.resolve("temp"), kind, 0f);
+					if (read(s) != null) list.add(s);
+				}
+			} catch (IOException | RuntimeException ignored) {
+				// not readable
+			}
+		}
+		Path battery = Path.of("/sys/class/power_supply/battery/temp");
+		Source bat = new Source(battery, Kind.BATTERY, 10f);
+		if (read(bat) != null) list.add(bat);
+
+		Path hwmon = Path.of("/sys/class/hwmon");
+		if (Files.isDirectory(hwmon)) {
+			try (DirectoryStream<Path> dirs = Files.newDirectoryStream(hwmon)) {
+				for (Path dir : dirs) {
+					String name = readLine(dir.resolve("name"));
+					if (name == null) continue;
+					String n = name.toLowerCase(Locale.ROOT);
+					Kind kind;
+					if (n.equals("k10temp") || n.equals("coretemp") || n.equals("zenpower") || n.equals("cpu_thermal")) kind = Kind.CPU;
+					else if (n.equals("amdgpu") || n.equals("nouveau") || n.equals("radeon")) kind = Kind.GPU;
+					else continue;
+					try (DirectoryStream<Path> inputs = Files.newDirectoryStream(dir, "temp*_input")) {
+						for (Path in : inputs) {
+							Source s = new Source(in, kind, 0f);
+							if (read(s) != null) list.add(s);
+						}
+					}
+				}
+			} catch (IOException | RuntimeException ignored) {
+				// not readable
+			}
+		}
+		return list;
+	}
+
+	private static Float read(Source s) {
+		String line = readLine(s.file());
+		if (line == null) return null;
 		try {
-			float v = Float.parseFloat(s.trim());
-			if (v > 1000f) v /= 1000f; // millidegrees
+			float v = Float.parseFloat(line.trim());
+			if (s.divisor() > 0) v /= s.divisor();
+			else if (v > 1000f) v /= 1000f; // millidegrees
 			return (v > -40f && v < 150f) ? v : null;
 		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static Float nvidiaSmi() {
+		try {
+			Process p = new ProcessBuilder("nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits")
+					.redirectErrorStream(true).start();
+			String line;
+			try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.US_ASCII))) {
+				line = r.readLine();
+			}
+			if (!p.waitFor(3, TimeUnit.SECONDS)) {
+				p.destroyForcibly();
+				return null;
+			}
+			if (p.exitValue() != 0 || line == null) return null;
+			float v = Float.parseFloat(line.trim());
+			return v > 0 && v < 150 ? v : null;
+		} catch (IOException | NumberFormatException | InterruptedException e) {
 			return null;
 		}
 	}

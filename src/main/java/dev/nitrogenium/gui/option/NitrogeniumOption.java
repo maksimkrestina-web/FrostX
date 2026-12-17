@@ -55,7 +55,10 @@ public abstract class NitrogeniumOption<T> implements OptionControl {
 	@Override
 	public Text description() {
 		MutableText t = Text.translatable("nitrogenium.option." + key + ".desc");
-		if (status != null) t.append("\n").append(status.get());
+		if (status != null) {
+			Text st = status.get();
+			if (st != null && !st.getString().isEmpty()) t.append("\n").append(st);
+		}
 		return t;
 	}
 

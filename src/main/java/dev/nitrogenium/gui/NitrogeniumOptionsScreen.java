@@ -208,7 +208,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	private void initTabs() {
 		Tab[] tabs = Tab.values();
-		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 		int avail = width - 2 * M;
 		int w = Math.min(120, (avail - (tabs.length - 1) * 4) / tabs.length);
 		int total = tabs.length * w + (tabs.length - 1) * 4;
@@ -241,7 +241,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		x += w + 6;
 		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.reset"), null, this::reset));
 		x += w + 6;
-		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.vanilla"), Icons.CUBE, this::openVanilla));
+		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable(dev.nitrogenium.compat.Compat.SODIUM ? "nitrogenium.button.sodium" : "nitrogenium.button.vanilla"), Icons.CUBE, this::openVanilla));
 		x += w + 6;
 		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("gui.done"), null, this::close));
 	}
@@ -442,6 +442,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 						case CYCLE -> {
 							tapCard = c;
 							tapDir = mx < c.controlX() + c.controlW() / 3.0 ? -1 : 1;
+						}
+						case ACTION -> {
+							tapCard = c;
+							tapDir = 1;
 						}
 					}
 				} else if (!sideInspector) {
@@ -913,7 +917,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			return switch (control.kind()) {
 				case TOGGLE -> 30;
 				case SLIDER -> Math.max(60, Math.min(120, (int) (colW * 0.42f)));
-				case CYCLE -> Math.max(56, Math.min(110, (int) (colW * 0.36f)));
+				case CYCLE, ACTION -> Math.max(56, Math.min(110, (int) (colW * 0.36f)));
 			};
 		}
 
@@ -977,6 +981,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				case TOGGLE -> renderToggle(c, y);
 				case SLIDER -> renderSlider(c, y);
 				case CYCLE -> renderCycle(c, y, mx, my);
+				case ACTION -> renderAction(c, y, mx, my);
 			}
 		}
 
@@ -1005,6 +1010,17 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			CryoTheme.glow(c, thumbX, ty + 2, sliderDrag == this ? 6 : 4, CYAN);
 			rounded(c, thumbX - 3, ty - 3, 6, 10, 0xFFF8FAFC);
 			c.fill(thumbX - 1, ty - 1, thumbX + 1, ty + 5, CYAN);
+		}
+
+		private void renderAction(DrawContext c, int y, int mx, int my) {
+			int cx = controlX();
+			int cw = controlW();
+			int cy = y + 7;
+			boolean over = inControl(mx, my);
+			rounded(c, cx, cy, cw, 16, over ? 0xFF1E3A52 : 0xFF17304A);
+			outline(c, cx, cy, cw, 16, over ? CYAN : BORDER_HI);
+			String v = textRenderer.trimToWidth(control.valueText().getString(), cw - 8);
+			c.drawText(textRenderer, v, cx + (cw - textRenderer.getWidth(v)) / 2, cy + 4, ICE, false);
 		}
 
 		private void renderCycle(DrawContext c, int y, int mx, int my) {

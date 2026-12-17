@@ -6,6 +6,7 @@ import dev.nitrogenium.config.NitrogeniumConfig.HudPosition;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.cpu.threading.ThreadBudget;
+import dev.nitrogenium.gui.option.ActionOption;
 import dev.nitrogenium.gui.option.BooleanOption;
 import dev.nitrogenium.gui.option.CycleOption;
 import dev.nitrogenium.gui.option.Impact;
@@ -26,7 +27,7 @@ import java.util.Locale;
 /** Contents of the tabs of {@link NitrogeniumOptionsScreen}. */
 public final class OptionPages {
 	public enum Tab {
-		GENERAL, UTILITIES, TERRAIN, GPU, CULLING, GOVERNOR;
+		GENERAL, UTILITIES, HUD, TERRAIN, GPU, CULLING, GOVERNOR;
 
 		public Text title() {
 			return Text.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
@@ -40,6 +41,13 @@ public final class OptionPages {
 		return NitrogeniumConfig.get();
 	}
 
+	/** Empty in normal mode; in companion mode says Sodium draws the world. */
+	private static Text sodiumStatus() {
+		return dev.nitrogenium.compat.Compat.SODIUM
+				? Text.translatable("nitrogenium.status.sodium_terrain").formatted(net.minecraft.util.Formatting.GOLD)
+				: Text.empty();
+	}
+
 	private static Text percent(double v) {
 		return Text.literal(Math.round(v * 100.0) + "%");
 	}
@@ -49,6 +57,31 @@ public final class OptionPages {
 	}
 
 	public static List<OptionControl> entries(Tab tab) {
+		List<OptionControl> list = baseEntries(tab);
+		if (tab == Tab.GENERAL && dev.nitrogenium.compat.Compat.IRIS) {
+			List<OptionControl> withShaders = new java.util.ArrayList<>();
+			withShaders.add(new ActionOption("shader_packs", OptionPages::openShaderPacks, Impact.of(Level.HIGH, Target.GPU, Level.NONE))
+					.withStatus(() -> Text.translatable(dev.nitrogenium.compat.Compat.shadersActive()
+							? "nitrogenium.status.shaders_on" : "nitrogenium.status.shaders_off")));
+			withShaders.addAll(list);
+			return withShaders;
+		}
+		return list;
+	}
+
+	/** Opens Iris's shader pack picker; reflection keeps Iris optional. */
+	private static void openShaderPacks() {
+		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+		try {
+			Class<?> cls = Class.forName("net.irisshaders.iris.gui.screen.ShaderPackScreen");
+			mc.setScreen((net.minecraft.client.gui.screen.Screen) cls
+					.getConstructor(net.minecraft.client.gui.screen.Screen.class).newInstance(mc.currentScreen));
+		} catch (Throwable t) {
+			dev.nitrogenium.Nitrogenium.LOGGER.warn("[Nitrogenium] Could not open the Iris shader pack screen", t);
+		}
+	}
+
+	private static List<OptionControl> baseEntries(Tab tab) {
 		return switch (tab) {
 			case GENERAL -> List.of(
 					new VanillaOption("view_distance", GameOptions::getViewDistance, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
@@ -70,7 +103,10 @@ public final class OptionPages {
 			case UTILITIES -> List.of(
 					new SliderOption("render_scale", 0.25, 1.0, 0.05, OptionPages::percent,
 							() -> cfg().renderScale, v -> cfg().renderScale = v,
-							Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+							Impact.of(Level.HIGH, Target.GPU, Level.HIGH))
+							.withStatus(() -> dev.nitrogenium.compat.Compat.IRIS
+									? Text.translatable("nitrogenium.status.iris_scale").formatted(net.minecraft.util.Formatting.GOLD)
+									: Text.empty()),
 					new CycleOption<>("upscale_filter", Arrays.asList(UpscaleFilter.values()), OptionPages::enumText,
 							() -> cfg().upscaleFilter, v -> cfg().upscaleFilter = v,
 							Impact.of(Level.NONE, Target.GPU, Level.NONE)),
@@ -87,32 +123,51 @@ public final class OptionPages {
 					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
 							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
-					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("durability_warning", () -> cfg().durabilityWarning, v -> cfg().durabilityWarning = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+
+			case HUD -> List.of(
+					new ActionOption("hud_editor", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.gui.hud.HudEditorScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SliderOption("hud_scale", 0.5, 1.5, 0.05, OptionPages::percent, () -> cfg().hudScale, v -> cfg().hudScale = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SliderOption("hud_opacity", 0.0, 1.0, 0.05, OptionPages::percent, () -> cfg().hudOpacity, v -> cfg().hudOpacity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("telemetry_hud", () -> cfg().telemetryHud,
+							v -> cfg().telemetryHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new CycleOption<>("hud_position", Arrays.asList(HudPosition.values()), OptionPages::enumText,
+							() -> cfg().hudPosition, v -> cfg().hudPosition = v,
+							Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_fps", () -> cfg().hudShowFps, v -> cfg().hudShowFps = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_frame_line", () -> cfg().hudShowFrameLine, v -> cfg().hudShowFrameLine = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_graph", () -> cfg().hudShowGraph, v -> cfg().hudShowGraph = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_temperature", () -> cfg().hudShowTemperature, v -> cfg().hudShowTemperature = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_chunk_line", () -> cfg().hudShowChunkLine, v -> cfg().hudShowChunkLine = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("hud_show_diagnostics", () -> cfg().hudShowDiagnostics, v -> cfg().hudShowDiagnostics = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud", () -> cfg().infoHud, v -> cfg().infoHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_coords", () -> cfg().infoHudCoords, v -> cfg().infoHudCoords = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_facing", () -> cfg().infoHudFacing, v -> cfg().infoHudFacing = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_biome", () -> cfg().infoHudBiome, v -> cfg().infoHudBiome = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud_light", () -> cfg().infoHudLight, v -> cfg().infoHudLight = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("info_hud_fps", () -> cfg().infoHudFps, v -> cfg().infoHudFps = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("info_hud_biome", () -> cfg().infoHudBiome, v -> cfg().infoHudBiome = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+					new BooleanOption("info_hud_temperature", () -> cfg().infoHudTemperature, v -> cfg().infoHudTemperature = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
 					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
 							() -> cfg().drawBackend, v -> {
 								if (cfg().drawBackend != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
 								cfg().drawBackend = v;
-							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
+							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
-							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)),
+							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
-							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
+							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
 					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
 							v -> Text.translatable("nitrogenium.unit.ms", String.format(Locale.ROOT, "%.1f", v)),
 							() -> cfg().chunkUploadBudgetMs, v -> cfg().chunkUploadBudgetMs = v,
-							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)),
+							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("camera_priority_rebuilds", () -> cfg().cameraPriorityRebuilds,
-							v -> cfg().cameraPriorityRebuilds = v, Impact.of(Level.LOW, Target.CPU, Level.NONE)),
+							v -> cfg().cameraPriorityRebuilds = v, Impact.of(Level.LOW, Target.CPU, Level.NONE)).withStatus(OptionPages::sodiumStatus),
 					new VanillaOption("chunk_builder", GameOptions::getChunkBuilderMode, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					SliderOption.ofInt("chunk_update_threads", 0, 8, 1,
 							v -> v < 0.5
@@ -124,7 +179,7 @@ public final class OptionPages {
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
-							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)));
+							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus));
 
 			case GPU -> List.of(
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
@@ -187,11 +242,6 @@ public final class OptionPages {
 							v -> cfg().jvmTuning = v, Impact.of(Level.HIGH, Target.MEMORY, Level.LOW))
 							.withStatus(() -> Text.translatable("nitrogenium.jvm.status."
 									+ dev.nitrogenium.core.jvm.JvmTuner.status().name().toLowerCase(Locale.ROOT))),
-					new BooleanOption("telemetry_hud", () -> cfg().telemetryHud,
-							v -> cfg().telemetryHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new CycleOption<>("hud_position", Arrays.asList(HudPosition.values()), OptionPages::enumText,
-							() -> cfg().hudPosition, v -> cfg().hudPosition = v,
-							Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("replace_video_settings", () -> cfg().replaceVideoSettings,
 							v -> cfg().replaceVideoSettings = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("yield_to_other_mods", () -> cfg().yieldToOtherMods,

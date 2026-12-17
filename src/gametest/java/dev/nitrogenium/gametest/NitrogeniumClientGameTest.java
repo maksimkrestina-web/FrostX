@@ -78,6 +78,17 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
 
+			boolean companion = dev.nitrogenium.compat.Compat.SODIUM;
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion mode {}, iris {}, shaders active {}", companion,
+					dev.nitrogenium.compat.Compat.IRIS, context.computeOnClient(client -> dev.nitrogenium.compat.Compat.shadersActive()));
+			if (companion) {
+				context.runOnClient(client -> client.options.hudHidden = true);
+				context.waitTicks(40);
+				context.takeScreenshot("nitrogenium-iris-world");
+				float irisMs = measureFrameMs(context);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion frame {} ms", String.format(java.util.Locale.ROOT, "%.1f", irisMs));
+			}
+			if (!companion) {
 			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
@@ -226,6 +237,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.4f", backDiff * 100));
 			if (back < 0.999 || backDiff > 0.03) throw new AssertionError("Native rendering not restored");
 
+			}
+
 			context.getInput().holdKey(Utilities.zoomKey());
 			context.waitTicks(20);
 			double zoomFactor = context.computeOnClient(client -> Zoom.factor());
@@ -270,6 +283,54 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				context.takeScreenshot("nitrogenium-gui-" + tab.name().toLowerCase(java.util.Locale.ROOT));
 			}
 			context.setScreen(() -> null);
+
+			// 2-hud) Interface customization: hide lines, scale, opacity, custom positions, editor.
+			String temps = context.computeOnClient(client -> {
+				net.minecraft.text.Text t = dev.nitrogenium.gui.hud.Temperatures.line(true);
+				return t == null ? "null" : t.getString();
+			});
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] temperature line: {} (sensors {})", temps,
+					dev.nitrogenium.governor.ThermalProbe.anyAvailable());
+			context.runOnClient(client -> {
+				NitrogeniumConfig c = NitrogeniumConfig.get();
+				c.infoHud = true;
+				c.infoHudTemperature = true;
+				c.lookAtHud = true;
+				c.durabilityHud = true;
+				c.hudShowGraph = false;
+				c.hudShowDiagnostics = true;
+				c.hudScale = 0.8;
+				c.hudOpacity = 0.35;
+				c.hudPositions[dev.nitrogenium.gui.hud.HudLayout.Panel.TELEMETRY.ordinal()] = new double[]{1.0, 1.0};
+				c.hudPositions[dev.nitrogenium.gui.hud.HudLayout.Panel.INFO.ordinal()] = new double[]{0.0, 0.5};
+			});
+			context.waitTicks(10);
+			context.takeScreenshot("nitrogenium-hud-custom");
+			int[] telRect = context.computeOnClient(client -> dev.nitrogenium.gui.hud.HudLayout.rect(dev.nitrogenium.gui.hud.HudLayout.Panel.TELEMETRY));
+			int[] scr = context.computeOnClient(client -> new int[]{client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight()});
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] custom layout: telemetry rect {} screen {}x{}",
+					java.util.Arrays.toString(telRect), scr[0], scr[1]);
+			if (telRect == null || telRect[0] + telRect[2] < scr[0] - 2 || telRect[1] + telRect[3] < scr[1] - 2) {
+				throw new AssertionError("Custom panel position ignored");
+			}
+			context.setScreen(() -> new dev.nitrogenium.gui.hud.HudEditorScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot("nitrogenium-hud-editor");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				NitrogeniumConfig c = NitrogeniumConfig.get();
+				c.hudScale = 1.0;
+				c.hudOpacity = 0.7;
+				c.hudShowGraph = true;
+				c.hudShowDiagnostics = false;
+				c.infoHud = false;
+				c.lookAtHud = false;
+				c.durabilityHud = false;
+				for (double[] pos : c.hudPositions) {
+					pos[0] = -1;
+					pos[1] = -1;
+				}
+			});
 			world.getServer().runCommand("tick unfreeze");
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
@@ -296,7 +357,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] entity culling: behind wall entity hidden {} chest hidden {}, "
 							+ "wall removed entity hidden {} chest hidden {}, image difference with culling off {}%",
 					hidden[0], hidden[1], open[0], open[1], String.format(java.util.Locale.ROOT, "%.4f", wallDiff * 100));
-			if (!hidden[0] || !hidden[1] || open[0] || open[1] || wallDiff > 0.03) {
+			if (!companion && (!hidden[0] || !hidden[1] || open[0] || open[1] || wallDiff > 0.03)) {
 				throw new AssertionError("Entity culling misbehaves");
 			}
 

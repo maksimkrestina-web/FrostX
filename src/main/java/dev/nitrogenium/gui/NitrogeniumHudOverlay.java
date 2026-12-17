@@ -9,6 +9,8 @@ import dev.nitrogenium.governor.NitrogeniumRuntime;
 import dev.nitrogenium.render.terrain.FaceCulling;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.gui.hud.HudLayout;
+import dev.nitrogenium.gui.hud.Temperatures;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -35,6 +37,7 @@ public final class NitrogeniumHudOverlay {
 	private static String line2 = "";
 	private static String line3 = "";
 	private static int fpsColor = EMERALD;
+	private static net.minecraft.text.Text tempText;
 
 	private NitrogeniumHudOverlay() {
 	}
@@ -43,6 +46,7 @@ public final class NitrogeniumHudOverlay {
 	public static int topX0, topX1, topBottom;
 
 	public static void render(DrawContext c, RenderTickCounter tickCounter) {
+		HudLayout.newFrame();
 		topBottom = 0;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.telemetryHud) return;
@@ -56,61 +60,106 @@ public final class NitrogeniumHudOverlay {
 		}
 
 		TextRenderer tr = client.textRenderer;
+		boolean bigFps = cfg.hudShowFps;
+		int headLines = (cfg.hudShowFrameLine ? 1 : 0) + (cfg.hudShowChunkLine ? 1 : 0);
+		boolean temps = cfg.hudShowTemperature && tempText != null;
 		int graphW = GRAPH_FRAMES * BAR_W;
 		int graphH = 18;
-		int textW = Math.max(Math.max(tr.getWidth(line1), tr.getWidth(line2)), tr.getWidth(line3) - 34);
-		int w = Math.max(graphW, 36 + textW) + PAD * 2;
-		int h = PAD + 16 + 2 + graphH + 2 + 9 + PAD;
+
+		int headTextX = bigFps ? 34 : 0;
+		int textW = 0;
+		if (cfg.hudShowFrameLine) textW = Math.max(textW, tr.getWidth(line1));
+		if (cfg.hudShowChunkLine) textW = Math.max(textW, tr.getWidth(line2));
+		int contentW = headTextX + textW;
+		if (cfg.hudShowGraph) contentW = Math.max(contentW, graphW);
+		if (cfg.hudShowDiagnostics) contentW = Math.max(contentW, tr.getWidth(line3));
+		if (temps) contentW = Math.max(contentW, tr.getWidth(tempText));
+		if (contentW == 0) contentW = tr.getWidth(fpsText) * 2;
+		int headH = Math.max(bigFps ? 14 : 0, headLines * 9);
+		int h = PAD;
+		int headY = h;
+		h += headH;
+		int graphY = -1;
+		if (cfg.hudShowGraph) {
+			if (headH > 0) h += 3;
+			graphY = h;
+			h += graphH;
+		}
+		int diagY = -1;
+		if (cfg.hudShowDiagnostics) {
+			h += 3;
+			diagY = h;
+			h += 9;
+		}
+		int tempY = -1;
+		if (temps) {
+			h += 3;
+			tempY = h;
+			h += 9;
+		}
+		h += PAD;
+		int w = contentW + PAD * 2;
 
 		int sw = c.getScaledWindowWidth();
 		int sh = c.getScaledWindowHeight();
+		int pw = HudLayout.scaled(w);
+		int ph = HudLayout.scaled(h);
 		int margin = 4;
-		int x = switch (cfg.hudPosition) {
+		int defX = switch (cfg.hudPosition) {
 			case TOP_LEFT, BOTTOM_LEFT -> margin;
-			case TOP_RIGHT, BOTTOM_RIGHT -> sw - w - margin;
+			case TOP_RIGHT, BOTTOM_RIGHT -> sw - pw - margin;
 		};
-		int y = switch (cfg.hudPosition) {
+		int defY = switch (cfg.hudPosition) {
 			case TOP_LEFT, TOP_RIGHT -> margin;
-			case BOTTOM_LEFT, BOTTOM_RIGHT -> sh - h - margin - 24; // above the hotbar
+			case BOTTOM_LEFT, BOTTOM_RIGHT -> sh - ph - margin - 24; // above the hotbar
 		};
-
-		if (y < sh / 2) {
-			topX0 = x;
-			topX1 = x + w;
-			topBottom = y + h;
+		int[] at = HudLayout.begin(c, HudLayout.Panel.TELEMETRY, defX, defY, w, h);
+		if (at[1] < sh / 2 && !HudLayout.isCustom(HudLayout.Panel.TELEMETRY)) {
+			topX0 = at[0];
+			topX1 = at[0] + pw;
+			topBottom = at[1] + ph;
 		}
-		CryoTheme.glass(c, x, y, w, h, 0xB30B1017, BORDER);
-		c.fill(x + 1, y, x + w - 1, y + 1, alpha(fpsColor, 0xCC));
 
-		// big FPS number (1.6x)
-		var m = c.getMatrices();
-		m.pushMatrix();
-		m.translate(x + PAD, y + PAD);
-		m.scale(1.6f, 1.6f);
-		c.drawText(tr, fpsText, 0, 0, fpsColor, true);
-		m.popMatrix();
+		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xB30B1017), HudLayout.border(BORDER));
+		c.fill(1, 0, w - 1, 1, alpha(fpsColor, 0xCC));
 
-		int tx = x + PAD + 34;
-		c.drawText(tr, line1, tx, y + PAD - 1, TEXT, false);
-		c.drawText(tr, line2, tx, y + PAD + 8, TEXT_DIM, false);
-
-		// 60-frame graph
-		int gx = x + PAD;
-		int gy = y + PAD + 18;
-		c.fill(gx, gy, gx + graphW, gy + graphH, 0x40000000);
-		float targetMs = 1000f / Math.max(10, cfg.targetFps);
-		int targetY = gy + graphH - (int) (Math.min(1f, targetMs / 50f) * graphH);
-		c.fill(gx, targetY, gx + graphW, targetY + 1, 0x557DD3FC);
-		c.drawText(tr, line3, gx, gy + graphH + 3, TEXT_MUTED, false);
-		int n = PerformanceGovernor.get().copyRecentFrames(frames);
-		int start = GRAPH_FRAMES - n;
-		for (int i = 0; i < n; i++) {
-			float ms = frames[i];
-			int barH = Math.max(1, (int) (Math.min(1f, ms / 50f) * graphH));
-			int col = ms < 16.7f ? EMERALD : ms < 33.4f ? YELLOW : ROSE;
-			int bx = gx + (start + i) * BAR_W;
-			c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
+		if (bigFps) {
+			var m = c.getMatrices();
+			m.pushMatrix();
+			m.translate(PAD, headY);
+			m.scale(1.6f, 1.6f);
+			c.drawText(tr, fpsText, 0, 0, fpsColor, true);
+			m.popMatrix();
 		}
+		int ty = headY + (headH - headLines * 9) / 2;
+		if (cfg.hudShowFrameLine) {
+			c.drawText(tr, line1, PAD + headTextX, ty, TEXT, false);
+			ty += 9;
+		}
+		if (cfg.hudShowChunkLine) {
+			c.drawText(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
+		}
+
+		if (graphY >= 0) {
+			int gx = PAD;
+			int gy = graphY;
+			c.fill(gx, gy, gx + graphW, gy + graphH, 0x40000000);
+			float targetMs = 1000f / Math.max(10, cfg.targetFps);
+			int targetY = gy + graphH - (int) (Math.min(1f, targetMs / 50f) * graphH);
+			c.fill(gx, targetY, gx + graphW, targetY + 1, 0x557DD3FC);
+			int n = PerformanceGovernor.get().copyRecentFrames(frames);
+			int start = GRAPH_FRAMES - n;
+			for (int i = 0; i < n; i++) {
+				float ms = frames[i];
+				int barH = Math.max(1, (int) (Math.min(1f, ms / 50f) * graphH));
+				int col = ms < 16.7f ? EMERALD : ms < 33.4f ? YELLOW : ROSE;
+				int bx = gx + (start + i) * BAR_W;
+				c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
+			}
+		}
+		if (diagY >= 0) c.drawText(tr, line3, PAD, diagY, TEXT_MUTED, false);
+		if (tempY >= 0) c.drawText(tr, tempText, PAD, tempY, TEXT, false);
+		HudLayout.end(c);
 	}
 
 	private static String ms(float v) {
@@ -144,6 +193,7 @@ public final class NitrogeniumHudOverlay {
 		int submitted = FaceCulling.lastSubmittedQuads();
 		int culled = FaceCulling.lastCulledQuads();
 		int pct = submitted + culled > 0 ? Math.round(100f * culled / (submitted + culled)) : 0;
+		tempText = Temperatures.line(true);
 		line3 = I18n.translate("nitrogenium.hud.line3", ms(FrameProfiler.smoothed(FrameProfiler.CULL)),
 				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
 				dev.nitrogenium.render.region.RegionRenderer.lastDrawCalls(),

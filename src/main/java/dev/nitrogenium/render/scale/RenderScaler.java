@@ -37,6 +37,7 @@ public final class RenderScaler {
 
 	/** Scale the world should use this frame. */
 	public static double wantedScale() {
+		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		double scale = cfg.renderScale;
 		if (cfg.dynamicResolution && cfg.governorEnabled) {

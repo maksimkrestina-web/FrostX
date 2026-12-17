@@ -7,7 +7,7 @@ import net.minecraft.text.Text;
  * (Nitrogenium config or a vanilla {@code SimpleOption}).
  */
 public interface OptionControl {
-	enum Kind { TOGGLE, SLIDER, CYCLE }
+	enum Kind { TOGGLE, SLIDER, CYCLE, ACTION }
 
 	Kind kind();
 

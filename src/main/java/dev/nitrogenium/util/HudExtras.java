@@ -2,6 +2,7 @@ package dev.nitrogenium.util;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -40,11 +41,13 @@ public final class HudExtras {
 
 	private static void renderLookAt(DrawContext c, MinecraftClient client) {
 		HitResult hit = client.crosshairTarget;
-		if (hit == null || hit.getType() == HitResult.Type.MISS) return;
 		Text title;
 		Text detail = null;
 		ItemStack icon = ItemStack.EMPTY;
-		if (hit instanceof BlockHitResult bhr) {
+		if (hit == null || hit.getType() == HitResult.Type.MISS) {
+			if (!HudLayout.editing) return;
+			title = Text.translatable("nitrogenium.editor.sample_look_at");
+		} else if (hit instanceof BlockHitResult bhr) {
 			BlockState state = client.world.getBlockState(bhr.getBlockPos());
 			if (state.isAir()) return;
 			Block block = state.getBlock();
@@ -69,24 +72,24 @@ public final class HudExtras {
 		int textW = Math.max(tr.getWidth(title), detail == null ? 0 : tr.getWidth(detail));
 		int w = textW + 10 + (hasIcon ? 20 : 0);
 		int h = hasIcon || detail != null ? 22 : 14;
-		int x = (c.getScaledWindowWidth() - w) / 2;
-		int y = 3;
-		if (dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom > 0
-				&& x < dev.nitrogenium.gui.NitrogeniumHudOverlay.topX1 && x + w > dev.nitrogenium.gui.NitrogeniumHudOverlay.topX0) {
-			y = dev.nitrogenium.gui.NitrogeniumHudOverlay.topBottom + 3; // below the telemetry card
-		}
-		CryoTheme.glass(c, x, y, w, h, 0xA60B1017, CryoTheme.BORDER);
-		int tx = x + 5;
+		int pw = HudLayout.scaled(w);
+		int defX = (c.getScaledWindowWidth() - pw) / 2;
+		int below = HudLayout.bottomOfTopPanel(HudLayout.Panel.TELEMETRY, defX, defX + pw);
+		int defY = below > 0 ? below + 3 : 3;
+		HudLayout.begin(c, HudLayout.Panel.LOOK_AT, defX, defY, w, h);
+		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
+		int tx = 5;
 		if (hasIcon) {
-			c.drawItem(icon, x + 3, y + (h - 16) / 2);
+			c.drawItem(icon, 3, (h - 16) / 2);
 			tx += 20;
 		}
 		if (detail == null) {
-			c.drawText(tr, title, tx, y + (h - 8) / 2, 0xFFFFFFFF, true);
+			c.drawText(tr, title, tx, (h - 8) / 2, 0xFFFFFFFF, true);
 		} else {
-			c.drawText(tr, title, tx, y + 3, 0xFFFFFFFF, true);
-			c.drawText(tr, detail, tx, y + 12, 0xFFFFFFFF, true);
+			c.drawText(tr, title, tx, 3, 0xFFFFFFFF, true);
+			c.drawText(tr, detail, tx, 12, 0xFFFFFFFF, true);
 		}
+		HudLayout.end(c);
 	}
 
 	private static void renderDurability(DrawContext c, MinecraftClient client) {
@@ -95,11 +98,20 @@ public final class HudExtras {
 		for (EquipmentSlot slot : SLOTS) {
 			if (client.player.getEquippedStack(slot).isDamageable()) rows++;
 		}
-		if (rows == 0) return;
 		int rowH = 17;
-		int x = c.getScaledWindowWidth() - 62;
-		int y = c.getScaledWindowHeight() / 2 - rows * rowH / 2;
-		CryoTheme.glass(c, x - 2, y - 2, 60, rows * rowH + 3, 0x8C0B1017, CryoTheme.BORDER);
+		int w = 60;
+		int h = Math.max(1, rows) * rowH + 3;
+		if (rows == 0 && !HudLayout.editing) return;
+		int pw = HudLayout.scaled(w);
+		int ph = HudLayout.scaled(h);
+		int defX = c.getScaledWindowWidth() - pw - 2;
+		int defY = c.getScaledWindowHeight() / 2 - ph / 2;
+		HudLayout.begin(c, HudLayout.Panel.DURABILITY, defX, defY, w, h);
+		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
+		if (rows == 0) {
+			c.drawText(tr, Text.translatable("nitrogenium.editor.sample_durability"), 4, 6, 0xFFB0BEC5, true);
+		}
+		int y = 2;
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack stack = client.player.getEquippedStack(slot);
 			if (!stack.isDamageable()) continue;
@@ -107,9 +119,10 @@ public final class HudExtras {
 			int left = max - stack.getDamage();
 			float f = max > 0 ? (float) left / max : 1f;
 			int color = f > 0.5f ? 0xFF7CE38B : f > 0.2f ? 0xFFF2C14E : 0xFFFF5A5A;
-			c.drawItem(stack, x, y);
-			c.drawText(tr, Integer.toString(left), x + 19, y + 4, color, true);
+			c.drawItem(stack, 2, y);
+			c.drawText(tr, Integer.toString(left), 21, y + 4, color, true);
 			y += rowH;
 		}
+		HudLayout.end(c);
 	}
 }

@@ -76,6 +76,23 @@ public final class NitrogeniumConfig {
 	/** Skip faces between neighbouring leaf blocks even with see-through leaves. */
 	public boolean leavesCulling = true;
 
+	// Interface: what each panel shows, look, positions
+	public boolean hudShowFps = true;
+	public boolean hudShowFrameLine = true;
+	public boolean hudShowChunkLine = false;
+	public boolean hudShowGraph = true;
+	public boolean hudShowDiagnostics = false;
+	public boolean hudShowTemperature = true;
+	public boolean infoHudCoords = true;
+	public boolean infoHudFacing = true;
+	public boolean infoHudTemperature = false;
+	/** Panel background opacity, 0.0-1.0. */
+	public double hudOpacity = 0.7;
+	/** Size of all Nitrogenium panels relative to the GUI scale. */
+	public double hudScale = 1.0;
+	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
+	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+
 	// Utilities
 	public boolean lookAtHud = false;
 	public boolean durabilityHud = false;
@@ -180,6 +197,12 @@ public final class NitrogeniumConfig {
 		}
 		renderScale = clamp(renderScale, 0.25, 1.0);
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
+		hudOpacity = clamp(hudOpacity, 0.0, 1.0);
+		hudScale = clamp(hudScale, 0.5, 1.5);
+		if (hudPositions == null || hudPositions.length != 4) hudPositions = new double[][]{{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+		for (int i = 0; i < 4; i++) {
+			if (hudPositions[i] == null || hudPositions[i].length != 2) hudPositions[i] = new double[]{-1, -1};
+		}
 		blockEntityDistance = Math.max(16, Math.min(64, blockEntityDistance));
 		particleDistance = Math.max(16, Math.min(128, particleDistance));
 		maxParticles = Math.max(500, Math.min(16384, maxParticles));
