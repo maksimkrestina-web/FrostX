@@ -52,6 +52,17 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
 - **First-launch auto preset** chosen from heap size, core count and GL translator.
 
+## Built-in shaders
+
+Nitrogenium has its own shaders, no Iris or Sodium needed (tab **Shaders**). One composite pass plus a
+half-resolution bloom chain, written for phones first:
+tone mapping (ACES, Filmic, Reinhard, AgX), exposure and white point, brightness, contrast, saturation,
+vibrance, gamma, white balance and tint, split toning for shadows and highlights, bloom (strength, threshold,
+softness, radius), depth fog (density, start, ground fog, sky fog, automatic or custom color), vignette,
+contrast-adaptive sharpening, chromatic aberration, film grain and outlines. Styles: Light (phones),
+Balanced, Cinematic, Vivid, Warm, Cold, Noir; any change makes it Custom. With *Lighten under load* the
+governor drops the expensive parts when FPS falls.
+
 ## Shaders (Iris)
 
 Shader packs on Fabric need Iris, and Iris needs Sodium. Nitrogenium works next to them in **companion mode**:
