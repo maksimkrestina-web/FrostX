@@ -53,7 +53,10 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 					"fill 40 -60 -10 44 -40 -6 oak_log",
 					"setblock 5 -45 5 oak_stairs",
 					"setblock 6 -45 5 anvil",
-					"fill 2 -60 30 2 -40 30 oak_fence"};
+					"fill 2 -60 30 2 -40 30 oak_fence",
+					"fill -55 -61 -66 -55 -48 -54 stone",
+					"setblock -50 -60 -57 chest",
+					"summon armor_stand -50 -60 -60 {NoGravity:1b}"};
 			world.getServer().runCommand("gamemode creative @a");
 			for (String cmd : build) world.getServer().runCommand(cmd);
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
@@ -236,9 +239,6 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tick unfreeze");
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
-			world.getServer().runCommand("fill -55 -61 -66 -55 -48 -54 stone");
-			world.getServer().runCommand("summon armor_stand -50 -60 -60 {NoGravity:1b,Tags:[\"frostx\"]}");
-			world.getServer().runCommand("setblock -50 -60 -57 chest");
 			world.getServer().runCommand("tp @a -62 -60 -60 -90 0");
 			context.runOnClient(client -> client.options.hudHidden = true);
 			context.waitTicks(40);
