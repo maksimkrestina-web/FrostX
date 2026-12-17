@@ -141,6 +141,8 @@ public final class FrostXHudOverlay {
 				+ " chunks " + ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS))
 				+ " draw " + ms(FrameProfiler.smoothed(FrameProfiler.DRAW))
 				+ "  faces -" + pct + "%"
-				+ "  dc " + dev.frostx.render.region.RegionRenderer.lastDrawCalls();
+				+ "  dc " + dev.frostx.render.region.RegionRenderer.lastDrawCalls()
+				+ "  hid " + dev.frostx.render.cull.OcclusionCuller.lastEntitiesHidden()
+				+ "/" + dev.frostx.render.cull.OcclusionCuller.lastBlockEntitiesHidden();
 	}
 }

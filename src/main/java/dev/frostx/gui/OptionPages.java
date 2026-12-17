@@ -143,8 +143,22 @@ public final class OptionPages {
 					new VanillaOption("weather_radius", GameOptions::getWeatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)));
 
 			case CULLING -> List.of(
-					new BooleanOption("async_occlusion_culling", () -> cfg().asyncOcclusionCulling,
-							v -> cfg().asyncOcclusionCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).markPending(),
+					new BooleanOption("entity_culling", () -> cfg().entityCulling,
+							v -> cfg().entityCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.LOW)),
+					new BooleanOption("block_entity_culling", () -> cfg().blockEntityCulling,
+							v -> cfg().blockEntityCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.LOW)),
+					new BooleanOption("cull_players", () -> cfg().cullPlayers,
+							v -> cfg().cullPlayers = v, Impact.of(Level.LOW, Target.GPU_CPU, Level.LOW)),
+					SliderOption.ofInt("block_entity_distance", 16, 64, 8,
+							v -> v >= 64 ? Text.translatable("frostx.value.vanilla_distance")
+									: Text.translatable("frostx.value.blocks", (int) Math.round(v)),
+							() -> cfg().blockEntityDistance, v -> cfg().blockEntityDistance = v,
+							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
+					SliderOption.ofInt("particle_distance", 16, 128, 8,
+							v -> v >= 128 ? Text.translatable("frostx.value.unlimited")
+									: Text.translatable("frostx.value.blocks", (int) Math.round(v)),
+							() -> cfg().particleDistance, v -> cfg().particleDistance = v,
+							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					new BooleanOption("block_entity_baking", () -> cfg().blockEntityBaking,
 							v -> cfg().blockEntityBaking = v, Impact.of(Level.HIGH, Target.CPU, Level.MEDIUM)).markPending(),
 					new VanillaOption("entity_distance", GameOptions::getEntityDistanceScaling, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),

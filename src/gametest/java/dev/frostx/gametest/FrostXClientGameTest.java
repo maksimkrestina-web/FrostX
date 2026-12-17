@@ -235,6 +235,37 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			world.getServer().runCommand("tick unfreeze");
 
+			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
+			world.getServer().runCommand("fill -55 -61 -66 -55 -48 -54 stone");
+			world.getServer().runCommand("summon armor_stand -50 -60 -60 {NoGravity:1b,Tags:[\"frostx\"]}");
+			world.getServer().runCommand("setblock -50 -60 -57 chest");
+			world.getServer().runCommand("tp @a -62 -60 -60 -90 0");
+			context.runOnClient(client -> client.options.hudHidden = true);
+			context.waitTicks(40);
+			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
+			Path wallOn = context.takeScreenshot("frostx-entity-culling-wall");
+			context.runOnClient(client -> {
+				FrostXConfig.get().entityCulling = false;
+				FrostXConfig.get().blockEntityCulling = false;
+			});
+			context.waitTicks(10);
+			Path wallOff = context.takeScreenshot("frostx-entity-culling-wall-off");
+			context.runOnClient(client -> {
+				FrostXConfig.get().entityCulling = true;
+				FrostXConfig.get().blockEntityCulling = true;
+			});
+			world.getServer().runCommand("fill -55 -61 -66 -55 -48 -54 air");
+			context.waitTicks(40);
+			boolean[] open = context.computeOnClient(client -> occlusionState(client));
+			context.takeScreenshot("frostx-entity-culling-open");
+			double wallDiff = imageDiff(wallOn, wallOff);
+			FrostX.LOGGER.info("[FrostX-Test] entity culling: behind wall entity hidden {} chest hidden {}, "
+							+ "wall removed entity hidden {} chest hidden {}, image difference with culling off {}%",
+					hidden[0], hidden[1], open[0], open[1], String.format(java.util.Locale.ROOT, "%.4f", wallDiff * 100));
+			if (!hidden[0] || !hidden[1] || open[0] || open[1] || wallDiff > 0.03) {
+				throw new AssertionError("Entity culling misbehaves");
+			}
+
 			// 2b) Full bright at night, info panel.
 			world.getServer().runCommand("time set 18000");
 			context.runOnClient(client -> client.options.hudHidden = true);
@@ -300,6 +331,19 @@ public class FrostXClientGameTest implements FabricClientGameTest {
 	private static float measureFrameMs(ClientGameTestContext context) {
 		context.waitTicks(60);
 		return context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
+	}
+
+	/** {entity occluded, chest occluded} for the culling test scene. */
+	private static boolean[] occlusionState(net.minecraft.client.MinecraftClient client) {
+		boolean entity = false;
+		for (net.minecraft.entity.Entity e : client.world.getEntities()) {
+			if (e instanceof net.minecraft.entity.decoration.ArmorStandEntity) {
+				entity = ((dev.frostx.render.cull.Cullable) e).frostx$isOccluded();
+			}
+		}
+		net.minecraft.block.entity.BlockEntity be = client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(-50, -60, -57));
+		boolean chest = be != null && ((dev.frostx.render.cull.Cullable) be).frostx$isOccluded();
+		return new boolean[]{entity, chest};
 	}
 
 	/** Mean luminance (0-255) of a screenshot. */

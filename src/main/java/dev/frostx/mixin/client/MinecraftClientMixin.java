@@ -26,6 +26,7 @@ public abstract class MinecraftClientMixin {
 		ChunkStreaming.updateCamera(self);
 		dev.frostx.util.Utilities.onFrame(self);
 		dev.frostx.render.region.RegionRenderer.onFrameStart(self);
+		dev.frostx.render.cull.OcclusionCuller.onFrameStart(self);
 	}
 
 	/**

@@ -60,6 +60,15 @@ public final class FrostXConfig {
 	/** Set once the resolution scaler shipped; older configs had a render scale that did nothing yet. */
 	public boolean scalerIntroduced = false;
 
+	// Entity culling
+	public boolean entityCulling = true;
+	public boolean blockEntityCulling = true;
+	public boolean cullPlayers = false;
+	/** Blocks; 64 = vanilla (no extra limit). */
+	public int blockEntityDistance = 64;
+	/** Blocks; 128 = unlimited. */
+	public int particleDistance = 64;
+
 	// Utilities
 	public double zoomLevel = 4.0;
 	public boolean zoomToggle = false;
@@ -156,6 +165,8 @@ public final class FrostXConfig {
 		}
 		renderScale = clamp(renderScale, 0.25, 1.0);
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
+		blockEntityDistance = Math.max(16, Math.min(64, blockEntityDistance));
+		particleDistance = Math.max(16, Math.min(128, particleDistance));
 		minRenderScale = clamp(minRenderScale, 0.25, 1.0);
 		entityLodDistance = clamp(entityLodDistance, 16, 128);
 		maxRenderedEntities = clamp(maxRenderedEntities, 32, 1024);
