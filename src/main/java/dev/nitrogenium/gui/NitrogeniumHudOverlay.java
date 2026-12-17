@@ -193,7 +193,7 @@ public final class NitrogeniumHudOverlay {
 		int submitted = FaceCulling.lastSubmittedQuads();
 		int culled = FaceCulling.lastCulledQuads();
 		int pct = submitted + culled > 0 ? Math.round(100f * culled / (submitted + culled)) : 0;
-		tempText = Temperatures.line(true);
+		tempText = Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
 		line3 = I18n.translate("nitrogenium.hud.line3", ms(FrameProfiler.smoothed(FrameProfiler.CULL)),
 				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
 				dev.nitrogenium.render.region.RegionRenderer.lastDrawCalls(),

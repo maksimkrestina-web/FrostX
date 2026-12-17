@@ -112,7 +112,7 @@ public final class InfoHud {
 					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).formatted(net.minecraft.util.Formatting.GRAY));
 		}
 		if (cfg.infoHudTemperature) {
-			Text t = dev.nitrogenium.gui.hud.Temperatures.line(true);
+			Text t = dev.nitrogenium.gui.hud.Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
 			if (t != null) lines.add(t);
 		}
 		if (cfg.infoHudTime && world != null) {
