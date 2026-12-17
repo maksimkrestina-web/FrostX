@@ -1,6 +1,12 @@
 package dev.nitrogenium.mixin.util;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.ObjectAllocator;
+import org.joml.Vector4f;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.util.Zoom;
 import net.minecraft.client.MinecraftClient;
@@ -40,5 +46,16 @@ public abstract class GameRendererUtilMixin {
 	@Inject(method = "renderWorld", at = @At("RETURN"))
 	private void nitrogenium$endScaledWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
 		RenderScaler.endWorld(client);
+		dev.nitrogenium.render.post.PostProcessor.endWorld(client);
+	}
+
+	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
+	@WrapOperation(method = "renderWorld", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/render/WorldRenderer;render(Lnet/minecraft/client/util/ObjectAllocator;Lnet/minecraft/client/render/RenderTickCounter;ZLnet/minecraft/client/render/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
+	private void nitrogenium$afterWorld(WorldRenderer renderer, ObjectAllocator allocator, RenderTickCounter counter, boolean outline,
+			Camera camera, Matrix4f m1, Matrix4f m2, Matrix4f m3, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
+			Operation<Void> original) {
+		original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, fogColor, thickFog);
+		dev.nitrogenium.render.post.PostProcessor.afterWorld(client, new Matrix4f[]{m1, m2, m3}, fogColor);
 	}
 }

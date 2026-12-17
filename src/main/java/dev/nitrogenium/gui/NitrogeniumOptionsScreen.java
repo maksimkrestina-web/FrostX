@@ -208,7 +208,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	private void initTabs() {
 		Tab[] tabs = Tab.values();
-		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+		Icons[] icons = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 		int avail = width - 2 * M;
 		int gap = 4;
 		// size tabs to their labels so every name fits; fall back to equal widths on tiny screens

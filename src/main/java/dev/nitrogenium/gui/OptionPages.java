@@ -27,7 +27,7 @@ import java.util.Locale;
 /** Contents of the tabs of {@link NitrogeniumOptionsScreen}. */
 public final class OptionPages {
 	public enum Tab {
-		GENERAL, UTILITIES, HUD, TERRAIN, GPU, CULLING, GOVERNOR;
+		GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, GPU, CULLING, GOVERNOR;
 
 		public Text title() {
 			return Text.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
@@ -81,8 +81,161 @@ public final class OptionPages {
 		}
 	}
 
+
+	// ---------------------------------------------------------------- built-in shaders
+
+	private static dev.nitrogenium.render.post.ShaderSettings sh() {
+		return cfg().shaders;
+	}
+
+	private static final Impact FREE = Impact.of(Level.NONE, Target.NONE, Level.NONE);
+
+	/** Any manual change turns the preset into "Custom". */
+	private static void touched() {
+		if (sh().preset != dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM) {
+			sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
+		}
+	}
+
+	private static SliderOption sl(String key, double min, double max, double step, java.util.function.DoubleFunction<Text> fmt,
+			java.util.function.Supplier<Double> get, java.util.function.Consumer<Double> set) {
+		return new SliderOption(key, min, max, step, fmt, get, v -> {
+			set.accept(v);
+			touched();
+		}, FREE);
+	}
+
+	private static BooleanOption tg(String key, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set) {
+		return new BooleanOption(key, get, v -> {
+			set.accept(v);
+			touched();
+		}, FREE);
+	}
+
+	private static Text signed(double v) {
+		long p = Math.round(v * 100);
+		return Text.literal((p > 0 ? "+" : "") + p + "%");
+	}
+
+	private static Text stops(double v) {
+		return Text.literal(String.format(Locale.ROOT, "%+.1f EV", v));
+	}
+
+	private static Text decimal(double v) {
+		return Text.literal(String.format(Locale.ROOT, "%.2f", v));
+	}
+
+	private static Text times(double v) {
+		return Text.literal(String.format(Locale.ROOT, "×%.2f", v));
+	}
+
+	private static Text hue(double v) {
+		String[] names = {"red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"};
+		int[] edges = {15, 45, 70, 160, 195, 255, 290, 340};
+		String n = "red";
+		for (int i = 0; i < edges.length; i++) {
+			if (v < edges[i]) {
+				n = names[i];
+				break;
+			}
+		}
+		return Text.translatable("nitrogenium.hue." + n).append(" " + Math.round(v) + "°");
+	}
+
+	private static Text shaderEnum(Enum<?> e) {
+		return Text.translatable("nitrogenium.shader." + e.getDeclaringClass().getSimpleName().toLowerCase(Locale.ROOT)
+				+ "." + e.name().toLowerCase(Locale.ROOT));
+	}
+
+	private static Text shaderStatus() {
+		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
+		if (fail != null) return Text.translatable("nitrogenium.status.shader_failed", fail).formatted(net.minecraft.util.Formatting.RED);
+		if (dev.nitrogenium.compat.Compat.shadersActive()) return Text.translatable("nitrogenium.status.shader_iris").formatted(net.minecraft.util.Formatting.GOLD);
+		if (dev.nitrogenium.render.post.PostProcessor.active()) {
+			return Text.translatable("nitrogenium.status.shader_cost",
+					String.format(Locale.ROOT, "%.2f", dev.nitrogenium.render.post.PostProcessor.lastPassMs())).formatted(net.minecraft.util.Formatting.AQUA);
+		}
+		return Text.empty();
+	}
+
+	private static List<OptionControl> shaderEntries() {
+		List<dev.nitrogenium.render.post.ShaderSettings.Preset> presets = new java.util.ArrayList<>(
+				Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Preset.values()));
+		presets.remove(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
+		return List.of(
+				new BooleanOption("shaders_enabled", () -> sh().enabled, v -> {
+					sh().enabled = v;
+					if (v && sh().preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF) {
+						sh().apply(EnvironmentDetector.get().android()
+								? dev.nitrogenium.render.post.ShaderSettings.Preset.LIGHT
+								: dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED);
+					}
+					if (v) dev.nitrogenium.render.post.PostProcessor.resetFailure();
+				}, FREE).withStatus(OptionPages::shaderStatus),
+				new CycleOption<>("shader_preset", presets, OptionPages::shaderEnum, () -> sh().preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF
+						? dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM : sh().preset, v -> {
+					boolean on = sh().enabled;
+					sh().apply(v);
+					sh().enabled = on || v != dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
+				}, FREE),
+				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
+
+				new CycleOption<>("shader_tonemap", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Tonemap.values()), OptionPages::shaderEnum,
+						() -> sh().tonemap, v -> {
+							sh().tonemap = v;
+							touched();
+						}, FREE),
+				sl("shader_exposure", -2, 2, 0.1, OptionPages::stops, () -> sh().exposure, v -> sh().exposure = v),
+				sl("shader_white_point", 1, 4, 0.1, OptionPages::decimal, () -> sh().whitePoint, v -> sh().whitePoint = v),
+				sl("shader_brightness", -0.3, 0.3, 0.01, OptionPages::signed, () -> sh().brightness, v -> sh().brightness = v),
+				sl("shader_contrast", 0.5, 1.6, 0.01, OptionPages::times, () -> sh().contrast, v -> sh().contrast = v),
+				sl("shader_saturation", 0, 2, 0.05, OptionPages::percent, () -> sh().saturation, v -> sh().saturation = v),
+				sl("shader_vibrance", -1, 1, 0.05, OptionPages::signed, () -> sh().vibrance, v -> sh().vibrance = v),
+				sl("shader_gamma", 0.6, 1.6, 0.02, OptionPages::decimal, () -> sh().gamma, v -> sh().gamma = v),
+				sl("shader_temperature", -1, 1, 0.05, OptionPages::signed, () -> sh().temperature, v -> sh().temperature = v),
+				sl("shader_tint", -1, 1, 0.05, OptionPages::signed, () -> sh().tint, v -> sh().tint = v),
+				sl("shader_shadow_hue", 0, 360, 5, OptionPages::hue, () -> sh().shadowHue, v -> sh().shadowHue = v),
+				sl("shader_shadow_tone", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowTone, v -> sh().shadowTone = v),
+				sl("shader_highlight_hue", 0, 360, 5, OptionPages::hue, () -> sh().highlightHue, v -> sh().highlightHue = v),
+				sl("shader_highlight_tone", 0, 1, 0.05, OptionPages::percent, () -> sh().highlightTone, v -> sh().highlightTone = v),
+
+				tg("shader_bloom", () -> sh().bloom, v -> sh().bloom = v),
+				sl("shader_bloom_intensity", 0, 2, 0.05, OptionPages::percent, () -> sh().bloomIntensity, v -> sh().bloomIntensity = v),
+				sl("shader_bloom_threshold", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomThreshold, v -> sh().bloomThreshold = v),
+				sl("shader_bloom_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomSoftness, v -> sh().bloomSoftness = v),
+				SliderOption.ofInt("shader_bloom_radius", 2, 7, 1, v -> Text.literal(Integer.toString((int) Math.round(v))),
+						() -> sh().bloomRadius, v -> {
+							sh().bloomRadius = v;
+							touched();
+						}, FREE),
+
+				tg("shader_fog", () -> sh().fog, v -> sh().fog = v),
+				sl("shader_fog_density", 0, 1, 0.05, OptionPages::percent, () -> sh().fogDensity, v -> sh().fogDensity = v),
+				sl("shader_fog_start", 0, 1, 0.05, OptionPages::percent, () -> sh().fogStart, v -> sh().fogStart = v),
+				sl("shader_fog_height", 0, 1, 0.05, OptionPages::percent, () -> sh().fogHeight, v -> sh().fogHeight = v),
+				sl("shader_fog_sky", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSky, v -> sh().fogSky = v),
+				new CycleOption<>("shader_fog_color_mode", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.FogColorMode.values()), OptionPages::shaderEnum,
+						() -> sh().fogColorMode, v -> {
+							sh().fogColorMode = v;
+							touched();
+						}, FREE),
+				sl("shader_fog_hue", 0, 360, 5, OptionPages::hue, () -> sh().fogHue, v -> sh().fogHue = v),
+				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
+				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
+
+				sl("shader_vignette", 0, 1, 0.05, OptionPages::percent, () -> sh().vignette, v -> sh().vignette = v),
+				sl("shader_vignette_radius", 0.2, 1.2, 0.05, OptionPages::decimal, () -> sh().vignetteRadius, v -> sh().vignetteRadius = v),
+				sl("shader_vignette_softness", 0.05, 1, 0.05, OptionPages::decimal, () -> sh().vignetteSoftness, v -> sh().vignetteSoftness = v),
+				sl("shader_sharpen", 0, 1, 0.05, OptionPages::percent, () -> sh().sharpen, v -> sh().sharpen = v),
+				sl("shader_aberration", 0, 1, 0.05, OptionPages::percent, () -> sh().chromaticAberration, v -> sh().chromaticAberration = v),
+				sl("shader_grain", 0, 1, 0.05, OptionPages::percent, () -> sh().filmGrain, v -> sh().filmGrain = v),
+				sl("shader_outline", 0, 1, 0.05, OptionPages::percent, () -> sh().outline, v -> sh().outline = v),
+				sl("shader_outline_thickness", 1, 3, 0.5, OptionPages::decimal, () -> sh().outlineThickness, v -> sh().outlineThickness = v));
+	}
+
 	private static List<OptionControl> baseEntries(Tab tab) {
 		return switch (tab) {
+			case SHADERS -> shaderEntries();
 			case GENERAL -> List.of(
 					new VanillaOption("view_distance", GameOptions::getViewDistance, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
 					new VanillaOption("simulation_distance", GameOptions::getSimulationDistance, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)),

@@ -1,0 +1,265 @@
+package dev.nitrogenium.render.post;
+
+/**
+ * Every parameter of the built-in shaders. Stored inside {@code config/nitrogenium.json} as the
+ * {@code shaders} object. A preset only writes these values; touching any of them afterwards
+ * switches the preset to {@link Preset#CUSTOM}.
+ */
+public final class ShaderSettings {
+	public enum Preset { OFF, LIGHT, BALANCED, CINEMATIC, VIVID, WARM, COLD, NOIR, CUSTOM }
+
+	public enum Tonemap { NONE, ACES, FILMIC, REINHARD, AGX }
+
+	public enum FogColorMode { AUTO, CUSTOM }
+
+	public boolean enabled = false;
+	public Preset preset = Preset.OFF;
+
+	// tone and exposure
+	public Tonemap tonemap = Tonemap.ACES;
+	public double exposure = 0.0;      // stops, -2..2
+	public double whitePoint = 1.6;    // 1..4
+
+	// color grading
+	public double brightness = 0.0;    // -0.3..0.3
+	public double contrast = 1.0;      // 0.5..1.6
+	public double saturation = 1.0;    // 0..2
+	public double vibrance = 0.0;      // -1..1
+	public double gamma = 1.0;         // 0.6..1.6
+	public double temperature = 0.0;   // -1 (cold) .. 1 (warm)
+	public double tint = 0.0;          // -1 (green) .. 1 (magenta)
+	public double shadowHue = 220;     // 0..360
+	public double shadowTone = 0.0;    // 0..1
+	public double highlightHue = 40;   // 0..360
+	public double highlightTone = 0.0; // 0..1
+
+	// bloom
+	public boolean bloom = true;
+	public double bloomIntensity = 0.35; // 0..2
+	public double bloomThreshold = 0.75; // 0..1
+	public double bloomSoftness = 0.5;   // 0..1
+	public int bloomRadius = 5;          // 2..7 mip levels
+
+	// fog
+	public boolean fog = false;
+	public double fogDensity = 0.25;     // 0..1
+	public double fogStart = 0.3;        // fraction of render distance 0..1
+	public double fogHeight = 0.0;       // 0..1 how much fog stays near the ground
+	public FogColorMode fogColorMode = FogColorMode.AUTO;
+	public double fogHue = 210;
+	public double fogSaturation = 0.25;
+	public double fogBrightness = 0.8;
+	public double fogSky = 0.3;          // how much the sky is fogged 0..1
+
+	// lens and screen
+	public double vignette = 0.25;       // 0..1
+	public double vignetteRadius = 0.75; // 0.2..1.2
+	public double vignetteSoftness = 0.45;
+	public double sharpen = 0.0;         // 0..1
+	public double chromaticAberration = 0.0; // 0..1
+	public double filmGrain = 0.0;       // 0..1
+	public double outline = 0.0;         // 0..1
+	public double outlineThickness = 1.0; // 1..3 px
+
+	// performance
+	public boolean autoReduce = true;    // governor drops bloom/aberration/sharpen when FPS falls
+
+	public void sanitize() {
+		if (preset == null) preset = Preset.OFF;
+		if (tonemap == null) tonemap = Tonemap.ACES;
+		if (fogColorMode == null) fogColorMode = FogColorMode.AUTO;
+		exposure = clamp(exposure, -2, 2);
+		whitePoint = clamp(whitePoint, 1, 4);
+		brightness = clamp(brightness, -0.3, 0.3);
+		contrast = clamp(contrast, 0.5, 1.6);
+		saturation = clamp(saturation, 0, 2);
+		vibrance = clamp(vibrance, -1, 1);
+		gamma = clamp(gamma, 0.6, 1.6);
+		temperature = clamp(temperature, -1, 1);
+		tint = clamp(tint, -1, 1);
+		shadowHue = clamp(shadowHue, 0, 360);
+		highlightHue = clamp(highlightHue, 0, 360);
+		shadowTone = clamp(shadowTone, 0, 1);
+		highlightTone = clamp(highlightTone, 0, 1);
+		bloomIntensity = clamp(bloomIntensity, 0, 2);
+		bloomThreshold = clamp(bloomThreshold, 0, 1);
+		bloomSoftness = clamp(bloomSoftness, 0, 1);
+		bloomRadius = (int) clamp(bloomRadius, 2, 7);
+		fogDensity = clamp(fogDensity, 0, 1);
+		fogStart = clamp(fogStart, 0, 1);
+		fogHeight = clamp(fogHeight, 0, 1);
+		fogHue = clamp(fogHue, 0, 360);
+		fogSaturation = clamp(fogSaturation, 0, 1);
+		fogBrightness = clamp(fogBrightness, 0, 1);
+		fogSky = clamp(fogSky, 0, 1);
+		vignette = clamp(vignette, 0, 1);
+		vignetteRadius = clamp(vignetteRadius, 0.2, 1.2);
+		vignetteSoftness = clamp(vignetteSoftness, 0.05, 1);
+		sharpen = clamp(sharpen, 0, 1);
+		chromaticAberration = clamp(chromaticAberration, 0, 1);
+		filmGrain = clamp(filmGrain, 0, 1);
+		outline = clamp(outline, 0, 1);
+		outlineThickness = clamp(outlineThickness, 1, 3);
+	}
+
+	private static double clamp(double v, double lo, double hi) {
+		return Double.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
+	}
+
+	/** Writes the values of a preset. CUSTOM keeps the current values. */
+	public void apply(Preset p) {
+		if (p == Preset.CUSTOM) {
+			preset = p;
+			return;
+		}
+		ShaderSettings d = new ShaderSettings();
+		copyLook(d);
+		preset = p;
+		enabled = p != Preset.OFF;
+		switch (p) {
+			case OFF -> {
+			}
+			case LIGHT -> { // phones: one pass, no bloom
+				bloom = false;
+				tonemap = Tonemap.FILMIC;
+				contrast = 1.06;
+				saturation = 1.1;
+				vibrance = 0.15;
+				vignette = 0.2;
+			}
+			case BALANCED -> {
+				tonemap = Tonemap.ACES;
+				exposure = 0.15;
+				contrast = 1.05;
+				saturation = 1.08;
+				vibrance = 0.2;
+				bloom = true;
+				bloomIntensity = 0.3;
+				bloomRadius = 5;
+				fog = true;
+				fogDensity = 0.15;
+				fogStart = 0.35;
+				vignette = 0.22;
+				sharpen = 0.2;
+			}
+			case CINEMATIC -> {
+				tonemap = Tonemap.AGX;
+				exposure = 0.1;
+				contrast = 1.12;
+				saturation = 0.95;
+				temperature = 0.08;
+				shadowHue = 200;
+				shadowTone = 0.25;
+				highlightHue = 35;
+				highlightTone = 0.2;
+				bloom = true;
+				bloomIntensity = 0.45;
+				bloomRadius = 6;
+				fog = true;
+				fogDensity = 0.25;
+				fogStart = 0.25;
+				fogHeight = 0.4;
+				vignette = 0.4;
+				filmGrain = 0.12;
+				chromaticAberration = 0.1;
+			}
+			case VIVID -> {
+				tonemap = Tonemap.FILMIC;
+				exposure = 0.2;
+				contrast = 1.15;
+				saturation = 1.3;
+				vibrance = 0.4;
+				bloom = true;
+				bloomIntensity = 0.4;
+				sharpen = 0.35;
+				vignette = 0.15;
+			}
+			case WARM -> {
+				tonemap = Tonemap.ACES;
+				exposure = 0.15;
+				temperature = 0.45;
+				tint = 0.05;
+				saturation = 1.1;
+				highlightHue = 30;
+				highlightTone = 0.3;
+				bloom = true;
+				bloomIntensity = 0.5;
+				fog = true;
+				fogDensity = 0.2;
+				fogColorMode = FogColorMode.CUSTOM;
+				fogHue = 30;
+				fogSaturation = 0.35;
+				fogBrightness = 0.85;
+				vignette = 0.3;
+			}
+			case COLD -> {
+				tonemap = Tonemap.ACES;
+				temperature = -0.45;
+				saturation = 0.95;
+				shadowHue = 215;
+				shadowTone = 0.35;
+				bloom = true;
+				bloomIntensity = 0.3;
+				fog = true;
+				fogDensity = 0.3;
+				fogColorMode = FogColorMode.CUSTOM;
+				fogHue = 205;
+				fogSaturation = 0.2;
+				fogBrightness = 0.8;
+				vignette = 0.3;
+			}
+			case NOIR -> {
+				tonemap = Tonemap.FILMIC;
+				saturation = 0.0;
+				contrast = 1.3;
+				bloom = true;
+				bloomIntensity = 0.25;
+				vignette = 0.55;
+				filmGrain = 0.3;
+				outline = 0.35;
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** Copies every look parameter (not enabled/preset/autoReduce). */
+	private void copyLook(ShaderSettings s) {
+		tonemap = s.tonemap;
+		exposure = s.exposure;
+		whitePoint = s.whitePoint;
+		brightness = s.brightness;
+		contrast = s.contrast;
+		saturation = s.saturation;
+		vibrance = s.vibrance;
+		gamma = s.gamma;
+		temperature = s.temperature;
+		tint = s.tint;
+		shadowHue = s.shadowHue;
+		shadowTone = s.shadowTone;
+		highlightHue = s.highlightHue;
+		highlightTone = s.highlightTone;
+		bloom = s.bloom;
+		bloomIntensity = s.bloomIntensity;
+		bloomThreshold = s.bloomThreshold;
+		bloomSoftness = s.bloomSoftness;
+		bloomRadius = s.bloomRadius;
+		fog = s.fog;
+		fogDensity = s.fogDensity;
+		fogStart = s.fogStart;
+		fogHeight = s.fogHeight;
+		fogColorMode = s.fogColorMode;
+		fogHue = s.fogHue;
+		fogSaturation = s.fogSaturation;
+		fogBrightness = s.fogBrightness;
+		fogSky = s.fogSky;
+		vignette = s.vignette;
+		vignetteRadius = s.vignetteRadius;
+		vignetteSoftness = s.vignetteSoftness;
+		sharpen = s.sharpen;
+		chromaticAberration = s.chromaticAberration;
+		filmGrain = s.filmGrain;
+		outline = s.outline;
+		outlineThickness = s.outlineThickness;
+	}
+}

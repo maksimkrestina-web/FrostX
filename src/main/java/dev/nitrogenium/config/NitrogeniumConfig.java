@@ -93,6 +93,9 @@ public final class NitrogeniumConfig {
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
 	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
+	/** Built-in shaders (post-processing). */
+	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
+
 	// Utilities
 	public boolean lookAtHud = false;
 	public boolean durabilityHud = false;
@@ -184,6 +187,8 @@ public final class NitrogeniumConfig {
 	}
 
 	public void sanitize() {
+		if (shaders == null) shaders = new dev.nitrogenium.render.post.ShaderSettings();
+		shaders.sanitize();
 		if (lastPreset == null) lastPreset = "";
 		if (drawBackend == null) drawBackend = DrawBackend.AUTO;
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;

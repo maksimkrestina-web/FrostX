@@ -1,0 +1,190 @@
+#version 330 core
+// Nitrogenium composite: everything per-pixel in one pass so phones pay for a single full-screen draw.
+uniform sampler2D Scene;
+uniform sampler2D Bloom;
+uniform sampler2D DepthInfo;
+
+uniform int UseBloom;
+uniform int UseDepth;
+uniform float Time;
+
+uniform int TonemapMode;
+uniform float Exposure;
+uniform float WhitePoint;
+
+uniform float Brightness;
+uniform float Contrast;
+uniform float Saturation;
+uniform float Vibrance;
+uniform float Gamma;
+uniform vec3 WhiteBalance;
+uniform vec3 ShadowColor;
+uniform float ShadowTone;
+uniform vec3 HighlightColor;
+uniform float HighlightTone;
+
+uniform float BloomIntensity;
+
+uniform float FogDensity;
+uniform float FogStart;
+uniform float FogHeight;
+uniform float FogSky;
+uniform vec3 FogColor;
+uniform float CameraY;
+uniform float Far;
+
+uniform float Vignette;
+uniform float VignetteRadius;
+uniform float VignetteSoftness;
+uniform float Sharpen;
+uniform float Aberration;
+uniform float Grain;
+uniform float Outline;
+uniform float OutlineThickness;
+
+in vec2 uv;
+out vec4 fragColor;
+
+ivec2 sceneSize;
+
+vec3 scene(ivec2 p) {
+    return texelFetch(Scene, clamp(p, ivec2(0), sceneSize - 1), 0).rgb;
+}
+
+float unpack16(vec2 v) {
+    return (v.x * 255.0 * 256.0 + v.y * 255.0) / 65535.0;
+}
+
+vec2 depthAt(vec2 at) {
+    ivec2 ds = textureSize(DepthInfo, 0);
+    vec4 d = texelFetch(DepthInfo, clamp(ivec2(at * vec2(ds)), ivec2(0), ds - 1), 0);
+    return vec2(unpack16(d.rg), unpack16(d.ba));
+}
+
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 uncharted(vec3 x) {
+    const float A = 0.15, B = 0.50, C = 0.10, D = 0.20, E = 0.02, F = 0.30;
+    return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F;
+}
+vec3 agx(vec3 x) {
+    // compact AgX-like curve: log encode, sigmoid, slight desaturation of highlights
+    x = max(x, vec3(1e-5));
+    vec3 l = clamp((log2(x) + 10.0) / 16.5, 0.0, 1.0);
+    vec3 l2 = l * l, l4 = l2 * l2;
+    vec3 c = 15.5 * l4 * l2 - 40.14 * l4 * l + 31.96 * l4 - 6.868 * l2 * l + 0.4298 * l2 + 0.1191 * l - 0.00232;
+    return clamp(c, 0.0, 1.0);
+}
+vec3 curve(vec3 x) {
+    if (TonemapMode == 1) return aces(x);
+    if (TonemapMode == 2) return uncharted(x * 2.0);
+    if (TonemapMode == 3) return x / (1.0 + x);
+    if (TonemapMode == 4) return agx(x);
+    return x;
+}
+
+float hash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+void main() {
+    sceneSize = textureSize(Scene, 0);
+    ivec2 px = ivec2(uv * vec2(sceneSize));
+    vec3 c;
+
+    // chromatic aberration (radial)
+    if (Aberration > 0.0) {
+        vec2 dir = (uv - 0.5) * Aberration * 6.0;
+        c.r = scene(px + ivec2(dir * vec2(sceneSize) / 400.0)).r;
+        c.g = scene(px).g;
+        c.b = scene(px - ivec2(dir * vec2(sceneSize) / 400.0)).b;
+    } else {
+        c = scene(px);
+    }
+
+    // contrast-adaptive sharpening (4 neighbours)
+    if (Sharpen > 0.0) {
+        vec3 n = scene(px + ivec2(0, 1)), s = scene(px - ivec2(0, 1));
+        vec3 e = scene(px + ivec2(1, 0)), w = scene(px - ivec2(1, 0));
+        vec3 mn = min(c, min(min(n, s), min(e, w)));
+        vec3 mx = max(c, max(max(n, s), max(e, w)));
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+        vec3 wgt = -amp * mix(0.125, 0.2, Sharpen);
+        c = clamp((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0, 1.0);
+    }
+
+    // depth effects
+    if (UseDepth == 1) {
+        vec2 d = depthAt(uv);
+        float dist = d.x * Far;
+        bool sky = d.x >= 0.9999;
+
+        if (Outline > 0.0 && !sky) {
+            vec2 o = OutlineThickness / vec2(sceneSize);
+            float dl = depthAt(uv - vec2(o.x, 0)).x, dr = depthAt(uv + vec2(o.x, 0)).x;
+            float du = depthAt(uv + vec2(0, o.y)).x, dd = depthAt(uv - vec2(0, o.y)).x;
+            float edge = abs(dl + dr + du + dd - 4.0 * d.x) / max(d.x, 1e-3);
+            edge = smoothstep(0.15, 0.6, edge);
+            c = mix(c, c * 0.15, edge * Outline);
+        }
+
+        if (FogDensity > 0.0) {
+            float f;
+            if (sky) {
+                f = FogSky;
+            } else {
+                float start = FogStart * Far;
+                float x = max(dist - start, 0.0) / max(Far - start, 1.0);
+                f = 1.0 - exp(-FogDensity * 6.0 * x * x - FogDensity * 1.5 * x);
+                if (FogHeight > 0.0) {
+                    float worldY = CameraY + (d.y - 0.5) * 2.0 * Far;
+                    float h = exp(-max(worldY - 62.0, 0.0) * 0.04 * FogHeight);
+                    f *= mix(1.0, h * 1.6, FogHeight);
+                }
+            }
+            c = mix(c, FogColor, clamp(f, 0.0, 1.0));
+        }
+    }
+
+    if (UseBloom == 1) {
+        c += texture(Bloom, uv).rgb * BloomIntensity;
+    }
+
+    // tone: work in linear light
+    vec3 lin = pow(max(c, 0.0), vec3(2.2));
+    lin *= exp2(Exposure) * WhiteBalance;
+    if (TonemapMode != 0) {
+        lin = curve(lin) / curve(vec3(WhitePoint));
+    }
+    c = pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2));
+
+    // grading
+    float l = luma(c);
+    c = mix(vec3(l), c, Saturation);
+    float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    c = mix(vec3(l), c, 1.0 + Vibrance * (1.0 - sat));
+    c = (c - 0.5) * Contrast + 0.5 + Brightness;
+    l = clamp(luma(c), 0.0, 1.0);
+    c = mix(c, c * ShadowColor * 2.0, ShadowTone * (1.0 - l) * (1.0 - l) * 0.5);
+    c = mix(c, c * HighlightColor * 2.0, HighlightTone * l * l * 0.5);
+    c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / Gamma));
+
+    // vignette
+    if (Vignette > 0.0) {
+        vec2 q = uv - 0.5;
+        q.x *= float(sceneSize.x) / float(sceneSize.y);
+        float v = smoothstep(VignetteRadius, VignetteRadius - VignetteSoftness, length(q) * 1.2);
+        c *= mix(1.0, v, Vignette);
+    }
+
+    // film grain + dither (removes banding)
+    float n = hash(vec2(px) + fract(Time) * 97.0);
+    c += (n - 0.5) * (Grain * 0.15 + 1.0 / 255.0);
+
+    fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}

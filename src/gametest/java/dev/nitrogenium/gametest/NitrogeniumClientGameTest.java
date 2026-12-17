@@ -333,6 +333,58 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			world.getServer().runCommand("tick unfreeze");
 
+			// 2-shaders) Built-in shaders: every style against the plain image.
+			world.getServer().runCommand("tp @a 8 -40 -10 -30 12");
+			world.getServer().runCommand("setblock 4 -44 0 glowstone");
+			world.getServer().runCommand("setblock 4 -43 0 lava");
+			context.runOnClient(client -> client.options.hudHidden = true);
+			context.waitTicks(40);
+			waitForTerrain(context, "shaders");
+			Path plain = context.takeScreenshot("nitrogenium-shader-off");
+			for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : dev.nitrogenium.render.post.ShaderSettings.Preset.values()) {
+				if (preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF || preset == dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM) continue;
+				context.runOnClient(client -> {
+					NitrogeniumConfig.get().shaders.apply(preset);
+					NitrogeniumConfig.get().shaders.autoReduce = false;
+				});
+				context.waitTicks(6);
+				Path shot = context.takeScreenshot("nitrogenium-shader-" + preset.name().toLowerCase(java.util.Locale.ROOT));
+				float ms = measureFrameMs(context);
+				String fail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.post.PostProcessor.failure()));
+				boolean on = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.active());
+				float pass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
+				double diff = imageDiff(plain, shot);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] shader {}: active {}, failure {}, pass {} ms, frame {} ms, difference to plain {}%, brightness {}",
+						preset, on, fail, String.format(java.util.Locale.ROOT, "%.2f", pass), String.format(java.util.Locale.ROOT, "%.1f", ms),
+						String.format(java.util.Locale.ROOT, "%.2f", diff * 100), String.format(java.util.Locale.ROOT, "%.1f", brightness(shot)));
+				if (!companion && (!on || !"null".equals(fail) || diff < 0.005)) throw new AssertionError("Built-in shader " + preset + " had no effect");
+			}
+			// full customization: a deliberately extreme custom look must change the image too
+			context.runOnClient(client -> {
+				var sh = NitrogeniumConfig.get().shaders;
+				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM);
+				sh.enabled = true;
+				sh.saturation = 1.8;
+				sh.temperature = 0.8;
+				sh.fog = true;
+				sh.fogDensity = 0.8;
+				sh.fogStart = 0.0;
+				sh.fogColorMode = dev.nitrogenium.render.post.ShaderSettings.FogColorMode.CUSTOM;
+				sh.fogHue = 300;
+				sh.fogSaturation = 0.6;
+				sh.outline = 1.0;
+			});
+			context.waitTicks(6);
+			context.takeScreenshot("nitrogenium-shader-custom-extreme");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
+				client.options.hudHidden = false;
+			});
+			context.waitTicks(4);
+			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shaders off again: difference to plain {}%",
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(plain, back) * 100));
+
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
 			context.runOnClient(client -> client.options.hudHidden = true);

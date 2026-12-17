@@ -1,0 +1,460 @@
+package dev.nitrogenium.render.post;
+
+import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.compat.Compat;
+import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.governor.PerformanceGovernor;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.texture.GlTexture;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL33;
+import org.lwjgl.system.MemoryStack;
+
+import java.nio.ByteBuffer;
+
+/**
+ * Nitrogenium's built-in shaders: a post-processing chain run with raw OpenGL between the world and
+ * the GUI. Steps per frame:
+ * <ol>
+ *   <li>right after the world is drawn (before the hand) the depth buffer is turned into distance and
+ *       height, packed into an RGBA8 texture (fog, outlines);</li>
+ *   <li>at the end of {@code renderWorld} (world + hand, upscaled if render scale is on) bloom is built
+ *       at half resolution and below, then one composite pass applies fog, bloom, tone mapping, color
+ *       grading, sharpening, aberration, vignette and grain, and the result is copied back.</li>
+ * </ol>
+ * All GL state touched here is saved and restored, so Blaze3D's own state tracking stays valid.
+ * Any GL error at init switches the chain off and the reason is shown in the options screen.
+ */
+public final class PostProcessor {
+	private static final int UNITS = 3;
+
+	private static boolean initialized;
+	private static String failure;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg;
+	private static int vao;
+
+	private static final Target depthTarget = new Target(false);
+	private static final Target outTarget = new Target(false);
+	private static Target[] down = new Target[0];
+	private static Target[] up = new Target[0];
+	private static int mainFbo;
+
+	private static boolean depthValid;
+	private static float camY;
+	private static float far = 256;
+	private static final float[] fogColor = {0.7f, 0.8f, 1f};
+	private static boolean fogCaptured;
+	private static long lastFrameNanos;
+	private static float lastPassMs;
+
+	private PostProcessor() {
+	}
+
+	/** One color texture with its own framebuffer. */
+	private static final class Target {
+		final boolean linear;
+		int tex, fbo, w, h;
+
+		Target(boolean linear) {
+			this.linear = linear;
+		}
+
+		void ensure(int width, int height) {
+			if (tex != 0 && w == width && h == height) return;
+			if (tex == 0) {
+				tex = GL11.glGenTextures();
+				fbo = GL30.glGenFramebuffers();
+			}
+			w = width;
+			h = height;
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			int filter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL30.GL_CLAMP_TO_EDGE);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL30.GL_CLAMP_TO_EDGE);
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
+		}
+
+		void bindAsOutput() {
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			GL11.glViewport(0, 0, w, h);
+		}
+	}
+
+	public static ShaderSettings settings() {
+		return NitrogeniumConfig.get().shaders;
+	}
+
+	/** Shaders requested and possible this frame. */
+	public static boolean active() {
+		ShaderSettings s = settings();
+		return s.enabled && failure == null && !Compat.shadersActive();
+	}
+
+	/** Why the chain is off, or null. */
+	public static String failure() {
+		return failure;
+	}
+
+	public static float lastPassMs() {
+		return lastPassMs;
+	}
+
+	private static boolean reduced() {
+		ShaderSettings s = settings();
+		return s.autoReduce && PerformanceGovernor.get().level() >= 2;
+	}
+
+	private static boolean needsDepth(ShaderSettings s) {
+		return s.fog || s.outline > 0;
+	}
+
+	private static void init() {
+		initialized = true;
+		try {
+			String vs = GlProgram.source("fullscreen.vsh");
+			depthProg = GlProgram.create("depth", vs, GlProgram.source("depth.fsh"));
+			prefilterProg = GlProgram.create("bloom_prefilter", vs, GlProgram.source("bloom_prefilter.fsh"));
+			downProg = GlProgram.create("bloom_down", vs, GlProgram.source("bloom_down.fsh"));
+			upProg = GlProgram.create("bloom_up", vs, GlProgram.source("bloom_up.fsh"));
+			compositeProg = GlProgram.create("composite", vs, GlProgram.source("composite.fsh"));
+			vao = GL30.glGenVertexArrays();
+			mainFbo = GL30.glGenFramebuffers();
+			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
+		} catch (Throwable t) {
+			failure = t.getMessage() == null ? t.toString() : t.getMessage();
+			Nitrogenium.LOGGER.error("[Nitrogenium] Built-in shaders disabled: {}", failure);
+		}
+	}
+
+	// ---------------------------------------------------------------- GL state
+
+	private static final class Saved {
+		int program, drawFbo, readFbo, vao, activeTex;
+		final int[] viewport = new int[4];
+		final int[] textures = new int[UNITS];
+		final int[] samplers = new int[UNITS];
+		boolean blend, depthTest, cull, scissor, depthMask;
+		final boolean[] colorMask = new boolean[4];
+	}
+
+	private static final Saved SAVED = new Saved();
+	private static boolean samplersSupported = true;
+
+	private static void save() {
+		Saved s = SAVED;
+		s.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+		s.drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		s.readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+		s.vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+		s.activeTex = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GL11.glGetIntegerv(GL11.GL_VIEWPORT, s.viewport);
+		for (int i = 0; i < UNITS; i++) {
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
+			s.textures[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			if (samplersSupported) {
+				try {
+					s.samplers[i] = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
+					if (s.samplers[i] != 0) GL33.glBindSampler(i, 0);
+				} catch (Throwable t) {
+					samplersSupported = false;
+				}
+			}
+		}
+		s.blend = GL11.glIsEnabled(GL11.GL_BLEND);
+		s.depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+		s.cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		s.scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+		s.depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			ByteBuffer b = stack.malloc(16);
+			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, b);
+			for (int i = 0; i < 4; i++) s.colorMask[i] = b.get(i) != 0;
+		}
+		GL11.glDisable(GL11.GL_BLEND);
+		GL11.glDisable(GL11.GL_DEPTH_TEST);
+		GL11.glDisable(GL11.GL_CULL_FACE);
+		GL11.glDisable(GL11.GL_SCISSOR_TEST);
+		GL11.glDepthMask(false);
+		GL11.glColorMask(true, true, true, true);
+		GL30.glBindVertexArray(vao);
+	}
+
+	private static void restore() {
+		Saved s = SAVED;
+		for (int i = UNITS - 1; i >= 0; i--) {
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
+			if (samplersSupported && s.samplers[i] != 0) GL33.glBindSampler(i, s.samplers[i]);
+		}
+		GL13.glActiveTexture(s.activeTex);
+		GL20.glUseProgram(s.program);
+		GL30.glBindVertexArray(s.vao);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, s.drawFbo);
+		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.readFbo);
+		GL11.glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
+		toggle(GL11.GL_BLEND, s.blend);
+		toggle(GL11.GL_DEPTH_TEST, s.depthTest);
+		toggle(GL11.GL_CULL_FACE, s.cull);
+		toggle(GL11.GL_SCISSOR_TEST, s.scissor);
+		GL11.glDepthMask(s.depthMask);
+		GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
+	}
+
+	private static void toggle(int cap, boolean on) {
+		if (on) GL11.glEnable(cap);
+		else GL11.glDisable(cap);
+	}
+
+	private static void bindTex(int unit, int tex) {
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
+	}
+
+	private static void draw() {
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+	}
+
+	private static void fail(String what, Throwable t) {
+		failure = what + ": " + (t.getMessage() == null ? t.toString() : t.getMessage());
+		Nitrogenium.LOGGER.error("[Nitrogenium] Built-in shaders disabled ({})", what, t);
+	}
+
+	// ---------------------------------------------------------------- hooks
+
+	/**
+	 * Right after {@code WorldRenderer.render}: the framebuffer holds the world (no hand yet).
+	 * Captures fog color and builds the distance/height texture.
+	 */
+	public static void afterWorld(MinecraftClient client, Matrix4f[] matrices, Vector4f fog) {
+		depthValid = false;
+		if (!active()) return;
+		if (fog != null) {
+			fogColor[0] = fog.x;
+			fogColor[1] = fog.y;
+			fogColor[2] = fog.z;
+			fogCaptured = true;
+		}
+		ShaderSettings s = settings();
+		if (!needsDepth(s)) return;
+		if (!initialized) init();
+		if (failure != null) return;
+
+		Matrix4f proj = null, viewRot = null;
+		for (Matrix4f m : matrices) {
+			if (m == null) continue;
+			if (proj == null && Math.abs(m.m23() + 1f) < 1e-3f && Math.abs(m.m33()) < 1e-5f) proj = m;
+			else if (viewRot == null && Math.abs(m.m33() - 1f) < 1e-5f && Math.abs(m.m30()) + Math.abs(m.m31()) + Math.abs(m.m32()) < 1e-5f) viewRot = m;
+		}
+		if (proj == null) return;
+		if (viewRot == null) viewRot = new Matrix4f();
+
+		Framebuffer fb = client.getFramebuffer();
+		if (fb.getDepthAttachment() == null) return;
+		far = Math.max(32f, client.options.getClampedViewDistance() * 16f);
+		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
+		save();
+		try {
+			depthTarget.ensure(fb.textureWidth, fb.textureHeight);
+			depthTarget.bindAsOutput();
+			GL20.glUseProgram(depthProg.id);
+			bindTex(0, ((GlTexture) fb.getDepthAttachment()).getGlId());
+			depthProg.set("DepthTex", 0);
+			depthProg.set("InvProj", new Matrix4f(proj).invert().get(new float[16]));
+			depthProg.set("InvViewRot", new Matrix4f(viewRot).invert().get(new float[16]));
+			depthProg.set("Far", far);
+			draw();
+			depthValid = true;
+		} catch (Throwable t) {
+			fail("depth pass", t);
+		} finally {
+			restore();
+		}
+	}
+
+	/** End of {@code renderWorld}: world and hand are in the main framebuffer at full size. */
+	public static void endWorld(MinecraftClient client) {
+		if (!active()) {
+			depthValid = false;
+			return;
+		}
+		if (!initialized) init();
+		if (failure != null) return;
+		long t0 = System.nanoTime();
+		ShaderSettings s = settings();
+		boolean reduced = reduced();
+		Framebuffer fb = client.getFramebuffer();
+		int w = fb.textureWidth, h = fb.textureHeight;
+		int scene = ((GlTexture) fb.getColorAttachment()).getGlId();
+		save();
+		try {
+			boolean bloom = s.bloom && s.bloomIntensity > 0 && !reduced;
+			int bloomTex = 0;
+			if (bloom) bloomTex = buildBloom(s, scene, w, h);
+
+			outTarget.ensure(w, h);
+			outTarget.bindAsOutput();
+			GlProgram p = compositeProg;
+			GL20.glUseProgram(p.id);
+			bindTex(0, scene);
+			bindTex(1, bloomTex);
+			bindTex(2, depthValid ? depthTarget.tex : 0);
+			p.set("Scene", 0);
+			p.set("Bloom", 1);
+			p.set("DepthInfo", 2);
+			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
+			p.set("UseDepth", depthValid ? 1 : 0);
+			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
+			setLook(p, s, reduced);
+			draw();
+
+			// copy back into the main color texture
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, outTarget.fbo);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, scene, 0);
+			GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+		} catch (Throwable t) {
+			fail("composite", t);
+		} finally {
+			restore();
+			depthValid = false;
+		}
+		lastPassMs = (System.nanoTime() - t0) / 1e6f;
+	}
+
+	private static int buildBloom(ShaderSettings s, int scene, int w, int h) {
+		int levels = s.bloomRadius;
+		int bw = Math.max(1, w / 2), bh = Math.max(1, h / 2);
+		int count = 0;
+		for (int i = 0, lw = bw, lh = bh; i < levels && lw >= 4 && lh >= 4; i++, lw /= 2, lh /= 2) count++;
+		if (count == 0) return 0;
+		if (down.length != count) {
+			down = new Target[count];
+			up = new Target[count];
+			for (int i = 0; i < count; i++) {
+				down[i] = new Target(true);
+				up[i] = new Target(true);
+			}
+		}
+		for (int i = 0, lw = bw, lh = bh; i < count; i++, lw = Math.max(1, lw / 2), lh = Math.max(1, lh / 2)) {
+			down[i].ensure(lw, lh);
+			up[i].ensure(lw, lh);
+		}
+
+		// bright pass at half resolution
+		down[0].bindAsOutput();
+		GL20.glUseProgram(prefilterProg.id);
+		bindTex(0, scene);
+		prefilterProg.set("Scene", 0);
+		prefilterProg.set("Threshold", (float) s.bloomThreshold);
+		prefilterProg.set("Knee", (float) Math.max(0.01, s.bloomSoftness * 0.5));
+		draw();
+
+		GL20.glUseProgram(downProg.id);
+		downProg.set("Src", 0);
+		for (int i = 1; i < count; i++) {
+			down[i].bindAsOutput();
+			bindTex(0, down[i - 1].tex);
+			downProg.set("Texel", 1f / down[i - 1].w, 1f / down[i - 1].h);
+			draw();
+		}
+
+		GL20.glUseProgram(upProg.id);
+		upProg.set("Src", 0);
+		upProg.set("Base", 1);
+		upProg.set("Spread", (float) (0.75 + s.bloomSoftness));
+		Target lower = down[count - 1];
+		for (int i = count - 2; i >= 0; i--) {
+			up[i].bindAsOutput();
+			bindTex(0, lower.tex);
+			bindTex(1, down[i].tex);
+			upProg.set("Texel", 1f / lower.w, 1f / lower.h);
+			draw();
+			lower = up[i];
+		}
+		return lower.tex;
+	}
+
+	private static void setLook(GlProgram p, ShaderSettings s, boolean reduced) {
+		p.set("TonemapMode", s.tonemap.ordinal());
+		p.set("Exposure", (float) s.exposure);
+		p.set("WhitePoint", (float) s.whitePoint);
+		p.set("Brightness", (float) s.brightness);
+		p.set("Contrast", (float) s.contrast);
+		p.set("Saturation", (float) s.saturation);
+		p.set("Vibrance", (float) s.vibrance);
+		p.set("Gamma", (float) s.gamma);
+		float t = (float) s.temperature, g = (float) s.tint;
+		float r = 1f + 0.12f * t, gr = 1f - 0.08f * g, b = 1f - 0.18f * t;
+		float norm = 0.2126f * r + 0.7152f * gr + 0.0722f * b;
+		p.set("WhiteBalance", r / norm, gr / norm, b / norm);
+		float[] sc = toneColor(s.shadowHue);
+		float[] hc = toneColor(s.highlightHue);
+		p.set("ShadowColor", sc[0], sc[1], sc[2]);
+		p.set("ShadowTone", (float) s.shadowTone);
+		p.set("HighlightColor", hc[0], hc[1], hc[2]);
+		p.set("HighlightTone", (float) s.highlightTone);
+		p.set("BloomIntensity", (float) s.bloomIntensity);
+
+		p.set("FogDensity", s.fog ? (float) s.fogDensity : 0f);
+		p.set("FogStart", (float) s.fogStart);
+		p.set("FogHeight", (float) s.fogHeight);
+		p.set("FogSky", (float) s.fogSky);
+		float[] fc;
+		if (s.fogColorMode == ShaderSettings.FogColorMode.CUSTOM || !fogCaptured) {
+			fc = hsv(s.fogHue, s.fogSaturation, s.fogBrightness);
+		} else {
+			fc = fogColor;
+		}
+		p.set("FogColor", fc[0], fc[1], fc[2]);
+		p.set("CameraY", camY);
+		p.set("Far", far);
+
+		p.set("Vignette", (float) s.vignette);
+		p.set("VignetteRadius", (float) s.vignetteRadius);
+		p.set("VignetteSoftness", (float) s.vignetteSoftness);
+		p.set("Sharpen", reduced ? 0f : (float) s.sharpen);
+		p.set("Aberration", reduced ? 0f : (float) s.chromaticAberration);
+		p.set("Grain", reduced ? 0f : (float) s.filmGrain);
+		p.set("Outline", (float) s.outline);
+		p.set("OutlineThickness", (float) s.outlineThickness);
+	}
+
+	/** Split-toning color with luma 0.5, so multiplying by 2 keeps brightness. */
+	private static float[] toneColor(double hue) {
+		float[] c = hsv(hue, 0.6, 1.0);
+		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+		float k = 0.5f / Math.max(l, 1e-3f);
+		return new float[]{c[0] * k, c[1] * k, c[2] * k};
+	}
+
+	static float[] hsv(double hue, double sat, double val) {
+		double h = ((hue % 360) + 360) % 360 / 60.0;
+		double c = val * sat;
+		double x = c * (1 - Math.abs(h % 2 - 1));
+		double m = val - c;
+		double r, g, b;
+		if (h < 1) { r = c; g = x; b = 0; }
+		else if (h < 2) { r = x; g = c; b = 0; }
+		else if (h < 3) { r = 0; g = c; b = x; }
+		else if (h < 4) { r = 0; g = x; b = c; }
+		else if (h < 5) { r = x; g = 0; b = c; }
+		else { r = c; g = 0; b = x; }
+		return new float[]{(float) (r + m), (float) (g + m), (float) (b + m)};
+	}
+
+	/** Lets the user retry after a failure (e.g. after a driver update or pack change). */
+	public static void resetFailure() {
+		failure = null;
+		initialized = false;
+	}
+}
