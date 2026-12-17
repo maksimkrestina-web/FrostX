@@ -1,0 +1,119 @@
+package dev.nitrogenium;
+
+import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.config.Preset;
+import dev.nitrogenium.core.detect.DriverProfile;
+import dev.nitrogenium.core.detect.EnvironmentDetector;
+import dev.nitrogenium.core.detect.EnvironmentInfo;
+import dev.nitrogenium.core.detect.GraphicsBackend;
+import dev.nitrogenium.governor.PerformanceGovernor;
+import dev.nitrogenium.governor.ThermalProbe;
+import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
+import dev.nitrogenium.gui.NitrogeniumHudOverlay;
+import dev.nitrogenium.mixin.client.MinecraftClientInvoker;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public final class NitrogeniumClient implements ClientModInitializer {
+	private static KeyBinding openOptionsKey;
+	private static KeyBinding toggleHudKey;
+
+	@Override
+	public void onInitializeClient() {
+		NitrogeniumConfig.get();
+		EnvironmentDetector.detectEarly();
+		ThermalProbe.start();
+		dev.nitrogenium.governor.AllocationMonitor.start();
+
+		KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(Nitrogenium.MOD_ID, "main"));
+		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+				"key.nitrogenium.open_options", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+				"key.nitrogenium.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
+		dev.nitrogenium.util.Utilities.registerKeys(category);
+
+		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
+		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
+		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+
+		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			PerformanceGovernor.get().restoreBaseline(client);
+			client.options.write();
+			NitrogeniumConfig.save();
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(NitrogeniumClient::onEndTick);
+
+		Nitrogenium.LOGGER.info("[Nitrogenium] Initialized");
+	}
+
+	/** Render thread, GL context current, first resource load finished. */
+	private static void onClientStarted(MinecraftClient client) {
+		EnvironmentInfo env = EnvironmentDetector.probeGl();
+		dev.nitrogenium.core.jvm.JvmTuner.applyAsync(env);
+		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+		GameOptions options = client.options;
+		boolean reloadTextures = false;
+
+		if (NitrogeniumConfig.wasCreatedFresh() && env.android()) {
+			Preset preset = choosePreset(env);
+			int mipmapsBefore = options.getMipmapLevels().getValue();
+			preset.apply(cfg, options);
+			reloadTextures = mipmapsBefore != options.getMipmapLevels().getValue();
+			Nitrogenium.LOGGER.info("[Nitrogenium] First launch on {}: applied preset {}", env.launcher().displayName(), preset);
+		}
+
+		if (cfg.autoDriverWorkarounds && env.android()) {
+			DriverProfile driver = env.driver();
+			int mipmaps = options.getMipmapLevels().getValue();
+			if (mipmaps > driver.maxMipmapLevels()) {
+				options.getMipmapLevels().setValue(driver.maxMipmapLevels());
+				reloadTextures = true;
+			}
+			if (driver.disableAnisotropy() && options.getMaxAnisotropy().getValue() != 0) {
+				options.getMaxAnisotropy().setValue(0);
+				reloadTextures = true;
+			}
+		}
+
+		if (reloadTextures) {
+			MinecraftClientInvoker invoker = (MinecraftClientInvoker) client;
+			invoker.nitrogenium$setMipmapLevels(options.getMipmapLevels().getValue());
+			invoker.nitrogenium$reloadResourcesConcurrently();
+		}
+		options.write();
+		NitrogeniumConfig.save();
+	}
+
+	private static Preset choosePreset(EnvironmentInfo env) {
+		if (env.heapMaxMb() < 1200) return Preset.EXTREME_POTATO;
+		if (env.heapMaxMb() < 2200 || env.backend() == GraphicsBackend.GL4ES || env.cpuCores() <= 4) {
+			return Preset.BATTERY_SAVER;
+		}
+		return Preset.BALANCED;
+	}
+
+	private static void onEndTick(MinecraftClient client) {
+		dev.nitrogenium.util.Utilities.onTick(client);
+		dev.nitrogenium.util.Reminders.onTick(client);
+		while (openOptionsKey.wasPressed()) {
+			if (client.currentScreen == null) {
+				client.setScreen(new NitrogeniumOptionsScreen(null));
+			}
+		}
+		while (toggleHudKey.wasPressed()) {
+			NitrogeniumConfig cfg = NitrogeniumConfig.get();
+			cfg.telemetryHud = !cfg.telemetryHud;
+			NitrogeniumConfig.save();
+		}
+	}
+}

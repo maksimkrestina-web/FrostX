@@ -2,7 +2,7 @@ plugins {
 	id 'fabric-loom' version "${loom_version}"
 }
 
-// Produces build/libs/FrostX-1.21.11-<mod_version>.jar
+// Produces build/libs/Nitrogenium-1.21.11-<mod_version>.jar
 version = "${project.minecraft_version}-${project.mod_version}"
 group = project.maven_group
 
@@ -11,14 +11,14 @@ base {
 }
 
 loom {
-	accessWidenerPath = file('src/main/resources/frostx.accesswidener')
+	accessWidenerPath = file('src/main/resources/nitrogenium.accesswidener')
 }
 
 // Headless client game tests (CI only): ./gradlew runClientGameTest
 fabricApi {
 	configureTests {
 		createSourceSet = true
-		modId = 'frostx-gametest'
+		modId = 'nitrogenium-gametest'
 		enableGameTests = false
 		enableClientGameTests = true
 		eula = true
@@ -41,7 +41,7 @@ dependencies {
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Mod Menu: only the API is needed at compile time. FrostX works without it.
+	// Mod Menu: only the API is needed at compile time. Nitrogenium works without it.
 	modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
 		transitive = false
 	}
@@ -77,5 +77,5 @@ jar {
 
 // CI diagnostics: periodic thread dumps in the game test log
 tasks.matching { it.name == 'runClientGameTest' }.configureEach {
-	jvmArgs '-XX:StartFlightRecording=filename=frostx.jfr,settings=profile,dumponexit=true'
+	jvmArgs '-XX:StartFlightRecording=filename=nitrogenium.jfr,settings=profile,dumponexit=true'
 }

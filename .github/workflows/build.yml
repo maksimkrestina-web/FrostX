@@ -1,4 +1,4 @@
-name: Build FrostX
+name: Build Nitrogenium
 
 on:
   push:
@@ -86,7 +86,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          find build/libs -maxdepth 1 -name 'FrostX-1.21.11-*.jar' \
+          find build/libs -maxdepth 1 -name 'Nitrogenium-1.21.11-*.jar' \
             ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} dist/ \;
           ls -l dist
           test -n "$(ls dist)"
@@ -94,7 +94,7 @@ jobs:
       - name: Upload jar artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FrostX-1.21.11-${{ github.run_number }}
+          name: Nitrogenium-1.21.11-${{ github.run_number }}
           path: dist/*.jar
           if-no-files-found: error
 
@@ -105,7 +105,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: FrostX build ${{ github.run_number }}
+          name: Nitrogenium build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           prerelease: true
           files: dist/*.jar
@@ -118,7 +118,7 @@ jobs:
           generate_release_notes: true
 
   # Headless end-to-end test on dev branches: starts the real client under Xvfb + Mesa, loads a
-  # world with FrostX, takes screenshots and records frame times. Results go to
+  # world with Nitrogenium, takes screenshots and records frame times. Results go to
   # ci-results/gametest-<branch> (screenshots + log excerpt).
   gametest:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/dev/')
@@ -163,19 +163,19 @@ jobs:
           git init -q -b "$branch"
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/screenshots/*.png . 2>/dev/null
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log . 2>/dev/null
-          if [ -f "$GITHUB_WORKSPACE"/build/run/clientGameTest/frostx.jfr ]; then
-            python3 "$GITHUB_WORKSPACE"/.github/scripts/jfr_summary.py "$GITHUB_WORKSPACE"/build/run/clientGameTest/frostx.jfr > jfr-summary.txt 2>&1
+          if [ -f "$GITHUB_WORKSPACE"/build/run/clientGameTest/nitrogenium.jfr ]; then
+            python3 "$GITHUB_WORKSPACE"/.github/scripts/jfr_summary.py "$GITHUB_WORKSPACE"/build/run/clientGameTest/nitrogenium.jfr > jfr-summary.txt 2>&1
           fi
           {
             echo "commit: $GITHUB_SHA"
             echo "outcome: ${{ steps.gt.outcome }}"
-            echo "---- FrostX test lines ----"
-            grep -h "FrostX-Test" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log | head -100
+            echo "---- Nitrogenium test lines ----"
+            grep -h "Nitrogenium-Test" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log | head -100
             echo "---- errors ----"
-            grep -hE "Exception|Error|Caused by|at dev\.frostx|at net\.fabricmc\.fabric\.impl\.client\.gametest" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log \
+            grep -hE "Exception|Error|Caused by|at dev\.nitrogenium|at net\.fabricmc\.fabric\.impl\.client\.gametest" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log \
               | grep -vE "OpenAL|Realms|SignedJWT|authlib|InvalidCredentials|narrator|flite|ALSA" | awk '!seen[$0]++' | head -120
-            echo "---- FrostX lines ----"
-            grep -h "\[FrostX\]" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log | head -60
+            echo "---- Nitrogenium lines ----"
+            grep -h "\[Nitrogenium\]" "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log | head -60
             echo "---- gradle output (filtered) ----"
             grep -vE "World loading finished|resource path|^\s+at " "$GITHUB_WORKSPACE"/gametest.log | tail -n 80
           } > result.txt

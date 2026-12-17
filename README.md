@@ -1,4 +1,4 @@
-# ❄ FrostX
+# ❄ Nitrogenium
 
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
@@ -8,19 +8,19 @@
 | Loader | Fabric Loader ≥ 0.18.4 + Fabric API |
 | Java | 21 |
 | Launchers | Zalith Launcher · Amethyst Launcher · PojavLauncher · Fold Craft Launcher · MojoLauncher (desktop works too) |
-| Mod ID | `frostx` |
-| Output | `FrostX-1.21.11-<version>.jar` |
+| Mod ID | `nitrogenium` |
+| Output | `Nitrogenium-1.21.11-<version>.jar` |
 
-> ⚠️ **FrostX replaces Sodium.** It is declared incompatible with **Sodium, Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. Remove them first. Iris depends on Sodium and is therefore not usable with FrostX either.
+> ⚠️ **Nitrogenium replaces Sodium.** It is declared incompatible with **Sodium, Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. Remove them first. Iris depends on Sodium and is therefore not usable with Nitrogenium either.
 
-Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling**. When one of them is installed, FrostX automatically skips its own overlapping patches (option *Yield to Other Mods*).
+Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling**. When one of them is installed, Nitrogenium automatically skips its own overlapping patches (option *Yield to Other Mods*).
 
 ---
 
 ## What works now
 
 - **Region renderer (Sodium-style terrain path).** Opaque and cutout chunk meshes of 8×4×8 sections share one GPU buffer per layer, vertices are stored relative to the region, and the whole region uses one uniform block, so neighbouring sections are drawn with a single call. In the CI test scene the image is pixel-identical to vanilla with 24–54 draw calls instead of 284; each remaining draw also skips vanilla's per-section buffer switch and vertex-attribute setup, which is where GLES translators such as MobileGlues spend their time. Vanilla shaders and pipelines are used, so resource-pack core shaders keep working; translucent and tripwire layers stay on vanilla's path. *Terrain → Terrain Renderer* switches between Regions and Vanilla.
-- **FrostX terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
+- **Nitrogenium terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
 - **Worker thread budget.** On phones Minecraft's background pool is capped (default: performance cores, leaving 3 cores for render, server and Android) so chunk building and world generation stop starving the render thread.
 - **Frame profiler.** The HUD shows time spent in section culling, chunk updates and terrain draw-list building, and every frame spike over 50 ms is logged to `latest.log` with a breakdown.
 - **Smooth chunk streaming** — finished chunk meshes are uploaded to the GPU within a per-frame time budget (default 2 ms, tightened by the governor during spikes) instead of all at once, and chunk sections in front of the camera are built first. This removes the hitch when many chunks arrive while moving.
@@ -28,16 +28,16 @@ Non-renderer optimization mods work alongside FrostX: **Lithium, FerriteCore, Mo
   - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**
   - one-tap presets: **Battery Saver, Balanced, Max FPS, Potato**
   - tabs **Quality · Terrain · Mobile GPU · Culling · Governor**
-  - every FrostX option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
+  - every Nitrogenium option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
   - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
   - English and Russian translations
-- **Less garbage while saving chunks.** Vanilla allocates a new 16 KB array for every chunk section it writes to disk; in a CI profile of singleplayer play that was over half of all memory allocated by background threads. FrostX reuses one buffer per thread (−58 % background allocation), which means fewer and shorter GC pauses.
+- **Less garbage while saving chunks.** Vanilla allocates a new 16 KB array for every chunk section it writes to disk; in a CI profile of singleplayer play that was over half of all memory allocated by background threads. Nitrogenium reuses one buffer per thread (−58 % background allocation), which means fewer and shorter GC pauses.
 - **Particle cap** (default 4000 instead of 16384 per type) and **pause menu FPS limit** (default 30) to keep the phone cool.
 - **Leaves culling.** Faces between neighbouring leaf blocks are skipped even with see-through leaves (vanilla only does this with opaque leaves).
 - **More HUD utilities:** look-at panel (block / mob name and health), equipment durability panel, low-durability warning, death coordinates in chat (click to copy) and in the info panel, light level, FPS and ping in the info panel.
 - **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
 - **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
-- **Utilities** (Utilities tab, keys under *Controls → FrostX*):
+- **Utilities** (Utilities tab, keys under *Controls → Nitrogenium*):
   - **Zoom** (`C`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
   - **Free look** (`Left Alt`): third-person camera you can turn without turning your character.
   - **Full bright**: night-vision lighting, no FPS cost.
@@ -55,51 +55,51 @@ Options marked in their tooltip as *"takes effect once the render-engine module 
 ## Installation (Android)
 
 1. In your launcher create a **Fabric 1.21.11** instance (Fabric Loader 0.18.4 or newer).
-2. Put `fabric-api-0.141.6+1.21.11.jar` (or newer for 1.21.11) and `FrostX-1.21.11-1.0.0.jar` into the instance's `mods` folder.
+2. Put `fabric-api-0.141.6+1.21.11.jar` (or newer for 1.21.11) and `Nitrogenium-1.21.11-1.0.0.jar` into the instance's `mods` folder.
 3. Remove Sodium / Iris / VulkanMod if present.
-4. Start the game → *Options → Video Settings* opens FrostX.
+4. Start the game → *Options → Video Settings* opens Nitrogenium.
 
-Keys (rebind in *Controls*): **O** – open FrostX settings, **F8** – toggle the telemetry HUD.
+Keys (rebind in *Controls*): **O** – open Nitrogenium settings, **F8** – toggle the telemetry HUD.
 
 ## Installation (PC)
 
-FrostX works the same on Windows, Linux and macOS with any Fabric launcher (official launcher with the Fabric installer, Prism, MultiMC, Modrinth App, CurseForge):
+Nitrogenium works the same on Windows, Linux and macOS with any Fabric launcher (official launcher with the Fabric installer, Prism, MultiMC, Modrinth App, CurseForge):
 
 1. Install Fabric Loader 0.18.4+ for Minecraft 1.21.11 and put Fabric API (`0.141.6+1.21.11` or newer for 1.21.11) into `mods`.
-2. Put `FrostX-1.21.11-<version>.jar` into `mods`. Remove Sodium / Embeddium / VulkanMod: FrostX replaces the terrain renderer and refuses to load next to them.
+2. Put `Nitrogenium-1.21.11-<version>.jar` into `mods`. Remove Sodium / Embeddium / VulkanMod: Nitrogenium replaces the terrain renderer and refuses to load next to them.
 3. On high refresh monitors set *Governor → Target FPS* to 144, 165 or 240, or turn the governor off.
 
 The Android-only parts (launcher detection, GL translator workarounds, writing Java GC flags into Pojav-family launcher profiles) stay inactive on PC.
 
 ## Getting the jar from GitHub Actions on a phone
 
-Every push builds the mod. Open the repository → **Actions** → latest **Build FrostX** run → **Artifacts** → download `FrostX-1.21.11-<run>` (a zip containing the jar).
+Every push builds the mod. Open the repository → **Actions** → latest **Build Nitrogenium** run → **Artifacts** → download `Nitrogenium-1.21.11-<run>` (a zip containing the jar).
 Pushing a tag such as `v1.0.0` also publishes a **GitHub Release** with the jar attached.
 
 ## Building locally
 
 ```bash
 ./gradlew build
-# -> build/libs/FrostX-1.21.11-1.0.0.jar
+# -> build/libs/Nitrogenium-1.21.11-1.0.0.jar
 ```
 
 Requires JDK 21. The Gradle wrapper (9.2.0) downloads everything else.
 
 ## Configuration
 
-`config/frostx.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `frostx.json.broken` and defaults are used.
+`config/nitrogenium.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `nitrogenium.json.broken` and defaults are used.
 
 ## Project layout
 
 ```
-dev.frostx
-├── FrostXClient            client entrypoint, keybinds, HUD, lifecycle
-├── config                  FrostXConfig (JSON), Preset
+dev.nitrogenium
+├── NitrogeniumClient            client entrypoint, keybinds, HUD, lifecycle
+├── config                  NitrogeniumConfig (JSON), Preset
 ├── core/detect             launcher / SoC / GL translator / GPU detection, DriverProfile
 ├── cpu/threading           thermal-aware worker sizing
 ├── governor                frame-time tracker, GC + thermal monitors, adaptive governor
-├── gui                     FrostXOptionsScreen, tabs, option widgets, telemetry HUD, Mod Menu
-├── compat                  FrostXMixinPlugin (non-renderer mod interop)
+├── gui                     NitrogeniumOptionsScreen, tabs, option widgets, telemetry HUD, Mod Menu
+├── compat                  NitrogeniumMixinPlugin (non-renderer mod interop)
 └── mixin/client            frame hook, Video Settings redirect, accessors
 ```
 

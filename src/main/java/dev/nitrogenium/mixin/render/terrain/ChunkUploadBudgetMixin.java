@@ -1,0 +1,30 @@
+package dev.nitrogenium.mixin.render.terrain;
+
+import dev.nitrogenium.render.terrain.ChunkStreaming;
+import net.minecraft.client.render.chunk.ChunkBuilder;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Queue;
+
+/**
+ * Vanilla {@code upload()} is: {@code while ((r = uploadQueue.poll()) != null) r.run();} followed by
+ * closing retired render data. Nitrogenium ends the first loop early (poll returns null) once the frame
+ * budget is spent; the rest of the method, and the remaining uploads next frame, run unchanged.
+ */
+@Mixin(ChunkBuilder.class)
+public abstract class ChunkUploadBudgetMixin {
+	@Inject(method = "upload()V", at = @At("HEAD"))
+	private void nitrogenium$beginUploads(CallbackInfo ci) {
+		ChunkStreaming.beginFrame();
+	}
+
+	@Redirect(method = "upload()V",
+			at = @At(value = "INVOKE", target = "Ljava/util/Queue;poll()Ljava/lang/Object;", ordinal = 0))
+	private Object nitrogenium$budgetedPoll(Queue<?> uploadQueue) {
+		return ChunkStreaming.mayUploadMore(uploadQueue) ? uploadQueue.poll() : null;
+	}
+}
