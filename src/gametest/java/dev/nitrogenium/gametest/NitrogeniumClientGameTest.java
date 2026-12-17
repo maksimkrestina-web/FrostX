@@ -378,14 +378,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("nitrogenium-shader-custom-extreme");
 
 			// stage 2: terrain shader (waving, water) and sky (rays, glow)
-			for (String cmd : new String[]{"fill 0 -61 6 6 -61 12 water", "fill -4 -60 8 -2 -57 10 oak_leaves[persistent=true]",
+			for (String cmd : new String[]{"fill -10 -61 -12 20 -40 20 air replace lava", "fill -10 -61 -12 20 -40 20 air replace glowstone",
+					"fill -10 -61 -12 20 -61 20 grass_block replace air", "fill 0 -61 6 6 -61 12 water", "fill -4 -60 8 -2 -57 10 oak_leaves[persistent=true]",
 					"fill 8 -60 4 14 -60 12 short_grass", "setblock 9 -60 6 poppy", "setblock 11 -60 9 dandelion",
 					"fill 7 -60 13 9 -60 15 wheat[age=7]"}) {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("tick unfreeze");
 			world.getServer().runCommand("time set 6000");
-			world.getServer().runCommand("tp @a 3 -57 0 0 35");
+			world.getServer().runCommand("tp @a 3 -58 1 0 30");
 			context.runOnClient(client -> {
 				var sh = NitrogeniumConfig.get().shaders;
 				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED);
