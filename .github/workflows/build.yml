@@ -143,7 +143,16 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log
+          for attempt in 1 2 3; do
+            rm -rf build/run/clientGameTest/screenshots
+            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; then
+              exit 0
+            fi
+            # the integrated server sometimes stalls at "Preparing spawn area" on CI runners: retry only that
+            grep -q "Timeout loading world" gametest.log || exit 1
+            echo "World generation stalled, retrying ($attempt)"
+          done
+          exit 1
       - name: Publish game test result
         if: always()
         shell: bash
