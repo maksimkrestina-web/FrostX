@@ -55,10 +55,9 @@ uniform float OutlineThickness;
 in vec2 uv;
 out vec4 fragColor;
 
-ivec2 sceneSize;
-
 vec3 scene(ivec2 p) {
-    return texelFetch(Scene, clamp(p, ivec2(0), sceneSize - 1), 0).rgb;
+    ivec2 sz = textureSize(Scene, 0);
+    return texelFetch(Scene, clamp(p, ivec2(0), sz - 1), 0).rgb;
 }
 
 float unpack16(vec2 v) {
@@ -103,7 +102,7 @@ float hash(vec2 p) {
 }
 
 void main() {
-    sceneSize = textureSize(Scene, 0);
+    ivec2 sceneSize = textureSize(Scene, 0);
     ivec2 px = ivec2(uv * vec2(sceneSize));
     vec3 c;
 

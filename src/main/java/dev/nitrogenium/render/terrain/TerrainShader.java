@@ -19,6 +19,12 @@ public final class TerrainShader {
 	private static volatile String applied;
 	private static boolean taggedBuild;
 	private static boolean warned;
+	private static volatile int patched;
+
+	/** How many shader sources were patched since start (diagnostics). */
+	public static int patchedCount() {
+		return patched;
+	}
 
 	private TerrainShader() {
 	}
@@ -175,6 +181,7 @@ public final class TerrainShader {
 			""";
 
 	private static String insertDefines(String src) {
+		patched++;
 		String defs = defines();
 		applied = defs;
 		if (defs.isEmpty()) return src;

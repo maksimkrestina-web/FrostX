@@ -376,6 +376,66 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(6);
 			context.takeScreenshot("nitrogenium-shader-custom-extreme");
+
+			// stage 2: terrain shader (waving, water) and sky (rays, glow)
+			for (String cmd : new String[]{"fill 0 -61 6 6 -61 12 water", "fill -4 -60 8 -2 -57 10 oak_leaves[persistent=true]",
+					"fill 8 -60 4 14 -60 12 short_grass", "setblock 9 -60 6 poppy", "setblock 11 -60 9 dandelion",
+					"fill 7 -60 13 9 -60 15 wheat[age=7]"}) {
+				world.getServer().runCommand(cmd);
+			}
+			world.getServer().runCommand("tick unfreeze");
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("tp @a 3 -57 0 0 35");
+			context.runOnClient(client -> {
+				var sh = NitrogeniumConfig.get().shaders;
+				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED);
+				sh.autoReduce = false;
+				sh.wavingLeaves = 1.0;
+				sh.wavingPlants = 1.0;
+			});
+			context.waitTicks(60);
+			waitForTerrain(context, "terrain-shader");
+			int patched = context.computeOnClient(client -> dev.nitrogenium.render.terrain.TerrainShader.patchedCount());
+			Path waveA = context.takeScreenshot("nitrogenium-shader-terrain-a");
+			context.waitTicks(15);
+			Path waveB = context.takeScreenshot("nitrogenium-shader-terrain-b");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.waving = false;
+				NitrogeniumConfig.get().shaders.water = false;
+			});
+			context.waitTicks(60);
+			waitForTerrain(context, "terrain-shader-off");
+			Path stillA = context.takeScreenshot("nitrogenium-shader-terrain-off-a");
+			context.waitTicks(15);
+			Path stillB = context.takeScreenshot("nitrogenium-shader-terrain-off-b");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain shader: {} sources patched, frame-to-frame change with waving {}%, without {}%, on vs off {}%",
+					patched, String.format(java.util.Locale.ROOT, "%.2f", imageDiff(waveA, waveB) * 100),
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(stillA, stillB) * 100),
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(waveA, stillA) * 100));
+			if (!companion && patched < 2) throw new AssertionError("Terrain shader was not patched");
+
+			// sun rays: low sun in the east, looking at it past the leaves
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.waving = true;
+				NitrogeniumConfig.get().shaders.water = true;
+				NitrogeniumConfig.get().shaders.sunRaysIntensity = 1.2;
+			});
+			world.getServer().runCommand("time set 23900");
+			world.getServer().runCommand("tp @a -10 -59 9 -90 -8");
+			context.waitTicks(40);
+			Path raysOn = context.takeScreenshot("nitrogenium-shader-sunrise-rays");
+			float sunVis = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.sunVisible());
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.sunRays = false;
+				NitrogeniumConfig.get().shaders.sunGlow = 0;
+			});
+			context.waitTicks(4);
+			Path raysOff = context.takeScreenshot("nitrogenium-shader-sunrise-norays");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] sun: visible {}, rays+glow vs none {}%, brightness {} vs {}",
+					String.format(java.util.Locale.ROOT, "%.2f", sunVis), String.format(java.util.Locale.ROOT, "%.2f", imageDiff(raysOn, raysOff) * 100),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOff)));
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("tick freeze");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
 				client.options.hudHidden = false;

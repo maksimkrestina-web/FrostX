@@ -110,6 +110,10 @@ public final class PostProcessor {
 		return failure;
 	}
 
+	public static float sunVisible() {
+		return sunVisible;
+	}
+
 	public static float lastPassMs() {
 		return lastPassMs;
 	}
