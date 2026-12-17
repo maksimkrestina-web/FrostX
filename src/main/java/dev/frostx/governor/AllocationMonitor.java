@@ -60,6 +60,24 @@ public final class AllocationMonitor {
 		}
 	}
 
+	/** Diagnostics for CI (-Dfrostx.threadDump=true): stacks of server, worker and render threads. */
+	private static void dumpThreads(com.sun.management.ThreadMXBean bean) {
+		StringBuilder sb = new StringBuilder("[FrostX] Thread dump");
+		long[] dead = bean.findDeadlockedThreads();
+		if (dead != null) sb.append(" DEADLOCK between ").append(dead.length).append(" threads");
+		for (java.lang.management.ThreadInfo info : bean.dumpAllThreads(true, true)) {
+			String n = info.getThreadName();
+			if (!(n.startsWith("Server thread") || n.startsWith("Worker-") || n.startsWith("Render thread")
+					|| n.startsWith("FrostX") || n.startsWith("IO-Worker"))) continue;
+			sb.append("\n  \"").append(n).append("\" ").append(info.getThreadState());
+			if (info.getLockName() != null) sb.append(" on ").append(info.getLockName());
+			if (info.getLockOwnerName() != null) sb.append(" owned by \"").append(info.getLockOwnerName()).append('"');
+			StackTraceElement[] st = info.getStackTrace();
+			for (int i = 0; i < Math.min(st.length, 18); i++) sb.append("\n      at ").append(st[i]);
+		}
+		FrostX.LOGGER.info(sb.toString());
+	}
+
 	private static void loop(com.sun.management.ThreadMXBean bean) {
 		Map<Long, Long> previous = new HashMap<>();
 		Map<Long, String> names = new HashMap<>();
@@ -69,6 +87,7 @@ public final class AllocationMonitor {
 			} catch (InterruptedException e) {
 				return;
 			}
+			if (Boolean.getBoolean("frostx.threadDump")) dumpThreads(bean);
 			try {
 				Map<String, Long> byGroup = new HashMap<>();
 				long total = 0;

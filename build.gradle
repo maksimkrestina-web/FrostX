@@ -74,3 +74,8 @@ jar {
 		rename { "${it}_${projectName}" }
 	}
 }
+
+// CI diagnostics: periodic thread dumps in the game test log
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+	jvmArgs '-Dfrostx.threadDump=true'
+}

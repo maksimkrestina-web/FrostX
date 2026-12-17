@@ -143,7 +143,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          for attempt in 1 2 3; do
+          for attempt in 1; do
             rm -rf build/run/clientGameTest/screenshots
             if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; then
               exit 0
@@ -162,6 +162,7 @@ jobs:
           mkdir -p /tmp/gt && cd /tmp/gt
           git init -q -b "$branch"
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/screenshots/*.png . 2>/dev/null
+          cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/logs/latest.log . 2>/dev/null
           {
             echo "commit: $GITHUB_SHA"
             echo "outcome: ${{ steps.gt.outcome }}"
