@@ -35,6 +35,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		});
 		context.runOnClient(client -> client.reloadResources());
 		context.waitTicks(40);
+		// the driver workaround must turn anisotropic filtering off with a value the option accepts
+		context.runOnClient(client -> {
+			var anisotropy = client.options.getMaxAnisotropy();
+			int off = dev.nitrogenium.NitrogeniumClient.lowestAccepted(anisotropy, -1);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] anisotropic filtering off value: {}", off);
+			if (off < 0 || anisotropy.getCallbacks().validate(off).isEmpty()) {
+				throw new AssertionError("No accepted 'off' value for anisotropic filtering");
+			}
+		});
 		context.runOnClient(client -> {
 			client.options.getViewDistance().setValue(10);
 			client.options.getChunkFade().setValue(0.0);

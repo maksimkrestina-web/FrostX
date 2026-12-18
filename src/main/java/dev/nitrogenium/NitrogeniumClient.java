@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.SimpleOption;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -79,9 +80,13 @@ public final class NitrogeniumClient implements ClientModInitializer {
 				options.getMipmapLevels().setValue(driver.maxMipmapLevels());
 				reloadTextures = true;
 			}
-			if (driver.disableAnisotropy() && options.getMaxAnisotropy().getValue() != 0) {
-				options.getMaxAnisotropy().setValue(0);
-				reloadTextures = true;
+			if (driver.disableAnisotropy()) {
+				SimpleOption<Integer> anisotropy = options.getMaxAnisotropy();
+				int off = lowestAccepted(anisotropy, anisotropy.getValue());
+				if (anisotropy.getValue() != off) {
+					anisotropy.setValue(off);
+					reloadTextures = true;
+				}
 			}
 		}
 
@@ -92,6 +97,19 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		}
 		options.write();
 		NitrogeniumConfig.save();
+	}
+
+	/**
+	 * Smallest value of 0 or 1 that the option accepts, i.e. anisotropic filtering off. 1.21.11 rejects
+	 * 0 ("Illegal option value 0") and then falls back to the default, so writing 0 never sticks and
+	 * the comparison would trigger a full resource reload on every launch. If neither is accepted the
+	 * current value is returned, which leaves the option untouched.
+	 */
+	public static int lowestAccepted(SimpleOption<Integer> option, int fallback) {
+		for (int candidate = 0; candidate <= 1; candidate++) {
+			if (option.getCallbacks().validate(candidate).isPresent()) return candidate;
+		}
+		return fallback;
 	}
 
 	private static Preset choosePreset(EnvironmentInfo env) {
