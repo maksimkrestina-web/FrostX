@@ -32,15 +32,41 @@ public final class Compat {
 		return !IRIS;
 	}
 
-	/** Shader pack currently on, if Iris says so. Reflection keeps Iris an optional dependency. */
+	/** Iris API instance and its {@code isShaderPackInUse()}, looked up once (null: Iris absent or API missing). */
+	private static Object irisApi;
+	private static java.lang.invoke.MethodHandle irisShadersInUse;
+	private static volatile boolean irisResolved;
+
+	/**
+	 * Shader pack currently on, if Iris says so. Called several times per frame, so the reflective
+	 * lookup happens once and later calls are a plain method-handle invoke (no Class.forName or
+	 * getMethod, which allocate on every call).
+	 */
 	public static boolean shadersActive() {
 		if (!IRIS) return false;
+		if (!irisResolved) resolveIris();
+		java.lang.invoke.MethodHandle h = irisShadersInUse;
+		if (h == null) return false;
 		try {
-			Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-			Object inst = api.getMethod("getInstance").invoke(null);
-			return (Boolean) api.getMethod("isShaderPackInUse").invoke(inst);
+			return (boolean) h.invokeExact(irisApi);
 		} catch (Throwable t) {
 			return false;
 		}
+	}
+
+	private static synchronized void resolveIris() {
+		if (irisResolved) return;
+		try {
+			Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+			Object inst = api.getMethod("getInstance").invoke(null);
+			irisShadersInUse = java.lang.invoke.MethodHandles.publicLookup()
+					.findVirtual(api, "isShaderPackInUse", java.lang.invoke.MethodType.methodType(boolean.class))
+					.asType(java.lang.invoke.MethodType.methodType(boolean.class, Object.class));
+			irisApi = inst;
+		} catch (Throwable t) {
+			irisShadersInUse = null;
+			irisApi = null;
+		}
+		irisResolved = true;
 	}
 }

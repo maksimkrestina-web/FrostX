@@ -21,7 +21,8 @@ import java.util.Map;
 
 /**
  * After each section layer mesh is finished (the {@code buffers.put(layer, builtBuffer)} call at the
- * end of {@code build}), group its quads by facing direction.
+ * end of {@code build}): write material tags, group its quads by facing direction and move positions
+ * into region space.
  */
 @Mixin(SectionBuilder.class)
 public abstract class SectionBuilderMixin {
@@ -46,6 +47,15 @@ public abstract class SectionBuilderMixin {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private Object nitrogenium$sortFaces(Map map, Object key, Object value) {
 		if (key instanceof BlockRenderLayer layer && value instanceof BuiltBuffer built) {
+			dev.nitrogenium.render.terrain.SectionContext ctx = dev.nitrogenium.render.terrain.SectionContext.current();
+			if (ctx != null) {
+				try {
+					// material tags and colored-light codes, while positions are still section-relative
+					dev.nitrogenium.render.terrain.MaterialTagger.tag(built, ctx);
+				} catch (RuntimeException e) {
+					// never break chunk building; the section simply renders without terrain effects
+				}
+			}
 			try {
 				FaceSorter.sortIfEligible(layer, built);
 			} catch (RuntimeException e) {

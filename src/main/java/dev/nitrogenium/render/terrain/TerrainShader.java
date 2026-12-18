@@ -83,12 +83,50 @@ public final class TerrainShader {
 		return b.toString();
 	}
 
+	/** Values the #define block depends on, as of the last {@link #defines()} built for {@link #onFrame}. */
+	private static final double[] DEFINE_INPUTS = new double[16];
+	private static final double[] DEFINE_SCRATCH = new double[16];
+	private static String cachedDefines;
+
+	/** Fills {@code out} with every setting {@link #defines()} reads; no allocation. */
+	private static void defineInputs(ShaderSettings s, double[] out) {
+		out[0] = s.enabled ? 1 : 0;
+		out[1] = s.waving ? 1 : 0;
+		out[2] = s.wavingLeaves;
+		out[3] = s.wavingPlants;
+		out[4] = s.windSpeed;
+		out[5] = s.sunLighting;
+		out[6] = s.torchWarmth;
+		out[7] = s.shadows ? 1 : 0;
+		out[8] = s.coloredLight ? 1 : 0;
+		out[9] = s.water ? 1 : 0;
+		out[10] = s.waterTintHue;
+		out[11] = s.waterTintStrength;
+		out[12] = s.waterWaves;
+		out[13] = s.waterRipples;
+		out[14] = s.waterReflection;
+		out[15] = s.waterClarity;
+	}
+
+	/**
+	 * {@link #defines()} for the per-frame check: the string is rebuilt only when one of its inputs
+	 * changed, so an unchanged frame allocates nothing (it used to run ~15 String.format calls).
+	 */
+	private static String currentDefines() {
+		defineInputs(s(), DEFINE_SCRATCH);
+		if (cachedDefines == null || !java.util.Arrays.equals(DEFINE_SCRATCH, DEFINE_INPUTS)) {
+			System.arraycopy(DEFINE_SCRATCH, 0, DEFINE_INPUTS, 0, DEFINE_INPUTS.length);
+			cachedDefines = defines();
+		}
+		return cachedDefines;
+	}
+
 	/** Called every frame on the render thread: recompiles and re-meshes when settings changed. */
 	public static void onFrame(MinecraftClient client) {
 		// recompiling (and re-meshing) costs a noticeable hitch on phones: never while a menu is open,
 		// so dragging a slider does not stutter; it happens once, when the player returns to the game
 		if (client.currentScreen != null) return;
-		String want = defines();
+		String want = currentDefines();
 		if (applied != null && !want.equals(applied)) {
 			applied = want;
 			try {

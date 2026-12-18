@@ -10,7 +10,11 @@ public final class EntityCapture {
 	private static final int MAX_FLOATS = 3 * 240_000;
 	private static float[] data = new float[3 * 16_384];
 	private static int size;
-	private static volatile boolean active;
+	/**
+	 * Render thread only. Not volatile: worker threads that read a stale value are rejected by the
+	 * thread check in {@link #capturing()}, and a volatile read on every vertex of every buffer cost more.
+	 */
+	private static boolean active;
 	private static Thread renderThread;
 	private static int lastVertices;
 
