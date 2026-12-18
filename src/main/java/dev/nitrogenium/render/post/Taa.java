@@ -1,0 +1,55 @@
+package dev.nitrogenium.render.post;
+
+import net.minecraft.client.MinecraftClient;
+import org.joml.Matrix4f;
+
+/** Temporal anti-aliasing state: Halton jitter per frame. */
+public final class Taa {
+	private static int frame;
+	public static boolean inHand;
+	private static float jx, jy;
+
+	private Taa() {
+	}
+
+	public static boolean active() {
+		ShaderSettings s = PostProcessor.settings();
+		return PostProcessor.active() && s.taa;
+	}
+
+	/** Advances the jitter; called once per frame before the world is drawn. */
+	public static void nextFrame() {
+		frame = (frame + 1) & 7;
+		jx = halton(frame + 1, 2) - 0.5f;
+		jy = halton(frame + 1, 3) - 0.5f;
+	}
+
+	public static float jitterX() {
+		return jx;
+	}
+
+	public static float jitterY() {
+		return jy;
+	}
+
+	public static Matrix4f jitter(Matrix4f m) {
+		if (!active()) return m;
+		var w = MinecraftClient.getInstance().getWindow();
+		int fw = Math.max(1, w.getFramebufferWidth()), fh = Math.max(1, w.getFramebufferHeight());
+		// shifts the image by (jx, jy) pixels: clip.x += m20 * z, and ndc.x = clip.x / -z
+		Matrix4f j = new Matrix4f(m);
+		j.m20(j.m20() - jx * 2f / fw);
+		j.m21(j.m21() - jy * 2f / fh);
+		return j;
+	}
+
+	private static float halton(int i, int b) {
+		float f = 1f, r = 0f;
+		while (i > 0) {
+			f /= b;
+			r += f * (i % b);
+			i /= b;
+		}
+		return r;
+	}
+}

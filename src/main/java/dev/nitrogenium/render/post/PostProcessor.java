@@ -36,7 +36,7 @@ public final class PostProcessor {
 
 	private static boolean initialized;
 	private static String failure;
-	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg;
 	private static int vao;
 
 	private static final Target depthTarget = new Target(false);
@@ -44,6 +44,11 @@ public final class PostProcessor {
 	private static final Target raysTarget = new Target(true);
 	private static final Target solidDepth = new Target(false);
 	private static final Target cloudTarget = new Target(true);
+	private static final Target[] history = {new Target(true), new Target(true)};
+	private static int historyIndex;
+	private static boolean hasHistory;
+	private static final float[] prevViewProj = new float[16];
+	private static double prevCamX, prevCamY, prevCamZ;
 	private static final Target vlightTarget = new Target(true);
 	private static final long START = System.nanoTime();
 	private static final Target finalDepth = new Target(false);
@@ -185,7 +190,7 @@ public final class PostProcessor {
 	}
 
 	private static boolean needsDepth(ShaderSettings s) {
-		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows || s.clouds;
+		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows || s.clouds || s.taa;
 	}
 
 	private static void init() {
@@ -201,6 +206,7 @@ public final class PostProcessor {
 			copyProg = GlProgram.create("depthcopy", vs, GlProgram.source("depthcopy.fsh"));
 			cloudProg = GlProgram.create("clouds", vs, GlProgram.source("clouds.fsh"));
 			vlightProg = GlProgram.create("vlight", vs, GlProgram.source("vlight.fsh"));
+			taaProg = GlProgram.create("taa", vs, GlProgram.source("taa.fsh"));
 			vao = GL30.glGenVertexArrays();
 			mainFbo = GL30.glGenFramebuffers();
 			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
@@ -367,7 +373,7 @@ public final class PostProcessor {
 		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
 		save();
 		try {
-			if (solidValid) {
+			if (solidValid || Taa.active()) {
 				copyDepth(fb, finalDepth);
 				finalValid = true;
 			}
@@ -537,8 +543,50 @@ public final class PostProcessor {
 			setLook(p, s, reduced);
 			draw();
 
+			// temporal anti-aliasing
+			int resultFbo = outTarget.fbo;
+			var camNow = client.gameRenderer.getCamera().getCameraPos();
+			if (Taa.active() && depthValid && finalValid) {
+				Target cur = history[historyIndex ^ 1], prev = history[historyIndex];
+				if (cur.w != w || cur.h != h || prev.w != w || prev.h != h) hasHistory = false;
+				cur.ensure(w, h);
+				prev.ensure(w, h);
+				double dx = camNow.x - prevCamX, dy = camNow.y - prevCamY, dz = camNow.z - prevCamZ;
+				if (dx * dx + dy * dy + dz * dz > 64) hasHistory = false;
+				cur.bindAsOutput();
+				GlProgram tp = taaProg;
+				GL20.glUseProgram(tp.id);
+				bindTex(0, outTarget.tex);
+				bindTex(1, prev.tex);
+				bindTex(2, depthTarget.tex);
+				bindTex(3, ((GlTexture) fb.getDepthAttachment()).getGlId());
+				bindTex(4, finalDepth.tex);
+				tp.set("Current", 0);
+				tp.set("History", 1);
+				tp.set("DepthInfo", 2);
+				tp.set("HandDepth", 3);
+				tp.set("FinalDepth", 4);
+				tp.set("InvProj", invProj);
+				tp.set("InvViewRot", invViewRot);
+				tp.set("PrevViewProj", prevViewProj);
+				tp.set("CamDelta", (float) dx, (float) dy, (float) dz);
+				tp.set("Far", far);
+				tp.set("HasHistory", hasHistory ? 1 : 0);
+				tp.set("Sharpness", (float) s.taaSharpness);
+				draw();
+				resultFbo = cur.fbo;
+				historyIndex ^= 1;
+				hasHistory = true;
+			} else {
+				hasHistory = false;
+			}
+			System.arraycopy(viewProj, 0, prevViewProj, 0, 16);
+			prevCamX = camNow.x;
+			prevCamY = camNow.y;
+			prevCamZ = camNow.z;
+
 			// copy back into the main color texture
-			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, outTarget.fbo);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, resultFbo);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, scene, 0);
 			GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);

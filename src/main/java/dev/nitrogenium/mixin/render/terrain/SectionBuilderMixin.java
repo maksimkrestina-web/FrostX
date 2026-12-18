@@ -33,6 +33,7 @@ public abstract class SectionBuilderMixin {
 			BlockBufferAllocatorStorage allocators, CallbackInfoReturnable<?> cir) {
 		BlockPos min = sectionPos.getMinPos();
 		FaceSorter.beginSection(min.getX(), min.getY(), min.getZ());
+		dev.nitrogenium.render.terrain.BlockLightColors.scan(region, min.getX(), min.getY(), min.getZ());
 		int[] s = nitrogenium$section.get();
 		s[0] = sectionPos.getSectionX();
 		s[1] = sectionPos.getSectionY();
@@ -66,13 +67,18 @@ public abstract class SectionBuilderMixin {
 			BlockPos pos, net.minecraft.world.BlockRenderView world, net.minecraft.client.util.math.MatrixStack matrices,
 			net.minecraft.client.render.VertexConsumer consumer, boolean cull, java.util.List<?> parts,
 			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
-		int tag = dev.nitrogenium.render.terrain.TerrainShader.tagging() ? dev.nitrogenium.render.terrain.TerrainMaterial.classify(state) : 0;
-		if (tag != 0 && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
+		boolean tagging = dev.nitrogenium.render.terrain.TerrainShader.tagging();
+		int tag = tagging ? dev.nitrogenium.render.terrain.TerrainMaterial.classify(state) : 0;
+		int code = tagging && dev.nitrogenium.render.terrain.BlockLightColors.enabled
+				? dev.nitrogenium.render.terrain.BlockLightColors.code(pos.getX(), pos.getY(), pos.getZ()) : 0;
+		if ((tag != 0 || code != 0) && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
 			t.nitrogenium$setMaterial(tag, ChunkSectionPos.getLocalCoord(pos.getY()));
+			t.nitrogenium$setLightCode(code);
 			try {
 				original.call(manager, state, pos, world, matrices, consumer, cull, parts);
 			} finally {
 				t.nitrogenium$setMaterial(0, 0);
+				t.nitrogenium$setLightCode(0);
 			}
 		} else {
 			original.call(manager, state, pos, world, matrices, consumer, cull, parts);
@@ -88,12 +94,16 @@ public abstract class SectionBuilderMixin {
 			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
 		boolean water = dev.nitrogenium.render.terrain.TerrainShader.tagging()
 				&& fluid.isIn(net.minecraft.registry.tag.FluidTags.WATER);
-		if (water && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
-			t.nitrogenium$setMaterial(dev.nitrogenium.render.terrain.TerrainMaterial.WATER, 0);
+		int code = dev.nitrogenium.render.terrain.TerrainShader.tagging() && dev.nitrogenium.render.terrain.BlockLightColors.enabled
+				? dev.nitrogenium.render.terrain.BlockLightColors.code(pos.getX(), pos.getY(), pos.getZ()) : 0;
+		if ((water || code != 0) && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
+			if (water) t.nitrogenium$setMaterial(dev.nitrogenium.render.terrain.TerrainMaterial.WATER, 0);
+			t.nitrogenium$setLightCode(code);
 			try {
 				original.call(manager, pos, world, consumer, state, fluid);
 			} finally {
 				t.nitrogenium$setMaterial(0, 0);
+				t.nitrogenium$setLightCode(0);
 			}
 		} else {
 			original.call(manager, pos, world, consumer, state, fluid);

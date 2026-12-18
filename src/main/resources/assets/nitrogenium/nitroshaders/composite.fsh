@@ -374,8 +374,10 @@ void main() {
     if (Vignette > 0.0) {
         vec2 q = uv - 0.5;
         q.x *= float(sceneSize.x) / float(sceneSize.y);
-        float v = smoothstep(VignetteRadius, VignetteRadius - VignetteSoftness, length(q) * 1.2);
-        c *= mix(1.0, v, Vignette);
+        // 0 in the middle, ~1 in the corners; darkening starts at VignetteRadius, so the centre stays even
+        float r = length(q) / length(vec2(0.5 * float(sceneSize.x) / float(sceneSize.y), 0.5));
+        float v = smoothstep(VignetteRadius, VignetteRadius + VignetteSoftness, r);
+        c *= 1.0 - v * v * Vignette * 0.7;
     }
 
     // film grain + dither (removes banding)

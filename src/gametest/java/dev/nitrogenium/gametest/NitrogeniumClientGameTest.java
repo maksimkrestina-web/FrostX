@@ -520,6 +520,59 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] post chain failure: {}", postFail);
 			if (!companion && !"null".equals(postFail)) throw new AssertionError("Post chain failed: " + postFail);
 
+			// own shadow in first person (sun behind, looking at the ground ahead)
+			world.getServer().runCommand("time set 1500");
+			world.getServer().runCommand("tp @a 40 -60 70 90 50");
+			context.runOnClient(client -> {
+				var sh = NitrogeniumConfig.get().shaders;
+				sh.shadows = true;
+				sh.entityShadows = true;
+				sh.ownShadow = true;
+				client.options.hudHidden = true;
+			});
+			context.waitTicks(30);
+			Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = false);
+			context.waitTicks(6);
+			Path ownOff = context.takeScreenshot("nitrogenium-shader-own-shadow-off");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
+
+			// colored block light: a closed stone room at night with different light sources
+			for (String cmd : new String[]{"fill 80 -61 80 92 -54 92 stone hollow", "setblock 82 -60 82 soul_torch", "setblock 90 -60 82 redstone_torch",
+					"setblock 86 -60 90 torch", "setblock 82 -60 90 amethyst_cluster", "setblock 90 -60 90 sea_lantern", "setblock 86 -60 84 glowstone"}) {
+				world.getServer().runCommand(cmd);
+			}
+			world.getServer().runCommand("time set 18000");
+			world.getServer().runCommand("tp @a 86 -60 81 0 25");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = true);
+			context.waitTicks(60);
+			waitForTerrain(context, "colored-light");
+			Path colOn = context.takeScreenshot("nitrogenium-shader-colored-light");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = false);
+			context.waitTicks(60);
+			waitForTerrain(context, "colored-light-off");
+			Path colOff = context.takeScreenshot("nitrogenium-shader-colored-light-off");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] colored light: difference {}%",
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(colOn, colOff) * 100));
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = true);
+
+			// TAA on the tree leaves against the sky
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("tp @a 66 -58 56 120 -20");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.taa = true);
+			context.waitTicks(30);
+			context.takeScreenshot("nitrogenium-shader-taa-on");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.taa = false);
+			context.waitTicks(10);
+			context.takeScreenshot("nitrogenium-shader-taa-off");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.taa = true;
+				client.options.hudHidden = false;
+			});
+
 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
 			for (String cmd : new String[]{"place feature minecraft:oak -7 -60 14", "place feature minecraft:birch 11 -60 18",
 					"place feature minecraft:oak 1 -60 20", "place feature minecraft:fancy_oak -12 -60 24",

@@ -36,7 +36,16 @@ public final class TerrainShader {
 	/** Whether chunk meshing should write material tags. */
 	public static boolean tagging() {
 		ShaderSettings s = s();
-		return s.enabled && (s.waving || s.water) && !Compat.shadersActive();
+		return patchOk && s.enabled && (s.waving || s.water || s.coloredLight) && !Compat.shadersActive();
+	}
+
+	private static volatile boolean patchOk;
+	private static int builtSignature = -1;
+
+	private static int signature() {
+		ShaderSettings s = s();
+		boolean t = tagging();
+		return (t ? 1 : 0) | (t && s.coloredLight ? 2 : 0);
 	}
 
 	private static String fmt(double v) {
@@ -60,6 +69,7 @@ public final class TerrainShader {
 			b.append("#define NITRO_TORCH ").append(fmt(s.torchWarmth)).append('\n');
 		}
 		if (s.shadows) b.append("#define NITRO_SKYALPHA\n");
+		if (s.coloredLight) b.append("#define NITRO_COLORED_LIGHT\n");
 		if (s.water) {
 			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
 			b.append("#define NITRO_WATER\n");
@@ -85,10 +95,14 @@ public final class TerrainShader {
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Could not clear the pipeline cache", t);
 			}
 		}
-		boolean tag = tagging();
-		if (tag != taggedBuild) {
-			taggedBuild = tag;
-			if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
+		BlockLightColors.enabled = tagging() && s().coloredLight;
+		int sig = signature();
+		if (sig != builtSignature) {
+			boolean first = builtSignature == -1;
+			builtSignature = sig;
+			if (!first || sig != 0) {
+				if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
+			}
 		}
 	}
 
@@ -101,6 +115,12 @@ public final class TerrainShader {
 			out float nitroSkyLight;
 			out vec3 nitroNormal;
 			out vec2 nitroLight;
+			out vec3 nitroBlockTint;
+
+			vec3 nitroHsv(float h, float s) {
+			    vec3 k = mod(vec3(5.0, 3.0, 1.0) + h / 60.0, 6.0);
+			    return vec3(1.0) - s * clamp(min(k, 4.0 - k), 0.0, 1.0);
+			}
 
 			vec3 nitroWave(vec3 world, float tag) {
 			    vec3 d = vec3(0.0);
@@ -149,7 +169,15 @@ public final class TerrainShader {
 			    vec4 nitroLm = minecraft_sample_lightmap(Sampler2, UV2);
 			    nitroSkyLight = max(nitroLm.r, max(nitroLm.g, nitroLm.b));
 			    nitroNormal = Normal;
-			    nitroLight = clamp(vec2(UV2) / 240.0, 0.0, 1.0);
+			    nitroLight = clamp(vec2(nitroUV2) / 240.0, 0.0, 1.0);
+			    if (nitroCode > 0) {
+			        float hue = float(nitroCode >> 3) * 22.5;
+			        float sat = float(nitroCode & 7) / 7.0;
+			        vec3 c = nitroHsv(hue, sat * 0.85);
+			        nitroBlockTint = c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.25) * 1.05;
+			    } else {
+			        nitroBlockTint = vec3(1.15, 0.98, 0.78);
+			    }
 			""";
 
 	private static final String FSH_HELPERS = """
@@ -159,6 +187,7 @@ public final class TerrainShader {
 			in float nitroSkyLight;
 			in vec3 nitroNormal;
 			in vec2 nitroLight;
+			in vec3 nitroBlockTint;
 
 			// sun from the spare Globals bytes: xyz = direction to the light, w = strength; moon flag
 			vec4 nitroSun(out bool moon) {
@@ -204,7 +233,7 @@ public final class TerrainShader {
 			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
-			        tint *= mix(vec3(1.0), vec3(1.15, 0.98, 0.78), warm);
+			        tint *= mix(vec3(1.0), nitroBlockTint, warm);
 			        color.rgb *= tint;
 			    }
 			#endif
@@ -272,14 +301,19 @@ public final class TerrainShader {
 			if (vertex) {
 				String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
 				String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
+				// block light carries a colored-light code in its high byte: decode before the lightmap lookup
+				String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
+						+ "    vertexColor = Color * minecraft_sample_lightmap(Sampler2, nitroUV2);";
 				int main = src.lastIndexOf("void main()");
 				int pos = src.indexOf(posLine);
 				int col = src.indexOf(colorLine);
 				if (main < 0 || pos < main || col < main) return unexpected(src);
 				String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
-						+ src.substring(pos + posLine.length(), col + colorLine.length()) + VSH_AFTER_COLOR
+						+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR
 						+ src.substring(col + colorLine.length());
-				return insertDefines(globals(out));
+				String result = insertDefines(globals(out));
+				patchOk = true;
+				return result;
 			} else {
 				int main = src.lastIndexOf("void main()");
 				if (main < 0) return unexpected(src);

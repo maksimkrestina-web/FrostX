@@ -62,9 +62,9 @@ public final class ShaderSettings {
 	public double fogSky = 0.3;          // how much the sky is fogged 0..1
 
 	// lens and screen
-	public double vignette = 0.25;       // 0..1
-	public double vignetteRadius = 0.75; // 0.2..1.2
-	public double vignetteSoftness = 0.45;
+	public double vignette = 0.14;        // 0..1
+	public double vignetteRadius = 0.6;  // 0.2..1.2 (where darkening starts, 1 = corner)
+	public double vignetteSoftness = 0.5;
 	public double sharpen = 0.0;         // 0..1
 	public double chromaticAberration = 0.0; // 0..1
 	public double filmGrain = 0.0;       // 0..1
@@ -74,6 +74,7 @@ public final class ShaderSettings {
 	// lighting
 	public double sunLighting = 0.7;     // 0..1 directional sun, warm light / cool shade
 	public double torchWarmth = 0.6;     // 0..1 warm block light
+	public boolean coloredLight = true;  // per-source light colors (torch orange, soul blue, redstone red...)
 
 	// terrain (waving, water)
 	public boolean waving = true;
@@ -104,6 +105,11 @@ public final class ShaderSettings {
 	public int shadowInterval = 1;        // redraw every N frames, 1..4
 	public boolean shadowLeaves = true;
 	public boolean entityShadows = true;
+	public boolean ownShadow = true;
+
+	// temporal anti-aliasing
+	public boolean taa = true;
+	public double taaSharpness = 0.3;  // 0..1
 
 	// clouds
 	public boolean clouds = true;
@@ -137,6 +143,7 @@ public final class ShaderSettings {
 		shadowSoftness = clamp(shadowSoftness, 0, 1);
 		shadowInterval = (int) clamp(shadowInterval, 1, 4);
 		reflectionStrength = clamp(reflectionStrength, 0, 1);
+		taaSharpness = clamp(taaSharpness, 0, 1);
 		cloudCoverage = clamp(cloudCoverage, 0, 1);
 		cloudDensity = clamp(cloudDensity, 0, 1);
 		cloudHeight = clamp(cloudHeight, 96, 320);
@@ -218,6 +225,7 @@ public final class ShaderSettings {
 				reflectionSteps = 12;
 				cloudSteps = 10;
 				volumetricLight = false;
+				taa = false;
 				waterRipples = 0.4;
 				sunLighting = 0.7;
 				tonemap = Tonemap.FILMIC;
@@ -225,7 +233,7 @@ public final class ShaderSettings {
 				contrast = 1.06;
 				saturation = 1.08;
 				vibrance = 0.2;
-				vignette = 0.2;
+				vignette = 0.14;
 			}
 			case BALANCED -> {
 				shadows = true;
@@ -244,7 +252,7 @@ public final class ShaderSettings {
 				fog = true;
 				fogDensity = 0.15;
 				fogStart = 0.35;
-				vignette = 0.22;
+				vignette = 0.15;
 				sharpen = 0.2;
 			}
 			case CINEMATIC -> {
@@ -272,7 +280,7 @@ public final class ShaderSettings {
 				fogDensity = 0.12;
 				fogStart = 0.4;
 				fogHeight = 0.3;
-				vignette = 0.4;
+				vignette = 0.28;
 				filmGrain = 0.12;
 				chromaticAberration = 0.1;
 			}
@@ -288,7 +296,7 @@ public final class ShaderSettings {
 				bloom = true;
 				bloomIntensity = 0.4;
 				sharpen = 0.35;
-				vignette = 0.15;
+				vignette = 0.10;
 			}
 			case WARM -> {
 				shadows = true;
@@ -311,7 +319,7 @@ public final class ShaderSettings {
 				fogHue = 30;
 				fogSaturation = 0.35;
 				fogBrightness = 0.85;
-				vignette = 0.3;
+				vignette = 0.21;
 			}
 			case COLD -> {
 				shadows = true;
@@ -330,7 +338,7 @@ public final class ShaderSettings {
 				fogHue = 205;
 				fogSaturation = 0.2;
 				fogBrightness = 0.8;
-				vignette = 0.3;
+				vignette = 0.21;
 			}
 			case NOIR -> {
 				shadows = true;
@@ -341,7 +349,7 @@ public final class ShaderSettings {
 				contrast = 1.3;
 				bloom = true;
 				bloomIntensity = 0.25;
-				vignette = 0.55;
+				vignette = 0.38;
 				filmGrain = 0.3;
 				outline = 0.35;
 			}
@@ -390,6 +398,7 @@ public final class ShaderSettings {
 		outlineThickness = s.outlineThickness;
 		sunLighting = s.sunLighting;
 		torchWarmth = s.torchWarmth;
+		coloredLight = s.coloredLight;
 		waving = s.waving;
 		wavingLeaves = s.wavingLeaves;
 		wavingPlants = s.wavingPlants;
@@ -414,6 +423,9 @@ public final class ShaderSettings {
 		shadowInterval = s.shadowInterval;
 		shadowLeaves = s.shadowLeaves;
 		entityShadows = s.entityShadows;
+		ownShadow = s.ownShadow;
+		taa = s.taa;
+		taaSharpness = s.taaSharpness;
 		clouds = s.clouds;
 		cloudCoverage = s.cloudCoverage;
 		cloudDensity = s.cloudDensity;

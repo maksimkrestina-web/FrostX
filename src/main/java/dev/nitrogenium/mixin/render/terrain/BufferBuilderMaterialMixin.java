@@ -27,6 +27,20 @@ public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
 	@Unique
 	private float nitrogenium$lastY;
 
+	@Unique
+	private int nitrogenium$lightCode;
+
+	@Override
+	public void nitrogenium$setLightCode(int code) {
+		nitrogenium$lightCode = code;
+	}
+
+	@ModifyVariable(method = "vertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+	private int nitrogenium$colorLight(int light) {
+		if (nitrogenium$lightCode == 0 || (light & 0xFF) == 0) return light;
+		return light | (nitrogenium$lightCode << 8);
+	}
+
 	@Override
 	public void nitrogenium$setMaterial(int tag, float baseY) {
 		nitrogenium$tag = tag;
@@ -38,7 +52,9 @@ public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
 		if (dev.nitrogenium.render.post.EntityCapture.capturing() && (color >>> 24) == 255
 				&& drawMode == com.mojang.blaze3d.vertex.VertexFormat.DrawMode.QUADS
 				&& vertexFormat.contains(com.mojang.blaze3d.vertex.VertexFormatElement.UV1)) {
-			dev.nitrogenium.render.post.EntityCapture.add(x, y, z);
+			// the own player in first person is drawn far above the camera (see OwnShadow)
+			float ry = y > dev.nitrogenium.render.post.OwnShadow.OFFSET * 0.5f ? y - dev.nitrogenium.render.post.OwnShadow.OFFSET : y;
+			dev.nitrogenium.render.post.EntityCapture.add(x, ry, z);
 		}
 		if (nitrogenium$tag == 0) return color;
 		return (color & 0x00FFFFFF) | (TerrainMaterial.alpha(nitrogenium$tag, y, nitrogenium$baseY) << 24);
