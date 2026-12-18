@@ -340,8 +340,8 @@ void main() {
     if (SunVisible > 0.0 && SunGlow > 0.0) {
         vec2 q = uv - SunPos;
         q.x *= float(sceneSize.x) / float(sceneSize.y);
-        float glow = exp(-length(q) * 5.0) * 0.5 + exp(-length(q) * 18.0) * 0.5;
-        c += SunColor * glow * SunGlow * SunVisible * 0.6;
+        float glow = exp(-length(q) * 11.0) * 0.3 + exp(-length(q) * 45.0) * 0.7;
+        c += SunColor * glow * SunGlow * SunVisible * 0.5;
     }
     if (UseRays == 1) {
         c += texture(Rays, uv).rgb * SunColor * RaysIntensity * SunVisible;

@@ -68,6 +68,9 @@ better sky. Terrain effects patch the game's own terrain shader in memory, so re
 Sun shadows: a shadow map is drawn from the sun straight out of the region renderer's buffers and applied
 from the depth buffer (deferred), with darkness, distance, resolution (512–4096), softness, update rate and
 detailed leaf shadows. Shadows need Nitrogenium's own world renderer (not in Sodium companion mode).
+Also: entity and block-entity shadows, screen-space reflections on water, glass and ice, volumetric clouds
+(coverage, density, height, thickness, speed, quality; they replace vanilla clouds and thicken in rain) and
+volumetric light beams through the shadow map.
 
 ## Shaders (Iris)
 
