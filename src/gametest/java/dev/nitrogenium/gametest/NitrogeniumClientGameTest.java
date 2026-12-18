@@ -541,12 +541,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
 
 			// colored block light: a closed stone room at night with different light sources
-			for (String cmd : new String[]{"fill 80 -61 80 92 -54 92 stone hollow", "setblock 82 -60 82 soul_torch", "setblock 90 -60 82 redstone_torch",
-					"setblock 86 -60 90 torch", "setblock 82 -60 90 amethyst_cluster", "setblock 90 -60 90 sea_lantern", "setblock 86 -60 84 glowstone"}) {
+			for (String cmd : new String[]{"fill 80 -61 80 92 -54 92 stone hollow", "setblock 82 -60 87 soul_lantern", "setblock 90 -60 87 redstone_torch",
+					"setblock 86 -60 91 torch", "setblock 86 -60 87 amethyst_cluster"}) {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("time set 18000");
-			world.getServer().runCommand("tp @a 86 -60 81 0 25");
+			world.getServer().runCommand("tp @a 86 -56 81 0 38");
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = true);
 			context.waitTicks(60);
 			waitForTerrain(context, "colored-light");
