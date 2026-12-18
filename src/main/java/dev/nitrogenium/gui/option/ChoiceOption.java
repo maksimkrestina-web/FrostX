@@ -38,7 +38,8 @@ public final class ChoiceOption<T> extends NitrogeniumOption<T> {
 
 	@Override
 	public int choiceIndex() {
-		return values.indexOf(get());
+		T v = get();
+		return v == null ? -1 : values.indexOf(v);
 	}
 
 	@Override
