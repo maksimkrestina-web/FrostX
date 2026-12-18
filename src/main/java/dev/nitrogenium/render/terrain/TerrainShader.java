@@ -279,66 +279,112 @@ public final class TerrainShader {
 			#endif
 			""";
 
-	/** Declares the two spare Globals floats that carry the sun (see GlobalSettingsMixin). */
+	/** Declares the two spare Globals floats that carry the sun (see GlobalSettingsMixin); null if absent. */
 	private static String globals(String src) {
 		java.util.regex.Matcher m = java.util.regex.Pattern
 				.compile("ivec3 CameraBlockPos;(\\s*)vec3 CameraOffset;").matcher(src);
-		if (!m.find()) throw new IllegalStateException("Globals block not found");
+		if (!m.find()) return null;
 		String ws = m.group(1);
 		return src.substring(0, m.start()) + "ivec3 CameraBlockPos;" + ws + "float NitroSunX;" + ws + "vec3 CameraOffset;" + ws
 				+ "float NitroSunY;" + src.substring(m.end());
 	}
 
-	private static String insertDefines(String src) {
-		patched++;
-		String defs = defines();
-		applied = defs;
+	private static String insertDefines(String src, String defs) {
 		if (defs.isEmpty()) return src;
 		int nl = src.indexOf('\n');
 		if (nl < 0 || !src.startsWith("#version")) return defs + src;
 		return src.substring(0, nl + 1) + defs + src.substring(nl + 1);
 	}
 
-	/** Patches vanilla core/terrain; returns the source unchanged if it is not the expected shader. */
-	public static String patch(String src, boolean vertex) {
+	/** Unpatched core/terrain sources last handed to {@link #patch} (two strings, for the game test). */
+	private static volatile String lastVertexSource, lastFragmentSource;
+
+	public static String lastVertexSource() {
+		return lastVertexSource;
+	}
+
+	public static String lastFragmentSource() {
+		return lastFragmentSource;
+	}
+
+	/** Patched vertex and fragment source of core/terrain. */
+	public record Patched(String vertex, String fragment) {
+	}
+
+	/**
+	 * Patches both stages of core/terrain together, or neither. The patched fragment stage reads
+	 * {@code nitroTag}, {@code nitroBlockTint}... that only the patched vertex stage writes, so a pair with
+	 * one patched stage does not link (e.g. a resource pack that replaces only {@code terrain.vsh}).
+	 * Pure: no state is read or written. Returns null if either source is not the expected shader.
+	 */
+	public static Patched patchPair(String vertexSrc, String fragmentSrc, String defs) {
+		if (vertexSrc == null || fragmentSrc == null) return null;
+		String v = patchVertex(vertexSrc, defs);
+		String f = v == null ? null : patchFragment(fragmentSrc, defs);
+		return f == null ? null : new Patched(v, f);
+	}
+
+	private static String patchVertex(String src, String defs) {
+		String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
+		String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
+		// block light carries a colored-light code in its high byte: decode before the lightmap lookup
+		String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
+				+ "    vertexColor = Color * minecraft_sample_lightmap(Sampler2, nitroUV2);";
+		int main = src.lastIndexOf("void main()");
+		int pos = src.indexOf(posLine);
+		int col = src.indexOf(colorLine);
+		if (main < 0 || pos < main || col < main) return null;
+		String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
+				+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR
+				+ src.substring(col + colorLine.length());
+		String withGlobals = globals(out);
+		return withGlobals == null ? null : insertDefines(withGlobals, defs);
+	}
+
+	private static String patchFragment(String src, String defs) {
+		int main = src.lastIndexOf("void main()");
+		if (main < 0) return null;
+		int colorEnd = src.indexOf("* vertexColor;", main);
+		if (colorEnd < 0) return null;
+		colorEnd += "* vertexColor;".length();
+		String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
+		int end = out.lastIndexOf('}');
+		if (end < colorEnd) return null;
+		out = out.substring(0, end) + FSH_END + out.substring(end);
+		String withGlobals = globals(out);
+		return withGlobals == null ? null : insertDefines(withGlobals, defs);
+	}
+
+	/**
+	 * Called for each stage of core/terrain the GPU backend compiles. {@code otherStage} is the other
+	 * stage's source from the same loader. Both stages are judged together on every call, so
+	 * {@link #patchOk} (and with it the material tags and colored-light codes written into meshes)
+	 * follows the shader that is actually in use, also after a resource pack change.
+	 */
+	public static String patch(String src, boolean vertex, String otherStage) {
+		lastVertexSource = vertex ? src : otherStage;
+		lastFragmentSource = vertex ? otherStage : src;
+		Patched p;
+		String defs;
 		try {
-			if (vertex) {
-				String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
-				String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
-				// block light carries a colored-light code in its high byte: decode before the lightmap lookup
-				String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
-						+ "    vertexColor = Color * minecraft_sample_lightmap(Sampler2, nitroUV2);";
-				int main = src.lastIndexOf("void main()");
-				int pos = src.indexOf(posLine);
-				int col = src.indexOf(colorLine);
-				if (main < 0 || pos < main || col < main) return unexpected(src);
-				String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
-						+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR
-						+ src.substring(col + colorLine.length());
-				String result = insertDefines(globals(out));
-				patchOk = true;
-				return result;
-			} else {
-				int main = src.lastIndexOf("void main()");
-				if (main < 0) return unexpected(src);
-				int colorEnd = src.indexOf("* vertexColor;", main);
-				if (colorEnd < 0) return unexpected(src);
-				colorEnd += "* vertexColor;".length();
-				String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
-				int end = out.lastIndexOf('}');
-				out = out.substring(0, end) + FSH_END + out.substring(end);
-				return insertDefines(globals(out));
-			}
+			defs = defines();
+			p = vertex ? patchPair(src, otherStage, defs) : patchPair(otherStage, src, defs);
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not patch the terrain shader", t);
-			return src;
+			p = null;
+			defs = "";
 		}
+		patchOk = p != null;
+		if (p == null) return unexpected(src);
+		patched++;
+		applied = defs;
+		return vertex ? p.vertex() : p.fragment();
 	}
 
 	private static String unexpected(String src) {
 		if (!warned) {
 			warned = true;
-			Nitrogenium.LOGGER.warn("[Nitrogenium] core/terrain shader is not the vanilla one (resource pack?), terrain effects are off");
+			Nitrogenium.LOGGER.warn("[Nitrogenium] core/terrain shader (vertex or fragment) is not the vanilla one (resource pack?), terrain effects are off");
 		}
 		return src;
 	}

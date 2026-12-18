@@ -22,6 +22,14 @@ public abstract class ShaderLoaderMixin {
 	private String nitrogenium$patchTerrain(ShaderSourceGetter getter, Identifier id, ShaderType type, Operation<String> original) {
 		String source = original.call(getter, id, type);
 		if (source == null || !"minecraft".equals(id.getNamespace()) || !"core/terrain".equals(id.getPath())) return source;
-		return TerrainShader.patch(source, type == ShaderType.VERTEX);
+		boolean vertex = type == ShaderType.VERTEX;
+		// the other stage decides too: both are patched or neither (see TerrainShader.patchPair)
+		String other;
+		try {
+			other = original.call(getter, id, vertex ? ShaderType.FRAGMENT : ShaderType.VERTEX);
+		} catch (RuntimeException e) {
+			other = null; // unreadable other stage: leave both untouched
+		}
+		return TerrainShader.patch(source, vertex, other);
 	}
 }

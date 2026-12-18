@@ -428,6 +428,20 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(stillA, stillB) * 100),
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(waveA, stillA) * 100));
 			if (!companion && patched < 2) throw new AssertionError("Terrain shader was not patched");
+			if (!companion) {
+				// both stages are patched together or not at all (a pack that replaces one stage must not break linking)
+				String vsh = dev.nitrogenium.render.terrain.TerrainShader.lastVertexSource();
+				String fsh = dev.nitrogenium.render.terrain.TerrainShader.lastFragmentSource();
+				String foreign = "#version 330\nvoid main() {\n    gl_Position = vec4(0.0);\n}\n";
+				boolean pair = dev.nitrogenium.render.terrain.TerrainShader.patchPair(vsh, fsh, "") != null;
+				boolean foreignVertex = dev.nitrogenium.render.terrain.TerrainShader.patchPair(foreign, fsh, "") != null;
+				boolean foreignFragment = dev.nitrogenium.render.terrain.TerrainShader.patchPair(vsh, foreign, "") != null;
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain shader pair: vanilla {}, foreign vertex {}, foreign fragment {}",
+						pair, foreignVertex, foreignFragment);
+				if (!pair || foreignVertex || foreignFragment) {
+					throw new AssertionError("Terrain shader stages are not patched as a pair");
+				}
+			}
 
 			// sun rays: low sun in the east, looking at it past the leaves
 			context.runOnClient(client -> {
