@@ -31,7 +31,7 @@ import java.util.Map;
  * once. Turning the option off removes the flags again.
  */
 public final class JvmTuner {
-	public enum Status { NOT_SUPPORTED, ACTIVE, APPLIES_AFTER_RESTART, DISABLED, FAILED }
+	public enum Status { NOT_SUPPORTED, ACTIVE, APPLIES_AFTER_RESTART, DISABLED, FAILED, OTHER_COLLECTOR }
 
 	/** Prefixes of every flag Nitrogenium manages (so old values are replaced, not duplicated). */
 	private static final String[] MANAGED = {
@@ -39,6 +39,21 @@ public final class JvmTuner {
 			"-XX:G1MaxNewSizePercent=", "-XX:G1HeapRegionSize=", "-XX:G1ReservePercent=", "-XX:ParallelGCThreads=",
 			"-XX:ConcGCThreads=", "-XX:+ParallelRefProcEnabled"};
 	private static final String MARKER = "-XX:MaxGCPauseMillis=40";
+	/**
+	 * Collectors other than G1. The JVM refuses to start when two are selected ("Conflicting collector
+	 * combinations in option list"), so the tuned G1 flags are never added next to one of these.
+	 */
+	private static final java.util.Set<String> OTHER_COLLECTORS = java.util.Set.of(
+			"-XX:+UseZGC", "-XX:+UseShenandoahGC", "-XX:+UseParallelGC", "-XX:+UseParallelOldGC",
+			"-XX:+UseSerialGC", "-XX:+UseEpsilonGC", "-XX:+UseConcMarkSweepGC");
+	/**
+	 * Profile key holding the exact javaArgs Nitrogenium wrote into a profile that had none (the
+	 * profile then mirrors the launcher's global arguments plus the tuned flags). While the profile
+	 * still holds that string it is rebuilt from the current global arguments on every launch, and
+	 * cleared again when tuning is off. If the user edits the profile, the strings differ and the
+	 * profile is treated as the user's own from then on.
+	 */
+	static final String MIRROR_KEY = "nitrogeniumMirroredJavaArgs";
 
 	private static volatile Status status = Status.NOT_SUPPORTED;
 
@@ -100,24 +115,24 @@ public final class JvmTuner {
 
 		boolean changed = false;
 		int matched = 0;
+		String conflict = null;
 		List<String> flags = tunedFlags(env);
+		// a collector the launcher adds on its own (not stored in any profile) shows up here
+		String runtimeCollector = otherCollector(ManagementFactory.getRuntimeMXBean().getInputArguments());
+		String[] globalArgs = {null};
+		java.util.function.Supplier<String> global = () -> {
+			if (globalArgs[0] == null) globalArgs[0] = globalLauncherArgs(gameDir).trim();
+			return globalArgs[0];
+		};
 		for (Map.Entry<String, JsonElement> e : profilesEl.getAsJsonObject().entrySet()) {
 			if (!e.getValue().isJsonObject()) continue;
 			JsonObject profile = e.getValue().getAsJsonObject();
 			JsonElement version = profile.get("lastVersionId");
 			if (version == null || !version.isJsonPrimitive() || !matchesVersion(version.getAsString(), versionId)) continue;
 			matched++;
-			String before = profile.has("javaArgs") && !profile.get("javaArgs").isJsonNull()
-					? profile.get("javaArgs").getAsString() : "";
-			if (before.isBlank()) {
-				// An empty profile value means the launcher's global "JVM arguments" are used; keep them.
-				before = globalLauncherArgs(gameDir);
-			}
-			String after = rewrite(before, enable, flags);
-			if (!after.equals(before.trim())) {
-				profile.addProperty("javaArgs", after);
-				changed = true;
-			}
+			ProfileUpdate update = updateProfile(profile, global, enable, flags, runtimeCollector);
+			changed |= update.changed();
+			if (update.otherCollector() != null && conflict == null) conflict = update.otherCollector();
 		}
 
 		if (matched == 0) {
@@ -138,9 +153,69 @@ public final class JvmTuner {
 		}
 
 		if (!enable) status = Status.DISABLED;
-		else status = active ? Status.ACTIVE : Status.APPLIES_AFTER_RESTART;
+		else if (conflict != null) {
+			status = Status.OTHER_COLLECTOR;
+			Nitrogenium.LOGGER.warn("[Nitrogenium] JVM tuning skipped: the launcher arguments select another garbage collector ({})", conflict);
+		} else status = active ? Status.ACTIVE : Status.APPLIES_AFTER_RESTART;
 		Nitrogenium.LOGGER.info("[Nitrogenium] JVM tuning for {} profile(s) of {}: {}{}", matched, versionId, status,
 				changed ? " (launcher profile updated)" : "");
+	}
+
+	/** What {@link #updateProfile} did to one launcher profile. */
+	record ProfileUpdate(boolean changed, String otherCollector) {
+	}
+
+	/**
+	 * Rewrites one launcher profile's {@code javaArgs} in place.
+	 * <ul>
+	 *   <li>Own arguments (the user typed them): Nitrogenium's flags are replaced, everything else is kept.</li>
+	 *   <li>No arguments, or the exact string Nitrogenium wrote before ({@link #MIRROR_KEY}): the profile
+	 *       mirrors the launcher's global arguments, rebuilt from their current value every launch.</li>
+	 *   <li>Another collector selected (in the arguments or in the running JVM): the tuned flags are not
+	 *       added, and Nitrogenium's own flags are removed.</li>
+	 *   <li>Tuning off, or not possible, on a mirroring profile: the profile goes back to empty.</li>
+	 * </ul>
+	 */
+	static ProfileUpdate updateProfile(JsonObject profile, java.util.function.Supplier<String> globalArgs, boolean enable,
+			List<String> flags, String runtimeCollector) {
+		boolean changed = false;
+		String own = stringOrEmpty(profile, "javaArgs").trim();
+		String mirrored = profile.has(MIRROR_KEY) ? stringOrEmpty(profile, MIRROR_KEY).trim() : null;
+		boolean mirror = own.isEmpty() || own.equals(mirrored);
+		if (mirrored != null && !mirror) {
+			// the user changed the profile's arguments since Nitrogenium wrote them: they are theirs now
+			profile.remove(MIRROR_KEY);
+			mirrored = null;
+			changed = true;
+		}
+		if (!mirror && mirrored == null) {
+			// written by an older Nitrogenium: a copy of the global arguments plus the tuned flags
+			mirror = rewrite(own, false, flags).equals(rewrite(globalArgs.get(), false, flags));
+		}
+		// An empty profile value means the launcher's global "JVM arguments" are used; keep them.
+		String before = mirror ? globalArgs.get() : own;
+		String collector = otherCollector(tokens(before));
+		if (collector == null) collector = runtimeCollector;
+		boolean tune = enable && collector == null;
+		String after = rewrite(before, tune, flags);
+		if (mirror && !tune) {
+			// nothing of Nitrogenium's is needed: hand the profile back to the launcher's global arguments
+			if (!own.isEmpty() || mirrored != null) {
+				profile.remove("javaArgs");
+				profile.remove(MIRROR_KEY);
+				changed = true;
+			}
+		} else if (mirror) {
+			if (!after.equals(own) || !after.equals(mirrored)) {
+				profile.addProperty("javaArgs", after);
+				profile.addProperty(MIRROR_KEY, after);
+				changed = true;
+			}
+		} else if (!after.equals(own)) {
+			profile.addProperty("javaArgs", after);
+			changed = true;
+		}
+		return new ProfileUpdate(changed, collector);
 	}
 
 	/**
@@ -162,6 +237,27 @@ public final class JvmTuner {
 		}
 		if (enable) args.addAll(flags);
 		return String.join(" ", args);
+	}
+
+	/** The first non-G1 collector flag among {@code args}, or null. */
+	static String otherCollector(Iterable<String> args) {
+		for (String a : args) {
+			if (OTHER_COLLECTORS.contains(a.trim())) return a.trim();
+		}
+		return null;
+	}
+
+	static List<String> tokens(String args) {
+		List<String> out = new ArrayList<>();
+		for (String token : args.trim().split("\\s+")) {
+			if (!token.isEmpty()) out.add(token);
+		}
+		return out;
+	}
+
+	private static String stringOrEmpty(JsonObject o, String key) {
+		JsonElement v = o.get(key);
+		return v != null && v.isJsonPrimitive() ? v.getAsString() : "";
 	}
 
 	private static boolean isManaged(String token) {

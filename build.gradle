@@ -28,6 +28,7 @@ fabricApi {
 }
 
 repositories {
+	mavenCentral()
 	maven {
 		name = 'TerraformersMC'
 		url = 'https://maven.terraformersmc.com/releases/'
@@ -47,6 +48,15 @@ dependencies {
 	modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
 		transitive = false
 	}
+
+	// Plain unit tests for logic that needs no running game (./gradlew test, part of build)
+	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
 }
 
 processResources {
