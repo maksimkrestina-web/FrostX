@@ -43,6 +43,19 @@ public final class EntityCapture {
 		data[size++] = z;
 	}
 
+	/** Bounds of the last capture, for diagnostics. */
+	public static String bounds() {
+		int n = lastVertices * 3;
+		if (n == 0) return "empty";
+		float[] mn = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, mx = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+		for (int i = 0; i < n; i++) {
+			int k = i % 3;
+			mn[k] = Math.min(mn[k], data[i]);
+			mx[k] = Math.max(mx[k], data[i]);
+		}
+		return String.format(java.util.Locale.ROOT, "x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f", mn[0], mx[0], mn[1], mx[1], mn[2], mx[2]);
+	}
+
 	public static float[] data() {
 		return data;
 	}

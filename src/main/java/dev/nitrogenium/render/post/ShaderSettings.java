@@ -105,6 +105,20 @@ public final class ShaderSettings {
 	public boolean shadowLeaves = true;
 	public boolean entityShadows = true;
 
+	// clouds
+	public boolean clouds = true;
+	public double cloudCoverage = 0.45;   // 0..1
+	public double cloudDensity = 0.6;     // 0..1
+	public double cloudHeight = 192;      // 96..320
+	public double cloudThickness = 60;    // 16..160
+	public double cloudSpeed = 1.0;       // 0..4
+	public int cloudSteps = 20;           // 8..48
+
+	// volumetric light
+	public boolean volumetricLight = true;
+	public double volumetricStrength = 0.5; // 0..2
+	public int volumetricSteps = 16;        // 8..32
+
 	// reflections
 	public boolean reflections = true;
 	public double reflectionStrength = 0.8; // 0..1
@@ -123,6 +137,14 @@ public final class ShaderSettings {
 		shadowSoftness = clamp(shadowSoftness, 0, 1);
 		shadowInterval = (int) clamp(shadowInterval, 1, 4);
 		reflectionStrength = clamp(reflectionStrength, 0, 1);
+		cloudCoverage = clamp(cloudCoverage, 0, 1);
+		cloudDensity = clamp(cloudDensity, 0, 1);
+		cloudHeight = clamp(cloudHeight, 96, 320);
+		cloudThickness = clamp(cloudThickness, 16, 160);
+		cloudSpeed = clamp(cloudSpeed, 0, 4);
+		cloudSteps = (int) clamp(cloudSteps, 8, 48);
+		volumetricStrength = clamp(volumetricStrength, 0, 2);
+		volumetricSteps = (int) clamp(volumetricSteps, 8, 32);
 		reflectionSteps = (int) clamp(reflectionSteps, 8, 48);
 		exposure = clamp(exposure, -2, 2);
 		whitePoint = clamp(whitePoint, 1, 4);
@@ -194,6 +216,8 @@ public final class ShaderSettings {
 				bloom = false;
 				sunRays = false;
 				reflectionSteps = 12;
+				cloudSteps = 10;
+				volumetricLight = false;
 				waterRipples = 0.4;
 				sunLighting = 0.7;
 				tonemap = Tonemap.FILMIC;
@@ -390,6 +414,16 @@ public final class ShaderSettings {
 		shadowInterval = s.shadowInterval;
 		shadowLeaves = s.shadowLeaves;
 		entityShadows = s.entityShadows;
+		clouds = s.clouds;
+		cloudCoverage = s.cloudCoverage;
+		cloudDensity = s.cloudDensity;
+		cloudHeight = s.cloudHeight;
+		cloudThickness = s.cloudThickness;
+		cloudSpeed = s.cloudSpeed;
+		cloudSteps = s.cloudSteps;
+		volumetricLight = s.volumetricLight;
+		volumetricStrength = s.volumetricStrength;
+		volumetricSteps = s.volumetricSteps;
 		reflections = s.reflections;
 		reflectionStrength = s.reflectionStrength;
 		reflectionSteps = s.reflectionSteps;

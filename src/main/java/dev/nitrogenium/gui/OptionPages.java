@@ -275,6 +275,25 @@ public final class OptionPages {
 						}, FREE),
 				tg("shader_shadow_leaves", () -> sh().shadowLeaves, v -> sh().shadowLeaves = v),
 				tg("shader_entity_shadows", () -> sh().entityShadows, v -> sh().entityShadows = v),
+				tg("shader_clouds", () -> sh().clouds, v -> sh().clouds = v),
+				sl("shader_cloud_coverage", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudCoverage, v -> sh().cloudCoverage = v),
+				sl("shader_cloud_density", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudDensity, v -> sh().cloudDensity = v),
+				sl("shader_cloud_height", 96, 320, 8, v -> Text.literal("Y " + (int) Math.round(v)), () -> sh().cloudHeight, v -> sh().cloudHeight = v),
+				sl("shader_cloud_thickness", 16, 160, 4, v -> Text.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
+						() -> sh().cloudThickness, v -> sh().cloudThickness = v),
+				sl("shader_cloud_speed", 0, 4, 0.1, OptionPages::times, () -> sh().cloudSpeed, v -> sh().cloudSpeed = v),
+				SliderOption.ofInt("shader_cloud_steps", 8, 48, 2, v -> Text.literal(Integer.toString((int) Math.round(v))),
+						() -> sh().cloudSteps, v -> {
+							sh().cloudSteps = v;
+							touched();
+						}, FREE),
+				tg("shader_volumetric", () -> sh().volumetricLight, v -> sh().volumetricLight = v),
+				sl("shader_volumetric_strength", 0, 2, 0.05, OptionPages::percent, () -> sh().volumetricStrength, v -> sh().volumetricStrength = v),
+				SliderOption.ofInt("shader_volumetric_steps", 8, 32, 2, v -> Text.literal(Integer.toString((int) Math.round(v))),
+						() -> sh().volumetricSteps, v -> {
+							sh().volumetricSteps = v;
+							touched();
+						}, FREE),
 				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
 				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
 				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Text.literal(Integer.toString((int) Math.round(v))),

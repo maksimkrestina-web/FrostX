@@ -177,8 +177,9 @@ public final class TerrainShader {
 			}
 
 			float nitroWaterHeight(vec2 p, float t) {
-			    return sin(p.x * 3.1 + t * 2.0) * 0.5 + sin(p.y * 2.7 - t * 1.7 + p.x * 0.6) * 0.5
-			         + sin((p.x + p.y) * 5.3 + t * 3.1) * 0.25 + sin((p.x - p.y) * 7.9 - t * 2.6) * 0.15;
+			    return sin(dot(p, vec2(0.96, 0.29)) * 1.3 + t * 1.1) * 0.5 + sin(dot(p, vec2(-0.51, 0.86)) * 2.1 - t * 1.4) * 0.35
+			         + sin(dot(p, vec2(0.66, -0.75)) * 3.7 + t * 1.9) * 0.22 + sin(dot(p, vec2(0.2, 0.98)) * 5.9 - t * 2.3) * 0.13
+			         + sin(dot(p, vec2(-0.93, -0.37)) * 8.3 + t * 2.9) * 0.08;
 			}
 
 			""";
@@ -216,7 +217,7 @@ public final class TerrainShader {
 			        float h0 = nitroWaterHeight(p, t);
 			        float hx = (nitroWaterHeight(p + vec2(e, 0.0), t) - h0) / e;
 			        float hz = (nitroWaterHeight(p + vec2(0.0, e), t) - h0) / e;
-			        vec3 n = normalize(vec3(-hx * NITRO_WATER_RIPPLES * 0.08, 1.0, -hz * NITRO_WATER_RIPPLES * 0.08));
+			        vec3 n = normalize(vec3(-hx * NITRO_WATER_RIPPLES * 0.06, 1.0, -hz * NITRO_WATER_RIPPLES * 0.06));
 			        vec3 v = normalize(nitroRel);
 			        float cosT = clamp(dot(-v, n), 0.0, 1.0);
 			        float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);

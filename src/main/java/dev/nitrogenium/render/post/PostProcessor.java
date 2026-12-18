@@ -32,17 +32,20 @@ import java.nio.ByteBuffer;
  * Any GL error at init switches the chain off and the reason is shown in the options screen.
  */
 public final class PostProcessor {
-	private static final int UNITS = 7;
+	private static final int UNITS = 9;
 
 	private static boolean initialized;
 	private static String failure;
-	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg;
 	private static int vao;
 
 	private static final Target depthTarget = new Target(false);
 	private static final Target outTarget = new Target(false);
 	private static final Target raysTarget = new Target(true);
 	private static final Target solidDepth = new Target(false);
+	private static final Target cloudTarget = new Target(true);
+	private static final Target vlightTarget = new Target(true);
+	private static final long START = System.nanoTime();
 	private static final Target finalDepth = new Target(false);
 	private static boolean solidValid, finalValid;
 	private static final float[] viewProj = new float[16];
@@ -145,6 +148,13 @@ public final class PostProcessor {
 		return cam.getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE;
 	}
 
+	/** Built-in clouds replace the vanilla ones while they are on. */
+	public static boolean cloudsActive() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		return active() && settings().clouds && mc.world != null
+				&& mc.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD;
+	}
+
 	/** Packs the current depth buffer into {@code target}. Caller holds saved state. */
 	private static void copyDepth(Framebuffer fb, Target target) {
 		target.ensure(fb.textureWidth, fb.textureHeight);
@@ -175,7 +185,7 @@ public final class PostProcessor {
 	}
 
 	private static boolean needsDepth(ShaderSettings s) {
-		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows;
+		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows || s.clouds;
 	}
 
 	private static void init() {
@@ -189,6 +199,8 @@ public final class PostProcessor {
 			compositeProg = GlProgram.create("composite", vs, GlProgram.source("composite.fsh"));
 			raysProg = GlProgram.create("rays", vs, GlProgram.source("rays.fsh"));
 			copyProg = GlProgram.create("depthcopy", vs, GlProgram.source("depthcopy.fsh"));
+			cloudProg = GlProgram.create("clouds", vs, GlProgram.source("clouds.fsh"));
+			vlightProg = GlProgram.create("vlight", vs, GlProgram.source("vlight.fsh"));
 			vao = GL30.glGenVertexArrays();
 			mainFbo = GL30.glGenFramebuffers();
 			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
@@ -418,6 +430,72 @@ public final class PostProcessor {
 			bindTex(1, bloomTex);
 			bindTex(2, depthValid ? depthTarget.tex : 0);
 			bindTex(3, rays ? raysTarget.tex : 0);
+			// volumetric clouds (half resolution)
+			boolean clouds = cloudsActive();
+			if (clouds) {
+				cloudTarget.ensure(Math.max(1, w / 2), Math.max(1, h / 2));
+				cloudTarget.bindAsOutput();
+				GlProgram cp = cloudProg;
+				GL20.glUseProgram(cp.id);
+				bindTex(0, depthValid ? depthTarget.tex : 0);
+				cp.set("DepthInfo", 0);
+				cp.set("UseDepth", depthValid ? 1 : 0);
+				cp.set("InvProj", invProj);
+				cp.set("InvViewRot", invViewRot);
+				var cpos = client.gameRenderer.getCamera().getCameraPos();
+				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
+				cp.set("Far", far);
+				cp.set("CloudBase", (float) s.cloudHeight);
+				cp.set("CloudThickness", (float) s.cloudThickness);
+				cp.set("Coverage", (float) (s.cloudCoverage + (client.world != null ? client.world.getRainGradient(1f) * 0.35f : 0f)));
+				cp.set("Density", (float) s.cloudDensity);
+				cp.set("Time", (float) ((System.nanoTime() - START) / 1e9 * s.cloudSpeed));
+				cp.set("Steps", reduced ? Math.max(8, s.cloudSteps / 2) : s.cloudSteps);
+				cp.set("LightDir", lightDir.x, lightDir.y, lightDir.z);
+				cp.set("SunColor", sunColor[0], sunColor[1], sunColor[2]);
+				cp.set("SunStrength", lightStrength);
+				cp.set("SkyColor", fogColor[0], fogColor[1], fogColor[2]);
+				draw();
+			}
+			// volumetric light through the shadow map (half resolution)
+			boolean vlight = s.volumetricLight && s.volumetricStrength > 0 && shadowsValid && depthValid && !reduced;
+			if (vlight) {
+				vlightTarget.ensure(Math.max(1, w / 2), Math.max(1, h / 2));
+				vlightTarget.bindAsOutput();
+				GlProgram vp = vlightProg;
+				GL20.glUseProgram(vp.id);
+				bindTex(0, depthTarget.tex);
+				bindTex(1, dev.nitrogenium.render.region.ShadowRenderer.texture());
+				vp.set("DepthInfo", 0);
+				vp.set("ShadowMap", 1);
+				vp.set("InvProj", invProj);
+				vp.set("InvViewRot", invViewRot);
+				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(new float[16]));
+				var vcam = client.gameRenderer.getCamera().getCameraPos();
+				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
+						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
+						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
+				vp.set("LightDir", lightDir.x, lightDir.y, lightDir.z);
+				vp.set("Far", far);
+				vp.set("MaxDist", (float) Math.min(s.shadowDistance, far));
+				vp.set("Steps", s.volumetricSteps);
+				draw();
+			}
+			outTarget.ensure(w, h);
+			outTarget.bindAsOutput();
+			GL20.glUseProgram(p.id);
+			bindTex(7, clouds ? cloudTarget.tex : 0);
+			bindTex(8, vlight ? vlightTarget.tex : 0);
+			p.set("Clouds", 7);
+			p.set("UseClouds", clouds ? 1 : 0);
+			p.set("VLight", 8);
+			p.set("UseVLight", vlight ? 1 : 0);
+			p.set("VLightStrength", (float) (s.volumetricStrength * lightStrength));
+			bindTex(0, scene);
+			bindTex(1, bloomTex);
+			bindTex(2, depthValid ? depthTarget.tex : 0);
+			bindTex(3, rays ? raysTarget.tex : 0);
+
 			boolean refl = solidValid && finalValid && depthValid;
 			bindTex(5, refl ? solidDepth.tex : 0);
 			bindTex(6, refl ? finalDepth.tex : 0);

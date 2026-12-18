@@ -67,6 +67,11 @@ uniform int ReflectSteps;
 uniform mat4 ViewProj;
 uniform vec3 CameraWorld;
 uniform float WaterTime;
+uniform sampler2D Clouds;
+uniform int UseClouds;
+uniform sampler2D VLight;
+uniform int UseVLight;
+uniform float VLightStrength;
 uniform float OutlineThickness;
 
 in vec2 uv;
@@ -103,8 +108,9 @@ float rawDepth(sampler2D t, vec2 at) {
 }
 
 float waterH(vec2 p, float t) {
-    return sin(p.x * 3.1 + t * 2.0) * 0.5 + sin(p.y * 2.7 - t * 1.7 + p.x * 0.6) * 0.5
-         + sin((p.x + p.y) * 5.3 + t * 3.1) * 0.25;
+    return sin(dot(p, vec2(0.96, 0.29)) * 1.3 + t * 1.1) * 0.5 + sin(dot(p, vec2(-0.51, 0.86)) * 2.1 - t * 1.4) * 0.35
+         + sin(dot(p, vec2(0.66, -0.75)) * 3.7 + t * 1.9) * 0.22 + sin(dot(p, vec2(0.2, 0.98)) * 5.9 - t * 2.3) * 0.13
+         + sin(dot(p, vec2(-0.93, -0.37)) * 8.3 + t * 2.9) * 0.08;
 }
 
 vec3 viewDir(vec2 at) {
@@ -182,6 +188,11 @@ void main() {
             float edge = abs(dl + dr + du + dd - 4.0 * d.x) / max(d.x, 1e-3);
             edge = smoothstep(0.15, 0.6, edge);
             c = mix(c, c * 0.15, edge * Outline);
+        }
+
+        if (UseClouds == 1) {
+            vec4 cl = texture(Clouds, uv);
+            c = c * (1.0 - cl.a) + cl.rgb;
         }
 
         if (UseReflections == 1 && !sky) {
@@ -320,6 +331,10 @@ void main() {
             }
             c = mix(c, FogColor, clamp(f, 0.0, 1.0));
         }
+    }
+
+    if (UseVLight == 1) {
+        c += SunColor * texture(VLight, uv).r * VLightStrength;
     }
 
     if (SunVisible > 0.0 && SunGlow > 0.0) {

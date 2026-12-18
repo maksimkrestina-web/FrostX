@@ -456,7 +456,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			boolean sv = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.shadowsValid());
 			int sdraws = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.drawCalls());
 			int equads = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.entityQuads());
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] entity shadows: {} quads captured", equads);
+			String ebounds = context.computeOnClient(client -> dev.nitrogenium.render.post.EntityCapture.bounds());
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] entity shadows: {} quads captured, camera-relative bounds {} (stand expected near -7,-12,7)", equads, ebounds);
 			String sfail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.region.ShadowRenderer.failure()));
 			float sms = measureFrameMs(context);
 			float spass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
@@ -488,6 +489,36 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] reflections: difference {}%",
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(reflOn, reflOff) * 100));
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.reflections = true);
+
+			// entity shadow close-up, volumetric clouds, volumetric light
+			world.getServer().runCommand("time set 3500");
+			world.getServer().runCommand("tp @a 68 -55 60 100 45");
+			context.waitTicks(30);
+			context.takeScreenshot("nitrogenium-shader-entity-shadow");
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("tp @a 60 -58 40 0 -35");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.clouds = true);
+			context.waitTicks(30);
+			context.takeScreenshot("nitrogenium-shader-clouds");
+			world.getServer().runCommand("time set 12300");
+			context.waitTicks(10);
+			context.takeScreenshot("nitrogenium-shader-clouds-sunset");
+			world.getServer().runCommand("time set 1500");
+			world.getServer().runCommand("tp @a 52 -58 60 -90 5");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.volumetricLight = true;
+				NitrogeniumConfig.get().shaders.volumetricStrength = 1.2;
+			});
+			context.waitTicks(30);
+			Path vOn = context.takeScreenshot("nitrogenium-shader-volumetric");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.volumetricLight = false);
+			context.waitTicks(6);
+			Path vOff = context.takeScreenshot("nitrogenium-shader-volumetric-off");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] volumetric light: difference {}%, frame {} ms",
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(vOn, vOff) * 100), String.format(java.util.Locale.ROOT, "%.1f", measureFrameMs(context)));
+			String postFail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.post.PostProcessor.failure()));
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] post chain failure: {}", postFail);
+			if (!companion && !"null".equals(postFail)) throw new AssertionError("Post chain failed: " + postFail);
 
 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
 			for (String cmd : new String[]{"place feature minecraft:oak -7 -60 14", "place feature minecraft:birch 11 -60 18",
