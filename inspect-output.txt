@@ -1,0 +1,144 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-d43999c915/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2/minecraft-merged-d43999c915-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2.jar
+===== net.minecraft.client.particle.ParticleManager declarations
+Compiled from "ParticleManager.java"
+public class net.minecraft.client.particle.ParticleManager {
+  private static final java.util.List<net.minecraft.client.particle.ParticleTextureSheet> PARTICLE_TEXTURE_SHEETS;
+  protected net.minecraft.client.world.ClientWorld world;
+  private final java.util.Map<net.minecraft.client.particle.ParticleTextureSheet, net.minecraft.client.particle.ParticleRenderer<?>> particles;
+  private final java.util.Queue<net.minecraft.client.particle.EmitterParticle> newEmitterParticles;
+  private final java.util.Queue<net.minecraft.client.particle.Particle> newParticles;
+  private final it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<net.minecraft.particle.ParticleGroup> groupCounts;
+  private final net.minecraft.client.particle.ParticleSpriteManager spriteManager;
+  private final net.minecraft.util.math.random.Random random;
+  public net.minecraft.client.particle.ParticleManager(net.minecraft.client.world.ClientWorld, net.minecraft.client.particle.ParticleSpriteManager);
+  public void addEmitter(net.minecraft.entity.Entity, net.minecraft.particle.ParticleEffect);
+  public void addEmitter(net.minecraft.entity.Entity, net.minecraft.particle.ParticleEffect, int);
+  public net.minecraft.client.particle.Particle addParticle(net.minecraft.particle.ParticleEffect, double, double, double, double, double, double);
+  private <T extends net.minecraft.particle.ParticleEffect> net.minecraft.client.particle.Particle createParticle(T, double, double, double, double, double, double);
+  public void addParticle(net.minecraft.client.particle.Particle);
+  public void tick();
+  private net.minecraft.client.particle.ParticleRenderer<?> createParticleRenderer(net.minecraft.client.particle.ParticleTextureSheet);
+  protected void addTo(net.minecraft.particle.ParticleGroup, int);
+  public void addToBatch(net.minecraft.client.render.SubmittableBatch, net.minecraft.client.render.Frustum, net.minecraft.client.render.Camera, float);
+  public void setWorld(net.minecraft.client.world.ClientWorld);
+  public java.lang.String getDebugString();
+  private boolean canAdd(net.minecraft.particle.ParticleGroup);
+  public void clearParticles();
+  private static void method_74282(net.minecraft.client.particle.ParticleTextureSheet, net.minecraft.client.particle.ParticleRenderer);
+  static {};
+}
+
+===== net.minecraft.client.particle.ParticleManager addParticle
+  public net.minecraft.client.particle.Particle addParticle(net.minecraft.particle.ParticleEffect, double, double, double, double, double, double)
+    13: invokevirtual #111                // Method createParticle:(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;
+    26: invokevirtual #114                // Method addParticle:(Lnet/minecraft/client/particle/Particle;)V
+    31: areturn
+    33: areturn
+  public void addParticle(net.minecraft.client.particle.Particle)
+    1: invokevirtual #163                // Method net/minecraft/client/particle/Particle.getGroup:()Ljava/util/Optional;
+    6: invokevirtual #169                // Method java/util/Optional.isPresent:()Z
+    14: invokevirtual #172                // Method java/util/Optional.get:()Ljava/lang/Object;
+    20: invokevirtual #178                // Method canAdd:(Lnet/minecraft/particle/ParticleGroup;)Z
+    27: getfield      #57                 // Field newParticles:Ljava/util/Queue;
+    31: invokeinterface #91,  2           // InterfaceMethod java/util/Queue.add:(Ljava/lang/Object;)Z
+    39: invokevirtual #172                // Method java/util/Optional.get:()Ljava/lang/Object;
+    46: invokevirtual #182                // Method addTo:(Lnet/minecraft/particle/ParticleGroup;I)V
+    53: getfield      #57                 // Field newParticles:Ljava/util/Queue;
+    57: invokeinterface #91,  2           // InterfaceMethod java/util/Queue.add:(Ljava/lang/Object;)Z
+    63: return
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk uploadLayer
+  public java.util.concurrent.CompletableFuture<java.lang.Void> uploadLayer(java.util.Map<net.minecraft.client.render.BlockRenderLayer, net.minecraft.client.render.BuiltBuffer>, net.minecraft.client.render.chunk.ChunkRenderData)
+    1: getfield      #67                 // Field field_20833:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    4: getfield      #199                // Field net/minecraft/client/render/chunk/ChunkBuilder.stopped:Z
+    11: invokeinterface #205,  1          // InterfaceMethod java/util/Map.values:()Ljava/util/Collection;
+    16: invokedynamic #225,  0            // InvokeDynamic #0:accept:()Ljava/util/function/Consumer;
+    21: invokeinterface #231,  2          // InterfaceMethod java/util/Collection.forEach:(Ljava/util/function/Consumer;)V
+    27: invokestatic  #237                // Method java/util/concurrent/CompletableFuture.completedFuture:(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
+    30: areturn
+    34: invokedynamic #247,  0            // InvokeDynamic #1:run:(Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk;Ljava/util/Map;Lnet/minecraft/client/render/chunk/ChunkRenderData;)Ljava/lang/Runnable;
+    40: getfield      #67                 // Field field_20833:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    43: getfield      #251                // Field net/minecraft/client/render/chunk/ChunkBuilder.uploadExecutor:Ljava/util/concurrent/Executor;
+    46: invokestatic  #255                // Method java/util/concurrent/CompletableFuture.runAsync:(Ljava/lang/Runnable;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;
+    49: areturn
+===== net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk scheduleRebuild
+  public void scheduleRebuild(boolean)
+    1: getfield      #85                 // Field needsRebuild:Z
+    7: putfield      #85                 // Field needsRebuild:Z
+    17: getfield      #321                // Field needsImportantRebuild:Z
+    29: putfield      #321                // Field needsImportantRebuild:Z
+    32: return
+  public void scheduleRebuild(net.minecraft.client.render.chunk.ChunkRendererRegionBuilder)
+    2: invokevirtual #376                // Method createRebuildTask:(Lnet/minecraft/client/render/chunk/ChunkRendererRegionBuilder;)Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;
+    7: getfield      #67                 // Field field_20833:Lnet/minecraft/client/render/chunk/ChunkBuilder;
+    11: invokevirtual #339                // Method net/minecraft/client/render/chunk/ChunkBuilder.send:(Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk$Task;)V
+    14: return
+===== net.minecraft.client.render.chunk.ChunkBuilder declarations
+Compiled from "ChunkBuilder.java"
+public class net.minecraft.client.render.chunk.ChunkBuilder {
+  private final net.minecraft.client.render.chunk.ChunkRenderTaskScheduler scheduler;
+  private final java.util.Queue<java.lang.Runnable> uploadQueue;
+  final java.util.concurrent.Executor uploadExecutor;
+  final java.util.Queue<net.minecraft.client.render.chunk.AbstractChunkRenderData> renderQueue;
+  final net.minecraft.client.render.chunk.BlockBufferAllocatorStorage buffers;
+  private final net.minecraft.client.render.chunk.BlockBufferBuilderPool buffersPool;
+  volatile boolean stopped;
+  private final net.minecraft.util.thread.SimpleConsecutiveExecutor consecutiveExecutor;
+  private final net.minecraft.util.thread.NameableExecutor executor;
+  net.minecraft.client.world.ClientWorld world;
+  final net.minecraft.client.render.WorldRenderer worldRenderer;
+  net.minecraft.util.math.Vec3d cameraPosition;
+  final net.minecraft.client.render.chunk.SectionBuilder sectionBuilder;
+  public net.minecraft.client.render.chunk.ChunkBuilder(net.minecraft.client.world.ClientWorld, net.minecraft.client.render.WorldRenderer, net.minecraft.util.thread.NameableExecutor, net.minecraft.client.render.BufferBuilderStorage, net.minecraft.client.render.block.BlockRenderManager, net.minecraft.client.render.block.entity.BlockEntityRenderManager);
+  public void setWorld(net.minecraft.client.world.ClientWorld);
+  private void scheduleRunTasks();
+  public void setCameraPosition(net.minecraft.util.math.Vec3d);
+  public void upload();
+  public void rebuild(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk, net.minecraft.client.render.chunk.ChunkRendererRegionBuilder);
+  public void send(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task);
+  public void cancelAllTasks();
+  public boolean isEmpty();
+  public void stop();
+  public java.lang.String getDebugString();
+  public int getScheduledTaskCount();
+  public int getChunksToUpload();
+  public int getFreeBufferCount();
+  private void method_23086(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task);
+  private void method_22755(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage, net.minecraft.client.render.chunk.ChunkBuilder$Result, java.lang.Throwable);
+  private void method_23618(net.minecraft.client.render.chunk.ChunkBuilder$Result, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage);
+  private static java.util.concurrent.CompletionStage method_38555(java.util.concurrent.CompletableFuture);
+  private static java.util.concurrent.CompletableFuture method_22757(net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk$Task, net.minecraft.client.render.chunk.BlockBufferAllocatorStorage);
+}
+
+===== net.minecraft.client.option.GameOptions write
+  public void write()
+    13: getfield      #2599               // Field optionsFile:Ljava/io/File;
+    16: invokespecial #3071               // Method java/io/FileOutputStream."<init>":(Ljava/io/File;)V
+    19: getstatic     #2950               // Field java/nio/charset/StandardCharsets.UTF_8:Ljava/nio/charset/Charset;
+    22: invokespecial #3074               // Method java/io/OutputStreamWriter."<init>":(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V
+    25: invokespecial #3077               // Method java/io/PrintWriter."<init>":(Ljava/io/Writer;)V
+    30: invokestatic  #3081               // Method net/minecraft/SharedConstants.getGameVersion:()Lnet/minecraft/GameVersion;
+    33: invokeinterface #3087,  1         // InterfaceMethod net/minecraft/GameVersion.dataVersion:()Lnet/minecraft/SaveVersion;
+    38: invokevirtual #3092               // Method net/minecraft/SaveVersion.id:()I
+    41: invokedynamic #3097,  0           // InvokeDynamic #150:makeConcatWithConstants:(I)Ljava/lang/String;
+    46: invokevirtual #3100               // Method java/io/PrintWriter.println:(Ljava/lang/String;)V
+    56: invokespecial #3103               // Method net/minecraft/client/option/GameOptions$3."<init>":(Lnet/minecraft/client/option/GameOptions;Ljava/io/PrintWriter;)V
+    59: invokevirtual #2988               // Method accept:(Lnet/minecraft/client/option/GameOptions$Visitor;)V
+    63: invokevirtual #3106               // Method getFullscreenResolution:()Ljava/lang/String;
+    73: invokedynamic #3109,  0           // InvokeDynamic #151:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+    78: invokevirtual #3100               // Method java/io/PrintWriter.println:(Ljava/lang/String;)V
+    82: invokevirtual #3110               // Method java/io/PrintWriter.close:()V
+    90: invokevirtual #3110               // Method java/io/PrintWriter.close:()V
+    99: invokevirtual #2980               // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+    103: athrow
+    108: getstatic     #3007               // Field LOGGER:Lorg/slf4j/Logger;
+    115: invokeinterface #3015,  3         // InterfaceMethod org/slf4j/Logger.error:(Ljava/lang/String;Ljava/lang/Throwable;)V
+    121: invokevirtual #3115               // Method sendClientSettings:()V
+    124: return
+===== net.minecraft.client.render.WorldRenderer scheduleChunkRender
+  public void scheduleChunkRender(int, int, int)
+    5: invokevirtual #2165               // Method scheduleChunkRender:(IIIZ)V
+    8: return
+  private void scheduleChunkRender(int, int, int, boolean)
+    1: getfield      #465                // Field chunks:Lnet/minecraft/client/render/BuiltChunkStorage;
+    9: invokevirtual #2201               // Method net/minecraft/client/render/BuiltChunkStorage.scheduleRebuild:(IIIZ)V
+    12: return
