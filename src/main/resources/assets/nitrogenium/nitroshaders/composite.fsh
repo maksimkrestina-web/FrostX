@@ -73,6 +73,13 @@ uniform sampler2D VLight;
 uniform int UseVLight;
 uniform float VLightStrength;
 uniform float OutlineThickness;
+uniform sampler2D HandDepth;
+uniform int UseHand;
+uniform float ProcSky;
+uniform vec3 SkyZenith;
+uniform vec3 SkyHorizon;
+uniform float DaySun;
+uniform float Rain;
 
 in vec2 uv;
 out vec4 fragColor;
@@ -135,11 +142,18 @@ vec3 agx(vec3 x) {
     vec3 c = 15.5 * l4 * l2 - 40.14 * l4 * l + 31.96 * l4 - 6.868 * l2 * l + 0.4298 * l2 + 0.1191 * l - 0.00232;
     return clamp(c, 0.0, 1.0);
 }
+vec3 natural(vec3 x) {
+    // identity up to 0.6 (sRGB ~0.8), then a soft shoulder: keeps the picture's own contrast
+    const float k = 0.6;
+    vec3 over = max(x - k, 0.0);
+    return min(x, vec3(k)) + (1.0 - k) * (1.0 - exp(-over / (1.0 - k)));
+}
 vec3 curve(vec3 x) {
     if (TonemapMode == 1) return aces(x);
     if (TonemapMode == 2) return uncharted(x * 2.0);
     if (TonemapMode == 3) return x / (1.0 + x);
     if (TonemapMode == 4) return agx(x);
+    if (TonemapMode == 5) return natural(x);
     return x;
 }
 
@@ -147,6 +161,23 @@ float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
+}
+
+// Daytime sky drawn by the shader: deep zenith, bright horizon that meets the fog, a glow around
+// the sun and a round sun disc (replaces the vanilla square).
+vec3 atmosphere(vec3 d) {
+    float up = d.y;
+    vec3 col = mix(SkyHorizon, SkyZenith, pow(clamp(up, 0.0, 1.0), 0.5));
+    col = mix(col, SkyHorizon * 0.8, clamp(-up * 4.0, 0.0, 1.0));
+    col += SkyHorizon * 0.08 * exp(-abs(up) * 14.0);
+    float mu = max(dot(d, LightDir), 0.0);
+    float clear = 1.0 - Rain * 0.85;
+    col += SunColor * (pow(mu, 5.0) * 0.16 + pow(mu, 40.0) * 0.3) * DaySun * clear;
+    return col;
+}
+
+float sunDisc(vec3 d) {
+    return smoothstep(0.99935, 0.99965, dot(d, LightDir));
 }
 
 void main() {
@@ -176,12 +207,20 @@ void main() {
     }
 
     // depth effects
+    bool hand = false;
     if (UseDepth == 1) {
         vec2 d = depthAt(uv);
         float dist = d.x * Far;
-        bool sky = d.x >= 0.9999;
+        // the hand is drawn after the depth snapshot: wherever the final depth is much closer than
+        // the world's, this pixel is the hand and gets no sky, clouds, fog or shadows
+        if (UseHand == 1) {
+            ivec2 hs = textureSize(HandDepth, 0);
+            float hd = texelFetch(HandDepth, clamp(ivec2(uv * vec2(hs)), ivec2(0), hs - 1), 0).r;
+            if (hd < 0.99999) hand = viewDistance(uv, hd) < dist - 0.08;
+        }
+        bool sky = d.x >= 0.9999 && !hand;
 
-        if (Outline > 0.0 && !sky) {
+        if (Outline > 0.0 && !sky && !hand) {
             vec2 o = OutlineThickness / vec2(sceneSize);
             float dl = depthAt(uv - vec2(o.x, 0)).x, dr = depthAt(uv + vec2(o.x, 0)).x;
             float du = depthAt(uv + vec2(0, o.y)).x, dd = depthAt(uv - vec2(0, o.y)).x;
@@ -190,7 +229,20 @@ void main() {
             c = mix(c, c * 0.15, edge * Outline);
         }
 
-        if (UseClouds == 1) {
+        if (sky) {
+            vec3 dir = viewDir(uv);
+            if (ProcSky > 0.0) {
+                vec3 a = atmosphere(dir) + SunColor * sunDisc(dir) * 2.5 * DaySun * (1.0 - Rain);
+                c = mix(c, a, ProcSky);
+            }
+            if (SkyEnhance > 0.0 && ProcSky < 1.0) {
+                float lum = luma(c);
+                vec3 deep = mix(vec3(lum), c, 1.35) * vec3(0.9, 0.97, 1.12);
+                c = mix(c, clamp(deep, 0.0, 1.0), SkyEnhance * smoothstep(0.0, 0.7, dir.y) * (1.0 - ProcSky));
+            }
+        }
+
+        if (UseClouds == 1 && !hand) {
             // soft 5-tap filter hides the ray-march noise of the half-resolution clouds
             vec2 ct = 1.0 / vec2(textureSize(Clouds, 0));
             vec4 cl = texture(Clouds, uv) * 0.4
@@ -199,7 +251,7 @@ void main() {
             c = c * (1.0 - cl.a) + cl.rgb;
         }
 
-        if (UseReflections == 1 && !sky) {
+        if (UseReflections == 1 && !sky && !hand) {
             float dFinal = rawDepth(FinalDepth, uv);
             float dSolid = rawDepth(SolidDepth, uv);
             if (dFinal < dSolid - 1e-6) {
@@ -264,7 +316,7 @@ void main() {
             }
         }
 
-        if (UseShadows == 1 && !sky && ShadowStrength > 0.0) {
+        if (UseShadows == 1 && !sky && !hand && ShadowStrength > 0.0) {
             // sky light written by the terrain shader into alpha (239..254 = level 0..15); 255 = not terrain
             float a = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0;
             float skyW = (a > 238.5 && a < 254.5) ? (a - 239.0) / 15.0 : 1.0;
@@ -302,27 +354,17 @@ void main() {
                     }
                 }
                 // light parts get a touch of warm sun, shaded parts the cool sky colour
-                vec3 shadeCol = mix(vec3(1.0), vec3(0.6, 0.66, 0.8), ShadowStrength);
-                vec3 sunCol = mix(vec3(1.0), SunColor * 1.06, ShadowStrength * 0.2 * clamp(facing * 2.0, 0.0, 1.0));
+                vec3 shadeCol = mix(vec3(1.0), vec3(0.5, 0.58, 0.78), ShadowStrength);
+                vec3 sunCol = mix(vec3(1.0), SunColor * 1.1, ShadowStrength * 0.35 * clamp(facing * 2.0, 0.0, 1.0));
                 if (facing <= 0.02) shadeCol = mix(vec3(1.0), shadeCol, 0.2); // already darkened by face lighting
                 c *= mix(vec3(1.0), mix(sunCol, shadeCol, shade), skyW);
             }
         }
 
-        if (sky && SkyEnhance > 0.0) {
-            vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-            vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
-            float elev = dir.y;
-            float lum = luma(c);
-            vec3 deep = mix(vec3(lum), c, 1.35) * vec3(0.9, 0.97, 1.12);
-            c = mix(c, clamp(deep, 0.0, 1.0), SkyEnhance * smoothstep(0.0, 0.7, elev));
-            c += SunColor * 0.18 * SkyEnhance * exp(-abs(elev) * 7.0) * SunVisible;
-        }
-
-        if (FogDensity > 0.0) {
+        if (FogDensity > 0.0 && !hand) {
             float f;
             if (sky) {
-                f = FogSky;
+                f = FogSky * (1.0 - ProcSky * 0.7);
             } else {
                 float start = FogStart * Far;
                 float x = max(dist - start, 0.0) / max(Far - start, 1.0);
@@ -333,22 +375,29 @@ void main() {
                     f *= mix(1.0, h * 1.6, FogHeight);
                 }
             }
-            c = mix(c, FogColor, clamp(f, 0.0, 1.0));
+            vec3 fc = FogColor;
+            if (ProcSky > 0.0) {
+                // aerial perspective: distant land fades into the sky colour of its direction
+                vec3 vd = viewDir(uv);
+                fc = mix(fc, atmosphere(normalize(vec3(vd.x, max(vd.y, 0.0) * 0.5 + 0.04, vd.z))), ProcSky * 0.85);
+            }
+            c = mix(c, fc, clamp(f, 0.0, 1.0));
         }
     }
 
+    float handK = hand ? 0.25 : 1.0;
     if (UseVLight == 1) {
-        c += SunColor * texture(VLight, uv).r * VLightStrength;
+        c += SunColor * texture(VLight, uv).r * VLightStrength * handK;
     }
 
     if (SunVisible > 0.0 && SunGlow > 0.0) {
         vec2 q = uv - SunPos;
         q.x *= float(sceneSize.x) / float(sceneSize.y);
         float glow = exp(-length(q) * 11.0) * 0.3 + exp(-length(q) * 45.0) * 0.7;
-        c += SunColor * glow * SunGlow * SunVisible * 0.5;
+        c += SunColor * glow * SunGlow * SunVisible * 0.5 * handK * (1.0 - ProcSky * 0.5);
     }
     if (UseRays == 1) {
-        c += texture(Rays, uv).rgb * SunColor * RaysIntensity * SunVisible;
+        c += texture(Rays, uv).rgb * SunColor * RaysIntensity * SunVisible * handK;
     }
 
     if (UseBloom == 1) {
@@ -359,7 +408,7 @@ void main() {
     vec3 lin = pow(max(c, 0.0), vec3(2.2));
     lin *= exp2(Exposure) * WhiteBalance;
     if (TonemapMode != 0) {
-        lin = curve(lin) / curve(vec3(WhitePoint));
+        lin = TonemapMode == 5 ? natural(lin) : curve(lin) / curve(vec3(WhitePoint));
     }
     c = pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2));
 

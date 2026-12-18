@@ -7,7 +7,7 @@ import net.minecraft.text.Text;
  * (Nitrogenium config or a vanilla {@code SimpleOption}).
  */
 public interface OptionControl {
-	enum Kind { TOGGLE, SLIDER, CYCLE, ACTION }
+	enum Kind { TOGGLE, SLIDER, CYCLE, ACTION, HEADER, CHOICE }
 
 	Kind kind();
 
@@ -52,5 +52,27 @@ public interface OptionControl {
 
 	// CYCLE
 	default void cycle(int direction) {
+	}
+
+	// CHOICE: a row of chips, one per value
+	default int choiceCount() {
+		return 0;
+	}
+
+	default Text choiceLabel(int index) {
+		return Text.empty();
+	}
+
+	/** Index of the current value, or -1 when none of the chips matches (e.g. "Custom"). */
+	default int choiceIndex() {
+		return -1;
+	}
+
+	default void choose(int index) {
+	}
+
+	// HEADER: section title that folds the options below it
+	default boolean collapsedByDefault() {
+		return false;
 	}
 }

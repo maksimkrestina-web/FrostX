@@ -34,20 +34,28 @@ import static dev.nitrogenium.gui.cryo.CryoTheme.*;
 /**
  * Nitrogenium video settings in the "CryoGlass" style.
  * <p>
- * Everything is drawn by hand (no vanilla widgets): header with device badges and a live
- * frame-time sparkline, preset chips, tabs with a sliding underline, a kinetic-scrolling list of
- * option cards (toggle pills, glowing sliders, cycle chips, impact pills) and an inspector card.
- * Input is touch-first: toggles and cycles apply on release only if the finger did not scroll,
- * sliders apply when released so expensive options (render distance) reload once.
+ * Everything is drawn by hand (no vanilla widgets): a header with device badges and a live
+ * frame-time sparkline, a sidebar with the categories (icon + name, colour per category), a page
+ * title with a one-line explanation, and a kinetic-scrolling list of option cards grouped under
+ * foldable section titles. Each card shows what the option does in one line; tapping its name
+ * unfolds the full text. The most important choices (performance profile, shader quality) are rows
+ * of chips, so every level is visible at once. Input is touch-first: toggles and chips apply on
+ * release only if the finger did not scroll, sliders apply when released.
  */
 public final class NitrogeniumOptionsScreen extends Screen {
 	private static final int M = 8;           // outer margin
 	private static final int HEADER_H = 24;
 	private static final int ROW_H = 20;
 	private static final int CARD_H = 30;
+	private static final int HEAD_H = 18;
+	private static final int CHOICE_H = 40;
 	private static final int CARD_GAP = 4;
 	private static final int FOOTER_H = 26;
+	private static final int TITLE_H = 16;
 	private static Tab lastTab = Tab.GENERAL;
+	/** Folded state of section titles, by key; kept while the game runs. */
+	private static final java.util.Map<String, Boolean> FOLDED = new java.util.HashMap<>();
+	private static final int[] TAB_COLORS = {ICE, LIME, AMBER, VIOLET, EMERALD, CYAN, ROSE, YELLOW};
 
 	private final Screen parent;
 	private final NitrogeniumConfig configAtOpen;
@@ -69,6 +77,9 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private boolean sideInspector;
 	private int columns, colW;
 	private int tabsY, presetsY, footerY;
+	private int sideX, sideW, titleY;
+	private boolean sideIcons;
+	private int tapChip = -1;
 	private int sparkX, sparkY, sparkW, sparkH;
 	private String version = "";
 	private final List<Badge> badges = new ArrayList<>();
@@ -139,35 +150,37 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		sparkX = width - M - sparkW;
 		sparkY = 3;
 
-		presetsY = HEADER_H + 4;
-		tabsY = presetsY + ROW_H + 4;
-		footerY = height - FOOTER_H + 3;
-		int bodyTop = tabsY + ROW_H + 6;
-		int bodyBottom = footerY - 6;
+		// sidebar with the categories; icons only on very narrow screens
+		sideIcons = width < 400;
+		sideW = sideIcons ? 24 : width >= 560 ? 118 : 96;
+		sideX = M;
+		tabsY = HEADER_H + 6;
+		presetsY = tabsY;
 
-		sideInspector = width >= 500;
+		int contentX = sideX + sideW + 8;
+		footerY = height - FOOTER_H + 3;
+		titleY = HEADER_H + 6;
+		int bodyTop = titleY + TITLE_H + 2;
+		int bodyBottom = footerY - 5;
+
+		sideInspector = width >= 680;
 		if (sideInspector) {
-			insW = Math.max(160, Math.min(230, (int) (width * 0.32f)));
+			insW = Math.max(160, Math.min(220, (int) (width * 0.27f)));
 			insX = width - M - insW;
 			insY = bodyTop;
 			insH = bodyBottom - bodyTop;
-			bodyX = M;
-			bodyW = insX - 6 - M;
-			bodyY = bodyTop;
-			bodyH = insH;
+			bodyW = insX - 6 - contentX;
 		} else {
-			// Narrow phones: no separate inspector; tapping a card's title expands it in place.
 			insH = 0;
 			insW = 0;
-			bodyX = M;
-			bodyW = width - 2 * M;
-			bodyY = bodyTop;
-			bodyH = Math.max(CARD_H, bodyBottom - bodyTop);
+			bodyW = width - M - contentX;
 		}
-		columns = bodyW >= 440 ? 2 : 1;
-		colW = (bodyW - 6 - (columns - 1) * 6) / columns;
+		bodyX = contentX;
+		bodyY = bodyTop;
+		bodyH = Math.max(CARD_H, bodyBottom - bodyTop);
+		columns = 1;
+		colW = bodyW - 6;
 
-		initPresets();
 		initTabs();
 		initFooter();
 		buildCards();
@@ -189,113 +202,38 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		badges.add(new Badge(Icons.RAM, ram, AMBER));
 	}
 
-	private void initPresets() {
-		Preset[] presets = Preset.values();
-		int avail = width - 2 * M;
-		int w = Math.min(130, (avail - (presets.length - 1) * 6) / presets.length);
-		int total = presets.length * w + (presets.length - 1) * 6;
-		int x = (width - total) / 2;
-		Icons[] icons = {Icons.BATTERY, Icons.SCALE, Icons.BOLT, Icons.POTATO};
-		for (int i = 0; i < presets.length; i++) {
-			Preset preset = presets[i];
-			Btn b = new Btn(x, presetsY, w, ROW_H, Text.translatable(preset.translationKey()), icons[i],
-					() -> applyPreset(preset));
-			b.activeSupplier = () -> preset.name().equals(NitrogeniumConfig.get().lastPreset);
-			buttons.add(b);
-			x += w + 6;
-		}
-	}
-
 	private static final Icons[] TAB_ICONS = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 
+	/** Vertical category list on the left. */
 	private void initTabs() {
 		Tab[] tabs = Tab.values();
-		int[][] geo = tabGeometry();
+		int avail = footerY - 4 - tabsY;
+		int h = Math.max(14, Math.min(20, (avail - (tabs.length - 1) * 2) / tabs.length));
 		for (int i = 0; i < tabs.length; i++) {
 			Tab t = tabs[i];
-			Btn b = new Btn(geo[i][0], tabsY, geo[i][1], ROW_H, t.title(), TAB_ICONS[i], () -> switchTab(t));
+			Btn b = new Btn(sideX, tabsY + i * (h + 2), sideW, h, t.title(), TAB_ICONS[i], () -> switchTab(t));
 			b.tab = t;
-			b.flat = true;
+			b.side = true;
+			b.accent = TAB_COLORS[i];
 			buttons.add(b);
-			if (t == tab && !underlineInit) {
-				underlineX = geo[i][0];
-				underlineW = geo[i][1];
-				underlineInit = true;
-			}
 		}
-	}
-
-	/** Re-flows the tab row after switching, so the active tab always shows its name. */
-	private void relayoutTabs() {
-		int[][] geo = tabGeometry();
-		for (Btn b : buttons) {
-			if (b.tab == null) continue;
-			int i = b.tab.ordinal();
-			b.x = geo[i][0];
-			b.w = geo[i][1];
-		}
-	}
-
-	/**
-	 * Tab x/width. Everything with icon and name if it fits; else names only; else the active tab
-	 * keeps icon and name and the others shrink to icons.
-	 */
-	private int[][] tabGeometry() {
-		Tab[] tabs = Tab.values();
-		int n = tabs.length;
-		int avail = width - 2 * M;
-		int gap = 4;
-		int[] ws = new int[n];
-		int sum = (n - 1) * gap;
-		for (int i = 0; i < n; i++) {
-			ws[i] = textRenderer.getWidth(tabs[i].title()) + 12 + 8;
-			sum += ws[i];
-		}
-		if (sum <= avail) {
-			int extra = Math.min((avail - sum) / n, 40);
-			for (int i = 0; i < n; i++) ws[i] += extra;
-			sum += extra * n;
-		} else {
-			sum = (n - 1) * gap;
-			for (int i = 0; i < n; i++) {
-				ws[i] = textRenderer.getWidth(tabs[i].title()) + 8;
-				sum += ws[i];
-			}
-			if (sum > avail) {
-				int active = tab.ordinal();
-				int activeW = textRenderer.getWidth(tabs[active].title()) + 12 + 10;
-				int rest = Math.max(16, (avail - activeW - (n - 1) * gap) / (n - 1));
-				activeW = Math.max(activeW, avail - rest * (n - 1) - (n - 1) * gap);
-				for (int i = 0; i < n; i++) ws[i] = i == active ? activeW : rest;
-				sum = activeW + rest * (n - 1) + (n - 1) * gap;
-			}
-		}
-		int[][] out = new int[n][2];
-		int x = (width - sum) / 2;
-		for (int i = 0; i < n; i++) {
-			out[i][0] = x;
-			out[i][1] = ws[i];
-			x += ws[i] + gap;
-		}
-		return out;
 	}
 
 	private void initFooter() {
-		int avail = width - 2 * M;
-		int w = Math.min(96, (avail - 4 * 6) / 5);
-		int total = 5 * w + 4 * 6;
-		int x = (width - total) / 2;
-		Btn apply = new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.apply"), Icons.CHECK, this::apply);
-		apply.primary = true;
-		buttons.add(apply);
-		x += w + 6;
+		int left = bodyX;
+		int right = width - M;
+		int gap = 5;
+		int w = Math.min(104, (right - left - 3 * gap) / 4);
+		int x = right - 4 * w - 3 * gap;
 		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.undo"), Icons.UNDO, this::undo));
-		x += w + 6;
-		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.reset"), null, this::reset));
-		x += w + 6;
+		x += w + gap;
+		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("nitrogenium.button.reset"), Icons.RESET, this::reset));
+		x += w + gap;
 		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable(dev.nitrogenium.compat.Compat.SODIUM ? "nitrogenium.button.sodium" : "nitrogenium.button.vanilla"), Icons.CUBE, this::openVanilla));
-		x += w + 6;
-		buttons.add(new Btn(x, footerY, w, ROW_H, Text.translatable("gui.done"), null, this::close));
+		x += w + gap;
+		Btn done = new Btn(x, footerY, w, ROW_H, Text.translatable("gui.done"), Icons.CHECK, this::close);
+		done.primary = true;
+		buttons.add(done);
 	}
 
 	private void buildCards() {
@@ -303,38 +241,54 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		cards.clear();
 		selected = null;
 		List<OptionControl> controls = OptionPages.entries(tab);
-		for (int i = 0; i < controls.size(); i++) {
-			Card card = new Card(controls.get(i), i % columns, i / columns);
+		Card section = null;
+		for (OptionControl control : controls) {
+			Card card = new Card(control, 0, cards.size());
+			if (control.kind() == OptionControl.Kind.HEADER) {
+				section = card;
+				String key = ((dev.nitrogenium.gui.option.SectionOption) control).key();
+				card.folded = FOLDED.getOrDefault(key, control.collapsedByDefault());
+			} else {
+				card.section = section;
+				if (section != null) section.children++;
+			}
 			cards.add(card);
 			if (keepSelected != null && sameOption(keepSelected, card.control)) selected = card;
 		}
-		if (selected == null && !cards.isEmpty()) selected = cards.get(0);
+		if (selected == null) {
+			for (Card c : cards) {
+				if (c.control.kind() != OptionControl.Kind.HEADER) {
+					selected = c;
+					break;
+				}
+			}
+		}
+		layoutCards();
 		clampScroll();
 	}
 
 	private static boolean sameOption(OptionControl a, OptionControl b) {
-		return a.label().getString().equals(b.label().getString());
+		return a.kind() == b.kind() && a.label().getString().equals(b.label().getString());
 	}
 
-	/** Positions cards; in single-column (phone) mode expanded cards push the following ones down. */
+	/** Positions visible cards one under another; folded sections hide their options. */
 	private void layoutCards() {
 		int y = 0;
 		for (Card card : cards) {
-			if (columns == 1) {
-				card.layoutY = y;
-				y += card.height() + CARD_GAP;
-			} else {
-				card.layoutY = card.row * (CARD_H + CARD_GAP);
-			}
+			card.hidden = card.section != null && card.section.folded;
+			if (card.hidden) continue;
+			if (card.control.kind() == OptionControl.Kind.HEADER && y > 0) y += 4;
+			card.layoutY = y;
+			y += card.height() + CARD_GAP;
 		}
 	}
 
 	private int contentHeight() {
-		if (cards.isEmpty()) return 0;
-		Card last = cards.get(cards.size() - 1);
-		if (columns == 1) return last.layoutY + last.height() + 6;
-		int rows = (cards.size() + columns - 1) / columns;
-		return rows * (CARD_H + CARD_GAP) - CARD_GAP + 6;
+		int h = 0;
+		for (Card card : cards) {
+			if (!card.hidden) h = Math.max(h, card.layoutY + card.height());
+		}
+		return h + 6;
 	}
 
 	private float maxScroll() {
@@ -355,7 +309,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		tab = t;
 		scroll = scrollTarget = 0;
 		selected = null;
-		relayoutTabs();
 		buildCards();
 	}
 
@@ -451,6 +404,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private Card cardAt(double mx, double my) {
 		if (!inBody(mx, my)) return null;
 		for (Card c : cards) {
+			if (c.hidden) continue;
 			int cy = c.y();
 			if (mx >= c.x() && mx < c.x() + colW && my >= cy && my < cy + c.height()) return c;
 		}
@@ -478,7 +432,15 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			lastDragNanos = System.nanoTime();
 			scrollVelocity = 0;
 			Card c = cardAt(mx, my);
-			if (c != null) {
+			if (c != null && c.control.kind() == OptionControl.Kind.HEADER) {
+				tapCard = c;
+				tapDir = 2; // fold / unfold the section
+			} else if (c != null && c.control.kind() == OptionControl.Kind.CHOICE) {
+				selected = c;
+				tapCard = c;
+				tapChip = c.chipAt(mx, my);
+				tapDir = tapChip >= 0 ? 3 : 0;
+			} else if (c != null) {
 				selected = c;
 				OptionControl ctl = c.control;
 				if (c.inControl(mx, my)) {
@@ -500,8 +462,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 							tapCard = c;
 							tapDir = 1;
 						}
+						default -> {
+						}
 					}
-				} else if (!sideInspector) {
+				} else {
 					tapCard = c;
 					tapDir = 0; // expand / collapse details
 				}
@@ -550,7 +514,15 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		}
 		if (tapCard != null && !listMoved) {
 			OptionControl ctl = tapCard.control;
-			if (tapDir == 0) {
+			if (tapDir == 2) {
+				tapCard.folded = !tapCard.folded;
+				FOLDED.put(((dev.nitrogenium.gui.option.SectionOption) tapCard.control).key(), tapCard.folded);
+				layoutCards();
+				clampScroll();
+			} else if (tapDir == 3) {
+				ctl.choose(tapChip);
+				buildBadges();
+			} else if (tapDir == 0) {
 				boolean open = !tapCard.expanded;
 				for (Card other : cards) other.expanded = false;
 				tapCard.expanded = open;
@@ -563,6 +535,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			handled = true;
 		}
 		tapCard = null;
+		tapChip = -1;
 		if (listPressed) {
 			if (listMoved && System.nanoTime() - lastDragNanos < 80_000_000L) {
 				scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget + scrollVelocity * 0.18f));
@@ -611,8 +584,9 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 		drawParticles(c);
 		drawHeader(c);
+		drawSidebar(c);
 		for (Btn b : buttons) b.render(c, mouseX, mouseY);
-		drawTabUnderline(c);
+		drawPageTitle(c);
 		drawList(c, mouseX, mouseY);
 		drawInspector(c);
 		drawStatus(c);
@@ -648,7 +622,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		// header glass band
 		c.fill(0, 0, width, HEADER_H, PANEL);
 		c.fill(0, HEADER_H - 1, width, HEADER_H, BORDER);
-		c.fill(0, HEADER_H, width, tabsY + ROW_H + 3, 0x400B1017);
 		// animated aurora along the top edge
 		int strip = 4;
 		for (int x = 0; x < width; x += strip) {
@@ -703,25 +676,33 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		c.drawText(textRenderer, low, sparkX + sparkW - 4 - textRenderer.getWidth(low), sparkY + 3, TEXT_DIM, true);
 	}
 
-	private void drawTabUnderline(DrawContext c) {
-		for (Btn b : buttons) {
-			if (b.tab == tab) {
-				underlineX = approach(underlineX, b.x, 14f, dt);
-				underlineW = approach(underlineW, b.w, 14f, dt);
-			}
+	private void drawSidebar(DrawContext c) {
+		glass(c, sideX - 3, tabsY - 3, sideW + 6, footerY + ROW_H - tabsY + 6, 0x800B1017, 0x331E293B);
+	}
+
+	/** Category name in its colour, and one line saying what is on this page. */
+	private void drawPageTitle(DrawContext c) {
+		int i = tab.ordinal();
+		int col = TAB_COLORS[i];
+		int x = bodyX;
+		int y = titleY + 3;
+		TAB_ICONS[i].draw(c, x, y - 1, col);
+		String title = tab.title().getString();
+		c.drawTextWithShadow(textRenderer, title, x + 13, y, col);
+		int dx = x + 13 + textRenderer.getWidth(title) + 8;
+		int limit = (sideInspector ? insX + insW : width - M) - dx;
+		if (limit > 30) {
+			String desc = textRenderer.trimToWidth(Text.translatable("nitrogenium.tab." + tab.name().toLowerCase(java.util.Locale.ROOT) + ".desc").getString(), limit);
+			c.drawText(textRenderer, desc, dx, y, TEXT_DIM, false);
 		}
-		int y = tabsY + ROW_H + 1;
-		c.fill(M, y + 1, width - M, y + 2, 0x331E293B);
-		int ux = Math.round(underlineX);
-		int uw = Math.round(underlineW);
-		c.fill(ux + 4, y, ux + uw - 4, y + 2, CYAN);
-		c.fillGradient(ux + 4, y - 4, ux + uw - 4, y, 0x000EA5E9, 0x400EA5E9);
+		c.fillGradient(x, titleY + TITLE_H - 2, width - M, titleY + TITLE_H - 1, alpha(col, 0x88), 0x00000000);
 	}
 
 	private void drawList(DrawContext c, int mouseX, int mouseY) {
 		glass(c, bodyX - 2, bodyY - 2, bodyW + 4, bodyH + 4, 0x800B1017, 0x331E293B);
 		c.enableScissor(bodyX, bodyY, bodyX + bodyW, bodyY + bodyH);
 		for (Card card : cards) {
+			if (card.hidden) continue;
 			int y = card.y();
 			if (y + card.height() < bodyY || y > bodyY + bodyH) {
 				card.animate(dt, false);
@@ -744,9 +725,9 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	private void drawInspector(DrawContext c) {
 		if (!sideInspector) return;
-		Card card = hovered != null ? hovered : selected;
+		Card card = hovered != null && hovered.control.kind() != OptionControl.Kind.HEADER ? hovered : selected;
 		glass(c, insX, insY, insW, insH, PANEL, BORDER);
-		if (card == null) {
+		if (card == null || card.control.kind() == OptionControl.Kind.HEADER) {
 			c.drawText(textRenderer, Text.translatable("nitrogenium.inspector.empty"), insX + 8, insY + 8, TEXT_DIM, false);
 			return;
 		}
@@ -854,7 +835,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	// Components
 	// =============================================================================================
 
-	/** Hand-drawn button: preset chip, tab or footer action. */
+	/** Hand-drawn button: sidebar category or footer action. */
 	private final class Btn {
 		int x, w;
 		final int y, h;
@@ -863,9 +844,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		final Runnable action;
 		java.util.function.BooleanSupplier activeSupplier = () -> false;
 		Tab tab;
-		boolean flat;
+		boolean side;
 		boolean primary;
-		float hover;
+		int accent = CYAN;
+		float hover, act;
 
 		Btn(int x, int y, int w, int h, Text label, Icons icon, Runnable action) {
 			this.x = x;
@@ -888,18 +870,30 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		void render(DrawContext c, int mx, int my) {
 			hover = approach(hover, contains(mx, my) ? 1f : 0f, 12f, dt);
 			boolean active = active();
-			if (flat) {
-				if (active || hover > 0.01f) {
-					rounded(c, x, y, w, h, alpha(CYAN, (int) ((active ? 0x22 : 0) + 0x18 * hover)));
+			act = approach(act, active ? 1f : 0f, 14f, dt);
+			if (side) {
+				if (act > 0.01f || hover > 0.01f) {
+					rounded(c, x, y, w, h, alpha(accent, (int) (0x30 * act + 0x14 * hover)));
 				}
-			} else if (primary) {
+				if (act > 0.01f) c.fill(x, y + 2, x + 2, y + h - 2, withAlpha(accent, act));
+				int col = lerpColor(lerpColor(TEXT_DIM, TEXT, hover), accent, act);
+				int cy = y + (h - 9) / 2;
+				if (sideIcons) {
+					icon.draw(c, x + (w - 9) / 2, cy, lerpColor(alpha(accent, 0xB0), accent, Math.max(act, hover)));
+				} else {
+					icon.draw(c, x + 6, cy, lerpColor(alpha(accent, 0xB0), accent, Math.max(act, hover)));
+					String s = textRenderer.trimToWidth(label.getString(), w - 22);
+					c.drawText(textRenderer, s, x + 19, cy + 1, col, false);
+				}
+				return;
+			}
+			if (primary) {
 				rounded(c, x, y, w, h, lerpColor(0xFF0369A1, CYAN, hover));
 				outline(c, x, y, w, h, BORDER_HI);
 			} else {
-				glass(c, x, y, w, h, active ? 0xE6133048 : PANEL_RAISED,
-						lerpColor(active ? BORDER_HI : BORDER, BORDER_HI, hover));
+				glass(c, x, y, w, h, PANEL_RAISED, lerpColor(BORDER, BORDER_HI, hover));
 			}
-			int textColor = primary ? 0xFFFFFFFF : active ? ICE : lerpColor(TEXT_DIM, TEXT, hover);
+			int textColor = primary ? 0xFFFFFFFF : lerpColor(TEXT_DIM, TEXT, hover);
 			String s = label.getString();
 			int textW = textRenderer.getWidth(s);
 			// narrow buttons: icon + text, else text alone, else icon alone
@@ -918,12 +912,15 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		}
 	}
 
-	/** One option card in the scrolling list. */
+	/** One row in the scrolling list: a section title, a row of chips or an option card. */
 	private final class Card {
 		final OptionControl control;
 		final int col, row;
-		float hover, knob = -1f, fill = -1f, barAnim = 1f, select, expand;
+		float hover, knob = -1f, fill = -1f, barAnim = 1f, select, expand, fold = -1f;
 		boolean expanded;
+		boolean folded, hidden;
+		Card section;
+		int children;
 		int layoutY;
 		private List<OrderedText> details;
 		private int detailsWidth = -1;
@@ -935,17 +932,29 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			this.row = row;
 		}
 
+		OptionControl.Kind kind() {
+			return control.kind();
+		}
+
 		int x() {
-			return bodyX + 3 + col * (colW + 6);
+			return bodyX + 3;
 		}
 
 		int y() {
 			return bodyY + 3 + layoutY - Math.round(scroll);
 		}
 
+		int baseHeight() {
+			return switch (kind()) {
+				case HEADER -> HEAD_H;
+				case CHOICE -> CHOICE_H;
+				default -> CARD_H;
+			};
+		}
+
 		int height() {
-			if (expand <= 0.001f) return CARD_H;
-			return CARD_H + Math.round(detailHeight() * easeOutCubic(expand));
+			if (kind() == OptionControl.Kind.HEADER || expand <= 0.001f) return baseHeight();
+			return baseHeight() + Math.round(detailHeight() * easeOutCubic(expand));
 		}
 
 		private List<OrderedText> details() {
@@ -964,14 +973,15 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		}
 
 		private int detailHeight() {
-			return details().size() * 10 + 6;
+			return details().size() * 10 + 18;
 		}
 
 		int controlW() {
-			return switch (control.kind()) {
+			return switch (kind()) {
 				case TOGGLE -> 30;
-				case SLIDER -> Math.max(60, Math.min(120, (int) (colW * 0.42f)));
-				case CYCLE, ACTION -> Math.max(56, Math.min(110, (int) (colW * 0.36f)));
+				case SLIDER -> Math.max(60, Math.min(120, (int) (colW * 0.38f)));
+				case CYCLE, ACTION -> Math.max(56, Math.min(116, (int) (colW * 0.34f)));
+				default -> 0;
 			};
 		}
 
@@ -984,6 +994,17 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			return mx >= cx - 6 && mx < cx + controlW() + 8 && my >= y() && my < y() + CARD_H;
 		}
 
+		/** Chip under the pointer for CHOICE rows, or -1. */
+		int chipAt(double mx, double my) {
+			int n = control.choiceCount();
+			if (n == 0) return -1;
+			int cy = y() + 18;
+			if (my < cy - 2 || my >= cy + 18) return -1;
+			int x0 = x() + 6, w = colW - 12;
+			int i = (int) ((mx - x0) * n / w);
+			return i >= 0 && i < n ? i : -1;
+		}
+
 		double progressAt(double mx) {
 			return Math.max(0, Math.min(1, (mx - controlX()) / (double) controlW()));
 		}
@@ -991,10 +1012,11 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		void animate(float dt, boolean hovered) {
 			hover = approach(hover, hovered ? 1f : 0f, 12f, dt);
 			select = approach(select, this == selected ? 1f : 0f, 12f, dt);
-			if (control.kind() == OptionControl.Kind.TOGGLE) {
+			fold = fold < 0 ? (folded ? 1f : 0f) : approach(fold, folded ? 1f : 0f, 16f, dt);
+			if (kind() == OptionControl.Kind.TOGGLE) {
 				float target = control.isOn() ? 1f : 0f;
 				knob = knob < 0 ? target : approach(knob, target, 16f, dt);
-			} else if (control.kind() == OptionControl.Kind.SLIDER) {
+			} else if (kind() == OptionControl.Kind.SLIDER) {
 				float target = (float) control.progress();
 				fill = fill < 0 || sliderDrag == this ? target : approach(fill, target, 18f, dt);
 			}
@@ -1005,37 +1027,108 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			int y = y();
 			boolean isHovered = hovered == this;
 			animate(dt, isHovered);
+			if (kind() == OptionControl.Kind.HEADER) {
+				renderHeader(c, x, y);
+				return;
+			}
 
 			int h = height();
-			int border = lerpColor(BORDER, BORDER_HI, Math.max(hover * 0.6f, Math.max(select, expand)));
+			int border = lerpColor(BORDER, BORDER_HI, Math.max(hover * 0.6f, Math.max(select * 0.7f, expand)));
 			glass(c, x, y, colW, h, lerpColor(PANEL, 0xF0162434, hover), border);
+			int accent = TAB_COLORS[tab.ordinal()];
 			if (select > 0.01f) {
-				c.fill(x + 1, y + 3, x + 3, y + CARD_H - 3, withAlpha(CYAN, select));
+				c.fill(x + 1, y + 3, x + 3, y + baseHeight() - 3, withAlpha(accent, select));
 			}
-			if (h > CARD_H + 2) {
+			if (h > baseHeight() + 2) {
 				List<OrderedText> lines = details();
-				int ly = y + CARD_H - 1;
+				int ly = y + baseHeight() - 1;
 				c.fill(x + 8, ly - 1, x + colW - 8, ly, 0x331E293B);
+				int pillY = ly + 3;
+				if (pillY + 10 <= y + h) drawPills(c, control, x + 8, pillY, colW - 16);
 				for (int i = 0; i < lines.size(); i++) {
-					int lineY = ly + 3 + i * 10;
+					int lineY = ly + 16 + i * 10;
 					if (lineY + 9 > y + h) break;
 					int color = i < detailColor ? TEXT_DIM : (control.pending() ? AMBER : LIME);
 					c.drawText(textRenderer, lines.get(i), x + 8, lineY, withAlpha(color, Math.min(1f, expand * 1.5f)), false);
 				}
 			}
 
+			if (kind() == OptionControl.Kind.CHOICE) {
+				renderChoice(c, x, y, mx, my, accent);
+				return;
+			}
+
 			int textMax = controlX() - x - 14;
 			String label = textRenderer.trimToWidth(control.label().getString(), textMax);
 			c.drawText(textRenderer, label, x + 8, y + 5, control.pending() ? TEXT_DIM : TEXT, false);
-			if (textMax > 60) {
-				drawPills(c, control, x + 8, y + 17, textMax);
+			// what it does, in one line (full text when unfolded)
+			if (expand < 0.5f) {
+				String summary = firstLine(control.description());
+				if (!summary.isEmpty()) {
+					c.drawText(textRenderer, textRenderer.trimToWidth(summary, textMax), x + 8, y + 17,
+							withAlpha(TEXT_MUTED, 1f - expand * 2f), false);
+				}
 			}
 
-			switch (control.kind()) {
+			switch (kind()) {
 				case TOGGLE -> renderToggle(c, y);
 				case SLIDER -> renderSlider(c, y);
 				case CYCLE -> renderCycle(c, y, mx, my);
 				case ACTION -> renderAction(c, y, mx, my);
+				default -> {
+				}
+			}
+		}
+
+		private void renderHeader(DrawContext c, int x, int y) {
+			int accent = TAB_COLORS[tab.ordinal()];
+			int col = lerpColor(accent, 0xFFFFFFFF, hover * 0.3f);
+			int cy = y + 5;
+			// chevron: down when open, right when folded
+			float f = fold;
+			if (f < 0.5f) {
+				for (int i = 0; i < 4; i++) c.fill(x + 2 + i, cy + 2 + i, x + 9 - i, cy + 3 + i, col);
+			} else {
+				for (int i = 0; i < 4; i++) c.fill(x + 3 + i, cy + i, x + 4 + i, cy + 7 - i, col);
+			}
+			String title = control.label().getString().toUpperCase(java.util.Locale.ROOT);
+			c.drawText(textRenderer, title, x + 13, cy, col, false);
+			int tx = x + 13 + textRenderer.getWidth(title) + 6;
+			String count = Integer.toString(children);
+			int cw = textRenderer.getWidth(count) + 6;
+			pill(c, tx, cy - 1, cw, 10, alpha(accent, 0x2E));
+			c.drawText(textRenderer, count, tx + 3, cy, alpha(accent, 0xDD), false);
+			int lx = tx + cw + 6;
+			if (lx < x + colW) c.fillGradient(lx, cy + 4, x + colW, cy + 5, alpha(accent, 0x66), 0x00000000);
+		}
+
+		private void renderChoice(DrawContext c, int x, int y, int mx, int my, int accent) {
+			String label = control.label().getString();
+			c.drawText(textRenderer, textRenderer.trimToWidth(label, colW - 16), x + 8, y + 5, TEXT, false);
+			String status = firstLine(statusOf(control.description()));
+			int lw = textRenderer.getWidth(label);
+			if (!status.isEmpty() && lw + 30 < colW - 16) {
+				String st = textRenderer.trimToWidth(status, colW - 24 - lw);
+				c.drawText(textRenderer, st, x + colW - 8 - textRenderer.getWidth(st), y + 5, TEXT_MUTED, false);
+			}
+			int n = control.choiceCount();
+			int idx = control.choiceIndex();
+			int x0 = x + 6, w = colW - 12, cy = y + 18, gap = 3;
+			for (int i = 0; i < n; i++) {
+				int cx = x0 + i * w / n;
+				int cw = (i + 1) * w / n - i * w / n - gap;
+				boolean on = i == idx;
+				boolean over = mx >= cx && mx < cx + cw && my >= cy && my < cy + 18;
+				if (on) {
+					rounded(c, cx, cy, cw, 18, alpha(accent, 0xD0));
+					outline(c, cx, cy, cw, 18, lerpColor(accent, 0xFFFFFFFF, 0.4f));
+				} else {
+					rounded(c, cx, cy, cw, 18, over ? 0xFF1B2A3D : SLATE_DARK);
+					outline(c, cx, cy, cw, 18, over ? alpha(accent, 0xAA) : BORDER);
+				}
+				// a little bar meter under the chip: how heavy this level is (left = lightest)
+				String t = textRenderer.trimToWidth(control.choiceLabel(i).getString(), cw - 6);
+				c.drawText(textRenderer, t, cx + (cw - textRenderer.getWidth(t)) / 2, cy + 5, on ? 0xFF0B1017 : TEXT, false);
 			}
 		}
 
@@ -1089,5 +1182,19 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			String v = textRenderer.trimToWidth(control.valueText().getString(), cw - 22);
 			c.drawText(textRenderer, v, cx + (cw - textRenderer.getWidth(v)) / 2, cy + 4, ICE, false);
 		}
+	}
+
+	/** First line of a (possibly multi-line) text. */
+	private static String firstLine(Text t) {
+		String s = t.getString();
+		int nl = s.indexOf('\n');
+		return nl >= 0 ? s.substring(0, nl) : s;
+	}
+
+	/** The live status appended after the description's first line break, if any. */
+	private static Text statusOf(Text description) {
+		String s = description.getString();
+		int nl = s.indexOf('\n');
+		return nl >= 0 ? Text.literal(s.substring(nl + 1)) : Text.empty();
 	}
 }

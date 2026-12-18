@@ -230,9 +230,10 @@ public final class TerrainShader {
 			        float ndl = dot(N, nitroL);
 			        // foliage and plants have no single face direction: light them softly
 			        if (nitroTag > 229.5 && nitroTag < 254.5) ndl = ndl * 0.3 + 0.45;
-			        float direct = clamp(ndl * 1.4, 0.0, 1.0);
-			        vec3 ambient = nitroMoon ? vec3(0.82, 0.87, 1.0) : vec3(0.87, 0.92, 1.0);
-			        vec3 lit = mix(ambient * (1.0 - 0.12 * NITRO_SUNLIGHT), nitroSunCol * (1.0 + 0.15 * NITRO_SUNLIGHT), direct);
+			        float direct = clamp(ndl * 1.5, 0.0, 1.0);
+			        // faces in the sun get warm direct light, the rest only the cooler, dimmer sky fill
+			        vec3 ambient = nitroMoon ? vec3(0.66, 0.72, 0.95) : mix(vec3(0.72, 0.68, 0.8), vec3(0.68, 0.77, 1.0), smoothstep(0.0, 0.4, nitroL.y));
+			        vec3 lit = mix(ambient, nitroSunCol * 1.24, direct);
 			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;

@@ -26,5 +26,5 @@ void main() {
     view.xyz /= view.w;
     float dist = length(view.xyz);
     vec3 world = (InvViewRot * vec4(view.xyz, 0.0)).xyz;
-    fragColor = vec4(pack16(dist / Far), pack16(world.y / (2.0 * Far) + 0.5));
+    fragColor = vec4(pack16(min(dist / Far, 0.9995)), pack16(world.y / (2.0 * Far) + 0.5));
 }

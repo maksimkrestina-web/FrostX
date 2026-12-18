@@ -12,7 +12,7 @@ public final class ShaderSettings {
 	/** Colour looks, independent of quality. */
 	public enum Look { NEUTRAL, WARM, COLD, CINEMATIC, VIVID, NOIR, CUSTOM }
 
-	public enum Tonemap { NONE, ACES, FILMIC, REINHARD, AGX }
+	public enum Tonemap { NONE, ACES, FILMIC, REINHARD, AGX, NATURAL }
 
 	public enum FogColorMode { AUTO, CUSTOM }
 
@@ -31,7 +31,10 @@ public final class ShaderSettings {
 	public Look look = Look.NEUTRAL;
 
 	// tone and exposure
-	public Tonemap tonemap = Tonemap.ACES;
+	public Tonemap tonemap = Tonemap.NATURAL;
+	/** Bumped when the looks change, so stored looks are re-applied once. */
+	public int lookVersion = 0;
+	public static final int LOOK_VERSION = 2;
 	public double exposure = 0.0;      // stops, -2..2
 	public double whitePoint = 1.6;    // 1..4
 
@@ -141,7 +144,16 @@ public final class ShaderSettings {
 	public void sanitize() {
 		if (preset == null) preset = enabled ? Preset.MEDIUM : Preset.OFF;
 		if (look == null) look = Look.NEUTRAL;
-		if (tonemap == null) tonemap = Tonemap.ACES;
+		if (tonemap == null) tonemap = Tonemap.NATURAL;
+		if (lookVersion < LOOK_VERSION) {
+			lookVersion = LOOK_VERSION;
+			if (look != Look.CUSTOM) applyLook(look);
+			if (preset != Preset.OFF && preset != Preset.CUSTOM) {
+				boolean on = enabled;
+				apply(preset);
+				enabled = on;
+			}
+		}
 		if (fogColorMode == null) fogColorMode = FogColorMode.AUTO;
 		if (shadowResolution == null) shadowResolution = ShadowRes.R2048;
 		shadowStrength = clamp(shadowStrength, 0, 1);
@@ -220,16 +232,18 @@ public final class ShaderSettings {
 		if (p == Preset.OFF) return;
 		int q = p.ordinal() - Preset.LOW.ordinal(); // 0 low .. 3 ultra
 		// always on: cheap per-pixel work in the terrain shader and the single composite pass
-		tonemap = Tonemap.ACES;
 		waving = true;
 		water = true;
-		sunLighting = 0.75;
+		sunLighting = 0.85;
 		torchWarmth = 0.5;
 		skyEnhance = 0.35;
 		sharpen = 0.15;
 		fog = true;
-		fogDensity = 0.12;
-		fogStart = 0.4;
+		fogDensity = 0.1;
+		fogStart = 0.35;
+		fogSky = 0.0;
+		cloudCoverage = 0.45;
+		cloudDensity = 0.7;
 		fogHeight = 0.2;
 		// half-resolution extras
 		bloom = q >= 1;
@@ -246,7 +260,7 @@ public final class ShaderSettings {
 		shadowResolution = q >= 3 ? ShadowRes.R2048 : ShadowRes.R1024;
 		shadowDistance = q >= 3 ? 80 : 48;
 		shadowInterval = q >= 3 ? 1 : 2;
-		shadowStrength = 0.45;
+		shadowStrength = 0.6;
 		entityShadows = q >= 2;
 		ownShadow = q >= 2;
 		coloredLight = q >= 2;
@@ -260,11 +274,12 @@ public final class ShaderSettings {
 	public void applyLook(Look l) {
 		look = l;
 		if (l == Look.CUSTOM) return;
-		exposure = 0.15;
+		tonemap = Tonemap.NATURAL;
+		exposure = 0;
 		whitePoint = 1.5;
 		brightness = 0;
-		contrast = 1.05;
-		saturation = 1.08;
+		contrast = 1.07;
+		saturation = 1.15;
 		vibrance = 0.2;
 		gamma = 1.0;
 		temperature = 0.03;

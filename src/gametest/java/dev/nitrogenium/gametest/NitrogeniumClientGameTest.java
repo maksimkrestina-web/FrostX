@@ -608,6 +608,22 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					context.takeScreenshot("nitrogenium-showcase-" + timeNames[ti] + "-" + preset.name().toLowerCase(java.util.Locale.ROOT));
 				}
 			}
+			// held item against the sky: must stay solid (no clouds or sky drawn over it)
+			world.getServer().runCommand("time set 6000");
+			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+			world.getServer().runCommand("tp @a 3 -55 -6 30 -35");
+			for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : new dev.nitrogenium.render.post.ShaderSettings.Preset[]{
+					dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM}) {
+				context.runOnClient(client -> {
+					NitrogeniumConfig.get().shaders.apply(preset);
+					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
+					NitrogeniumConfig.get().shaders.autoReduce = false;
+					client.options.hudHidden = false;
+				});
+				context.waitTicks(30);
+				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
+			}
+			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
 				client.options.hudHidden = false;

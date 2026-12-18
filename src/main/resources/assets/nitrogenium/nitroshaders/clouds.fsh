@@ -16,6 +16,7 @@ uniform vec3 LightDir;
 uniform vec3 SunColor;
 uniform float SunStrength;
 uniform vec3 SkyColor;
+uniform vec3 SkyZenith;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -45,17 +46,20 @@ float fbm(vec3 p) {
     return v;
 }
 
+// cumulus: large-scale coverage noise cut by a threshold, rounded bottoms, eroded tops
 float density(vec3 p) {
     float h = (p.y - CloudBase) / CloudThickness;
     if (h < 0.0 || h > 1.0) return 0.0;
-    float profile = smoothstep(0.0, 0.25, h) * smoothstep(1.0, 0.55, h);
-    vec3 q = p * 0.012 + vec3(Time * 0.02, 0.0, Time * 0.008);
+    vec3 q = p * vec3(0.0065, 0.011, 0.0065) + vec3(Time * 0.015, 0.0, Time * 0.006);
     float base = fbm(q);
-    float d = base - (1.0 - Coverage) * 0.75;
-    d = d * profile;
+    float cut = mix(0.66, 0.42, Coverage);
+    float d = (base - cut) / (1.0 - cut);
+    float profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.35, 1.0, h));
+    d = d * 1.6 - (1.0 - profile) * 0.6;
     if (d <= 0.0) return 0.0;
-    float detail = noise(p * 0.035 + vec3(Time * 0.05, 0.0, 0.0));
-    return clamp(d * 3.0 - detail * 0.08, 0.0, 1.0) * Density;
+    float detail = noise(p * 0.04 + vec3(Time * 0.04, 0.0, 0.0));
+    d -= detail * 0.18 * (1.0 - clamp(d, 0.0, 1.0));
+    return clamp(d, 0.0, 1.0) * Density;
 }
 
 float hash2(vec2 p) {
@@ -87,18 +91,26 @@ void main() {
     float t = t0 + stepLen * ign;
     float trans = 1.0;
     vec3 col = vec3(0.0);
-    vec3 ambient = SkyColor * 0.75 + vec3(0.05);
     float mu = dot(dir, LightDir);
-    float phase = 0.55 + 0.35 * pow(max(mu, 0.0), 12.0);
+    // forward scattering (silver lining) plus a little back scattering
+    float g1 = 0.6, g2 = -0.2;
+    float hg1 = (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * mu, 1.5);
+    float hg2 = (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5);
+    float phase = mix(hg2, hg1, 0.35) * 0.55 + 0.35;
+    vec3 sun = SunColor * SunStrength * 1.25;
     for (int i = 0; i < 64; i++) {
         if (i >= Steps || trans < 0.03) break;
         vec3 p = CamPos + dir * t;
         float dd = density(p);
         if (dd > 0.0) {
-            float ls = density(p + LightDir * 10.0) + density(p + LightDir * 25.0);
-            float light = exp(-ls * 1.6);
-            vec3 c = ambient * (0.5 + 0.4 * (p.y - CloudBase) / CloudThickness) + SunColor * SunStrength * light * phase * 0.75;
-            float a = 1.0 - exp(-dd * stepLen * 0.08);
+            float ls = density(p + LightDir * 8.0) + density(p + LightDir * 22.0) * 0.8;
+            float beer = exp(-ls * 2.2);
+            float powder = 1.0 - exp(-dd * 6.0);
+            float hh = clamp((p.y - CloudBase) / CloudThickness, 0.0, 1.0);
+            // undersides take the blue of the sky above the clouds, tops the bright horizon light
+            vec3 amb = mix(SkyZenith * 0.75 + SkyColor * 0.12, SkyColor * 0.75 + SkyZenith * 0.25, hh) * (0.55 + 0.45 * hh);
+            vec3 c = amb + sun * beer * mix(1.0, powder, 0.6) * phase;
+            float a = 1.0 - exp(-dd * stepLen * 0.06);
             col += trans * a * c;
             trans *= 1.0 - a;
         }

@@ -105,7 +105,7 @@ public final class JvmTuner {
 			if (!e.getValue().isJsonObject()) continue;
 			JsonObject profile = e.getValue().getAsJsonObject();
 			JsonElement version = profile.get("lastVersionId");
-			if (version == null || !versionId.equals(version.getAsString())) continue;
+			if (version == null || !version.isJsonPrimitive() || !matchesVersion(version.getAsString(), versionId)) continue;
 			matched++;
 			String before = profile.has("javaArgs") && !profile.get("javaArgs").isJsonNull()
 					? profile.get("javaArgs").getAsString() : "";
@@ -141,6 +141,17 @@ public final class JvmTuner {
 		else status = active ? Status.ACTIVE : Status.APPLIES_AFTER_RESTART;
 		Nitrogenium.LOGGER.info("[Nitrogenium] JVM tuning for {} profile(s) of {}: {}{}", matched, versionId, status,
 				changed ? " (launcher profile updated)" : "");
+	}
+
+	/**
+	 * The game is started with {@code --version 1.21.11}, while launcher profiles name the installed
+	 * loader version ({@code fabric-loader-0.20.1-1.21.11}); both refer to this game.
+	 */
+	static boolean matchesVersion(String profileVersion, String versionId) {
+		if (profileVersion.equals(versionId)) return true;
+		String p = profileVersion.toLowerCase(java.util.Locale.ROOT);
+		boolean loader = p.contains("fabric") || p.contains("quilt");
+		return loader && (p.endsWith("-" + versionId) || p.endsWith(" " + versionId) || p.endsWith(versionId));
 	}
 
 	/** Removes Nitrogenium-managed flags from a javaArgs string and, if enabled, appends the tuned set. */

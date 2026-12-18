@@ -32,7 +32,7 @@ import java.nio.ByteBuffer;
  * Any GL error at init switches the chain off and the reason is shown in the options screen.
  */
 public final class PostProcessor {
-	private static final int UNITS = 9;
+	private static final int UNITS = 10;
 
 	private static boolean initialized;
 	private static String failure;
@@ -464,6 +464,8 @@ public final class PostProcessor {
 				cp.set("SunColor", sunColor[0], sunColor[1], sunColor[2]);
 				cp.set("SunStrength", lightStrength);
 				cp.set("SkyColor", fogColor[0], fogColor[1], fogColor[2]);
+				computeZenith();
+				cp.set("SkyZenith", zenith[0], zenith[1], zenith[2]);
 				draw();
 			}
 			// volumetric light through the shadow map (half resolution)
@@ -543,6 +545,11 @@ public final class PostProcessor {
 			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
 			p.set("UseDepth", depthValid ? 1 : 0);
 			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
+			boolean handMask = depthValid && fb.getDepthAttachment() != null;
+			bindTex(9, handMask ? ((GlTexture) fb.getDepthAttachment()).getGlId() : 0);
+			p.set("HandDepth", 9);
+			p.set("UseHand", handMask ? 1 : 0);
+			setSky(p, client);
 			setLook(p, s, reduced);
 			draw();
 
@@ -655,6 +662,40 @@ public final class PostProcessor {
 			lower = up[i];
 		}
 		return lower.tex;
+	}
+
+	private static final float[] zenith = new float[3];
+
+	/** Deep zenith colour derived from the horizon (fog) colour, so both always match. */
+	private static void computeZenith() {
+		float r = fogColor[0] * 0.42f, g = fogColor[1] * 0.64f, b = fogColor[2];
+		float lf = 0.2126f * fogColor[0] + 0.7152f * fogColor[1] + 0.0722f * fogColor[2];
+		float lz = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+		float k = lz > 1e-4f ? lf * 0.7f / lz : 0f;
+		zenith[0] = Math.min(1f, r * k);
+		zenith[1] = Math.min(1f, g * k);
+		zenith[2] = Math.min(1f, b * k);
+	}
+
+	/** Daytime sky drawn in the composite pass (overworld, sun up, clear weather, camera in air). */
+	private static void setSky(GlProgram p, MinecraftClient client) {
+		computeZenith();
+		float proc = 0f, rain = 0f;
+		if (client.world != null && client.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD && !SunState.moon
+				&& client.gameRenderer.getCamera().getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE
+				&& fogCaptured) {
+			rain = client.world.getRainGradient(1f);
+			proc = smooth(-0.05f, 0.1f, SunState.DIR.y) * (1f - rain);
+			var player = client.player;
+			if (player != null && (player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS)
+					|| player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.DARKNESS))) proc = 0f;
+		}
+		p.set("ProcSky", proc);
+		p.set("SkyZenith", zenith[0], zenith[1], zenith[2]);
+		p.set("SkyHorizon", fogColor[0], fogColor[1], fogColor[2]);
+		p.set("DaySun", SunState.moon ? 0f : SunState.strength);
+		p.set("Rain", rain);
+		p.set("LightDir", lightDir.x, lightDir.y, lightDir.z);
 	}
 
 	private static void setLook(GlProgram p, ShaderSettings s, boolean reduced) {
