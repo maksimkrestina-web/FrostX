@@ -30,7 +30,10 @@ void main() {
         vec4 d = texelFetch(DepthInfo, ivec2(p * vec2(ds)), 0);
         if (unpack16(d.rg) >= 0.9999) {
             vec3 c = texelFetch(Scene, ivec2(p * vec2(ss)), 0).rgb;
-            acc += max(dot(c, vec3(0.333)) - 0.35, 0.0) * w;
+            vec2 off = p - SunPos;
+            off.x *= float(ss.x) / float(ss.y);
+            float near = exp(-length(off) * 5.0);
+            acc += max(dot(c, vec3(0.333)) - 0.55, 0.0) * w * near;
         }
         w *= 0.965;
     }
