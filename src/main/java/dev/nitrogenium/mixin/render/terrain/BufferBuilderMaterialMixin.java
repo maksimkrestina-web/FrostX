@@ -37,7 +37,7 @@ public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
 	private int nitrogenium$tagBulk(int color, float x, float y, float z) {
 		if (dev.nitrogenium.render.post.EntityCapture.capturing() && (color >>> 24) == 255
 				&& drawMode == com.mojang.blaze3d.vertex.VertexFormat.DrawMode.QUADS
-				&& vertexFormat.contains(com.mojang.blaze3d.vertex.VertexFormatElement.OVERLAY)) {
+				&& vertexFormat.contains(com.mojang.blaze3d.vertex.VertexFormatElement.UV1)) {
 			dev.nitrogenium.render.post.EntityCapture.add(x, y, z);
 		}
 		if (nitrogenium$tag == 0) return color;
