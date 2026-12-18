@@ -48,6 +48,10 @@ public final class BlockLightColors {
 	private static final ThreadLocal<int[]> COUNT = ThreadLocal.withInitial(() -> new int[1]);
 
 	public static volatile boolean enabled;
+	public static final java.util.concurrent.atomic.AtomicInteger SCANS = new java.util.concurrent.atomic.AtomicInteger();
+	public static final java.util.concurrent.atomic.AtomicInteger EMITTERS_FOUND = new java.util.concurrent.atomic.AtomicInteger();
+	public static final java.util.concurrent.atomic.AtomicInteger CODES = new java.util.concurrent.atomic.AtomicInteger();
+	public static final java.util.concurrent.atomic.AtomicInteger ENCODED = new java.util.concurrent.atomic.AtomicInteger();
 
 	/** Called at the start of a section build. */
 	public static void scan(BlockRenderView world, int ox, int oy, int oz) {
@@ -85,6 +89,8 @@ public final class BlockLightColors {
 			}
 		}
 		count[0] = n;
+		SCANS.incrementAndGet();
+		EMITTERS_FOUND.addAndGet(n);
 	}
 
 	/**
@@ -123,6 +129,7 @@ public final class BlockLightColors {
 		if (hue < 0) hue += 360;
 		int h16 = Math.round(hue / 22.5f) & 15;
 		int s3 = Math.max(1, Math.min(7, Math.round(sat * 7)));
+		CODES.incrementAndGet();
 		return (h16 << 3) | s3; // 1..127, never 0
 
 	}

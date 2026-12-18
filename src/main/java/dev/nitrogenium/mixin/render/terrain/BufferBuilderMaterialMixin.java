@@ -38,6 +38,7 @@ public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
 	@ModifyVariable(method = "vertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 2)
 	private int nitrogenium$colorLight(int light) {
 		if (nitrogenium$lightCode == 0 || (light & 0xFF) == 0) return light;
+		dev.nitrogenium.render.terrain.BlockLightColors.ENCODED.incrementAndGet();
 		return light | (nitrogenium$lightCode << 8);
 	}
 

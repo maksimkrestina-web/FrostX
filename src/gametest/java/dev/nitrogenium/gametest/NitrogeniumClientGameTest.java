@@ -551,6 +551,10 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(60);
 			waitForTerrain(context, "colored-light");
 			Path colOn = context.takeScreenshot("nitrogenium-shader-colored-light");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] colored light diag: enabled {}, scans {}, emitters {}, codes {}, encoded vertices {}, tagging {}",
+					dev.nitrogenium.render.terrain.BlockLightColors.enabled, dev.nitrogenium.render.terrain.BlockLightColors.SCANS.get(),
+					dev.nitrogenium.render.terrain.BlockLightColors.EMITTERS_FOUND.get(), dev.nitrogenium.render.terrain.BlockLightColors.CODES.get(),
+					dev.nitrogenium.render.terrain.BlockLightColors.ENCODED.get(), dev.nitrogenium.render.terrain.TerrainShader.tagging());
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = false);
 			context.waitTicks(60);
 			waitForTerrain(context, "colored-light-off");
