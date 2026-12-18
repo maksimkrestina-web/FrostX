@@ -347,6 +347,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				if (preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF || preset == dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM) continue;
 				context.runOnClient(client -> {
 					NitrogeniumConfig.get().shaders.apply(preset);
+					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 					NitrogeniumConfig.get().shaders.autoReduce = false;
 				});
 				context.waitTicks(6);
@@ -365,6 +366,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				var sh = NitrogeniumConfig.get().shaders;
 				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM);
+				NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 				sh.enabled = true;
 				sh.saturation = 1.8;
 				sh.temperature = 0.8;
@@ -392,6 +394,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				var sh = NitrogeniumConfig.get().shaders;
 				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH);
+				NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 				sh.autoReduce = false;
 				sh.wavingLeaves = 1.0;
 				sh.wavingPlants = 1.0;
@@ -597,6 +600,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 						dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM, dev.nitrogenium.render.post.ShaderSettings.Preset.ULTRA}) {
 					context.runOnClient(client -> {
 						NitrogeniumConfig.get().shaders.apply(preset);
+						NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 						NitrogeniumConfig.get().shaders.autoReduce = false;
 					});
 					context.waitTicks(40);

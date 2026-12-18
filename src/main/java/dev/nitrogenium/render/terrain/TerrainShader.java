@@ -176,7 +176,7 @@ public final class TerrainShader {
 			    if (nitroCode > 0) {
 			        float hue = float(nitroCode >> 3) * 22.5;
 			        float sat = float(nitroCode & 7) / 7.0;
-			        vec3 c = nitroHsv(hue, sat * 0.5);
+			        vec3 c = nitroHsv(hue, sat * 0.7);
 			        nitroBlockTint = c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.25);
 			    } else {
 			        nitroBlockTint = vec3(1.1, 0.99, 0.84);
@@ -236,7 +236,7 @@ public final class TerrainShader {
 			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
-			        tint *= mix(vec3(1.0), nitroBlockTint, warm * 0.6);
+			        tint *= mix(vec3(1.0), nitroBlockTint, warm * 0.8);
 			        color.rgb *= tint;
 			    }
 			#endif
