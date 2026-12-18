@@ -85,9 +85,9 @@ void main() {
     float t = t0 + stepLen * hash2(gl_FragCoord.xy);
     float trans = 1.0;
     vec3 col = vec3(0.0);
-    vec3 ambient = SkyColor * 0.9 + vec3(0.08);
+    vec3 ambient = SkyColor * 0.75 + vec3(0.05);
     float mu = dot(dir, LightDir);
-    float phase = 0.6 + 0.8 * pow(max(mu, 0.0), 6.0);
+    float phase = 0.55 + 0.35 * pow(max(mu, 0.0), 12.0);
     for (int i = 0; i < 64; i++) {
         if (i >= Steps || trans < 0.03) break;
         vec3 p = CamPos + dir * t;
@@ -95,7 +95,7 @@ void main() {
         if (dd > 0.0) {
             float ls = density(p + LightDir * 10.0) + density(p + LightDir * 25.0);
             float light = exp(-ls * 1.6);
-            vec3 c = ambient * (0.55 + 0.45 * (p.y - CloudBase) / CloudThickness) + SunColor * SunStrength * light * phase;
+            vec3 c = ambient * (0.5 + 0.4 * (p.y - CloudBase) / CloudThickness) + SunColor * SunStrength * light * phase * 0.75;
             float a = 1.0 - exp(-dd * stepLen * 0.08);
             col += trans * a * c;
             trans *= 1.0 - a;
@@ -103,5 +103,5 @@ void main() {
         t += stepLen;
     }
     float fade = 1.0 - smoothstep(1800.0, 4000.0, t0);
-    fragColor = vec4(col * fade, (1.0 - trans) * fade);
+    fragColor = vec4(min(col, vec3(1.0)) * fade, (1.0 - trans) * fade);
 }
