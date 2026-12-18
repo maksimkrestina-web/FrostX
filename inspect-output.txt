@@ -1,0 +1,96 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-133053e06b/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2/minecraft-merged-133053e06b-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.4-v2.jar
+===== net.minecraft.client.render.WorldRenderer renderEntities
+===== net.minecraft.client.render.WorldRenderer fillEntityRenderStates
+  private void fillEntityRenderStates(net.minecraft.client.render.Camera, net.minecraft.client.render.Frustum, net.minecraft.client.render.RenderTickCounter, net.minecraft.client.render.state.WorldRenderState)
+    1: invokevirtual #547                // Method net/minecraft/client/render/Camera.getCameraPos:()Lnet/minecraft/util/math/Vec3d;
+    8: invokevirtual #694                // Method net/minecraft/util/math/Vec3d.getX:()D
+    15: invokevirtual #701                // Method net/minecraft/util/math/Vec3d.getY:()D
+    22: invokevirtual #704                // Method net/minecraft/util/math/Vec3d.getZ:()D
+    28: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    31: getfield      #1292               // Field net/minecraft/client/MinecraftClient.world:Lnet/minecraft/client/world/ClientWorld;
+    34: invokevirtual #1296               // Method net/minecraft/client/world/ClientWorld.getTickManager:()Lnet/minecraft/world/tick/TickManager;
+    40: invokevirtual #427                // Method canDrawEntityOutlines:()Z
+    46: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    49: getfield      #400                // Field net/minecraft/client/MinecraftClient.options:Lnet/minecraft/client/option/GameOptions;
+    52: invokevirtual #531                // Method net/minecraft/client/option/GameOptions.getClampedViewDistance:()I
+    64: invokestatic  #1304               // Method net/minecraft/util/math/MathHelper.clamp:(DDD)D
+    68: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    71: getfield      #400                // Field net/minecraft/client/MinecraftClient.options:Lnet/minecraft/client/option/GameOptions;
+    74: invokevirtual #1307               // Method net/minecraft/client/option/GameOptions.getEntityDistanceScaling:()Lnet/minecraft/client/option/SimpleOption;
+    77: invokevirtual #516                // Method net/minecraft/client/option/SimpleOption.getValue:()Ljava/lang/Object;
+    83: invokevirtual #1312               // Method java/lang/Double.doubleValue:()D
+    87: invokestatic  #1318               // Method net/minecraft/entity/Entity.setRenderDistanceMultiplier:(D)V
+    91: getfield      #456                // Field world:Lnet/minecraft/client/world/ClientWorld;
+    94: invokevirtual #1322               // Method net/minecraft/client/world/ClientWorld.getEntities:()Ljava/lang/Iterable;
+    97: invokeinterface #1327,  1         // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+    106: invokeinterface #626,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+    116: invokeinterface #629,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+    127: getfield      #296                // Field entityRenderManager:Lnet/minecraft/client/render/entity/EntityRenderManager;
+    139: invokevirtual #1333               // Method net/minecraft/client/render/entity/EntityRenderManager.shouldRender:(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z
+    148: getfield      #294                // Field client:Lnet/minecraft/client/MinecraftClient;
+    151: getfield      #452                // Field net/minecraft/client/MinecraftClient.player:Lnet/minecraft/client/network/ClientPlayerEntity;
+    154: invokevirtual #1337               // Method net/minecraft/entity/Entity.hasPassengerDeep:(Lnet/minecraft/entity/Entity;)Z
+    165: invokevirtual #1338               // Method net/minecraft/entity/Entity.getBlockPos:()Lnet/minecraft/util/math/BlockPos;
+    171: getfield      #456                // Field world:Lnet/minecraft/client/world/ClientWorld;
+    176: invokevirtual #1342               // Method net/minecraft/util/math/BlockPos.getY:()I
+    179: invokevirtual #1346               // Method net/minecraft/client/world/ClientWorld.isOutOfHeightLimit:(I)Z
+    188: invokevirtual #1350               // Method isRenderingReady:(Lnet/minecraft/util/math/BlockPos;)Z
+    200: invokevirtual #1354               // Method net/minecraft/client/render/Camera.getFocusedEntity:()Lnet/minecraft/entity/Entity;
+    207: invokevirtual #1357               // Method net/minecraft/client/render/Camera.isThirdPerson:()Z
+    214: invokevirtual #1354               // Method net/minecraft/client/render/Camera.getFocusedEntity:()Lnet/minecraft/entity/Entity;
+    224: invokevirtual #1354               // Method net/minecraft/client/render/Camera.getFocusedEntity:()Lnet/minecraft/entity/Entity;
+    230: invokevirtual #1362               // Method net/minecraft/entity/LivingEntity.isSleeping:()Z
+    248: invokevirtual #1354               // Method net/minecraft/client/render/Camera.getFocusedEntity:()Lnet/minecraft/entity/Entity;
+    261: getfield      #1365               // Field net/minecraft/entity/Entity.age:I
+    271: invokevirtual #1366               // Method net/minecraft/entity/Entity.getX:()D
+    274: putfield      #1369               // Field net/minecraft/entity/Entity.lastRenderX:D
+    281: invokevirtual #1370               // Method net/minecraft/entity/Entity.getY:()D
+    284: putfield      #1373               // Field net/minecraft/entity/Entity.lastRenderY:D
+    291: invokevirtual #1374               // Method net/minecraft/entity/Entity.getZ:()D
+    294: putfield      #1377               // Field net/minecraft/entity/Entity.lastRenderZ:D
+    302: invokevirtual #1380               // Method net/minecraft/world/tick/TickManager.shouldSkipTick:(Lnet/minecraft/entity/Entity;)Z
+    313: invokeinterface #868,  2          // InterfaceMethod net/minecraft/client/render/RenderTickCounter.getTickProgress:(Z)F
+    325: invokevirtual #1384               // Method getAndUpdateRenderState:(Lnet/minecraft/entity/Entity;F)Lnet/minecraft/client/render/entity/state/EntityRenderState;
+    332: getfield      #648                // Field net/minecraft/client/render/state/WorldRenderState.entityRenderStates:Ljava/util/List;
+    337: invokeinterface #1388,  2         // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+    345: invokevirtual #1392               // Method net/minecraft/client/render/entity/state/EntityRenderState.hasOutline:()Z
+    359: putfield      #1120               // Field net/minecraft/client/render/state/WorldRenderState.hasOutline:Z
+    365: return
+===== net.minecraft.client.render.GameRenderer getBasicProjectionMatrix
+  public org.joml.Matrix4f getBasicProjectionMatrix(float)
+    4: invokespecial #849                // Method org/joml/Matrix4f."<init>":()V
+    15: getfield      #236                // Field client:Lnet/minecraft/client/MinecraftClient;
+    18: invokevirtual #931                // Method net/minecraft/client/MinecraftClient.getWindow:()Lnet/minecraft/client/util/Window;
+    21: invokevirtual #936                // Method net/minecraft/client/util/Window.getFramebufferWidth:()I
+    26: getfield      #236                // Field client:Lnet/minecraft/client/MinecraftClient;
+    29: invokevirtual #931                // Method net/minecraft/client/MinecraftClient.getWindow:()Lnet/minecraft/client/util/Window;
+    32: invokevirtual #939                // Method net/minecraft/client/util/Window.getFramebufferHeight:()I
+    40: invokevirtual #942                // Method getFarPlaneDistance:()F
+    43: invokevirtual #946                // Method org/joml/Matrix4f.perspective:(FFFF)Lorg/joml/Matrix4f;
+    46: areturn
+===== net.minecraft.client.render.VertexConsumer declarations
+Compiled from "VertexConsumer.java"
+public interface net.minecraft.client.render.VertexConsumer {
+  public abstract net.minecraft.client.render.VertexConsumer vertex(float, float, float);
+  public abstract net.minecraft.client.render.VertexConsumer color(int, int, int, int);
+  public abstract net.minecraft.client.render.VertexConsumer color(int);
+  public abstract net.minecraft.client.render.VertexConsumer texture(float, float);
+  public abstract net.minecraft.client.render.VertexConsumer overlay(int, int);
+  public abstract net.minecraft.client.render.VertexConsumer light(int, int);
+  public abstract net.minecraft.client.render.VertexConsumer normal(float, float, float);
+  public abstract net.minecraft.client.render.VertexConsumer lineWidth(float);
+  public default void vertex(float, float, float, int, float, float, int, int, float, float, float);
+  public default net.minecraft.client.render.VertexConsumer color(float, float, float, float);
+  public default net.minecraft.client.render.VertexConsumer light(int);
+  public default net.minecraft.client.render.VertexConsumer overlay(int);
+  public default void quad(net.minecraft.client.util.math.MatrixStack$Entry, net.minecraft.client.render.model.BakedQuad, float, float, float, float, int, int);
+  public default void quad(net.minecraft.client.util.math.MatrixStack$Entry, net.minecraft.client.render.model.BakedQuad, float[], float, float, float, float, int[], int);
+  public default net.minecraft.client.render.VertexConsumer vertex(org.joml.Vector3fc);
+  public default net.minecraft.client.render.VertexConsumer vertex(net.minecraft.client.util.math.MatrixStack$Entry, org.joml.Vector3f);
+  public default net.minecraft.client.render.VertexConsumer vertex(net.minecraft.client.util.math.MatrixStack$Entry, float, float, float);
+  public default net.minecraft.client.render.VertexConsumer vertex(org.joml.Matrix4fc, float, float, float);
+  public default net.minecraft.client.render.VertexConsumer vertex(org.joml.Matrix3x2fc, float, float);
+  public default net.minecraft.client.render.VertexConsumer normal(net.minecraft.client.util.math.MatrixStack$Entry, float, float, float);
+  public default net.minecraft.client.render.VertexConsumer normal(net.minecraft.client.util.math.MatrixStack$Entry, org.joml.Vector3f);
+}
+
