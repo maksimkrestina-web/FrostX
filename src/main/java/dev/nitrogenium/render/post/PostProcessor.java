@@ -517,45 +517,25 @@ public final class PostProcessor {
 	 */
 	private static void updateSun(MinecraftClient client, Matrix4f proj, Matrix4f viewRot) {
 		sunVisible = 0f;
-		lightStrength = 0f;
-		var world = client.world;
-		if (world == null || world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
-		long time = world.getTimeOfDay();
-		double f = ((time / 24000.0) - 0.25) % 1.0;
-		if (f < 0) f += 1.0;
-		double d = 0.5 - Math.cos(f * Math.PI) / 2.0;
-		double angle = (f * 2.0 + d) / 3.0 * Math.PI * 2.0;
-		float dx = (float) -Math.sin(angle), dy = (float) Math.cos(angle);
-		float strength = 1f;
-		boolean moon = dy < -0.02f;
-		if (moon) {
-			dx = -dx;
-			dy = -dy;
-			strength = 0.22f;
-		}
-		float elevation = dy;
-		strength *= smooth(-0.04f, 0.12f, elevation);
-		strength *= 1f - world.getRainGradient(1f) * 0.85f;
-		if (strength <= 0.001f) return;
-		lightDir.set(dx, dy, 0.08f).normalize();
-		lightStrength = strength;
-		org.joml.Vector4f clip = new org.joml.Vector4f(dx * 100f, dy * 100f, 0f, 1f);
+		lightStrength = SunState.strength;
+		if (lightStrength <= 0.001f) return;
+		lightDir.set(SunState.DIR);
+		float dx = SunState.DIR.x, dy = SunState.DIR.y, dz = SunState.DIR.z;
+		org.joml.Vector4f clip = new org.joml.Vector4f(dx * 100f, dy * 100f, dz * 100f, 1f);
 		viewRot.transform(clip);
 		clip.w = 1f;
 		proj.transform(clip);
 		if (clip.w <= 1e-4f) return;
 		sunX = clip.x / clip.w * 0.5f + 0.5f;
 		sunY = clip.y / clip.w * 0.5f + 0.5f;
-		// fade out when the sun is far off-screen
 		float off = Math.max(Math.max(-sunX, sunX - 1f), Math.max(-sunY, sunY - 1f));
-		strength *= 1f - smooth(0.0f, 0.6f, off);
-		sunVisible = strength;
-		if (moon) {
+		sunVisible = lightStrength * (1f - smooth(0.0f, 0.6f, off));
+		if (SunState.moon) {
 			sunColor[0] = 0.55f;
 			sunColor[1] = 0.65f;
 			sunColor[2] = 0.9f;
 		} else {
-			float warm = 1f - smooth(0.05f, 0.45f, elevation);
+			float warm = 1f - smooth(0.05f, 0.45f, dy);
 			sunColor[0] = 1f;
 			sunColor[1] = 0.93f - 0.4f * warm;
 			sunColor[2] = 0.82f - 0.6f * warm;

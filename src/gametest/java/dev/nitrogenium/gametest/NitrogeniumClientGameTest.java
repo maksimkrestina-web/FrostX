@@ -465,6 +465,35 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(shadowOn, shadowOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOff)));
 			if (!companion && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
+			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
+			for (String cmd : new String[]{"place feature minecraft:oak -7 -60 14", "place feature minecraft:birch 11 -60 18",
+					"place feature minecraft:oak 1 -60 20", "place feature minecraft:fancy_oak -12 -60 24",
+					"fill 16 -60 16 24 -56 26 stone", "fill 17 -55 17 23 -53 25 stone", "fill 17 -52 17 23 -52 25 grass_block",
+					"setblock 7 -60 9 torch", "fill 7 -60 2 9 -58 4 stone_bricks hollow", "setblock 8 -59 3 lantern"}) {
+				world.getServer().runCommand(cmd);
+			}
+			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
+			context.runOnClient(client -> client.options.hudHidden = true);
+			String[] times = {"6000", "12250"};
+			String[] timeNames = {"noon", "sunset"};
+			for (int ti = 0; ti < times.length; ti++) {
+				world.getServer().runCommand("time set " + times[ti]);
+				for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : new dev.nitrogenium.render.post.ShaderSettings.Preset[]{
+						dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED,
+						dev.nitrogenium.render.post.ShaderSettings.Preset.VIVID, dev.nitrogenium.render.post.ShaderSettings.Preset.CINEMATIC}) {
+					context.runOnClient(client -> {
+						NitrogeniumConfig.get().shaders.apply(preset);
+						NitrogeniumConfig.get().shaders.autoReduce = false;
+					});
+					context.waitTicks(40);
+					waitForTerrain(context, "showcase");
+					context.takeScreenshot("nitrogenium-showcase-" + timeNames[ti] + "-" + preset.name().toLowerCase(java.util.Locale.ROOT));
+				}
+			}
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
+				client.options.hudHidden = false;
+			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tick freeze");
 			context.runOnClient(client -> {

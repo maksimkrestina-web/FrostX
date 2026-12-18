@@ -79,6 +79,11 @@ vec2 depthAt(vec2 at) {
     return vec2(unpack16(d.rg), unpack16(d.ba));
 }
 
+vec3 viewDir(vec2 at) {
+    vec4 vp = InvProj * vec4(at * 2.0 - 1.0, 1.0, 1.0);
+    return normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
+}
+
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 vec3 aces(vec3 x) {
@@ -152,27 +157,47 @@ void main() {
         }
 
         if (UseShadows == 1 && !sky && ShadowStrength > 0.0) {
-            vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-            vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
-            vec3 rel = CamRel + dir * dist;
-            float horiz = length(rel.xz - CamRel.xz);
-            float fade = 1.0 - smoothstep(ShadowDistance * 0.75, ShadowDistance * 0.95, horiz);
-            if (fade > 0.0) {
-                rel += LightDir * (0.08 + dist * 0.004);
-                vec4 sc = ShadowMat * vec4(rel, 1.0);
-                vec3 p = sc.xyz / sc.w * 0.5 + 0.5;
-                if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0 && p.z < 1.0) {
-                    float radius = mix(0.5, 2.5, ShadowSoftness) * ShadowTexel;
-                    float lit = 0.0;
-                    for (int sx = -1; sx <= 1; sx++) {
-                        for (int sy = -1; sy <= 1; sy++) {
-                            float d = texture(ShadowMap, p.xy + vec2(sx, sy) * radius).r;
-                            lit += p.z - 0.0004 > d ? 0.0 : 1.0;
+            // sky light written by the terrain shader into alpha (239..254 = level 0..15); 255 = not terrain
+            float a = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0;
+            float skyW = (a > 238.5 && a < 254.5) ? (a - 239.0) / 15.0 : 1.0;
+            skyW = smoothstep(0.35, 0.95, skyW);
+            if (skyW > 0.0) {
+                vec3 dir = viewDir(uv);
+                vec3 rel = CamRel + dir * dist;
+                // face normal from neighbouring depth (blocks are flat, so this is clean)
+                vec2 o = 1.0 / vec2(sceneSize);
+                vec3 px1 = viewDir(uv + vec2(o.x, 0.0)) * depthAt(uv + vec2(o.x, 0.0)).x * Far;
+                vec3 py1 = viewDir(uv + vec2(0.0, o.y)) * depthAt(uv + vec2(0.0, o.y)).x * Far;
+                vec3 p0 = dir * dist;
+                vec3 nrm = normalize(cross(px1 - p0, py1 - p0));
+                if (dot(nrm, dir) > 0.0) nrm = -nrm;
+                float facing = dot(nrm, LightDir);
+                float horiz = length(rel.xz - CamRel.xz);
+                float fade = 1.0 - smoothstep(ShadowDistance * 0.75, ShadowDistance * 0.95, horiz);
+                float shade = 0.0;
+                if (facing <= 0.02) {
+                    shade = 1.0; // faces turned away from the sun are already in shade
+                } else if (fade > 0.0) {
+                    rel += nrm * (0.06 + dist * 0.002) + LightDir * 0.04;
+                    vec4 sc = ShadowMat * vec4(rel, 1.0);
+                    vec3 sp = sc.xyz / sc.w * 0.5 + 0.5;
+                    if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0 && sp.z < 1.0) {
+                        float radius = mix(0.5, 2.5, ShadowSoftness) * ShadowTexel;
+                        float lit = 0.0;
+                        for (int sx = -1; sx <= 1; sx++) {
+                            for (int sy = -1; sy <= 1; sy++) {
+                                float d = texture(ShadowMap, sp.xy + vec2(sx, sy) * radius).r;
+                                lit += sp.z - 0.0002 > d ? 0.0 : 1.0;
+                            }
                         }
+                        shade = (1.0 - lit / 9.0) * fade;
                     }
-                    float shade = 1.0 - lit / 9.0;
-                    c *= 1.0 - ShadowStrength * shade * fade;
                 }
+                // light parts get a touch of warm sun, shaded parts the cool sky colour
+                vec3 shadeCol = mix(vec3(1.0), vec3(0.58, 0.66, 0.85), ShadowStrength);
+                vec3 sunCol = mix(vec3(1.0), SunColor * 1.12, ShadowStrength * 0.35 * clamp(facing * 2.0, 0.0, 1.0));
+                if (facing <= 0.02) shadeCol = mix(vec3(1.0), shadeCol, 0.35); // already darkened by face lighting
+                c *= mix(vec3(1.0), mix(sunCol, shadeCol, shade), skyW);
             }
         }
 

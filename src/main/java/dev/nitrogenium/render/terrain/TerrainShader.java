@@ -54,6 +54,12 @@ public final class TerrainShader {
 			b.append("#define NITRO_PLANTS ").append(fmt(s.wavingPlants)).append('\n');
 			b.append("#define NITRO_WIND ").append(fmt(s.windSpeed)).append('\n');
 		}
+		if (s.sunLighting > 0 || s.torchWarmth > 0) {
+			b.append("#define NITRO_LIGHTING\n");
+			b.append("#define NITRO_SUNLIGHT ").append(fmt(s.sunLighting)).append('\n');
+			b.append("#define NITRO_TORCH ").append(fmt(s.torchWarmth)).append('\n');
+		}
+		if (s.shadows) b.append("#define NITRO_SKYALPHA\n");
 		if (s.water) {
 			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
 			b.append("#define NITRO_WATER\n");
@@ -93,6 +99,8 @@ public final class TerrainShader {
 			out vec3 nitroRel;
 			out vec3 nitroWorld;
 			out float nitroSkyLight;
+			out vec3 nitroNormal;
+			out vec2 nitroLight;
 
 			vec3 nitroWave(vec3 world, float tag) {
 			    vec3 d = vec3(0.0);
@@ -140,6 +148,8 @@ public final class TerrainShader {
 			    if (nitroT > 229.5 && nitroT < 254.5) vertexColor.a = 1.0;
 			    vec4 nitroLm = minecraft_sample_lightmap(Sampler2, UV2);
 			    nitroSkyLight = max(nitroLm.r, max(nitroLm.g, nitroLm.b));
+			    nitroNormal = Normal;
+			    nitroLight = clamp(vec2(UV2) / 240.0, 0.0, 1.0);
 			""";
 
 	private static final String FSH_HELPERS = """
@@ -147,6 +157,24 @@ public final class TerrainShader {
 			in vec3 nitroRel;
 			in vec3 nitroWorld;
 			in float nitroSkyLight;
+			in vec3 nitroNormal;
+			in vec2 nitroLight;
+
+			// sun from the spare Globals bytes: xyz = direction to the light, w = strength; moon flag
+			vec4 nitroSun(out bool moon) {
+			    float x = NitroSunX;
+			    moon = x > 2.0;
+			    if (moon) x -= 4.0;
+			    vec2 p = vec2(x, NitroSunY);
+			    float s = length(p);
+			    if (s < 1e-4) return vec4(0.0, 1.0, 0.0, 0.0);
+			    return vec4(normalize(vec3(p / s, 0.08)), s);
+			}
+
+			vec3 nitroSunColor(vec3 L, bool moon) {
+			    if (moon) return vec3(0.62, 0.72, 1.0);
+			    return mix(vec3(1.0, 0.52, 0.28), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.45, L.y));
+			}
 
 			float nitroWaterHeight(vec2 p, float t) {
 			    return sin(p.x * 3.1 + t * 2.0) * 0.5 + sin(p.y * 2.7 - t * 1.7 + p.x * 0.6) * 0.5
@@ -156,6 +184,29 @@ public final class TerrainShader {
 			""";
 
 	private static final String FSH_AFTER_COLOR = """
+
+			    bool nitroMoon;
+			    vec4 nitroS = nitroSun(nitroMoon);
+			    vec3 nitroL = nitroS.xyz;
+			    vec3 nitroSunCol = nitroSunColor(nitroL, nitroMoon);
+			#ifdef NITRO_LIGHTING
+			    if (abs(nitroTag - 252.0) > 0.5) {
+			        float sky = nitroLight.y;
+			        float blk = nitroLight.x;
+			        vec3 N = normalize(nitroNormal);
+			        float ndl = dot(N, nitroL);
+			        // foliage and plants have no single face direction: light them softly
+			        if (nitroTag > 229.5 && nitroTag < 254.5) ndl = ndl * 0.3 + 0.45;
+			        float direct = clamp(ndl * 1.4, 0.0, 1.0);
+			        vec3 ambient = nitroMoon ? vec3(0.72, 0.8, 1.0) : vec3(0.74, 0.83, 1.0);
+			        vec3 lit = mix(ambient * (1.0 - 0.2 * NITRO_SUNLIGHT), nitroSunCol * (1.0 + 0.4 * NITRO_SUNLIGHT), direct);
+			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
+			        vec3 tint = mix(vec3(1.0), lit, w);
+			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
+			        tint *= mix(vec3(1.0), vec3(1.22, 0.98, 0.7), warm);
+			        color.rgb *= tint;
+			    }
+			#endif
 
 			#ifdef NITRO_WATER
 			    if (abs(nitroTag - 252.0) < 0.5) {
@@ -169,16 +220,40 @@ public final class TerrainShader {
 			        vec3 v = normalize(nitroRel);
 			        float cosT = clamp(dot(-v, n), 0.0, 1.0);
 			        float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
-			        vec3 sky = FogColor.rgb * (0.5 + 0.7 * nitroSkyLight);
-			        vec3 base = color.rgb * NITRO_WATER_TINT;
-			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.4, 0.0, 1.0));
 			        vec3 r = reflect(v, n);
-			        float spec = pow(max(dot(r, normalize(vec3(0.35, 0.8, 0.25))), 0.0), 90.0);
-			        color.rgb += spec * NITRO_WATER_REFLECT * nitroSkyLight * (0.4 + dot(FogColor.rgb, vec3(0.4)));
+			        vec3 horizon = FogColor.rgb;
+			        vec3 zenith = horizon * vec3(0.5, 0.68, 1.05) * (0.75 + 0.25 * nitroS.w);
+			        vec3 sky = mix(horizon, zenith, sqrt(clamp(r.y, 0.0, 1.0)));
+			        sky += nitroSunCol * nitroS.w * 0.35 * pow(max(dot(r, nitroL), 0.0), 6.0);
+			        sky *= 0.35 + 0.65 * nitroLight.y;
+			        vec3 base = color.rgb * NITRO_WATER_TINT;
+			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.6, 0.0, 1.0));
+			        float spec = pow(max(dot(r, nitroL), 0.0), 220.0) * 6.0 + pow(max(dot(r, nitroL), 0.0), 24.0) * 0.25;
+			        color.rgb += nitroSunCol * spec * nitroS.w * NITRO_WATER_REFLECT * nitroLight.y;
 			        color.a = clamp(mix(color.a, color.a * 0.55, NITRO_WATER_CLARITY) + fres * 0.35, 0.0, 1.0);
 			    }
 			#endif
 			""";
+
+	private static final String FSH_END = """
+
+			#ifdef NITRO_SKYALPHA
+			    // sky light for the post chain (shadows only where the sky reaches); opaque texels only
+			    if (fragColor.a >= 0.999 && abs(nitroTag - 252.0) > 0.5) {
+			        fragColor.a = (239.0 + floor(nitroLight.y * 15.0 + 0.5)) / 255.0;
+			    }
+			#endif
+			""";
+
+	/** Declares the two spare Globals floats that carry the sun (see GlobalSettingsMixin). */
+	private static String globals(String src) {
+		java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("ivec3 CameraBlockPos;(\\s*)vec3 CameraOffset;").matcher(src);
+		if (!m.find()) throw new IllegalStateException("Globals block not found");
+		String ws = m.group(1);
+		return src.substring(0, m.start()) + "ivec3 CameraBlockPos;" + ws + "float NitroSunX;" + ws + "vec3 CameraOffset;" + ws
+				+ "float NitroSunY;" + src.substring(m.end());
+	}
 
 	private static String insertDefines(String src) {
 		patched++;
@@ -203,7 +278,7 @@ public final class TerrainShader {
 				String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
 						+ src.substring(pos + posLine.length(), col + colorLine.length()) + VSH_AFTER_COLOR
 						+ src.substring(col + colorLine.length());
-				return insertDefines(out);
+				return insertDefines(globals(out));
 			} else {
 				int main = src.lastIndexOf("void main()");
 				if (main < 0) return unexpected(src);
@@ -211,7 +286,9 @@ public final class TerrainShader {
 				if (colorEnd < 0) return unexpected(src);
 				colorEnd += "* vertexColor;".length();
 				String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
-				return insertDefines(out);
+				int end = out.lastIndexOf('}');
+				out = out.substring(0, end) + FSH_END + out.substring(end);
+				return insertDefines(globals(out));
 			}
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not patch the terrain shader", t);

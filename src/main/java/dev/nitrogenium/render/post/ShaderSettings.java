@@ -71,6 +71,10 @@ public final class ShaderSettings {
 	public double outline = 0.0;         // 0..1
 	public double outlineThickness = 1.0; // 1..3 px
 
+	// lighting
+	public double sunLighting = 0.7;     // 0..1 directional sun, warm light / cool shade
+	public double torchWarmth = 0.6;     // 0..1 warm block light
+
 	// terrain (waving, water)
 	public boolean waving = true;
 	public double wavingLeaves = 0.5;    // 0..1
@@ -79,7 +83,7 @@ public final class ShaderSettings {
 	public boolean water = true;
 	public double waterWaves = 0.5;      // 0..1
 	public double waterRipples = 0.6;    // 0..1
-	public double waterReflection = 0.6; // 0..1
+	public double waterReflection = 0.75; // 0..1
 	public double waterClarity = 0.3;    // 0..1
 	public double waterTintHue = 190;
 	public double waterTintStrength = 0.0;
@@ -144,6 +148,8 @@ public final class ShaderSettings {
 		filmGrain = clamp(filmGrain, 0, 1);
 		outline = clamp(outline, 0, 1);
 		outlineThickness = clamp(outlineThickness, 1, 3);
+		sunLighting = clamp(sunLighting, 0, 1);
+		torchWarmth = clamp(torchWarmth, 0, 1);
 		wavingLeaves = clamp(wavingLeaves, 0, 1);
 		wavingPlants = clamp(wavingPlants, 0, 1);
 		windSpeed = clamp(windSpeed, 0.2, 3);
@@ -180,21 +186,27 @@ public final class ShaderSettings {
 				bloom = false;
 				sunRays = false;
 				waterRipples = 0.4;
+				sunLighting = 0.7;
 				tonemap = Tonemap.FILMIC;
-				contrast = 1.06;
-				saturation = 1.1;
-				vibrance = 0.15;
+				exposure = 0.2;
+				contrast = 1.08;
+				saturation = 1.18;
+				vibrance = 0.3;
 				vignette = 0.2;
 			}
 			case BALANCED -> {
 				shadows = true;
+				shadowStrength = 0.5;
+				sunLighting = 0.8;
 				tonemap = Tonemap.ACES;
-				exposure = 0.15;
-				contrast = 1.05;
-				saturation = 1.08;
-				vibrance = 0.2;
+				exposure = 0.3;
+				whitePoint = 1.4;
+				contrast = 1.08;
+				saturation = 1.18;
+				vibrance = 0.35;
+				temperature = 0.06;
 				bloom = true;
-				bloomIntensity = 0.3;
+				bloomIntensity = 0.4;
 				bloomRadius = 5;
 				fog = true;
 				fogDensity = 0.15;
@@ -204,6 +216,8 @@ public final class ShaderSettings {
 			}
 			case CINEMATIC -> {
 				shadows = true;
+				sunLighting = 0.9;
+				torchWarmth = 0.8;
 				shadowStrength = 0.55;
 				shadowDistance = 96;
 				sunRaysIntensity = 0.8;
@@ -231,11 +245,13 @@ public final class ShaderSettings {
 			}
 			case VIVID -> {
 				shadows = true;
+				sunLighting = 1.0;
+				torchWarmth = 0.8;
 				tonemap = Tonemap.FILMIC;
-				exposure = 0.2;
+				exposure = 0.3;
 				contrast = 1.15;
-				saturation = 1.3;
-				vibrance = 0.4;
+				saturation = 1.4;
+				vibrance = 0.5;
 				bloom = true;
 				bloomIntensity = 0.4;
 				sharpen = 0.35;
@@ -243,6 +259,8 @@ public final class ShaderSettings {
 			}
 			case WARM -> {
 				shadows = true;
+				sunLighting = 0.9;
+				torchWarmth = 0.9;
 				sunRaysIntensity = 0.8;
 				sunGlow = 0.6;
 				tonemap = Tonemap.ACES;
@@ -337,6 +355,8 @@ public final class ShaderSettings {
 		filmGrain = s.filmGrain;
 		outline = s.outline;
 		outlineThickness = s.outlineThickness;
+		sunLighting = s.sunLighting;
+		torchWarmth = s.torchWarmth;
 		waving = s.waving;
 		wavingLeaves = s.wavingLeaves;
 		wavingPlants = s.wavingPlants;

@@ -233,6 +233,10 @@ public final class OptionPages {
 				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
 				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
 
+				sl("shader_sun_lighting", 0, 1, 0.05, OptionPages::percent, () -> sh().sunLighting, v -> sh().sunLighting = v)
+						.withStatus(OptionPages::sodiumStatus),
+				sl("shader_torch_warmth", 0, 1, 0.05, OptionPages::percent, () -> sh().torchWarmth, v -> sh().torchWarmth = v)
+						.withStatus(OptionPages::sodiumStatus),
 				((NitrogeniumOption<Boolean>) tg("shader_waving", () -> sh().waving, v -> sh().waving = v)).withStatus(OptionPages::sodiumStatus),
 				sl("shader_waving_leaves", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingLeaves, v -> sh().wavingLeaves = v),
 				sl("shader_waving_plants", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingPlants, v -> sh().wavingPlants = v),
