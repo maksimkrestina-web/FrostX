@@ -56,7 +56,8 @@ public final class Zoom {
 	}
 
 	public static boolean hideHand() {
-		return current > 1.01 && NitrogeniumConfig.get().zoomHideHand;
+		// only while the zoom is held: the hand is back the moment the key is released
+		return wanted && current > 1.01 && NitrogeniumConfig.get().zoomHideHand;
 	}
 
 	/** Mouse wheel while zooming; returns true if the scroll was consumed. */

@@ -14,7 +14,9 @@ public final class Taa {
 
 	public static boolean active() {
 		ShaderSettings s = PostProcessor.settings();
-		return PostProcessor.active() && s.taa;
+		// with render scale below 100 % the hand cannot be told apart from the world: no TAA then
+		return PostProcessor.active() && s.taa && !dev.nitrogenium.render.scale.RenderScaler.isActive()
+				&& dev.nitrogenium.render.scale.RenderScaler.wantedScale() >= 0.999;
 	}
 
 	/** Advances the jitter; called once per frame before the world is drawn. */

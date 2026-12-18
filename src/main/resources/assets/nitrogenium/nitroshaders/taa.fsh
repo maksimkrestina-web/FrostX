@@ -50,10 +50,11 @@ void main() {
             m2 += s * s;
         }
     }
+    // tight box: history may never leave this frame's 3x3 range (no ghost trails)
     m1 /= 9.0;
     vec3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-    mn = max(mn, m1 - sigma * 1.25);
-    mx = min(mx, m1 + sigma * 1.25);
+    mn = max(mn, m1 - sigma);
+    mx = min(mx, m1 + sigma);
 
     // reproject
     ivec2 ds = textureSize(DepthInfo, 0);
@@ -72,7 +73,7 @@ void main() {
     vec3 c = toYCoCg(cur);
     // faster response when the camera moves (less blur), slower when still (more smoothing)
     float motion = length((puv - uv) * vec2(size));
-    float alpha = mix(0.1, 0.35, clamp(motion / 8.0, 0.0, 1.0));
+    float alpha = mix(0.15, 0.6, clamp(motion / 6.0, 0.0, 1.0));
     vec3 res = fromYCoCg(mix(hist, c, alpha));
     // light sharpening to counter the blend softness
     vec3 blur = (texelFetch(Current, clamp(px + ivec2(1, 0), ivec2(0), size - 1), 0).rgb

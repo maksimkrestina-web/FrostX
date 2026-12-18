@@ -391,7 +391,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a 3 -58 1 0 30");
 			context.runOnClient(client -> {
 				var sh = NitrogeniumConfig.get().shaders;
-				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED);
+				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH);
 				sh.autoReduce = false;
 				sh.wavingLeaves = 1.0;
 				sh.wavingPlants = 1.0;
@@ -593,8 +593,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			for (int ti = 0; ti < times.length; ti++) {
 				world.getServer().runCommand("time set " + times[ti]);
 				for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : new dev.nitrogenium.render.post.ShaderSettings.Preset[]{
-						dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED,
-						dev.nitrogenium.render.post.ShaderSettings.Preset.VIVID, dev.nitrogenium.render.post.ShaderSettings.Preset.CINEMATIC}) {
+						dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH,
+						dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM, dev.nitrogenium.render.post.ShaderSettings.Preset.ULTRA}) {
 					context.runOnClient(client -> {
 						NitrogeniumConfig.get().shaders.apply(preset);
 						NitrogeniumConfig.get().shaders.autoReduce = false;

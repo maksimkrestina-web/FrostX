@@ -91,25 +91,34 @@ public final class OptionPages {
 
 	private static final Impact FREE = Impact.of(Level.NONE, Target.NONE, Level.NONE);
 
-	/** Any manual change turns the preset into "Custom". */
+	private static final java.util.Set<String> LOOK_KEYS = java.util.Set.of("shader_tonemap", "shader_exposure", "shader_white_point",
+			"shader_brightness", "shader_contrast", "shader_saturation", "shader_vibrance", "shader_gamma", "shader_temperature", "shader_tint",
+			"shader_shadow_hue", "shader_shadow_tone", "shader_highlight_hue", "shader_highlight_tone", "shader_vignette",
+			"shader_vignette_radius", "shader_vignette_softness", "shader_aberration", "shader_grain", "shader_outline",
+			"shader_outline_thickness", "shader_water_tint_hue", "shader_water_tint");
+
+	/** A manual change turns the quality level (or the colour look) into "Custom". */
+	private static void touched(String key) {
+		if (LOOK_KEYS.contains(key)) sh().look = dev.nitrogenium.render.post.ShaderSettings.Look.CUSTOM;
+		else sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
+	}
+
 	private static void touched() {
-		if (sh().preset != dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM) {
-			sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
-		}
+		sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
 	}
 
 	private static SliderOption sl(String key, double min, double max, double step, java.util.function.DoubleFunction<Text> fmt,
 			java.util.function.Supplier<Double> get, java.util.function.Consumer<Double> set) {
 		return new SliderOption(key, min, max, step, fmt, get, v -> {
 			set.accept(v);
-			touched();
+			touched(key);
 		}, FREE);
 	}
 
 	private static BooleanOption tg(String key, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set) {
 		return new BooleanOption(key, get, v -> {
 			set.accept(v);
-			touched();
+			touched(key);
 		}, FREE);
 	}
 
@@ -177,8 +186,9 @@ public final class OptionPages {
 					sh().enabled = v;
 					if (v && sh().preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF) {
 						sh().apply(EnvironmentDetector.get().android()
-								? dev.nitrogenium.render.post.ShaderSettings.Preset.LIGHT
-								: dev.nitrogenium.render.post.ShaderSettings.Preset.BALANCED);
+								? dev.nitrogenium.render.post.ShaderSettings.Preset.LOW
+								: dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH);
+						sh().applyLook(sh().look);
 					}
 					if (v) dev.nitrogenium.render.post.PostProcessor.resetFailure();
 				}, FREE).withStatus(OptionPages::shaderStatus),
@@ -188,12 +198,14 @@ public final class OptionPages {
 					sh().apply(v);
 					sh().enabled = on || v != dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
 				}, FREE),
+				new CycleOption<>("shader_look", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Look.values()), OptionPages::shaderEnum,
+						() -> sh().look, v -> sh().applyLook(v), FREE),
 				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
 
 				new CycleOption<>("shader_tonemap", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Tonemap.values()), OptionPages::shaderEnum,
 						() -> sh().tonemap, v -> {
 							sh().tonemap = v;
-							touched();
+							touched("shader_tonemap");
 						}, FREE),
 				sl("shader_exposure", -2, 2, 0.1, OptionPages::stops, () -> sh().exposure, v -> sh().exposure = v),
 				sl("shader_white_point", 1, 4, 0.1, OptionPages::decimal, () -> sh().whitePoint, v -> sh().whitePoint = v),

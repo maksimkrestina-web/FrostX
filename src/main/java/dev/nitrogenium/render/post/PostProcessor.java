@@ -56,6 +56,9 @@ public final class PostProcessor {
 	private static final float[] viewProj = new float[16];
 	private static final float[] invProj = new float[16];
 	private static final float[] invViewRot = new float[16];
+	private static final Matrix4f SCRATCH = new Matrix4f();
+	private static final Matrix4f IDENTITY = new Matrix4f();
+	private static final float[] shadowMat = new float[16];
 	private static final float[] sunColor = {1f, 0.9f, 0.8f};
 	private static float sunX = 0.5f, sunY = 0.5f, sunVisible;
 	private static final org.joml.Vector3f lightDir = new org.joml.Vector3f(0, 1, 0);
@@ -347,10 +350,10 @@ public final class PostProcessor {
 			else if (viewRot == null && Math.abs(m.m33() - 1f) < 1e-5f && Math.abs(m.m30()) + Math.abs(m.m31()) + Math.abs(m.m32()) < 1e-5f) viewRot = m;
 		}
 		if (proj == null) return;
-		if (viewRot == null) viewRot = new Matrix4f();
-		new Matrix4f(proj).invert().get(invProj);
-		new Matrix4f(viewRot).invert().get(invViewRot);
-		new Matrix4f(proj).mul(viewRot).get(viewProj);
+		if (viewRot == null) viewRot = IDENTITY;
+		SCRATCH.set(proj).invert().get(invProj);
+		SCRATCH.set(viewRot).invert().get(invViewRot);
+		SCRATCH.set(proj).mul(viewRot).get(viewProj);
 		updateSun(client, proj, viewRot);
 		if (!needsDepth(s) && !solidValid) return;
 		if (!initialized) init();
@@ -476,7 +479,7 @@ public final class PostProcessor {
 				vp.set("ShadowMap", 1);
 				vp.set("InvProj", invProj);
 				vp.set("InvViewRot", invViewRot);
-				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(new float[16]));
+				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				var vcam = client.gameRenderer.getCamera().getCameraPos();
 				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
@@ -522,7 +525,7 @@ public final class PostProcessor {
 			p.set("UseShadows", shadows ? 1 : 0);
 			if (shadows) {
 				var cam = client.gameRenderer.getCamera().getCameraPos();
-				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(new float[16]));
+				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
 						(float) (cam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));

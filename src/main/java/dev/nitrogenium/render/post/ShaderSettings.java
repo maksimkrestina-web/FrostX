@@ -6,7 +6,11 @@ package dev.nitrogenium.render.post;
  * switches the preset to {@link Preset#CUSTOM}.
  */
 public final class ShaderSettings {
-	public enum Preset { OFF, LIGHT, BALANCED, CINEMATIC, VIVID, WARM, COLD, NOIR, CUSTOM }
+	/** Quality levels. */
+	public enum Preset { OFF, LOW, MEDIUM, HIGH, ULTRA, CUSTOM }
+
+	/** Colour looks, independent of quality. */
+	public enum Look { NEUTRAL, WARM, COLD, CINEMATIC, VIVID, NOIR, CUSTOM }
 
 	public enum Tonemap { NONE, ACES, FILMIC, REINHARD, AGX }
 
@@ -24,6 +28,7 @@ public final class ShaderSettings {
 
 	public boolean enabled = false;
 	public Preset preset = Preset.OFF;
+	public Look look = Look.NEUTRAL;
 
 	// tone and exposure
 	public Tonemap tonemap = Tonemap.ACES;
@@ -134,7 +139,8 @@ public final class ShaderSettings {
 	public boolean autoReduce = true;    // governor drops bloom/aberration/sharpen when FPS falls
 
 	public void sanitize() {
-		if (preset == null) preset = Preset.OFF;
+		if (preset == null) preset = enabled ? Preset.MEDIUM : Preset.OFF;
+		if (look == null) look = Look.NEUTRAL;
 		if (tonemap == null) tonemap = Tonemap.ACES;
 		if (fogColorMode == null) fogColorMode = FogColorMode.AUTO;
 		if (shadowResolution == null) shadowResolution = ShadowRes.R2048;
@@ -206,152 +212,108 @@ public final class ShaderSettings {
 		return Double.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
 	}
 
-	/** Writes the values of a preset. CUSTOM keeps the current values. */
+	/** Quality level: decides which effects run and how heavy they are. Colours are left alone. */
 	public void apply(Preset p) {
-		if (p == Preset.CUSTOM) {
-			preset = p;
-			return;
-		}
-		ShaderSettings d = new ShaderSettings();
-		copyLook(d);
 		preset = p;
+		if (p == Preset.CUSTOM) return;
 		enabled = p != Preset.OFF;
-		switch (p) {
-			case OFF -> {
-			}
-			case LIGHT -> { // phones: one pass, no bloom, no rays
-				bloom = false;
-				sunRays = false;
-				reflectionSteps = 12;
-				cloudSteps = 10;
-				volumetricLight = false;
-				taa = false;
-				waterRipples = 0.4;
-				sunLighting = 0.7;
-				tonemap = Tonemap.FILMIC;
-				exposure = 0.15;
-				contrast = 1.06;
-				saturation = 1.08;
-				vibrance = 0.2;
-				vignette = 0.14;
-			}
-			case BALANCED -> {
-				shadows = true;
-				shadowStrength = 0.5;
-				sunLighting = 0.8;
-				tonemap = Tonemap.ACES;
-				exposure = 0.2;
-				whitePoint = 1.5;
-				contrast = 1.06;
-				saturation = 1.08;
-				vibrance = 0.22;
-				temperature = 0.03;
-				bloom = true;
-				bloomIntensity = 0.4;
-				bloomRadius = 5;
-				fog = true;
-				fogDensity = 0.15;
-				fogStart = 0.35;
-				vignette = 0.15;
-				sharpen = 0.2;
-			}
-			case CINEMATIC -> {
-				shadows = true;
-				sunLighting = 0.9;
-				torchWarmth = 0.8;
-				shadowStrength = 0.55;
-				shadowDistance = 96;
-				sunRaysIntensity = 0.8;
-				sunGlow = 0.6;
-				tonemap = Tonemap.ACES;
-				exposure = 0.15;
-				contrast = 1.1;
-				saturation = 1.0;
-				temperature = 0.08;
-				shadowHue = 200;
-				shadowTone = 0.25;
-				highlightHue = 35;
-				highlightTone = 0.2;
-				bloom = true;
-				bloomIntensity = 0.3;
-				bloomThreshold = 0.82;
-				bloomRadius = 6;
-				fog = true;
-				fogDensity = 0.12;
-				fogStart = 0.4;
-				fogHeight = 0.3;
-				vignette = 0.28;
-				filmGrain = 0.12;
-				chromaticAberration = 0.1;
-			}
-			case VIVID -> {
-				shadows = true;
-				sunLighting = 1.0;
-				torchWarmth = 0.8;
-				tonemap = Tonemap.FILMIC;
-				exposure = 0.25;
-				contrast = 1.12;
-				saturation = 1.22;
-				vibrance = 0.35;
-				bloom = true;
-				bloomIntensity = 0.4;
-				sharpen = 0.35;
-				vignette = 0.10;
-			}
+		if (p == Preset.OFF) return;
+		int q = p.ordinal() - Preset.LOW.ordinal(); // 0 low .. 3 ultra
+		// always on: cheap per-pixel work in the terrain shader and the single composite pass
+		tonemap = Tonemap.ACES;
+		waving = true;
+		water = true;
+		sunLighting = 0.75;
+		torchWarmth = 0.5;
+		skyEnhance = 0.35;
+		sharpen = 0.15;
+		fog = true;
+		fogDensity = 0.12;
+		fogStart = 0.4;
+		fogHeight = 0.2;
+		// half-resolution extras
+		bloom = q >= 1;
+		bloomRadius = q >= 2 ? 5 : 4;
+		bloomIntensity = 0.3;
+		sunRays = q >= 1;
+		sunGlow = q >= 1 ? 0.35 : 0.2;
+		clouds = q >= 1;
+		cloudSteps = new int[]{8, 10, 16, 24}[q];
+		reflections = q >= 1;
+		reflectionSteps = new int[]{8, 10, 16, 24}[q];
+		// the expensive part: a second world pass from the sun
+		shadows = q >= 2;
+		shadowResolution = q >= 3 ? ShadowRes.R2048 : ShadowRes.R1024;
+		shadowDistance = q >= 3 ? 80 : 48;
+		shadowInterval = q >= 3 ? 1 : 2;
+		shadowStrength = 0.45;
+		entityShadows = q >= 2;
+		ownShadow = q >= 2;
+		coloredLight = q >= 2;
+		volumetricLight = q >= 3;
+		volumetricSteps = 12;
+		taa = q >= 3;
+		autoReduce = true;
+	}
+
+	/** Colour look only (grading, tint, vignette, grain); effects and quality stay as they are. */
+	public void applyLook(Look l) {
+		look = l;
+		if (l == Look.CUSTOM) return;
+		exposure = 0.15;
+		whitePoint = 1.5;
+		brightness = 0;
+		contrast = 1.05;
+		saturation = 1.08;
+		vibrance = 0.2;
+		gamma = 1.0;
+		temperature = 0.03;
+		tint = 0;
+		shadowTone = 0;
+		highlightTone = 0;
+		vignette = 0.12;
+		filmGrain = 0;
+		chromaticAberration = 0;
+		outline = 0;
+		fogColorMode = FogColorMode.AUTO;
+		waterTintStrength = 0;
+		switch (l) {
 			case WARM -> {
-				shadows = true;
-				sunLighting = 0.9;
-				torchWarmth = 0.9;
-				sunRaysIntensity = 0.8;
-				sunGlow = 0.6;
-				tonemap = Tonemap.ACES;
-				exposure = 0.15;
-				temperature = 0.45;
-				tint = 0.05;
-				saturation = 1.1;
-				highlightHue = 30;
-				highlightTone = 0.3;
-				bloom = true;
-				bloomIntensity = 0.5;
-				fog = true;
-				fogDensity = 0.2;
-				fogColorMode = FogColorMode.CUSTOM;
-				fogHue = 30;
-				fogSaturation = 0.35;
-				fogBrightness = 0.85;
-				vignette = 0.21;
+				temperature = 0.35;
+				highlightHue = 32;
+				highlightTone = 0.25;
+				saturation = 1.12;
 			}
 			case COLD -> {
-				shadows = true;
-				waterTintHue = 200;
-				waterTintStrength = 0.3;
-				tonemap = Tonemap.ACES;
-				temperature = -0.45;
-				saturation = 0.95;
+				temperature = -0.35;
 				shadowHue = 215;
-				shadowTone = 0.35;
-				bloom = true;
-				bloomIntensity = 0.3;
-				fog = true;
-				fogDensity = 0.3;
-				fogColorMode = FogColorMode.CUSTOM;
-				fogHue = 205;
-				fogSaturation = 0.2;
-				fogBrightness = 0.8;
-				vignette = 0.21;
+				shadowTone = 0.3;
+				saturation = 0.98;
+				waterTintHue = 200;
+				waterTintStrength = 0.25;
+			}
+			case CINEMATIC -> {
+				contrast = 1.12;
+				saturation = 0.98;
+				shadowHue = 200;
+				shadowTone = 0.22;
+				highlightHue = 35;
+				highlightTone = 0.18;
+				vignette = 0.2;
+				filmGrain = 0.08;
+			}
+			case VIVID -> {
+				exposure = 0.25;
+				contrast = 1.1;
+				saturation = 1.25;
+				vibrance = 0.35;
 			}
 			case NOIR -> {
-				shadows = true;
-				sunRays = false;
-				skyEnhance = 0;
-				tonemap = Tonemap.FILMIC;
-				saturation = 0.0;
-				contrast = 1.3;
-				bloom = true;
-				bloomIntensity = 0.25;
-				vignette = 0.38;
-				filmGrain = 0.3;
-				outline = 0.35;
+				saturation = 0;
+				contrast = 1.25;
+				vignette = 0.3;
+				filmGrain = 0.2;
+				outline = 0.3;
 			}
 			default -> {
 			}

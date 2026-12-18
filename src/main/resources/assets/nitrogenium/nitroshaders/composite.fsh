@@ -191,7 +191,11 @@ void main() {
         }
 
         if (UseClouds == 1) {
-            vec4 cl = texture(Clouds, uv);
+            // soft 5-tap filter hides the ray-march noise of the half-resolution clouds
+            vec2 ct = 1.0 / vec2(textureSize(Clouds, 0));
+            vec4 cl = texture(Clouds, uv) * 0.4
+                    + (texture(Clouds, uv + vec2(ct.x, ct.y)) + texture(Clouds, uv - vec2(ct.x, ct.y))
+                    +  texture(Clouds, uv + vec2(ct.x, -ct.y)) + texture(Clouds, uv - vec2(ct.x, -ct.y))) * 0.15;
             c = c * (1.0 - cl.a) + cl.rgb;
         }
 

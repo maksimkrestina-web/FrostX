@@ -54,8 +54,8 @@ float density(vec3 p) {
     float d = base - (1.0 - Coverage) * 0.75;
     d = d * profile;
     if (d <= 0.0) return 0.0;
-    float detail = noise(p * 0.06 + vec3(Time * 0.05, 0.0, 0.0));
-    return clamp(d * 3.0 - detail * 0.12, 0.0, 1.0) * Density;
+    float detail = noise(p * 0.035 + vec3(Time * 0.05, 0.0, 0.0));
+    return clamp(d * 3.0 - detail * 0.08, 0.0, 1.0) * Density;
 }
 
 float hash2(vec2 p) {
@@ -82,7 +82,9 @@ void main() {
     t1 = min(t1, min(limit, 4000.0));
     if (t1 <= t0) { fragColor = vec4(0.0); return; }
     float stepLen = (t1 - t0) / float(Steps);
-    float t = t0 + stepLen * hash2(gl_FragCoord.xy);
+    // interleaved gradient noise: smaller, more even dither than a white hash
+    float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float t = t0 + stepLen * ign;
     float trans = 1.0;
     vec3 col = vec3(0.0);
     vec3 ambient = SkyColor * 0.75 + vec3(0.05);
