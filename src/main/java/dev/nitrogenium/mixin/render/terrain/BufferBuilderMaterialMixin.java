@@ -135,7 +135,6 @@ public abstract class BufferBuilderMaterialMixin {
 				short block = MemoryUtil.memGetShort(base + lightOff);
 				if ((block & 0xFF) != 0) {
 					MemoryUtil.memPutShort(base + lightOff, (short) ((block & 0xFF) | (code << 8)));
-					BlockLightColors.ENCODED.incrementAndGet();
 				}
 			}
 		}

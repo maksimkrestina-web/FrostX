@@ -93,8 +93,7 @@ public final class BlockLightColors {
 			}
 		}
 		count[0] = n;
-		SCANS.incrementAndGet();
-		EMITTERS_FOUND.addAndGet(n);
+		if (n > 0) EMITTERS_FOUND.addAndGet(n);
 	}
 
 	/**
@@ -137,7 +136,6 @@ public final class BlockLightColors {
 		if (hue < 0) hue += 360;
 		int h16 = Math.round(hue / 22.5f) & 15;
 		int s3 = Math.max(1, Math.min(7, Math.round(sat * 7)));
-		CODES.incrementAndGet();
 		return (h16 << 3) | s3; // 1..127, never 0
 
 	}

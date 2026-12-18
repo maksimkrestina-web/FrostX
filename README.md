@@ -71,6 +71,8 @@ detailed leaf shadows. Shadows need Nitrogenium's own world renderer (not in Sod
 Also: entity and block-entity shadows, screen-space reflections on water, glass and ice, volumetric clouds
 (coverage, density, height, thickness, speed, quality; they replace vanilla clouds and thicken in rain) and
 volumetric light beams through the shadow map.
+Plus: your own shadow in first person, colored block light (torch orange, soul blue, redstone red, amethyst
+purple, lichen green; colors blend, walls still block light) and temporal anti-aliasing (TAA).
 
 ## Shaders (Iris)
 
