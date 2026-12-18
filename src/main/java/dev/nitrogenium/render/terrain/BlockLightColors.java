@@ -54,6 +54,7 @@ public final class BlockLightColors {
 	public static final java.util.concurrent.atomic.AtomicInteger SEEN = new java.util.concurrent.atomic.AtomicInteger();
 	public static final java.util.concurrent.atomic.AtomicInteger WRAPS = new java.util.concurrent.atomic.AtomicInteger();
 	public static volatile int lastLight;
+	public static volatile String consumerClass = "-";
 	public static final java.util.concurrent.atomic.AtomicInteger ENCODED = new java.util.concurrent.atomic.AtomicInteger();
 
 	/** Called at the start of a section build. */

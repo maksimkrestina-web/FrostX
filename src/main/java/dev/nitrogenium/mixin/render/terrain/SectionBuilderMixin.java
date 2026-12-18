@@ -71,6 +71,7 @@ public abstract class SectionBuilderMixin {
 		int tag = tagging ? dev.nitrogenium.render.terrain.TerrainMaterial.classify(state) : 0;
 		int code = tagging && dev.nitrogenium.render.terrain.BlockLightColors.enabled
 				? dev.nitrogenium.render.terrain.BlockLightColors.code(pos.getX(), pos.getY(), pos.getZ()) : 0;
+		if (code != 0) dev.nitrogenium.render.terrain.BlockLightColors.consumerClass = consumer == null ? "null" : consumer.getClass().getName();
 		if ((tag != 0 || code != 0) && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
 			t.nitrogenium$setMaterial(tag, ChunkSectionPos.getLocalCoord(pos.getY()));
 			t.nitrogenium$setLightCode(code);
