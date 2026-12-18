@@ -172,8 +172,8 @@ public final class TerrainShader {
 			}
 
 			vec3 nitroSunColor(vec3 L, bool moon) {
-			    if (moon) return vec3(0.62, 0.72, 1.0);
-			    return mix(vec3(1.0, 0.52, 0.28), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.45, L.y));
+			    if (moon) return vec3(0.75, 0.82, 1.0);
+			    return mix(vec3(1.0, 0.7, 0.45), vec3(1.0, 0.97, 0.92), smoothstep(0.0, 0.45, L.y));
 			}
 
 			float nitroWaterHeight(vec2 p, float t) {
@@ -198,12 +198,12 @@ public final class TerrainShader {
 			        // foliage and plants have no single face direction: light them softly
 			        if (nitroTag > 229.5 && nitroTag < 254.5) ndl = ndl * 0.3 + 0.45;
 			        float direct = clamp(ndl * 1.4, 0.0, 1.0);
-			        vec3 ambient = nitroMoon ? vec3(0.72, 0.8, 1.0) : vec3(0.74, 0.83, 1.0);
-			        vec3 lit = mix(ambient * (1.0 - 0.2 * NITRO_SUNLIGHT), nitroSunCol * (1.0 + 0.4 * NITRO_SUNLIGHT), direct);
+			        vec3 ambient = nitroMoon ? vec3(0.82, 0.87, 1.0) : vec3(0.87, 0.92, 1.0);
+			        vec3 lit = mix(ambient * (1.0 - 0.12 * NITRO_SUNLIGHT), nitroSunCol * (1.0 + 0.15 * NITRO_SUNLIGHT), direct);
 			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
-			        tint *= mix(vec3(1.0), vec3(1.22, 0.98, 0.7), warm);
+			        tint *= mix(vec3(1.0), vec3(1.15, 0.98, 0.78), warm);
 			        color.rgb *= tint;
 			    }
 			#endif
@@ -226,8 +226,8 @@ public final class TerrainShader {
 			        vec3 sky = mix(horizon, zenith, sqrt(clamp(r.y, 0.0, 1.0)));
 			        sky += nitroSunCol * nitroS.w * 0.35 * pow(max(dot(r, nitroL), 0.0), 6.0);
 			        sky *= 0.35 + 0.65 * nitroLight.y;
-			        vec3 base = color.rgb * NITRO_WATER_TINT;
-			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.6, 0.0, 1.0));
+			        vec3 base = color.rgb * NITRO_WATER_TINT * 0.85;
+			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.1, 0.0, 0.8));
 			        float spec = pow(max(dot(r, nitroL), 0.0), 220.0) * 6.0 + pow(max(dot(r, nitroL), 0.0), 24.0) * 0.25;
 			        color.rgb += nitroSunCol * spec * nitroS.w * NITRO_WATER_REFLECT * nitroLight.y;
 			        color.a = clamp(mix(color.a, color.a * 0.55, NITRO_WATER_CLARITY) + fres * 0.35, 0.0, 1.0);

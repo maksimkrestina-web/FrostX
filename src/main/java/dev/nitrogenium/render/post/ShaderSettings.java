@@ -188,10 +188,10 @@ public final class ShaderSettings {
 				waterRipples = 0.4;
 				sunLighting = 0.7;
 				tonemap = Tonemap.FILMIC;
-				exposure = 0.2;
-				contrast = 1.08;
-				saturation = 1.18;
-				vibrance = 0.3;
+				exposure = 0.15;
+				contrast = 1.06;
+				saturation = 1.08;
+				vibrance = 0.2;
 				vignette = 0.2;
 			}
 			case BALANCED -> {
@@ -199,12 +199,12 @@ public final class ShaderSettings {
 				shadowStrength = 0.5;
 				sunLighting = 0.8;
 				tonemap = Tonemap.ACES;
-				exposure = 0.3;
-				whitePoint = 1.4;
-				contrast = 1.08;
-				saturation = 1.18;
-				vibrance = 0.35;
-				temperature = 0.06;
+				exposure = 0.2;
+				whitePoint = 1.5;
+				contrast = 1.06;
+				saturation = 1.08;
+				vibrance = 0.22;
+				temperature = 0.03;
 				bloom = true;
 				bloomIntensity = 0.4;
 				bloomRadius = 5;
@@ -222,10 +222,10 @@ public final class ShaderSettings {
 				shadowDistance = 96;
 				sunRaysIntensity = 0.8;
 				sunGlow = 0.6;
-				tonemap = Tonemap.AGX;
-				exposure = 0.1;
-				contrast = 1.12;
-				saturation = 0.95;
+				tonemap = Tonemap.ACES;
+				exposure = 0.15;
+				contrast = 1.1;
+				saturation = 1.0;
 				temperature = 0.08;
 				shadowHue = 200;
 				shadowTone = 0.25;
@@ -236,9 +236,9 @@ public final class ShaderSettings {
 				bloomThreshold = 0.82;
 				bloomRadius = 6;
 				fog = true;
-				fogDensity = 0.25;
-				fogStart = 0.25;
-				fogHeight = 0.4;
+				fogDensity = 0.12;
+				fogStart = 0.4;
+				fogHeight = 0.3;
 				vignette = 0.4;
 				filmGrain = 0.12;
 				chromaticAberration = 0.1;
@@ -248,10 +248,10 @@ public final class ShaderSettings {
 				sunLighting = 1.0;
 				torchWarmth = 0.8;
 				tonemap = Tonemap.FILMIC;
-				exposure = 0.3;
-				contrast = 1.15;
-				saturation = 1.4;
-				vibrance = 0.5;
+				exposure = 0.25;
+				contrast = 1.12;
+				saturation = 1.22;
+				vibrance = 0.35;
 				bloom = true;
 				bloomIntensity = 0.4;
 				sharpen = 0.35;

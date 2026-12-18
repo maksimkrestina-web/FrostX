@@ -194,9 +194,9 @@ void main() {
                     }
                 }
                 // light parts get a touch of warm sun, shaded parts the cool sky colour
-                vec3 shadeCol = mix(vec3(1.0), vec3(0.58, 0.66, 0.85), ShadowStrength);
-                vec3 sunCol = mix(vec3(1.0), SunColor * 1.12, ShadowStrength * 0.35 * clamp(facing * 2.0, 0.0, 1.0));
-                if (facing <= 0.02) shadeCol = mix(vec3(1.0), shadeCol, 0.35); // already darkened by face lighting
+                vec3 shadeCol = mix(vec3(1.0), vec3(0.6, 0.66, 0.8), ShadowStrength);
+                vec3 sunCol = mix(vec3(1.0), SunColor * 1.06, ShadowStrength * 0.2 * clamp(facing * 2.0, 0.0, 1.0));
+                if (facing <= 0.02) shadeCol = mix(vec3(1.0), shadeCol, 0.2); // already darkened by face lighting
                 c *= mix(vec3(1.0), mix(sunCol, shadeCol, shade), skyW);
             }
         }
