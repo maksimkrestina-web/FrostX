@@ -45,6 +45,8 @@ void main() {
     float g = 0.65;
     float mu = dot(dir, LightDir);
     float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) / 12.566;
-    float amount = lit / float(Steps) * (end / MaxDist) * (0.25 + hg * 3.0);
+    float litFrac = lit / float(Steps);
+    // open air scatters little; the shafts show where occluders cut the light
+    float amount = litFrac * (end / MaxDist) * (0.04 + hg * 0.45);
     fragColor = vec4(vec3(amount), 1.0);
 }
