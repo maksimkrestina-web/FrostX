@@ -75,16 +75,6 @@ public enum Preset {
 		cfg.governorEnabled = true;
 		boolean light = this == BATTERY_SAVER || this == EXTREME_POTATO;
 		cfg.reservedCores = light ? 4 : 3;
-		cfg.offHeapArenaCapMb = this == EXTREME_POTATO ? 128 : 256;
-		cfg.entityLodDistance = switch (this) {
-			case EXTREME_POTATO -> 24;
-			case BATTERY_SAVER, MAX_FPS -> 32;
-			case BALANCED -> 48;
-		};
-		cfg.compactVertexFormat = true;
-		cfg.animatedTextureCulling = true;
-		cfg.innerFaceCulling = true;
-		cfg.asyncOcclusionCulling = true;
 		cfg.lastPreset = name();
 		cfg.sanitize();
 	}

@@ -217,6 +217,42 @@ public final class PerformanceGovernor {
 		hasBaseline = false;
 	}
 
+	// values swapped back to the user's own for the duration of one GameOptions.write()
+	private boolean writeSwappedParticles, writeSwappedEntity;
+
+	/**
+	 * Start of {@code GameOptions.write()}: put the user's own values in place for the file, but only
+	 * those the governor set and the user has not changed since. Render thread only (the governor
+	 * state is not shared); a write from another thread is left alone.
+	 */
+	public void beforeOptionsWrite(GameOptions o) {
+		writeSwappedParticles = false;
+		writeSwappedEntity = false;
+		if (!hasBaseline || !onRenderThread()) return;
+		if (o.getParticles().getValue() == setParticles && baseParticles != setParticles) {
+			o.getParticles().setValue(baseParticles);
+			writeSwappedParticles = true;
+		}
+		double entity = o.getEntityDistanceScaling().getValue();
+		if (Math.abs(entity - setEntityDistance) < 1.0E-6 && Math.abs(baseEntityDistance - setEntityDistance) > 1.0E-6) {
+			o.getEntityDistanceScaling().setValue(baseEntityDistance);
+			writeSwappedEntity = true;
+		}
+	}
+
+	/** End of {@code GameOptions.write()}: the governor's values again. */
+	public void afterOptionsWrite(GameOptions o) {
+		if (writeSwappedParticles) o.getParticles().setValue(setParticles);
+		if (writeSwappedEntity) o.getEntityDistanceScaling().setValue(setEntityDistance);
+		writeSwappedParticles = false;
+		writeSwappedEntity = false;
+	}
+
+	private static boolean onRenderThread() {
+		MinecraftClient client = MinecraftClient.getInstance();
+		return client != null && client.isOnThread();
+	}
+
 	private static int rank(ParticlesMode mode) {
 		if (mode == ParticlesMode.ALL) return 0;
 		if (mode == ParticlesMode.DECREASED) return 1;

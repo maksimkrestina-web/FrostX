@@ -24,7 +24,8 @@ public final class Utilities {
 
 	public static void registerKeys(KeyBinding.Category category) {
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-				"key.nitrogenium.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+				// Z: C is vanilla's "save hotbar activator" (creative). Players who already bound zoom keep their key.
+				"key.nitrogenium.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
 		freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.nitrogenium.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
 		fullbrightKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(

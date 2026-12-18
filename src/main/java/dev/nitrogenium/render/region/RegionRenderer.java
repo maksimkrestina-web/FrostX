@@ -74,7 +74,9 @@ public final class RegionRenderer {
 
 	/** Whether new section meshes should go into region arenas. */
 	public static boolean enabled() {
-		return !failed && NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
+		// with Sodium drawing the world (companion mode) there are no region arenas at all
+		return !failed && dev.nitrogenium.compat.Compat.ownTerrain()
+				&& NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
 	}
 
 	static int arenaIndex(BlockRenderLayer layer) {

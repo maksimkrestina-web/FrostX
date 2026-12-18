@@ -24,6 +24,38 @@ public final class ChunkStreaming {
 	private static volatile float lookX, lookY, lookZ = 1f;
 	private static volatile boolean lookValid;
 
+	/**
+	 * Uploads of sections the player just changed that are still queued. While any is pending the
+	 * frame's upload budget is raised, so the queue reaches it within a few frames instead of after
+	 * the whole streaming backlog. Incremented by build workers, decremented when the upload runs.
+	 */
+	private static final java.util.concurrent.atomic.AtomicInteger URGENT_QUEUED = new java.util.concurrent.atomic.AtomicInteger();
+	/** Budget while an urgent upload is queued: at least this many ms, or 4x the normal budget. */
+	private static final double URGENT_MIN_MS = 8.0;
+
+	private static final class UrgentUpload implements Runnable {
+		private final Runnable upload;
+
+		UrgentUpload(Runnable upload) {
+			this.upload = upload;
+		}
+
+		@Override
+		public void run() {
+			try {
+				upload.run();
+			} finally {
+				URGENT_QUEUED.decrementAndGet();
+			}
+		}
+	}
+
+	/** Build worker: wraps the upload of a section the player changed. */
+	public static Runnable urgent(Runnable upload) {
+		URGENT_QUEUED.incrementAndGet();
+		return new UrgentUpload(upload);
+	}
+
 	private static volatile int lastUploadsThisFrame;
 	private static volatile int lastDeferred;
 
@@ -87,6 +119,11 @@ public final class ChunkStreaming {
 			int backlog = queue.size();
 			if (backlog > 256) frameBudget *= 3;
 			else if (backlog > 96) frameBudget *= 2;
+			if (URGENT_QUEUED.get() > 0) {
+				// a queue emptied without running (world change, builder stopped) cannot leave the count stuck
+				if (backlog == 0) URGENT_QUEUED.set(0);
+				else frameBudget = Math.max(frameBudget * 4, (long) (URGENT_MIN_MS * 1_000_000.0));
+			}
 		}
 		boolean allowed = uploadsThisFrame < 2 || System.nanoTime() - frameStart < frameBudget;
 		if (allowed) {

@@ -13,7 +13,7 @@
 | Mod ID | `nitrogenium` |
 | Output | `Nitrogenium-1.21.11-<version>.jar` |
 
-> ⚠️ **Nitrogenium replaces Sodium.** It is declared incompatible with **Sodium, Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. Remove them first. Iris depends on Sodium and is therefore not usable with Nitrogenium either.
+> ⚠️ **Nitrogenium replaces Sodium.** It is declared incompatible with **Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. With **Sodium** (and Iris on top of it) Nitrogenium runs in companion mode: Sodium draws the world and Nitrogenium keeps its utilities, panels, governor and culling (see *Shaders (Iris)*).
 
 Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling**. When one of them is installed, Nitrogenium automatically skips its own overlapping patches (option *Yield to Other Mods*).
 
@@ -40,7 +40,7 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
 - **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
 - **Utilities** (Utilities tab, keys under *Controls → Nitrogenium*):
-  - **Zoom** (`C`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
+  - **Zoom** (`Z`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
   - **Free look** (`Left Alt`): third-person camera you can turn without turning your character.
   - **Full bright**: night-vision lighting, no FPS cost.
   - **Hide rain and snow**: precipitation is not drawn; sounds stay.
@@ -94,7 +94,7 @@ editor where panels are dragged with a finger or mouse (double tap resets one). 
 
 1. In your launcher create a **Fabric 1.21.11** instance (Fabric Loader 0.18.4 or newer).
 2. Put `fabric-api-0.141.6+1.21.11.jar` (or newer for 1.21.11) and `Nitrogenium-1.21.11-1.0.0.jar` into the instance's `mods` folder.
-3. Remove Sodium / Iris / VulkanMod if present.
+3. Remove Embeddium / Rubidium / VulkanMod if present. Keep Sodium and Iris only if you want companion mode (Sodium draws the world).
 4. Start the game → *Options → Video Settings* opens Nitrogenium.
 
 Keys (rebind in *Controls*): **O** – open Nitrogenium settings, **F8** – toggle the telemetry HUD.
@@ -104,7 +104,7 @@ Keys (rebind in *Controls*): **O** – open Nitrogenium settings, **F8** – tog
 Nitrogenium works the same on Windows, Linux and macOS with any Fabric launcher (official launcher with the Fabric installer, Prism, MultiMC, Modrinth App, CurseForge):
 
 1. Install Fabric Loader 0.18.4+ for Minecraft 1.21.11 and put Fabric API (`0.141.6+1.21.11` or newer for 1.21.11) into `mods`.
-2. Put `Nitrogenium-1.21.11-<version>.jar` into `mods`. Remove Sodium / Embeddium / VulkanMod: Nitrogenium replaces the terrain renderer and refuses to load next to them.
+2. Put `Nitrogenium-1.21.11-<version>.jar` into `mods`. Remove Embeddium / Rubidium / VulkanMod: Nitrogenium replaces the terrain renderer and refuses to load next to them (Sodium is allowed, in companion mode).
 3. On high refresh monitors set *Governor → Target FPS* to 144, 165 or 240, or turn the governor off.
 
 The Android-only parts (launcher detection, GL translator workarounds, writing Java GC flags into Pojav-family launcher profiles) stay inactive on PC.

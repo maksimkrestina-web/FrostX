@@ -21,6 +21,9 @@ public final class Taa {
 
 	/** Advances the jitter; called once per frame before the world is drawn. */
 	public static void nextFrame() {
+		// renderHand can be cancelled after its HEAD hook set this (zoom hides the hand), so the
+		// RETURN hook never ran: start every frame outside the hand
+		inHand = false;
 		frame = (frame + 1) & 7;
 		jx = halton(frame + 1, 2) - 0.5f;
 		jy = halton(frame + 1, 3) - 0.5f;

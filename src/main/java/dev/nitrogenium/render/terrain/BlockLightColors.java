@@ -17,8 +17,10 @@ import java.util.Map;
  * from vanilla light propagation, so walls keep blocking light.
  */
 public final class BlockLightColors {
-	/** hue (degrees), saturation 0..1 */
+	/** Light color of each listed block as linear r, g, b (precomputed once, shared read-only by workers). */
 	private static final Map<Block, float[]> COLORS = new IdentityHashMap<>();
+	/** Unlisted light sources: warm. */
+	private static final float[] UNKNOWN = hsv(30, 0.55f);
 
 	static {
 		put(30, 0.75f, Blocks.TORCH, Blocks.WALL_TORCH, Blocks.LANTERN, Blocks.CAMPFIRE, Blocks.FIRE, Blocks.JACK_O_LANTERN, Blocks.CANDLE,
@@ -37,15 +39,35 @@ public final class BlockLightColors {
 	}
 
 	private static void put(float hue, float sat, Block... blocks) {
-		for (Block b : blocks) COLORS.put(b, new float[]{hue, sat});
+		float[] rgb = hsv(hue, sat);
+		for (Block b : blocks) COLORS.put(b, rgb);
 	}
 
 	private BlockLightColors() {
 	}
 
+	/** Most emitters one section considers; lava lakes and the Nether reach it, a normal base does not. */
+	static final int MAX_EMITTERS = 512;
 	/** Emitters found for the section being built on this thread: x, y, z, luminance, r, g, b. */
-	private static final ThreadLocal<float[]> EMITTERS = ThreadLocal.withInitial(() -> new float[7 * 256]);
+	private static final ThreadLocal<float[]> EMITTERS = ThreadLocal.withInitial(() -> new float[7 * MAX_EMITTERS]);
 	private static final ThreadLocal<int[]> COUNT = ThreadLocal.withInitial(() -> new int[1]);
+
+	/**
+	 * Per-thread memo of codes by block cell around the current section (18^3 cells: the section and
+	 * one block on every side, where the points faces sample lie). A face samples the block in front
+	 * of it, so neighbouring faces share cells; each cell's weighted sum over all emitters is
+	 * computed once per section build instead of once per quad. {@code stamp} marks which entries
+	 * belong to the current build, so nothing has to be cleared between sections.
+	 */
+	private static final class Memo {
+		static final int SIZE = 18;
+		final int[] code = new int[SIZE * SIZE * SIZE];
+		final int[] stamp = new int[SIZE * SIZE * SIZE];
+		int generation;
+		int ox, oy, oz;
+	}
+
+	private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
 
 	public static volatile boolean enabled;
 	public static final java.util.concurrent.atomic.AtomicInteger SCANS = new java.util.concurrent.atomic.AtomicInteger();
@@ -62,9 +84,15 @@ public final class BlockLightColors {
 		int[] count = COUNT.get();
 		count[0] = 0;
 		if (!enabled) return;
+		Memo memo = MEMO.get();
+		memo.generation++;
+		memo.ox = ox - 1;
+		memo.oy = oy - 1;
+		memo.oz = oz - 1;
 		float[] e = EMITTERS.get();
 		BlockPos.Mutable p = new BlockPos.Mutable();
 		int n = 0;
+		scan:
 		for (int y = oy - 8; y < oy + 24; y++) {
 			for (int z = oz - 8; z < oz + 24; z++) {
 				for (int x = ox - 8; x < ox + 24; x++) {
@@ -76,10 +104,8 @@ public final class BlockLightColors {
 					}
 					int lum = s.getLuminance();
 					if (lum <= 0) continue;
-					float[] hs = COLORS.get(s.getBlock());
-					if (hs == null) hs = new float[]{30, 0.55f}; // unknown light: warm
-					float[] rgb = hsv(hs[0], hs[1]);
-					if (n >= 256) break;
+					if (n >= MAX_EMITTERS) break scan;
+					float[] rgb = COLORS.getOrDefault(s.getBlock(), UNKNOWN);
 					int i = n * 7;
 					e[i] = x + 0.5f;
 					e[i + 1] = y + 0.5f;
@@ -104,10 +130,28 @@ public final class BlockLightColors {
 		return codeAt(bx + 0.5f, by + 0.5f, bz + 0.5f);
 	}
 
-	/** Same as {@link #code} for any world point (the worker thread's current section). */
+	/**
+	 * Same as {@link #code} for any world point (the worker thread's current section). Points inside
+	 * the section and its one-block border are answered per block cell from the memo.
+	 */
 	public static int codeAt(float cx, float cy, float cz) {
 		int n = COUNT.get()[0];
 		if (n == 0) return 0;
+		int bx = (int) Math.floor(cx), by = (int) Math.floor(cy), bz = (int) Math.floor(cz);
+		Memo memo = MEMO.get();
+		int lx = bx - memo.ox, ly = by - memo.oy, lz = bz - memo.oz;
+		if (lx >= 0 && ly >= 0 && lz >= 0 && lx < Memo.SIZE && ly < Memo.SIZE && lz < Memo.SIZE) {
+			int idx = (ly * Memo.SIZE + lz) * Memo.SIZE + lx;
+			if (memo.stamp[idx] == memo.generation) return memo.code[idx];
+			int c = compute(n, bx + 0.5f, by + 0.5f, bz + 0.5f);
+			memo.code[idx] = c;
+			memo.stamp[idx] = memo.generation;
+			return c;
+		}
+		return compute(n, cx, cy, cz);
+	}
+
+	private static int compute(int n, float cx, float cy, float cz) {
 		float[] e = EMITTERS.get();
 		float r = 0, g = 0, b = 0, wsum = 0;
 		for (int k = 0; k < n; k++) {

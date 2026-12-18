@@ -45,13 +45,6 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"render.terrain.", new String[]{"sodium"},
 			"util.FramebufferOverride", new String[]{"iris"});
 
-	/** package prefix -> config switch. Always-on packages are not listed. */
-	private static final Map<String, java.util.function.Predicate<NitrogeniumConfig>> TOGGLES = Map.of(
-			"render.culling.entity.", cfg -> cfg.asyncOcclusionCulling,
-			"render.culling.blockentity.", cfg -> cfg.blockEntityBaking,
-			"render.gl.error.", cfg -> cfg.glErrorSuppression,
-			"render.texture.", cfg -> cfg.animatedTextureCulling);
-
 	private NitrogeniumConfig config;
 
 	@Override
@@ -122,11 +115,6 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 						}
 					}
 				}
-			}
-		}
-		for (Map.Entry<String, java.util.function.Predicate<NitrogeniumConfig>> e : TOGGLES.entrySet()) {
-			if (rel.startsWith(e.getKey()) && !e.getValue().test(config)) {
-				return false;
 			}
 		}
 		return true;

@@ -20,6 +20,8 @@ import java.nio.ByteOrder;
 public final class FaceSorter {
 	private static final ThreadLocal<int[]> SECTION_ORIGIN = ThreadLocal.withInitial(() -> new int[3]);
 	private static final ThreadLocal<byte[]> SCRATCH = ThreadLocal.withInitial(() -> new byte[64 * 1024]);
+	/** Largest scratch buffer a worker keeps between sections (typical layers need well under this). */
+	private static final int SCRATCH_KEEP = 512 * 1024;
 	private static final ThreadLocal<byte[]> DIRS = ThreadLocal.withInitial(() -> new byte[4096]);
 
 	private FaceSorter() {
@@ -98,6 +100,9 @@ public final class FaceSorter {
 				int dst = cursor[dirs[q]]++;
 				buf.put(base + dst * quadBytes, scratch, q * quadBytes, quadBytes);
 			}
+			// one huge section (a few MB) must not stay pinned on every worker thread for good;
+			// the default buffer comes back on the next section that needs one
+			if (scratch.length > SCRATCH_KEEP) SCRATCH.remove();
 		}
 		((FaceRangeHolder) (Object) built).nitrogenium$setFaceRanges(ranges);
 	}

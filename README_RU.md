@@ -2,7 +2,7 @@
 
 Мод оптимизации Minecraft Java Edition 1.21.11 (Fabric), который в первую очередь сделан для телефонов: Zalith, Amethyst, PojavLauncher, Fold Craft Launcher, MojoLauncher. На ПК (Windows, Linux, macOS) работает так же. Раньше мод назывался **FrostX**: старые настройки из `config/frostx.json` переносятся сами при первом запуске, а старый файл FrostX из папки `mods` нужно удалить.
 
-Nitrogenium заменяет Sodium, поэтому вместе с Sodium, Embeddium, Rubidium и VulkanMod не запускается (а значит, и с Iris). С Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling и More Culling совместим: совпадающие исправления Nitrogenium в этом случае отключает сам.
+Nitrogenium заменяет Sodium: с Embeddium, Rubidium и VulkanMod он не запускается. Вместе с Sodium (и Iris поверх него) работает в режиме совместимости — мир рисует Sodium, подробности в разделе «Шейдеры (Iris)». С Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling и More Culling совместим: совпадающие исправления Nitrogenium в этом случае отключает сам.
 
 ## Что умеет
 
@@ -25,7 +25,7 @@ Nitrogenium заменяет Sodium, поэтому вместе с Sodium, Embe
 - FPS в меню паузы ограничен, чтобы телефон остывал.
 
 **Утилиты**
-- Зум (C) и свободный обзор (левый Alt), в том числе по одному нажатию для экранных кнопок.
+- Зум (Z) и свободный обзор (левый Alt), в том числе по одному нажатию для экранных кнопок.
 - Полная яркость, скрытие дождя и снега.
 - Инфопанель: координаты, направление, биом, освещение, FPS, пинг, время, место смерти.
 - Что под прицелом, прочность снаряжения, предупреждение о поломке, координаты смерти в чате.
@@ -74,7 +74,7 @@ Iris, а от Nitrogenium остаются утилиты, панели, рег�
 
 1. Создайте в лаунчере сборку **Fabric 1.21.11** (Fabric Loader 0.18.4 или новее).
 2. Положите в папку `mods` файл Fabric API для 1.21.11 (`0.141.6+1.21.11` или новее) и `Nitrogenium-1.21.11-<версия>.jar`.
-3. Уберите Sodium, Iris, VulkanMod и старый FrostX, если они есть.
+3. Уберите Embeddium, Rubidium, VulkanMod и старый FrostX, если они есть. Sodium и Iris уберите, если нужна собственная отрисовка мира Nitrogenium (с ними работает режим совместимости).
 4. Запустите игру и откройте «Настройки → Графика».
 
 Свежие сборки лежат в разделе Releases репозитория (`build-N`).

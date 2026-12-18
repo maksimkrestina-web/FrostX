@@ -35,11 +35,7 @@ public final class NitrogeniumConfig {
 	/** 0 = automatic (thermal-aware). */
 	public int chunkUpdateThreads = 0;
 	public boolean alwaysDeferChunkUpdates = true;
-	public boolean translucencySorting = true;
-	public boolean compactVertexFormat = true;
 	public DrawBackend drawBackend = DrawBackend.AUTO;
-	public boolean fogCulling = true;
-	public boolean skyOptimizations = true;
 	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
 	public boolean budgetedChunkUploads = true;
 	public double chunkUploadBudgetMs = 2.0;
@@ -117,18 +113,11 @@ public final class NitrogeniumConfig {
 	public boolean infoHud = false;
 	public boolean infoHudBiome = true;
 	public boolean infoHudTime = true;
-	public boolean animatedTextureCulling = true;
-	public boolean innerFaceCulling = true;
-	public boolean glErrorSuppression = true;
 	public boolean autoDriverWorkarounds = true;
 
 	// ---- Tab 4: Culling & entities ------------------------------------------------------------
-	public boolean asyncOcclusionCulling = true;
-	public boolean blockEntityBaking = true;
-	public int entityLodDistance = 48;
-	public int maxRenderedEntities = 256;
-	public boolean mergeItemsAndXp = true;
-	public double mergeRadius = 1.5;
+	// (settings that were never wired to anything were removed; old config files still load,
+	// Gson ignores the unknown keys)
 
 	// ---- Tab 5: Governor & advanced -----------------------------------------------------------
 	public boolean governorEnabled = true;
@@ -136,7 +125,6 @@ public final class NitrogeniumConfig {
 	public double minRenderScale = 0.6;
 	public boolean thermalAware = true;
 	public int reservedCores = 3;
-	public int offHeapArenaCapMb = 256;
 	public boolean telemetryHud = false;
 	public HudPosition hudPosition = HudPosition.TOP_LEFT;
 	public boolean replaceVideoSettings = true;
@@ -213,11 +201,7 @@ public final class NitrogeniumConfig {
 		maxParticles = Math.max(500, Math.min(16384, maxParticles));
 		if (menuFpsLimit != 0 && menuFpsLimit != 15 && menuFpsLimit != 30 && menuFpsLimit != 60) menuFpsLimit = 30;
 		minRenderScale = clamp(minRenderScale, 0.25, 1.0);
-		entityLodDistance = clamp(entityLodDistance, 16, 128);
-		maxRenderedEntities = clamp(maxRenderedEntities, 32, 1024);
-		mergeRadius = clamp(mergeRadius, 0.5, 4.0);
 		reservedCores = clamp(reservedCores, 1, 4);
-		offHeapArenaCapMb = clamp(offHeapArenaCapMb, 64, 1024);
 		if (!java.util.Set.of(30, 60, 90, 120, 144, 165, 240).contains(targetFps)) {
 			targetFps = 60;
 		}
