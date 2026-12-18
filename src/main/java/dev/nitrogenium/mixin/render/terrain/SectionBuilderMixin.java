@@ -74,6 +74,7 @@ public abstract class SectionBuilderMixin {
 		if ((tag != 0 || code != 0) && consumer instanceof dev.nitrogenium.render.terrain.MaterialTagged t) {
 			t.nitrogenium$setMaterial(tag, ChunkSectionPos.getLocalCoord(pos.getY()));
 			t.nitrogenium$setLightCode(code);
+			if (code != 0) dev.nitrogenium.render.terrain.BlockLightColors.WRAPS.incrementAndGet();
 			try {
 				original.call(manager, state, pos, world, matrices, consumer, cull, parts);
 			} finally {
