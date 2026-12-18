@@ -67,6 +67,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					"fill -25 -61 28 -25 -48 40 stone",
 					"setblock -20 -60 31 chest",
 					"summon armor_stand -20 -60 34 {NoGravity:1b}",
+					"summon armor_stand 63 -60 57 {NoGravity:1b,ShowArms:1b}",
+					"summon pig 57 -60 62 {NoAI:1b}",
 					"give @a diamond_pickaxe[damage=1555]",
 					"item replace entity @a armor.chest with iron_chestplate"};
 			world.getServer().runCommand("gamemode creative @a");
@@ -453,6 +455,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Path shadowOn = context.takeScreenshot("nitrogenium-shader-shadows-on");
 			boolean sv = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.shadowsValid());
 			int sdraws = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.drawCalls());
+			int equads = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.entityQuads());
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] entity shadows: {} quads captured", equads);
 			String sfail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.region.ShadowRenderer.failure()));
 			float sms = measureFrameMs(context);
 			float spass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
@@ -465,6 +469,26 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(shadowOn, shadowOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOff)));
 			if (!companion && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
+			// reflections: low camera across a pond towards the tree and armor stand
+			world.getServer().runCommand("time set 5000");
+			world.getServer().runCommand("fill 52 -61 46 68 -61 54 water");
+			world.getServer().runCommand("tp @a 60 -59 42 0 12");
+			context.runOnClient(client -> {
+				var sh = NitrogeniumConfig.get().shaders;
+				sh.shadows = true;
+				sh.reflections = true;
+				sh.reflectionStrength = 1.0;
+			});
+			context.waitTicks(40);
+			waitForTerrain(context, "reflections");
+			Path reflOn = context.takeScreenshot("nitrogenium-shader-reflections-on");
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.reflections = false);
+			context.waitTicks(6);
+			Path reflOff = context.takeScreenshot("nitrogenium-shader-reflections-off");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] reflections: difference {}%",
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(reflOn, reflOff) * 100));
+			context.runOnClient(client -> NitrogeniumConfig.get().shaders.reflections = true);
+
 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
 			for (String cmd : new String[]{"place feature minecraft:oak -7 -60 14", "place feature minecraft:birch 11 -60 18",
 					"place feature minecraft:oak 1 -60 20", "place feature minecraft:fancy_oak -12 -60 24",

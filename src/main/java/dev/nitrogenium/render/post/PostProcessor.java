@@ -32,16 +32,20 @@ import java.nio.ByteBuffer;
  * Any GL error at init switches the chain off and the reason is shown in the options screen.
  */
 public final class PostProcessor {
-	private static final int UNITS = 5;
+	private static final int UNITS = 7;
 
 	private static boolean initialized;
 	private static String failure;
-	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg;
 	private static int vao;
 
 	private static final Target depthTarget = new Target(false);
 	private static final Target outTarget = new Target(false);
 	private static final Target raysTarget = new Target(true);
+	private static final Target solidDepth = new Target(false);
+	private static final Target finalDepth = new Target(false);
+	private static boolean solidValid, finalValid;
+	private static final float[] viewProj = new float[16];
 	private static final float[] invProj = new float[16];
 	private static final float[] invViewRot = new float[16];
 	private static final float[] sunColor = {1f, 0.9f, 0.8f};
@@ -113,6 +117,10 @@ public final class PostProcessor {
 		return failure;
 	}
 
+	public static int capturedEntityVertices() {
+		return EntityCapture.vertexCount();
+	}
+
 	public static boolean shadowsValid() {
 		return shadowsValid;
 	}
@@ -130,6 +138,42 @@ public final class PostProcessor {
 		return s.autoReduce && PerformanceGovernor.get().level() >= 2;
 	}
 
+	private static boolean reflectionsWanted(MinecraftClient client) {
+		ShaderSettings s = settings();
+		if (!s.reflections || s.reflectionStrength <= 0) return false;
+		var cam = client.gameRenderer.getCamera();
+		return cam.getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE;
+	}
+
+	/** Packs the current depth buffer into {@code target}. Caller holds saved state. */
+	private static void copyDepth(Framebuffer fb, Target target) {
+		target.ensure(fb.textureWidth, fb.textureHeight);
+		target.bindAsOutput();
+		GL20.glUseProgram(copyProg.id);
+		bindTex(0, ((GlTexture) fb.getDepthAttachment()).getGlId());
+		copyProg.set("DepthTex", 0);
+		draw();
+	}
+
+	/** Right before translucent terrain: the depth of the solid world, for reflections. */
+	public static void beforeTranslucent(MinecraftClient client) {
+		solidValid = false;
+		if (!active() || !reflectionsWanted(client)) return;
+		if (!initialized) init();
+		if (failure != null) return;
+		Framebuffer fb = client.getFramebuffer();
+		if (fb.getDepthAttachment() == null) return;
+		save();
+		try {
+			copyDepth(fb, solidDepth);
+			solidValid = true;
+		} catch (Throwable t) {
+			fail("solid depth", t);
+		} finally {
+			restore();
+		}
+	}
+
 	private static boolean needsDepth(ShaderSettings s) {
 		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows;
 	}
@@ -144,6 +188,7 @@ public final class PostProcessor {
 			upProg = GlProgram.create("bloom_up", vs, GlProgram.source("bloom_up.fsh"));
 			compositeProg = GlProgram.create("composite", vs, GlProgram.source("composite.fsh"));
 			raysProg = GlProgram.create("rays", vs, GlProgram.source("rays.fsh"));
+			copyProg = GlProgram.create("depthcopy", vs, GlProgram.source("depthcopy.fsh"));
 			vao = GL30.glGenVertexArrays();
 			mainFbo = GL30.glGenFramebuffers();
 			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
@@ -267,6 +312,8 @@ public final class PostProcessor {
 	 */
 	public static void afterWorld(MinecraftClient client, Matrix4f[] matrices, Vector4f fog) {
 		depthValid = false;
+		finalValid = false;
+		EntityCapture.end();
 		if (!active()) return;
 		if (fog != null) {
 			fogColor[0] = fog.x;
@@ -285,8 +332,9 @@ public final class PostProcessor {
 		if (viewRot == null) viewRot = new Matrix4f();
 		new Matrix4f(proj).invert().get(invProj);
 		new Matrix4f(viewRot).invert().get(invViewRot);
+		new Matrix4f(proj).mul(viewRot).get(viewProj);
 		updateSun(client, proj, viewRot);
-		if (!needsDepth(s)) return;
+		if (!needsDepth(s) && !solidValid) return;
 		if (!initialized) init();
 		if (failure != null) return;
 
@@ -297,7 +345,8 @@ public final class PostProcessor {
 			save();
 			try {
 				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
-						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves);
+						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves,
+						s.entityShadows ? EntityCapture.data() : null, s.entityShadows ? EntityCapture.vertexCount() : 0);
 			} finally {
 				restore();
 			}
@@ -306,6 +355,10 @@ public final class PostProcessor {
 		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
 		save();
 		try {
+			if (solidValid) {
+				copyDepth(fb, finalDepth);
+				finalValid = true;
+			}
 			depthTarget.ensure(fb.textureWidth, fb.textureHeight);
 			depthTarget.bindAsOutput();
 			GL20.glUseProgram(depthProg.id);
@@ -365,6 +418,20 @@ public final class PostProcessor {
 			bindTex(1, bloomTex);
 			bindTex(2, depthValid ? depthTarget.tex : 0);
 			bindTex(3, rays ? raysTarget.tex : 0);
+			boolean refl = solidValid && finalValid && depthValid;
+			bindTex(5, refl ? solidDepth.tex : 0);
+			bindTex(6, refl ? finalDepth.tex : 0);
+			p.set("SolidDepth", 5);
+			p.set("FinalDepth", 6);
+			p.set("UseReflections", refl ? 1 : 0);
+			if (refl) {
+				var camPos = client.gameRenderer.getCamera().getCameraPos();
+				p.set("ReflectStrength", (float) s.reflectionStrength);
+				p.set("ReflectSteps", s.reflectionSteps);
+				p.set("ViewProj", viewProj);
+				p.set("CameraWorld", (float) (camPos.x % 4096.0), (float) camPos.y, (float) (camPos.z % 4096.0));
+				p.set("WaterTime", (System.nanoTime() % 1_000_000_000_000L) / 1e9f);
+			}
 			boolean shadows = shadowsValid && depthValid;
 			bindTex(4, shadows ? dev.nitrogenium.render.region.ShadowRenderer.texture() : 0);
 			p.set("ShadowMap", 4);
@@ -402,6 +469,8 @@ public final class PostProcessor {
 		} finally {
 			restore();
 			depthValid = false;
+			solidValid = false;
+			finalValid = false;
 		}
 		lastPassMs = (System.nanoTime() - t0) / 1e6f;
 	}

@@ -59,6 +59,14 @@ uniform float ShadowStrength;
 uniform float ShadowSoftness;
 uniform float ShadowDistance;
 uniform float ShadowTexel;
+uniform sampler2D SolidDepth;
+uniform sampler2D FinalDepth;
+uniform int UseReflections;
+uniform float ReflectStrength;
+uniform int ReflectSteps;
+uniform mat4 ViewProj;
+uniform vec3 CameraWorld;
+uniform float WaterTime;
 uniform float OutlineThickness;
 
 in vec2 uv;
@@ -77,6 +85,26 @@ vec2 depthAt(vec2 at) {
     ivec2 ds = textureSize(DepthInfo, 0);
     vec4 d = texelFetch(DepthInfo, clamp(ivec2(at * vec2(ds)), ivec2(0), ds - 1), 0);
     return vec2(unpack16(d.rg), unpack16(d.ba));
+}
+
+float unpack24(vec4 v) {
+    return (v.r * 255.0 * 65536.0 + v.g * 255.0 * 256.0 + v.b * 255.0) / 16777215.0;
+}
+
+// distance from the camera for a hardware depth value at a screen position
+float viewDistance(vec2 at, float d) {
+    vec4 vp = InvProj * vec4(at * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    return length(vp.xyz / vp.w);
+}
+
+float rawDepth(sampler2D t, vec2 at) {
+    ivec2 ts = textureSize(t, 0);
+    return unpack24(texelFetch(t, clamp(ivec2(at * vec2(ts)), ivec2(0), ts - 1), 0));
+}
+
+float waterH(vec2 p, float t) {
+    return sin(p.x * 3.1 + t * 2.0) * 0.5 + sin(p.y * 2.7 - t * 1.7 + p.x * 0.6) * 0.5
+         + sin((p.x + p.y) * 5.3 + t * 3.1) * 0.25;
 }
 
 vec3 viewDir(vec2 at) {
@@ -154,6 +182,71 @@ void main() {
             float edge = abs(dl + dr + du + dd - 4.0 * d.x) / max(d.x, 1e-3);
             edge = smoothstep(0.15, 0.6, edge);
             c = mix(c, c * 0.15, edge * Outline);
+        }
+
+        if (UseReflections == 1 && !sky) {
+            float dFinal = rawDepth(FinalDepth, uv);
+            float dSolid = rawDepth(SolidDepth, uv);
+            if (dFinal < dSolid - 1e-6) {
+                // a translucent surface (water, glass, ice) lies in front of the solid world here
+                vec3 dir = viewDir(uv);
+                float surf = viewDistance(uv, dFinal);
+                vec3 P = dir * surf;
+                vec2 o = 1.0 / vec2(sceneSize);
+                vec3 Px = viewDir(uv + vec2(o.x, 0.0)) * viewDistance(uv + vec2(o.x, 0.0), rawDepth(FinalDepth, uv + vec2(o.x, 0.0)));
+                vec3 Py = viewDir(uv + vec2(0.0, o.y)) * viewDistance(uv + vec2(0.0, o.y), rawDepth(FinalDepth, uv + vec2(0.0, o.y)));
+                vec3 N = normalize(cross(Px - P, Py - P));
+                if (dot(N, dir) > 0.0) N = -N;
+                bool isFlat = N.y > 0.8;
+                if (isFlat) {
+                    vec2 wp = (P + CameraWorld).xz;
+                    float e = 0.05;
+                    float h0 = waterH(wp, WaterTime);
+                    float hx = (waterH(wp + vec2(e, 0.0), WaterTime) - h0) / e;
+                    float hz = (waterH(wp + vec2(0.0, e), WaterTime) - h0) / e;
+                    N = normalize(vec3(-hx * 0.03, 1.0, -hz * 0.03));
+                }
+                vec3 R = reflect(dir, N);
+                float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(-dir, N), 0.0, 1.0), 5.0);
+                if (R.y > -0.2 && fres > 0.02) {
+                    float t = 0.4;
+                    vec3 hitCol = vec3(0.0);
+                    float conf = 0.0;
+                    for (int i = 0; i < 48; i++) {
+                        if (i >= ReflectSteps) break;
+                        vec3 Q = P + R * t;
+                        vec4 cs = ViewProj * vec4(Q, 1.0);
+                        if (cs.w <= 0.0) break;
+                        vec2 q = cs.xy / cs.w * 0.5 + 0.5;
+                        if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) break;
+                        float sd = rawDepth(SolidDepth, q);
+                        if (sd < 0.99999) {
+                            float sceneDist = viewDistance(q, sd);
+                            float qd = length(Q);
+                            if (qd > sceneDist && qd - sceneDist < max(1.0, t * 0.35)) {
+                                // refine
+                                float lo = t * 0.6, hi = t;
+                                for (int k = 0; k < 4; k++) {
+                                    float mid = (lo + hi) * 0.5;
+                                    vec3 M = P + R * mid;
+                                    vec4 mc = ViewProj * vec4(M, 1.0);
+                                    vec2 mq = mc.xy / mc.w * 0.5 + 0.5;
+                                    if (length(M) > viewDistance(mq, rawDepth(SolidDepth, mq))) hi = mid; else lo = mid;
+                                }
+                                vec4 hc = ViewProj * vec4(P + R * hi, 1.0);
+                                vec2 hq = hc.xy / hc.w * 0.5 + 0.5;
+                                hitCol = scene(ivec2(hq * vec2(sceneSize)));
+                                vec2 edge = min(hq, 1.0 - hq);
+                                conf = smoothstep(0.0, 0.12, min(edge.x, edge.y)) * (1.0 - smoothstep(0.6, 1.0, float(i) / float(ReflectSteps)));
+                                break;
+                            }
+                        }
+                        t *= 1.28;
+                    }
+                    float k = clamp(fres * 1.3, 0.0, 0.9) * ReflectStrength * conf * (isFlat ? 1.0 : 0.5);
+                    c = mix(c, hitCol, k);
+                }
+            }
         }
 
         if (UseShadows == 1 && !sky && ShadowStrength > 0.0) {

@@ -27,7 +27,7 @@ import java.nio.ByteBuffer;
  * game's own shaders stay untouched. Caller saves and restores GL state.
  */
 public final class ShadowRenderer {
-	private static int program, vao, fbo, depthTex, size, sampler;
+	private static int program, vao, fbo, depthTex, size, sampler, entityVao, entityVbo;
 	private static int locLight, locOffset, locAtlas, locAlpha;
 	private static String failure;
 	private static final Matrix4f lightMat = new Matrix4f();
@@ -50,6 +50,12 @@ public final class ShadowRenderer {
 
 	public static int texture() {
 		return depthTex;
+	}
+
+	private static int lastEntityQuads;
+
+	public static int entityQuads() {
+		return lastEntityQuads;
 	}
 
 	public static int drawCalls() {
@@ -118,6 +124,8 @@ public final class ShadowRenderer {
 		locAtlas = GL20.glGetUniformLocation(program, "Atlas");
 		locAlpha = GL20.glGetUniformLocation(program, "AlphaTest");
 		vao = GL30.glGenVertexArrays();
+		entityVao = GL30.glGenVertexArrays();
+		entityVbo = GL15.glGenBuffers();
 		try {
 			sampler = org.lwjgl.opengl.GL33.glGenSamplers();
 			org.lwjgl.opengl.GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
@@ -163,7 +171,8 @@ public final class ShadowRenderer {
 	 * Renders the shadow map if due. {@code lightDir} points towards the sun (world space).
 	 * Returns true if a usable map exists.
 	 */
-	public static boolean render(MinecraftClient client, Vector3f lightDir, int resolution, float distance, int interval, boolean leaves) {
+	public static boolean render(MinecraftClient client, Vector3f lightDir, int resolution, float distance, int interval, boolean leaves,
+			float[] entityVerts, int entityCount) {
 		if (failure != null) return false;
 		if (!RegionRenderer.enabled()) {
 			valid = false;
@@ -216,12 +225,13 @@ public final class ShadowRenderer {
 			GL20.glUniform1i(locAtlas, 0);
 
 			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-			int maxQuads = 0;
+			int maxQuads = entityCount / 4;
 			for (Region r : RegionRenderer.regions()) {
 				for (RegionArena a : r.arenas) if (a != null) maxQuads = Math.max(maxQuads, a.capacity);
 			}
 			if (maxQuads == 0) {
 				valid = true;
+				lastEntityQuads = 0;
 				return true;
 			}
 			var indexBuffer = seq.getIndexBuffer(maxQuads * 6);
@@ -273,6 +283,29 @@ public final class ShadowRenderer {
 						draws++;
 					}
 				}
+			}
+			// entities, players and block entities captured during this frame (camera-relative)
+			lastEntityQuads = 0;
+			if (entityVerts != null && entityCount >= 4) {
+				GL30.glBindVertexArray(entityVao);
+				GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlGpuBuffer) indexBuffer).id);
+				GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, entityVbo);
+				java.nio.FloatBuffer fbuf = org.lwjgl.system.MemoryUtil.memAllocFloat(entityCount * 3);
+				try {
+					fbuf.put(entityVerts, 0, entityCount * 3).flip();
+					GL15.glBufferData(GL15.GL_ARRAY_BUFFER, fbuf, GL15.GL_STREAM_DRAW);
+				} finally {
+					org.lwjgl.system.MemoryUtil.memFree(fbuf);
+				}
+				GL20.glEnableVertexAttribArray(0);
+				GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
+				GL20.glDisableVertexAttribArray(1);
+				GL20.glUniform1i(locAlpha, 0);
+				GL20.glUniform3f(locOffset, center.x, center.y, center.z);
+				int quads = entityCount / 4;
+				GL11.glDrawElements(GL11.GL_TRIANGLES, quads * 6, indexType, 0L);
+				lastEntityQuads = quads;
+				draws++;
 			}
 			lastDrawCalls = draws;
 			valid = true;

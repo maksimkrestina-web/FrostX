@@ -274,6 +274,14 @@ public final class OptionPages {
 							touched();
 						}, FREE),
 				tg("shader_shadow_leaves", () -> sh().shadowLeaves, v -> sh().shadowLeaves = v),
+				tg("shader_entity_shadows", () -> sh().entityShadows, v -> sh().entityShadows = v),
+				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
+				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
+				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Text.literal(Integer.toString((int) Math.round(v))),
+						() -> sh().reflectionSteps, v -> {
+							sh().reflectionSteps = v;
+							touched();
+						}, FREE),
 
 				sl("shader_vignette", 0, 1, 0.05, OptionPages::percent, () -> sh().vignette, v -> sh().vignette = v),
 				sl("shader_vignette_radius", 0.2, 1.2, 0.05, OptionPages::decimal, () -> sh().vignetteRadius, v -> sh().vignetteRadius = v),

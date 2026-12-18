@@ -103,6 +103,12 @@ public final class ShaderSettings {
 	public double shadowSoftness = 0.5;   // 0..1
 	public int shadowInterval = 1;        // redraw every N frames, 1..4
 	public boolean shadowLeaves = true;
+	public boolean entityShadows = true;
+
+	// reflections
+	public boolean reflections = true;
+	public double reflectionStrength = 0.8; // 0..1
+	public int reflectionSteps = 24;        // 8..48
 
 	// performance
 	public boolean autoReduce = true;    // governor drops bloom/aberration/sharpen when FPS falls
@@ -116,6 +122,8 @@ public final class ShaderSettings {
 		shadowDistance = clamp(shadowDistance, 24, 160);
 		shadowSoftness = clamp(shadowSoftness, 0, 1);
 		shadowInterval = (int) clamp(shadowInterval, 1, 4);
+		reflectionStrength = clamp(reflectionStrength, 0, 1);
+		reflectionSteps = (int) clamp(reflectionSteps, 8, 48);
 		exposure = clamp(exposure, -2, 2);
 		whitePoint = clamp(whitePoint, 1, 4);
 		brightness = clamp(brightness, -0.3, 0.3);
@@ -185,6 +193,7 @@ public final class ShaderSettings {
 			case LIGHT -> { // phones: one pass, no bloom, no rays
 				bloom = false;
 				sunRays = false;
+				reflectionSteps = 12;
 				waterRipples = 0.4;
 				sunLighting = 0.7;
 				tonemap = Tonemap.FILMIC;
@@ -380,5 +389,9 @@ public final class ShaderSettings {
 		shadowSoftness = s.shadowSoftness;
 		shadowInterval = s.shadowInterval;
 		shadowLeaves = s.shadowLeaves;
+		entityShadows = s.entityShadows;
+		reflections = s.reflections;
+		reflectionStrength = s.reflectionStrength;
+		reflectionSteps = s.reflectionSteps;
 	}
 }

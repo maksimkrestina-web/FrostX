@@ -13,6 +13,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Writes the material tag of the block being meshed into the vertex alpha. */
 @Mixin(BufferBuilder.class)
 public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
+	@org.spongepowered.asm.mixin.Shadow
+	@org.spongepowered.asm.mixin.Final
+	private com.mojang.blaze3d.vertex.VertexFormat vertexFormat;
+	@org.spongepowered.asm.mixin.Shadow
+	@org.spongepowered.asm.mixin.Final
+	private com.mojang.blaze3d.vertex.VertexFormat.DrawMode drawMode;
+
 	@Unique
 	private int nitrogenium$tag;
 	@Unique
@@ -28,6 +35,11 @@ public abstract class BufferBuilderMaterialMixin implements MaterialTagged {
 
 	@ModifyVariable(method = "vertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private int nitrogenium$tagBulk(int color, float x, float y, float z) {
+		if (dev.nitrogenium.render.post.EntityCapture.capturing() && (color >>> 24) == 255
+				&& drawMode == com.mojang.blaze3d.vertex.VertexFormat.DrawMode.QUADS
+				&& vertexFormat.contains(com.mojang.blaze3d.vertex.VertexFormatElement.OVERLAY)) {
+			dev.nitrogenium.render.post.EntityCapture.add(x, y, z);
+		}
 		if (nitrogenium$tag == 0) return color;
 		return (color & 0x00FFFFFF) | (TerrainMaterial.alpha(nitrogenium$tag, y, nitrogenium$baseY) << 24);
 	}
