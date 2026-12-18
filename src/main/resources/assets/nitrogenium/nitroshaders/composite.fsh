@@ -4,8 +4,12 @@ uniform sampler2D Scene;
 uniform sampler2D Bloom;
 uniform sampler2D DepthInfo;
 
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseBloom;
+#endif
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseDepth;
+#endif
 uniform float Time;
 
 uniform int TonemapMode;
@@ -41,7 +45,9 @@ uniform float Aberration;
 uniform float Grain;
 uniform float Outline;
 uniform sampler2D Rays;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseRays;
+#endif
 uniform float RaysIntensity;
 uniform vec3 SunColor;
 uniform vec2 SunPos;
@@ -51,7 +57,9 @@ uniform float SkyEnhance;
 uniform mat4 InvProj;
 uniform mat4 InvViewRot;
 uniform sampler2D ShadowMap;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseShadows;
+#endif
 uniform mat4 ShadowMat;
 uniform vec3 CamRel;
 uniform vec3 LightDir;
@@ -61,20 +69,28 @@ uniform float ShadowDistance;
 uniform float ShadowTexel;
 uniform sampler2D SolidDepth;
 uniform sampler2D FinalDepth;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseReflections;
+#endif
 uniform float ReflectStrength;
 uniform int ReflectSteps;
 uniform mat4 ViewProj;
 uniform vec3 CameraWorld;
 uniform float WaterTime;
 uniform sampler2D Clouds;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseClouds;
+#endif
 uniform sampler2D VLight;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseVLight;
+#endif
 uniform float VLightStrength;
 uniform float OutlineThickness;
 uniform sampler2D HandDepth;
+#ifndef NITRO_FIXED_FEATURES
 uniform int UseHand;
+#endif
 uniform float ProcSky;
 uniform vec3 SkyZenith;
 uniform vec3 SkyHorizon;

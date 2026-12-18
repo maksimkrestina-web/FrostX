@@ -31,6 +31,11 @@ public final class ShadowRenderer {
 	private static int locLight, locOffset, locAtlas, locAlpha;
 	private static String failure;
 	private static final Matrix4f lightMat = new Matrix4f();
+	private static final float[] MATRIX = new float[16];
+	// render-thread scratch for building the light matrix (no allocation per shadow frame)
+	private static final Vector3f CENTER = new Vector3f(), DIR = new Vector3f(), UP = new Vector3f();
+	private static final Matrix4f VIEW = new Matrix4f();
+	private static final Vector4f C4 = new Vector4f();
 	private static final Vector3f origin = new Vector3f();
 	private static int originX, originY, originZ;
 	private static boolean valid;
@@ -187,13 +192,13 @@ public final class ShadowRenderer {
 			originX = (int) Math.floor(cam.x);
 			originY = (int) Math.floor(cam.y);
 			originZ = (int) Math.floor(cam.z);
-			Vector3f center = new Vector3f((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
+			Vector3f center = CENTER.set((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
 
-			Vector3f dir = new Vector3f(lightDir).normalize();
-			Vector3f up = Math.abs(dir.y) > 0.99f ? new Vector3f(1, 0, 0) : new Vector3f(0, 0, 1);
-			Matrix4f view = new Matrix4f().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
+			Vector3f dir = DIR.set(lightDir).normalize();
+			Vector3f up = Math.abs(dir.y) > 0.99f ? UP.set(1, 0, 0) : UP.set(0, 0, 1);
+			Matrix4f view = VIEW.identity().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
 			// snap the centre to whole shadow texels so the map does not shimmer while moving
-			Vector4f c = view.transform(new Vector4f(center, 1f));
+			Vector4f c = view.transform(C4.set(center, 1f));
 			float texel = 2f * distance / resolution;
 			c.x = (float) Math.floor(c.x / texel) * texel;
 			c.y = (float) Math.floor(c.y / texel) * texel;
@@ -216,7 +221,7 @@ public final class ShadowRenderer {
 			GL11.glDisable(GL11.GL_CULL_FACE);
 
 			GL20.glUseProgram(program);
-			float[] m = lightMat.get(new float[16]);
+			float[] m = lightMat.get(MATRIX);
 			GL20.glUniformMatrix4fv(locLight, false, m);
 			int atlas = atlasTexture(client);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -227,7 +232,14 @@ public final class ShadowRenderer {
 			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 			int maxQuads = entityCount / 4;
 			for (Region r : RegionRenderer.regions()) {
-				for (RegionArena a : r.arenas) if (a != null) maxQuads = Math.max(maxQuads, a.capacity);
+				for (RegionArena a : r.arenas) {
+					// highest quad actually drawn (live slices are sorted by offset), not the arena's capacity:
+					// the shared index buffer only has to reach that far
+					if (a != null && !a.live.isEmpty()) {
+						ArenaSlice last = a.live.get(a.live.size() - 1);
+						maxQuads = Math.max(maxQuads, last.offset + last.quads);
+					}
+				}
 			}
 			if (maxQuads == 0) {
 				valid = true;
@@ -290,13 +302,9 @@ public final class ShadowRenderer {
 				GL30.glBindVertexArray(entityVao);
 				GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlGpuBuffer) indexBuffer).id);
 				GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, entityVbo);
-				java.nio.FloatBuffer fbuf = org.lwjgl.system.MemoryUtil.memAllocFloat(entityCount * 3);
-				try {
-					fbuf.put(entityVerts, 0, entityCount * 3).flip();
-					GL15.glBufferData(GL15.GL_ARRAY_BUFFER, fbuf, GL15.GL_STREAM_DRAW);
-				} finally {
-					org.lwjgl.system.MemoryUtil.memFree(fbuf);
-				}
+				java.nio.FloatBuffer fbuf = entityStaging(entityCount * 3);
+				fbuf.put(entityVerts, 0, entityCount * 3).flip();
+				GL15.glBufferData(GL15.GL_ARRAY_BUFFER, fbuf, GL15.GL_STREAM_DRAW);
 				GL20.glEnableVertexAttribArray(0);
 				GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
 				GL20.glDisableVertexAttribArray(1);
@@ -316,6 +324,24 @@ public final class ShadowRenderer {
 			Nitrogenium.LOGGER.error("[Nitrogenium] Shadows disabled", t);
 			return false;
 		}
+	}
+
+	/**
+	 * Native staging buffer for the captured entity vertices, reused every frame instead of a
+	 * malloc/free pair per frame. It only grows, and is bounded by EntityCapture's own cap
+	 * (240k vertices, under 3 MB); it lives as long as the game, like the shadow map itself.
+	 */
+	private static java.nio.FloatBuffer entityStaging;
+
+	private static java.nio.FloatBuffer entityStaging(int floats) {
+		java.nio.FloatBuffer b = entityStaging;
+		if (b == null || b.capacity() < floats) {
+			int size = Math.max(floats, b == null ? 3 * 16_384 : b.capacity() * 2);
+			b = b == null ? org.lwjgl.system.MemoryUtil.memAllocFloat(size) : org.lwjgl.system.MemoryUtil.memRealloc(b, size);
+			entityStaging = b;
+		}
+		b.clear();
+		return b;
 	}
 
 	private static int atlasTexture(MinecraftClient client) {

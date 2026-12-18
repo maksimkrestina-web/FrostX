@@ -107,9 +107,35 @@ public final class PostProcessor {
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
 		}
 
+		/**
+		 * Binds the target for a pass that overwrites every pixel (all passes here draw one full-screen
+		 * triangle without blending). Its old contents are discarded first, so a tile-based mobile GPU
+		 * does not load them from memory into every tile before drawing.
+		 */
 		void bindAsOutput() {
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 			GL11.glViewport(0, 0, w, h);
+			discardColor();
+		}
+	}
+
+	/** 1 = glInvalidateFramebuffer available (GL 4.3, ARB_invalidate_subdata, GLES 3 via translators), 0 = not, -1 = unknown. */
+	private static int invalidateSupport = -1;
+
+	/** Discards the color attachment of the bound framebuffer; a no-op where the call does not exist. */
+	private static void discardColor() {
+		if (invalidateSupport == -1) {
+			try {
+				invalidateSupport = org.lwjgl.opengl.GL.getCapabilities().glInvalidateFramebuffer != 0L ? 1 : 0;
+			} catch (Throwable t) {
+				invalidateSupport = 0;
+			}
+		}
+		if (invalidateSupport != 1) return;
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			org.lwjgl.opengl.GL43.glInvalidateFramebuffer(GL30.GL_FRAMEBUFFER, stack.ints(GL30.GL_COLOR_ATTACHMENT0));
+		} catch (Throwable t) {
+			invalidateSupport = 0;
 		}
 	}
 
@@ -181,7 +207,7 @@ public final class PostProcessor {
 		if (failure != null) return;
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
-		save();
+		save(1);
 		try {
 			copyDepth(fb, solidDepth);
 			solidValid = true;
@@ -196,6 +222,72 @@ public final class PostProcessor {
 		return s.fog || s.outline > 0 || s.sunRays || s.skyEnhance > 0 || s.shadows || s.clouds || s.taa;
 	}
 
+	// ---------------------------------------------------------------- composite variants
+
+	/** Composite features; each variant has them as compile-time constants instead of uniforms. */
+	private static final int F_BLOOM = 1, F_DEPTH = 2, F_RAYS = 4, F_SHADOWS = 8, F_REFLECTIONS = 16,
+			F_CLOUDS = 32, F_VLIGHT = 64, F_HAND = 128;
+	private static final String[] FEATURE_UNIFORMS = {"UseBloom", "UseDepth", "UseRays", "UseShadows",
+			"UseReflections", "UseClouds", "UseVLight", "UseHand"};
+	/** Few combinations occur in play (rays come and go with the sun); the oldest is dropped past this. */
+	private static final int MAX_VARIANTS = 12;
+	private static final int[] variantKeys = new int[MAX_VARIANTS];
+	private static final GlProgram[] variants = new GlProgram[MAX_VARIANTS];
+	private static int variantCount, variantNext;
+	private static boolean variantsBroken;
+	private static String compositeSource, fullscreenSource;
+
+	/**
+	 * The composite program for this frame's feature set. With the features as constants the driver
+	 * removes the branches (and the registers) of everything that is off, which matters most on mobile
+	 * GPUs, where one big shader is sized for its heaviest path. Each combination compiles once, on
+	 * first use (a one-time hitch the first time e.g. sun rays appear); the generic program, which
+	 * reads the features from uniforms, is the fallback if a variant does not compile.
+	 */
+	private static GlProgram compositeFor(int features) {
+		if (variantsBroken || compositeSource == null) return compositeProg;
+		for (int i = 0; i < variantCount; i++) {
+			if (variantKeys[i] == features) return variants[i];
+		}
+		GlProgram program;
+		try {
+			program = GlProgram.create("composite#" + features, fullscreenSource, compositeVariantSource(features));
+		} catch (Throwable t) {
+			variantsBroken = true;
+			Nitrogenium.LOGGER.warn("[Nitrogenium] Composite variants unavailable, using the generic program", t);
+			return compositeProg;
+		}
+		int slot;
+		if (variantCount < MAX_VARIANTS) {
+			slot = variantCount++;
+		} else {
+			slot = variantNext;
+			variantNext = (variantNext + 1) % MAX_VARIANTS;
+			variants[slot].delete();
+		}
+		variantKeys[slot] = features;
+		variants[slot] = program;
+		return program;
+	}
+
+	private static String compositeVariantSource(int features) {
+		StringBuilder defs = new StringBuilder("#define NITRO_FIXED_FEATURES\n");
+		for (int i = 0; i < FEATURE_UNIFORMS.length; i++) {
+			defs.append("const int ").append(FEATURE_UNIFORMS[i]).append(" = ").append((features >> i) & 1).append(";\n");
+		}
+		String src = compositeSource;
+		int nl = src.indexOf('\n');
+		return src.startsWith("#version") && nl > 0 ? src.substring(0, nl + 1) + defs + src.substring(nl + 1) : defs + src;
+	}
+
+	private static void clearCompositeVariants() {
+		for (int i = 0; i < variantCount; i++) variants[i].delete();
+		java.util.Arrays.fill(variants, null);
+		variantCount = 0;
+		variantNext = 0;
+		variantsBroken = false;
+	}
+
 	private static void init() {
 		initialized = true;
 		try {
@@ -204,7 +296,10 @@ public final class PostProcessor {
 			prefilterProg = GlProgram.create("bloom_prefilter", vs, GlProgram.source("bloom_prefilter.fsh"));
 			downProg = GlProgram.create("bloom_down", vs, GlProgram.source("bloom_down.fsh"));
 			upProg = GlProgram.create("bloom_up", vs, GlProgram.source("bloom_up.fsh"));
-			compositeProg = GlProgram.create("composite", vs, GlProgram.source("composite.fsh"));
+			compositeSource = GlProgram.source("composite.fsh");
+			compositeProg = GlProgram.create("composite", vs, compositeSource);
+			fullscreenSource = vs;
+			clearCompositeVariants();
 			raysProg = GlProgram.create("rays", vs, GlProgram.source("rays.fsh"));
 			copyProg = GlProgram.create("depthcopy", vs, GlProgram.source("depthcopy.fsh"));
 			cloudProg = GlProgram.create("clouds", vs, GlProgram.source("clouds.fsh"));
@@ -223,6 +318,7 @@ public final class PostProcessor {
 
 	private static final class Saved {
 		int program, drawFbo, readFbo, vao, activeTex;
+		int units;
 		final int[] viewport = new int[4];
 		final int[] textures = new int[UNITS];
 		final int[] samplers = new int[UNITS];
@@ -235,21 +331,28 @@ public final class PostProcessor {
 	private static final Saved SAVED = new Saved();
 	private static boolean samplersSupported = true;
 
-	private static void save() {
+	/**
+	 * Saves the GL state the passes touch, then sets {@link #baseline()}. Only texture units
+	 * {@code 0..units-1} are saved: each glGet can make a threaded mobile driver or a GL translator
+	 * wait for its command queue, so a pass that binds one texture saves one unit (about 20 queries
+	 * instead of 50). The passes must not bind textures outside that range; {@link Target#ensure}
+	 * binds on the active unit, which is unit 0 after this.
+	 */
+	private static void save(int units) {
 		Saved s = SAVED;
+		s.units = units;
 		s.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 		s.drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 		s.readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
 		s.vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 		s.activeTex = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL11.glGetIntegerv(GL11.GL_VIEWPORT, s.viewport);
-		for (int i = 0; i < UNITS; i++) {
+		for (int i = units - 1; i >= 0; i--) {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
 			s.textures[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 			if (samplersSupported) {
 				try {
 					s.samplers[i] = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
-					if (s.samplers[i] != 0) GL33.glBindSampler(i, 0);
 				} catch (Throwable t) {
 					samplersSupported = false;
 				}
@@ -271,10 +374,23 @@ public final class PostProcessor {
 			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, b);
 			for (int i = 0; i < 4; i++) s.colorMask[i] = b.get(i) != 0;
 		}
+		baseline();
+	}
+
+	/** State every full-screen pass expects; also re-established after the shadow pass. No queries. */
+	private static void baseline() {
+		if (samplersSupported) {
+			for (int i = 0; i < SAVED.units; i++) {
+				if (SAVED.samplers[i] != 0) GL33.glBindSampler(i, 0);
+			}
+			GL33.glBindSampler(0, 0);
+		}
+		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		GL11.glDisable(GL11.GL_BLEND);
 		GL11.glDisable(GL11.GL_DEPTH_TEST);
 		GL11.glDisable(GL11.GL_CULL_FACE);
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
+		GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
 		GL11.glDepthMask(false);
 		GL11.glColorMask(true, true, true, true);
 		GL30.glBindVertexArray(vao);
@@ -282,7 +398,7 @@ public final class PostProcessor {
 
 	private static void restore() {
 		Saved s = SAVED;
-		for (int i = UNITS - 1; i >= 0; i--) {
+		for (int i = s.units - 1; i >= 0; i--) {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
 			if (samplersSupported) GL33.glBindSampler(i, s.samplers[i]);
@@ -362,20 +478,17 @@ public final class PostProcessor {
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
 		shadowsValid = false;
-		if (s.shadows && lightStrength > 0.01f) {
-			save();
-			try {
+		far = Math.max(32f, client.options.getClampedViewDistance() * 16f);
+		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
+		// shadow map and depth pass share one save/restore; both use texture unit 0 only
+		save(1);
+		try {
+			if (s.shadows && lightStrength > 0.01f) {
 				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
 						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves,
 						s.entityShadows ? EntityCapture.data() : null, s.entityShadows ? EntityCapture.vertexCount() : 0);
-			} finally {
-				restore();
+				baseline(); // the shadow pass leaves depth test, polygon offset and its own VAO set
 			}
-		}
-		far = Math.max(32f, client.options.getClampedViewDistance() * 16f);
-		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
-		save();
-		try {
 			if (solidValid || Taa.active()) {
 				copyDepth(fb, finalDepth);
 				finalValid = true;
@@ -411,7 +524,7 @@ public final class PostProcessor {
 		Framebuffer fb = client.getFramebuffer();
 		int w = fb.textureWidth, h = fb.textureHeight;
 		int scene = ((GlTexture) fb.getColorAttachment()).getGlId();
-		save();
+		save(UNITS);
 		try {
 			boolean bloom = s.bloom && s.bloomIntensity > 0 && !reduced;
 			int bloomTex = 0;
@@ -431,14 +544,6 @@ public final class PostProcessor {
 				draw();
 			}
 
-			outTarget.ensure(w, h);
-			outTarget.bindAsOutput();
-			GlProgram p = compositeProg;
-			GL20.glUseProgram(p.id);
-			bindTex(0, scene);
-			bindTex(1, bloomTex);
-			bindTex(2, depthValid ? depthTarget.tex : 0);
-			bindTex(3, rays ? raysTarget.tex : 0);
 			// volumetric clouds (half resolution)
 			boolean clouds = cloudsActive();
 			if (clouds) {
@@ -492,6 +597,13 @@ public final class PostProcessor {
 				vp.set("Steps", s.volumetricSteps);
 				draw();
 			}
+			boolean refl = solidValid && finalValid && depthValid;
+			boolean shadows = shadowsValid && depthValid;
+			boolean handMask = depthValid && fb.getDepthAttachment() != null;
+			int features = (bloomTex != 0 ? F_BLOOM : 0) | (depthValid ? F_DEPTH : 0) | (rays ? F_RAYS : 0)
+					| (shadows ? F_SHADOWS : 0) | (refl ? F_REFLECTIONS : 0) | (clouds ? F_CLOUDS : 0)
+					| (vlight ? F_VLIGHT : 0) | (handMask ? F_HAND : 0);
+			GlProgram p = compositeFor(features);
 			outTarget.ensure(w, h);
 			outTarget.bindAsOutput();
 			GL20.glUseProgram(p.id);
@@ -507,7 +619,6 @@ public final class PostProcessor {
 			bindTex(2, depthValid ? depthTarget.tex : 0);
 			bindTex(3, rays ? raysTarget.tex : 0);
 
-			boolean refl = solidValid && finalValid && depthValid;
 			bindTex(5, refl ? solidDepth.tex : 0);
 			bindTex(6, refl ? finalDepth.tex : 0);
 			p.set("SolidDepth", 5);
@@ -521,7 +632,6 @@ public final class PostProcessor {
 				p.set("CameraWorld", (float) (camPos.x % 4096.0), (float) camPos.y, (float) (camPos.z % 4096.0));
 				p.set("WaterTime", (System.nanoTime() % 1_000_000_000_000L) / 1e9f);
 			}
-			boolean shadows = shadowsValid && depthValid;
 			bindTex(4, shadows ? dev.nitrogenium.render.region.ShadowRenderer.texture() : 0);
 			p.set("ShadowMap", 4);
 			p.set("UseShadows", shadows ? 1 : 0);
@@ -545,7 +655,6 @@ public final class PostProcessor {
 			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
 			p.set("UseDepth", depthValid ? 1 : 0);
 			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
-			boolean handMask = depthValid && fb.getDepthAttachment() != null;
 			bindTex(9, handMask ? ((GlTexture) fb.getDepthAttachment()).getGlId() : 0);
 			p.set("HandDepth", 9);
 			p.set("UseHand", handMask ? 1 : 0);
