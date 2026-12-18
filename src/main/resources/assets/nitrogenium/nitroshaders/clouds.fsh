@@ -50,9 +50,9 @@ float fbm(vec3 p) {
 float density(vec3 p) {
     float h = (p.y - CloudBase) / CloudThickness;
     if (h < 0.0 || h > 1.0) return 0.0;
-    vec3 q = p * vec3(0.0065, 0.011, 0.0065) + vec3(Time * 0.015, 0.0, Time * 0.006);
+    vec3 q = p * vec3(0.005, 0.009, 0.005) + vec3(Time * 0.015, 0.0, Time * 0.006);
     float base = fbm(q);
-    float cut = mix(0.66, 0.42, Coverage);
+    float cut = mix(0.6, 0.36, Coverage);
     float d = (base - cut) / (1.0 - cut);
     float profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.35, 1.0, h));
     d = d * 1.6 - (1.0 - profile) * 0.6;

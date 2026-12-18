@@ -624,6 +624,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
 			}
 			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
 				client.options.hudHidden = false;

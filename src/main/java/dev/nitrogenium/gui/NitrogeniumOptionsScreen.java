@@ -692,7 +692,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		int dx = x + 13 + textRenderer.getWidth(title) + 8;
 		int limit = (sideInspector ? insX + insW : width - M) - dx;
 		if (limit > 30) {
-			String desc = textRenderer.trimToWidth(Text.translatable("nitrogenium.tab." + tab.name().toLowerCase(java.util.Locale.ROOT) + ".desc").getString(), limit);
+			String desc = fit(Text.translatable("nitrogenium.tab." + tab.name().toLowerCase(java.util.Locale.ROOT) + ".desc").getString(), limit);
 			c.drawText(textRenderer, desc, dx, y, TEXT_DIM, false);
 		}
 		c.fillGradient(x, titleY + TITLE_H - 2, width - M, titleY + TITLE_H - 1, alpha(col, 0x88), 0x00000000);
@@ -1059,13 +1059,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			}
 
 			int textMax = controlX() - x - 14;
-			String label = textRenderer.trimToWidth(control.label().getString(), textMax);
+			String label = fit(control.label().getString(), textMax);
 			c.drawText(textRenderer, label, x + 8, y + 5, control.pending() ? TEXT_DIM : TEXT, false);
 			// what it does, in one line (full text when unfolded)
 			if (expand < 0.5f) {
 				String summary = firstLine(control.description());
 				if (!summary.isEmpty()) {
-					c.drawText(textRenderer, textRenderer.trimToWidth(summary, textMax), x + 8, y + 17,
+					c.drawText(textRenderer, fit(summary, textMax), x + 8, y + 17,
 							withAlpha(TEXT_MUTED, 1f - expand * 2f), false);
 				}
 			}
@@ -1182,6 +1182,12 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			String v = textRenderer.trimToWidth(control.valueText().getString(), cw - 22);
 			c.drawText(textRenderer, v, cx + (cw - textRenderer.getWidth(v)) / 2, cy + 4, ICE, false);
 		}
+	}
+
+	/** Trims to the width, ending with an ellipsis when something was cut. */
+	private String fit(String s, int w) {
+		if (textRenderer.getWidth(s) <= w) return s;
+		return textRenderer.trimToWidth(s, Math.max(0, w - textRenderer.getWidth("…"))).stripTrailing() + "…";
 	}
 
 	/** First line of a (possibly multi-line) text. */

@@ -170,6 +170,16 @@ vec3 atmosphere(vec3 d) {
     vec3 col = mix(SkyHorizon, SkyZenith, pow(clamp(up, 0.0, 1.0), 0.5));
     col = mix(col, SkyHorizon * 0.8, clamp(-up * 4.0, 0.0, 1.0));
     col += SkyHorizon * 0.08 * exp(-abs(up) * 14.0);
+    // sunrise / sunset: warm band on the sun's side of the horizon, dusky sky opposite
+    float sunset = (1.0 - smoothstep(0.02, 0.35, LightDir.y)) * step(0.001, DaySun);
+    if (sunset > 0.0) {
+        vec2 hd = normalize(d.xz + vec2(1e-4));
+        vec2 hl = normalize(LightDir.xz + vec2(1e-4));
+        float toward = pow(dot(hd, hl) * 0.5 + 0.5, 3.0);
+        float low = exp(-max(up, 0.0) * 3.5);
+        col = mix(col, vec3(1.0, 0.52, 0.3) * (0.7 + 0.3 * luma(SkyHorizon)), sunset * toward * low * 0.65);
+        col = mix(col, col * vec3(0.85, 0.75, 0.95), sunset * (1.0 - toward) * 0.5);
+    }
     float mu = max(dot(d, LightDir), 0.0);
     float clear = 1.0 - Rain * 0.85;
     col += SunColor * (pow(mu, 5.0) * 0.16 + pow(mu, 40.0) * 0.3) * DaySun * clear;
