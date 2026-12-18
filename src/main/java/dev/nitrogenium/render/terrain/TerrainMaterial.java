@@ -42,9 +42,9 @@ public final class TerrainMaterial {
 	}
 
 	/** Alpha byte for a vertex of a tagged block. */
-	public static int alpha(int tag, float vertexY, float baseY) {
+	public static int alpha(int tag, float heightInBlock, float unused) {
 		if (tag == LEAVES || tag == WATER) return tag;
-		float h = Math.max(0f, Math.min(1f, vertexY - baseY));
+		float h = Math.max(0f, Math.min(1f, heightInBlock));
 		int extra = tag - PLANT; // 0 or 10
 		return Math.min(250, PLANT + extra + Math.round(h * 10f));
 	}

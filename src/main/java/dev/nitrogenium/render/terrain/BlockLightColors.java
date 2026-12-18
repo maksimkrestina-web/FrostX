@@ -102,11 +102,15 @@ public final class BlockLightColors {
 	 * default warm tint), else hue16 << 3 | sat3 with sat3 >= 1 (7 bits, so the short stays positive).
 	 */
 	public static int code(int bx, int by, int bz) {
+		return codeAt(bx + 0.5f, by + 0.5f, bz + 0.5f);
+	}
+
+	/** Same as {@link #code} for any world point (the worker thread's current section). */
+	public static int codeAt(float cx, float cy, float cz) {
 		int n = COUNT.get()[0];
 		if (n == 0) return 0;
 		float[] e = EMITTERS.get();
 		float r = 0, g = 0, b = 0, wsum = 0;
-		float cx = bx + 0.5f, cy = by + 0.5f, cz = bz + 0.5f;
 		for (int k = 0; k < n; k++) {
 			int i = k * 7;
 			float dx = e[i] - cx, dy = e[i + 1] - cy, dz = e[i + 2] - cz;
