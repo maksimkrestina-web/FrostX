@@ -30,14 +30,19 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class OcclusionCuller {
 	private static final int MAX_TRACE = 128;
+	/** Objects tested per batch; anything beyond is simply drawn (and not left hidden by an old result). */
+	static final int MAX_BATCH = 4096;
 
 	private static final class Batch {
 		Object[] targets = new Object[256];
 		double[] boxes = new double[256 * 6];
 		int size;
 		double camX, camY, camZ;
+		/** World the targets belong to; the worker never tests a batch against another world. */
+		ClientWorld world;
 
-		void add(Object o, double x0, double y0, double z0, double x1, double y1, double z1) {
+		boolean add(Object o, double x0, double y0, double z0, double x1, double y1, double z1) {
+			if (size >= MAX_BATCH) return false;
 			if (size == targets.length) {
 				targets = java.util.Arrays.copyOf(targets, size * 2);
 				boxes = java.util.Arrays.copyOf(boxes, size * 12);
@@ -51,11 +56,13 @@ public final class OcclusionCuller {
 			boxes[b + 4] = y1;
 			boxes[b + 5] = z1;
 			size++;
+			return true;
 		}
 
 		void clear() {
 			java.util.Arrays.fill(targets, 0, size, null);
 			size = 0;
+			world = null;
 		}
 	}
 
@@ -76,10 +83,17 @@ public final class OcclusionCuller {
 	private OcclusionCuller() {
 	}
 
-	/** Start of every frame (render thread). */
+	/**
+	 * Start of every frame (render thread).
+	 * <p>
+	 * Ownership: {@code filling} belongs to the render thread; a batch handed over through
+	 * {@code PENDING} belongs to the worker until it comes back through {@code FREE}/{@code SPARE},
+	 * cleared. A batch never outlives its world: leaving the world clears the one being filled.
+	 */
 	public static void onFrameStart(MinecraftClient client) {
 		if (client.world == null || client.gameRenderer == null) {
 			cameraSet = false;
+			if (filling != null) filling.clear(); // drop references to the old world's entities
 			return;
 		}
 		Vec3d cam = client.gameRenderer.getCamera().getCameraPos();
@@ -93,20 +107,26 @@ public final class OcclusionCuller {
 			filling = null;
 			return;
 		}
-		if (filling != null && filling.size > 0 && PENDING.compareAndSet(null, filling)) {
-			filling = null;
-			ensureWorker();
-			LockSupport.unpark(worker);
+		if (filling != null && filling.size > 0) {
+			if (PENDING.compareAndSet(null, filling)) {
+				filling = null;
+				ensureWorker();
+				LockSupport.unpark(worker);
+			} else {
+				// the worker is still on the previous batch: start this one over from the current
+				// camera instead of piling every frame's objects into it
+				filling.clear();
+			}
 		}
 		if (filling == null) {
 			filling = FREE.getAndSet(null);
 			if (filling == null) filling = SPARE.getAndSet(null);
-			if (filling != null) {
-				filling.clear();
-				filling.camX = camX;
-				filling.camY = camY;
-				filling.camZ = camZ;
-			}
+		}
+		if (filling != null && filling.size == 0) {
+			filling.camX = camX;
+			filling.camY = camY;
+			filling.camZ = camZ;
+			filling.world = client.world;
 		}
 	}
 
@@ -116,8 +136,9 @@ public final class OcclusionCuller {
 		if (entity instanceof PlayerEntity && !NitrogeniumConfig.get().cullPlayers) return true;
 		if (entity.isGlowing() || entity.hasPassengers() || entity.hasVehicle()) return true;
 		Box box = entity.getBoundingBox();
-		if (filling != null) {
-			filling.add(entity, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+		if (filling != null && !filling.add(entity, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
+			((Cullable) entity).nitrogenium$setOccluded(false); // not tested this round: draw it
+			return true;
 		}
 		return !((Cullable) entity).nitrogenium$isOccluded();
 	}
@@ -137,8 +158,9 @@ public final class OcclusionCuller {
 		if (be instanceof BeaconBlockEntity || be instanceof EndGatewayBlockEntity || be instanceof StructureBlockBlockEntity) {
 			return true;
 		}
-		if (filling != null) {
-			filling.add(be, pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
+		if (filling != null && !filling.add(be, pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1)) {
+			((Cullable) be).nitrogenium$setOccluded(false); // not tested this round: draw it
+			return true;
 		}
 		return !((Cullable) be).nitrogenium$isOccluded();
 	}
@@ -185,6 +207,8 @@ public final class OcclusionCuller {
 				for (int i = 0; i < batch.size; i++) {
 					if (batch.targets[i] instanceof Cullable c) c.nitrogenium$setOccluded(false);
 				}
+			} finally {
+				tracer.end();
 			}
 			batch.clear();
 			if (!FREE.compareAndSet(null, batch)) SPARE.set(batch);
@@ -192,8 +216,9 @@ public final class OcclusionCuller {
 	}
 
 	private static void process(Batch batch, Tracer tracer) {
-		ClientWorld world = MinecraftClient.getInstance().world;
-		if (world == null) return;
+		ClientWorld world = batch.world;
+		// the player left or changed worlds since the batch was filled: its results mean nothing now
+		if (world == null || world != MinecraftClient.getInstance().world) return;
 		tracer.begin(world);
 		int hiddenE = 0, hiddenB = 0;
 		boolean cameraInWall = tracer.opaque((int) Math.floor(batch.camX), (int) Math.floor(batch.camY), (int) Math.floor(batch.camZ));
@@ -222,8 +247,14 @@ public final class OcclusionCuller {
 
 		void begin(ClientWorld world) {
 			this.world = world;
-			if (cache.size() > 200_000) cache.clear();
-			else cache.clear();
+			boolean large = cache.size() > 65_536;
+			cache.clear();
+			if (large) cache.trim(4096); // give back the table a huge scene grew
+		}
+
+		/** Forget the world between batches, so a closed world is not kept alive by the worker. */
+		void end() {
+			world = null;
 		}
 
 		boolean opaque(int x, int y, int z) {

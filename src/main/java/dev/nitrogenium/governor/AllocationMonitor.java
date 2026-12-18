@@ -14,6 +14,9 @@ import java.util.Map;
  * Finds out WHO fills the heap: every 15 s it logs how many MB/s each thread group allocated
  * (render thread, integrated server, chunk workers, IO...). Garbage-collection pauses are caused by
  * allocation, so this tells which part of the game to optimise next. Runs on its own daemon thread.
+ * <p>
+ * Diagnostics only, so it is off unless the JVM is started with {@code -Dnitrogenium.allocMonitor=true}.
+ * It reads thread ids, names and allocation counters without stack traces: no safepoint pause.
  */
 public final class AllocationMonitor {
 	private static final long INTERVAL_MS = 15_000L;
@@ -26,6 +29,7 @@ public final class AllocationMonitor {
 		if (started) return;
 		started = true;
 		logJvmArguments();
+		if (!Boolean.getBoolean("nitrogenium.allocMonitor")) return;
 		ThreadMXBean bean;
 		try {
 			bean = ManagementFactory.getThreadMXBean();
@@ -79,6 +83,8 @@ public final class AllocationMonitor {
 	}
 
 	private static void loop(com.sun.management.ThreadMXBean bean) {
+		// thread id -> allocated bytes / name at the previous sample; rebuilt every round, so threads
+		// that ended are dropped instead of accumulating
 		Map<Long, Long> previous = new HashMap<>();
 		Map<Long, String> names = new HashMap<>();
 		while (true) {
@@ -89,19 +95,29 @@ public final class AllocationMonitor {
 			}
 			if (Boolean.getBoolean("nitrogenium.threadDump")) dumpThreads(bean);
 			try {
+				long[] ids = bean.getAllThreadIds();
+				long[] bytes = bean.getThreadAllocatedBytes(ids);
+				// maxDepth 0: names and states only, no stack walk, so the JVM does not stop the world
+				java.lang.management.ThreadInfo[] infos = bean.getThreadInfo(ids, 0);
+				Map<Long, Long> current = new HashMap<>(ids.length * 2);
+				Map<Long, String> currentNames = new HashMap<>(ids.length * 2);
 				Map<String, Long> byGroup = new HashMap<>();
 				long total = 0;
-				for (Thread th : Thread.getAllStackTraces().keySet()) {
-					long id = th.threadId();
-					long bytes = bean.getThreadAllocatedBytes(id);
-					if (bytes < 0) continue;
-					names.put(id, th.getName());
-					Long before = previous.put(id, bytes);
+				for (int i = 0; i < ids.length; i++) {
+					if (bytes[i] < 0 || infos[i] == null) continue;
+					long id = ids[i];
+					String name = names.get(id);
+					if (name == null) name = infos[i].getThreadName();
+					current.put(id, bytes[i]);
+					currentNames.put(id, name);
+					Long before = previous.get(id);
 					if (before == null) continue;
-					long delta = Math.max(0, bytes - before);
+					long delta = Math.max(0, bytes[i] - before);
 					total += delta;
-					byGroup.merge(group(th.getName()), delta, Long::sum);
+					byGroup.merge(group(name), delta, Long::sum);
 				}
+				previous = current;
+				names = currentNames;
 				if (total == 0) continue;
 				List<Map.Entry<String, Long>> sorted = new ArrayList<>(byGroup.entrySet());
 				sorted.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
