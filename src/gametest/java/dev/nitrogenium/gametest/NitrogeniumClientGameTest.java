@@ -358,7 +358,13 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2-util) Utilities: container screen hooks load (sort button, drag mixin), sorting runs,
 			// chat history screen, effect/durability panels and the mob spawn overlay.
-			context.setScreen(() -> new net.minecraft.client.gui.screen.ingame.InventoryScreen(net.minecraft.client.MinecraftClient.getInstance().player));
+			// a chest screen (the test player is in creative, where the inventory is the creative screen)
+			context.setScreen(() -> {
+				var inv = net.minecraft.client.MinecraftClient.getInstance().player.getInventory();
+				return new net.minecraft.client.gui.screen.ingame.GenericContainerScreen(
+						net.minecraft.screen.GenericContainerScreenHandler.createGeneric9x3(99, inv), inv,
+						net.minecraft.text.Text.literal("Test chest"));
+			});
 			context.waitTicks(10);
 			boolean sortButton = context.computeOnClient(client -> client.currentScreen != null
 					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.currentScreen).stream()
