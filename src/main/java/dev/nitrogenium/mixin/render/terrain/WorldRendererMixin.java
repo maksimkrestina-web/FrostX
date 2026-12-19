@@ -58,6 +58,16 @@ public abstract class WorldRendererMixin {
 		return shared != null && source == nitrogenium$sharedSource ? shared : original.call(source);
 	}
 
+	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */
+	@Unique
+	private static final net.minecraft.client.render.BlockRenderLayer[] NITROGENIUM$LAYERS = net.minecraft.client.render.BlockRenderLayer.values();
+
+	@WrapOperation(method = "renderBlockLayers", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/render/BlockRenderLayer;values()[Lnet/minecraft/client/render/BlockRenderLayer;"))
+	private net.minecraft.client.render.BlockRenderLayer[] nitrogenium$sharedLayers(Operation<net.minecraft.client.render.BlockRenderLayer[]> original) {
+		return NITROGENIUM$LAYERS;
+	}
+
 	/** Splits each section draw into the ranges that face the camera. */
 	@WrapOperation(method = "renderBlockLayers",
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
