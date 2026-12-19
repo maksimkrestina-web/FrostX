@@ -1,4 +1,5 @@
 #version 330 core
+#include "common.glsl"
 // Temporal anti-aliasing: reproject last frame through depth, clamp it to this frame's
 // neighbourhood (no ghosting), blend. The hand is excluded (it moves with the camera).
 uniform sampler2D Current;
@@ -6,18 +7,14 @@ uniform sampler2D History;
 uniform sampler2D DepthInfo;
 uniform sampler2D HandDepth;
 uniform sampler2D FinalDepth;
-uniform mat4 InvProj;
-uniform mat4 InvViewRot;
 uniform mat4 PrevViewProj;
 uniform vec3 CamDelta;
 uniform float Far;
 uniform int HasHistory;
 uniform float Sharpness;
+uniform float Time;
 in vec2 uv;
 out vec4 fragColor;
-
-float unpack16(vec2 v) { return (v.x * 255.0 * 256.0 + v.y * 255.0) / 65535.0; }
-float unpack24(vec4 v) { return (v.r * 255.0 * 65536.0 + v.g * 255.0 * 256.0 + v.b * 255.0) / 16777215.0; }
 
 vec3 toYCoCg(vec3 c) {
     return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
@@ -35,6 +32,9 @@ void main() {
     ivec2 fs = textureSize(FinalDepth, 0);
     float world = unpack24(texelFetch(FinalDepth, clamp(ivec2(uv * vec2(fs)), ivec2(0), fs - 1), 0));
     // the hand is drawn after the world: wherever depth got closer than the world's, it is the hand
+    // the 8-bit history re-quantises every frame: dither again, or the composite's dither averages out
+    // and sky/fog gradients band under TAA
+    float dith = dither8(gl_FragCoord.xy, fract(Time));
     if (HasHistory == 0 || hand < world - 2e-5) {
         fragColor = vec4(cur, 1.0);
         return;
@@ -59,8 +59,7 @@ void main() {
     // reproject
     ivec2 ds = textureSize(DepthInfo, 0);
     float dist = unpack16(texelFetch(DepthInfo, clamp(ivec2(uv * vec2(ds)), ivec2(0), ds - 1), 0).rg);
-    vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-    vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
+    vec3 dir = viewDirAt(uv);
     vec3 rel = dist >= 0.9999 ? dir * 10000.0 : dir * dist * Far;
     vec4 pc = PrevViewProj * vec4(rel + CamDelta, 1.0);
     vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
@@ -68,9 +67,10 @@ void main() {
         fragColor = vec4(cur, 1.0);
         return;
     }
-    vec3 hist = toYCoCg(texture(History, puv).rgb);
-    hist = clamp(hist, mn, mx);
+    vec3 histRgb = texture(History, puv).rgb;
     vec3 c = toYCoCg(cur);
+    // a NaN that ever reached the history would otherwise stay on screen forever
+    vec3 hist = badValue(histRgb) ? c : clamp(toYCoCg(histRgb), mn, mx);
     // faster response when the camera moves (less blur), slower when still (more smoothing)
     float motion = length((puv - uv) * vec2(size));
     float alpha = mix(0.15, 0.6, clamp(motion / 6.0, 0.0, 1.0));
@@ -81,5 +81,5 @@ void main() {
                + texelFetch(Current, clamp(px + ivec2(0, 1), ivec2(0), size - 1), 0).rgb
                + texelFetch(Current, clamp(px - ivec2(0, 1), ivec2(0), size - 1), 0).rgb) * 0.25;
     res += (cur - blur) * Sharpness * 0.5;
-    fragColor = vec4(clamp(res, 0.0, 1.0), 1.0);
+    fragColor = vec4(clamp(res + dith, 0.0, 1.0), 1.0);
 }

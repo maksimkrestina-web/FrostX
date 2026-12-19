@@ -1,9 +1,8 @@
 #version 330 core
 // Volumetric clouds: ray-marched layer with fbm noise, lit towards the sun. Half resolution.
+#include "common.glsl"
 uniform sampler2D DepthInfo;
 uniform int UseDepth;
-uniform mat4 InvProj;
-uniform mat4 InvViewRot;
 uniform vec3 CamPos;      // camera, x/z wrapped to keep precision
 uniform float Far;
 uniform float CloudBase;
@@ -20,7 +19,12 @@ uniform vec3 SkyZenith;
 in vec2 uv;
 out vec4 fragColor;
 
-float unpack16(vec2 v) { return (v.x * 255.0 * 256.0 + v.y * 255.0) / 65535.0; }
+// fbm octaves of the shape noise: 3 on low/medium, 4 on high/ultra; light samples always use one less
+#if NITRO_QUALITY >= 2
+const int OCTAVES = 4;
+#else
+const int OCTAVES = 3;
+#endif
 
 float hash(vec3 p) {
     p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -36,41 +40,40 @@ float noise(vec3 x) {
                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
-float fbm(vec3 p) {
+// octave amplitudes sum to (1 - 0.5^n): normalised so coverage looks the same for every octave count
+float fbm(vec3 p, int octaves) {
     float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < OCTAVES; i++) {
+        if (i >= octaves) break;
         v += a * noise(p);
         p = p * 2.03 + vec3(1.7, 9.2, 3.1);
         a *= 0.5;
     }
-    return v;
+    return v / (1.0 - a * 2.0) * 0.9375;
 }
 
-// cumulus: large-scale coverage noise cut by a threshold, rounded bottoms, eroded tops
-float density(vec3 p) {
+// cumulus: large-scale coverage noise cut by a threshold, rounded bottoms, eroded tops.
+// The light samples (full = false) skip the detail erosion and one octave: they only need the
+// rough mass between the point and the sun, and they are two thirds of all density calls.
+float density(vec3 p, bool full) {
     float h = (p.y - CloudBase) / CloudThickness;
     if (h < 0.0 || h > 1.0) return 0.0;
     vec3 q = p * vec3(0.005, 0.009, 0.005) + vec3(Time * 0.015, 0.0, Time * 0.006);
-    float base = fbm(q);
-    float cut = mix(0.6, 0.36, Coverage);
+    float base = fbm(q, full ? OCTAVES : OCTAVES - 1);
+    float cut = mix(0.6, 0.36, clamp(Coverage, 0.0, 1.0));
     float d = (base - cut) / (1.0 - cut);
     float profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.35, 1.0, h));
     d = d * 1.6 - (1.0 - profile) * 0.6;
     if (d <= 0.0) return 0.0;
-    float detail = noise(p * 0.04 + vec3(Time * 0.04, 0.0, 0.0));
-    d -= detail * 0.18 * (1.0 - clamp(d, 0.0, 1.0));
+    if (full) {
+        float detail = noise(p * 0.04 + vec3(Time * 0.04, 0.0, 0.0));
+        d -= detail * 0.18 * (1.0 - clamp(d, 0.0, 1.0));
+    }
     return clamp(d, 0.0, 1.0) * Density;
 }
 
-float hash2(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
 void main() {
-    vec4 vp = InvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-    vec3 dir = normalize((InvViewRot * vec4(vp.xyz / vp.w, 0.0)).xyz);
+    vec3 dir = viewDirAt(uv);
     float limit = 4000.0;
     if (UseDepth == 1) {
         ivec2 ds = textureSize(DepthInfo, 0);
@@ -85,25 +88,22 @@ void main() {
     t0 = max(t0, 0.0);
     t1 = min(t1, min(limit, 4000.0));
     if (t1 <= t0) { fragColor = vec4(0.0); return; }
-    float stepLen = (t1 - t0) / float(Steps);
+    int steps = clamp(Steps, 1, 64);
+    float stepLen = (t1 - t0) / float(steps);
     // interleaved gradient noise: smaller, more even dither than a white hash
-    float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    float t = t0 + stepLen * ign;
+    float t = t0 + stepLen * ign(gl_FragCoord.xy);
     float trans = 1.0;
     vec3 col = vec3(0.0);
     float mu = dot(dir, LightDir);
     // forward scattering (silver lining) plus a little back scattering
-    float g1 = 0.6, g2 = -0.2;
-    float hg1 = (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * mu, 1.5);
-    float hg2 = (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5);
-    float phase = mix(hg2, hg1, 0.35) * 0.55 + 0.35;
+    float phase = mix(phaseHG(mu, -0.2), phaseHG(mu, 0.6), 0.35) * 0.55 + 0.35;
     vec3 sun = SunColor * SunStrength * 1.25;
     for (int i = 0; i < 64; i++) {
-        if (i >= Steps || trans < 0.03) break;
+        if (i >= steps || trans < 0.03) break;
         vec3 p = CamPos + dir * t;
-        float dd = density(p);
+        float dd = density(p, true);
         if (dd > 0.0) {
-            float ls = density(p + LightDir * 8.0) + density(p + LightDir * 22.0) * 0.8;
+            float ls = density(p + LightDir * 8.0, false) + density(p + LightDir * 22.0, false) * 0.8;
             float beer = exp(-ls * 2.2);
             float powder = 1.0 - exp(-dd * 6.0);
             float hh = clamp((p.y - CloudBase) / CloudThickness, 0.0, 1.0);
@@ -117,5 +117,6 @@ void main() {
         t += stepLen;
     }
     float fade = 1.0 - smoothstep(1800.0, 4000.0, t0);
-    fragColor = vec4(min(col, vec3(1.0)) * fade, (1.0 - trans) * fade);
+    col = badValue(col) ? vec3(0.0) : col;
+    fragColor = vec4(min(col, vec3(1.0)) * fade, clamp(1.0 - trans, 0.0, 1.0) * fade);
 }

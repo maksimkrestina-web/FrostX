@@ -41,7 +41,8 @@ public final class PostProcessor {
 
 	private static final Target depthTarget = new Target(false);
 	private static final Target outTarget = new Target(false);
-	private static final Target raysTarget = new Target(true);
+	/** Sun rays and volumetric light carry one channel: R8 is a quarter of the memory and bandwidth. */
+	private static final Target raysTarget = new Target(true, true);
 	private static final Target solidDepth = new Target(false);
 	private static final Target cloudTarget = new Target(true);
 	private static final Target[] history = {new Target(true), new Target(true)};
@@ -49,7 +50,7 @@ public final class PostProcessor {
 	private static boolean hasHistory;
 	private static final float[] prevViewProj = new float[16];
 	private static double prevCamX, prevCamY, prevCamZ;
-	private static final Target vlightTarget = new Target(true);
+	private static final Target vlightTarget = new Target(true, true);
 	private static final long START = System.nanoTime();
 	private static final Target finalDepth = new Target(false);
 	private static boolean solidValid, finalValid;
@@ -82,10 +83,17 @@ public final class PostProcessor {
 	/** One color texture with its own framebuffer. */
 	private static final class Target {
 		final boolean linear;
+		final boolean single;
 		int tex, fbo, w, h;
 
 		Target(boolean linear) {
+			this(linear, false);
+		}
+
+		/** {@code single}: one 8-bit channel (GL_R8, renderable on GL 3.0+ and GLES 3.0). */
+		Target(boolean linear, boolean single) {
 			this.linear = linear;
+			this.single = single;
 		}
 
 		void ensure(int width, int height) {
@@ -97,7 +105,11 @@ public final class PostProcessor {
 			w = width;
 			h = height;
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			if (single) {
+				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R8, w, h, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			} else {
+				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			}
 			int filter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
@@ -116,6 +128,16 @@ public final class PostProcessor {
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 			GL11.glViewport(0, 0, w, h);
 			discardColor();
+		}
+
+		/** Frees the texture and framebuffer; {@link #ensure} creates them again when needed. */
+		void delete() {
+			if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
+			if (tex != 0) GL11.glDeleteTextures(tex);
+			tex = 0;
+			fbo = 0;
+			w = 0;
+			h = 0;
 		}
 	}
 
@@ -203,8 +225,7 @@ public final class PostProcessor {
 	public static void beforeTranslucent(MinecraftClient client) {
 		solidValid = false;
 		if (!active() || !reflectionsWanted(client)) return;
-		if (!initialized) init();
-		if (failure != null) return;
+		if (!ensurePrograms()) return;
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
 		save(1);
@@ -226,11 +247,13 @@ public final class PostProcessor {
 
 	/** Composite features; each variant has them as compile-time constants instead of uniforms. */
 	private static final int F_BLOOM = 1, F_DEPTH = 2, F_RAYS = 4, F_SHADOWS = 8, F_REFLECTIONS = 16,
-			F_CLOUDS = 32, F_VLIGHT = 64, F_HAND = 128;
+			F_CLOUDS = 32, F_VLIGHT = 64, F_HAND = 128, F_SHARPEN = 256, F_ABERRATION = 512, F_OUTLINE = 1024,
+			F_FOG = 2048;
 	private static final String[] FEATURE_UNIFORMS = {"UseBloom", "UseDepth", "UseRays", "UseShadows",
-			"UseReflections", "UseClouds", "UseVLight", "UseHand"};
+			"UseReflections", "UseClouds", "UseVLight", "UseHand", "UseSharpen", "UseAberration", "UseOutline",
+			"UseFog"};
 	/** Few combinations occur in play (rays come and go with the sun); the oldest is dropped past this. */
-	private static final int MAX_VARIANTS = 12;
+	private static final int MAX_VARIANTS = 16;
 	private static final int[] variantKeys = new int[MAX_VARIANTS];
 	private static final GlProgram[] variants = new GlProgram[MAX_VARIANTS];
 	private static int variantCount, variantNext;
@@ -249,10 +272,24 @@ public final class PostProcessor {
 		for (int i = 0; i < variantCount; i++) {
 			if (variantKeys[i] == features) return variants[i];
 		}
+		// Built in the background where the driver can (parallel shader compile): the generic program,
+		// which gives the same picture, covers the frames until the variant is linked, so a new
+		// combination (sun rays appearing, a setting toggled) no longer costs a compile hitch.
 		GlProgram program;
 		try {
-			program = GlProgram.create("composite#" + features, fullscreenSource, compositeVariantSource(features));
+			if (pendingVariant != null && pendingKey != features) {
+				pendingVariant.delete();
+				pendingVariant = null;
+			}
+			if (pendingVariant == null) {
+				pendingVariant = GlProgram.begin("composite#" + features, fullscreenSource, compositeVariantSource(features));
+				pendingKey = features;
+			}
+			if (!pendingVariant.ready()) return compositeProg;
+			program = pendingVariant;
+			pendingVariant = null;
 		} catch (Throwable t) {
+			pendingVariant = null;
 			variantsBroken = true;
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Composite variants unavailable, using the generic program", t);
 			return compositeProg;
@@ -275,43 +312,136 @@ public final class PostProcessor {
 		for (int i = 0; i < FEATURE_UNIFORMS.length; i++) {
 			defs.append("const int ").append(FEATURE_UNIFORMS[i]).append(" = ").append((features >> i) & 1).append(";\n");
 		}
-		String src = compositeSource;
-		int nl = src.indexOf('\n');
-		return src.startsWith("#version") && nl > 0 ? src.substring(0, nl + 1) + defs + src.substring(nl + 1) : defs + src;
+		// compositeSource already carries the quality define right after #version
+		return GlProgram.withDefines(compositeSource, defs.toString());
 	}
+
+	private static GlProgram pendingVariant;
+	private static int pendingKey;
 
 	private static void clearCompositeVariants() {
 		for (int i = 0; i < variantCount; i++) variants[i].delete();
 		java.util.Arrays.fill(variants, null);
+		if (pendingVariant != null) pendingVariant.delete();
+		pendingVariant = null;
 		variantCount = 0;
 		variantNext = 0;
 		variantsBroken = false;
 	}
 
+	// ---------------------------------------------------------------- quality (compile-time)
+
+	/** Quality the programs were built with, -1 = none built. */
+	private static int builtQuality = -1;
+
+	/**
+	 * 0 low .. 3 ultra, from the shader preset; CUSTOM keeps high. It becomes {@code NITRO_QUALITY}
+	 * in every program (loop counts, filter taps, noise octaves), so a lower preset is cheaper code,
+	 * not the same code behind a runtime switch.
+	 */
+	static int quality(ShaderSettings s) {
+		return switch (s.preset) {
+			case LOW -> 0;
+			case MEDIUM -> 1;
+			case ULTRA -> 3;
+			case null, default -> 2;
+		};
+	}
+
+	private static String qualityDefine(int q) {
+		return "#define NITRO_QUALITY " + q + "\n";
+	}
+
 	private static void init() {
 		initialized = true;
+		int q = quality(settings());
+		String qd = qualityDefine(q);
 		try {
 			String vs = GlProgram.source("fullscreen.vsh");
-			depthProg = GlProgram.create("depth", vs, GlProgram.source("depth.fsh"));
-			prefilterProg = GlProgram.create("bloom_prefilter", vs, GlProgram.source("bloom_prefilter.fsh"));
-			downProg = GlProgram.create("bloom_down", vs, GlProgram.source("bloom_down.fsh"));
-			upProg = GlProgram.create("bloom_up", vs, GlProgram.source("bloom_up.fsh"));
-			compositeSource = GlProgram.source("composite.fsh");
+			depthProg = GlProgram.create("depth", vs, GlProgram.withDefines(GlProgram.source("depth.fsh"), qd));
+			prefilterProg = GlProgram.create("bloom_prefilter", vs, GlProgram.withDefines(GlProgram.source("bloom_prefilter.fsh"), qd));
+			downProg = GlProgram.create("bloom_down", vs, GlProgram.withDefines(GlProgram.source("bloom_down.fsh"), qd));
+			upProg = GlProgram.create("bloom_up", vs, GlProgram.withDefines(GlProgram.source("bloom_up.fsh"), qd));
+			compositeSource = GlProgram.withDefines(GlProgram.source("composite.fsh"), qd);
 			compositeProg = GlProgram.create("composite", vs, compositeSource);
 			fullscreenSource = vs;
 			clearCompositeVariants();
-			raysProg = GlProgram.create("rays", vs, GlProgram.source("rays.fsh"));
-			copyProg = GlProgram.create("depthcopy", vs, GlProgram.source("depthcopy.fsh"));
-			cloudProg = GlProgram.create("clouds", vs, GlProgram.source("clouds.fsh"));
-			vlightProg = GlProgram.create("vlight", vs, GlProgram.source("vlight.fsh"));
-			taaProg = GlProgram.create("taa", vs, GlProgram.source("taa.fsh"));
-			vao = GL30.glGenVertexArrays();
-			mainFbo = GL30.glGenFramebuffers();
-			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled");
+			raysProg = GlProgram.create("rays", vs, GlProgram.withDefines(GlProgram.source("rays.fsh"), qd));
+			copyProg = GlProgram.create("depthcopy", vs, GlProgram.withDefines(GlProgram.source("depthcopy.fsh"), qd));
+			cloudProg = GlProgram.create("clouds", vs, GlProgram.withDefines(GlProgram.source("clouds.fsh"), qd));
+			vlightProg = GlProgram.create("vlight", vs, GlProgram.withDefines(GlProgram.source("vlight.fsh"), qd));
+			taaProg = GlProgram.create("taa", vs, GlProgram.withDefines(GlProgram.source("taa.fsh"), qd));
+			if (vao == 0) vao = GL30.glGenVertexArrays();
+			if (mainFbo == 0) mainFbo = GL30.glGenFramebuffers();
+			builtQuality = q;
+			Nitrogenium.LOGGER.info("[Nitrogenium] Built-in shaders compiled (quality {})", q);
 		} catch (Throwable t) {
+			// nothing half-built stays behind: the vanilla image is shown and the reason in the options
+			releasePrograms();
 			failure = t.getMessage() == null ? t.toString() : t.getMessage();
 			Nitrogenium.LOGGER.error("[Nitrogenium] Built-in shaders disabled: {}", failure);
 		}
+	}
+
+	/** Deletes every program (variants included); the next use builds them again. */
+	private static void releasePrograms() {
+		GlProgram[] all = {depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg};
+		for (GlProgram p : all) {
+			if (p != null) p.delete();
+		}
+		depthProg = prefilterProg = downProg = upProg = compositeProg = raysProg = copyProg = cloudProg = vlightProg = taaProg = null;
+		clearCompositeVariants();
+		compositeSource = null;
+		builtQuality = -1;
+		initialized = false;
+	}
+
+	/** Programs exist and match the preset's quality; rebuilt once when the preset changed. */
+	private static boolean ensurePrograms() {
+		if (initialized && failure == null && builtQuality != quality(settings())) releasePrograms();
+		if (!initialized) init();
+		return failure == null;
+	}
+
+	/** Every GL object of the chain: programs, targets, VAO, FBO, the shadow map. */
+	private static void releaseAll() {
+		releasePrograms();
+		for (Target t : new Target[]{depthTarget, outTarget, raysTarget, solidDepth, cloudTarget, vlightTarget, finalDepth, history[0], history[1]}) {
+			t.delete();
+		}
+		releaseBloom();
+		hasHistory = false;
+		if (vao != 0) GL30.glDeleteVertexArrays(vao);
+		if (mainFbo != 0) GL30.glDeleteFramebuffers(mainFbo);
+		vao = 0;
+		mainFbo = 0;
+		dev.nitrogenium.render.region.ShadowRenderer.releaseMap();
+	}
+
+	private static void releaseBloom() {
+		for (Target t : down) t.delete();
+		for (Target t : up) t.delete();
+		down = new Target[0];
+		up = new Target[0];
+	}
+
+	/**
+	 * Frees the buffers of effects whose setting is off (VRAM on phones is shared with the system).
+	 * Only settings count, not momentary state: sun rays that fade with the sun keep their buffer.
+	 */
+	private static void releaseUnused(ShaderSettings s) {
+		if (!s.sunRays) raysTarget.delete();
+		if (!s.clouds) cloudTarget.delete();
+		if (!s.volumetricLight || !s.shadows) vlightTarget.delete();
+		if (!s.bloom && down.length > 0) releaseBloom();
+		if (!s.taa) {
+			history[0].delete();
+			history[1].delete();
+			hasHistory = false;
+		}
+		if (!s.reflections) solidDepth.delete();
+		if (!s.reflections && !s.taa) finalDepth.delete();
+		if (!s.shadows) dev.nitrogenium.render.region.ShadowRenderer.releaseMap();
 	}
 
 	// ---------------------------------------------------------------- GL state
@@ -517,10 +647,10 @@ public final class PostProcessor {
 		SCRATCH.set(proj).invert().get(invProj);
 		SCRATCH.set(viewRot).invert().get(invViewRot);
 		SCRATCH.set(proj).mul(viewRot).get(viewProj);
+		computeRay();
 		updateSun(client, proj, viewRot);
 		if (!needsDepth(s) && !solidValid) return;
-		if (!initialized) init();
-		if (failure != null) return;
+		if (!ensurePrograms()) return;
 
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getDepthAttachment() == null) return;
@@ -561,10 +691,18 @@ public final class PostProcessor {
 	public static void endWorld(MinecraftClient client) {
 		if (!active()) {
 			depthValid = false;
+			// switched off (or replaced by a shader pack): give the GPU memory back
+			if (initialized || vao != 0) {
+				try {
+					releaseAll();
+				} catch (Throwable t) {
+					Nitrogenium.LOGGER.debug("[Nitrogenium] release failed", t);
+				}
+			}
 			return;
 		}
-		if (!initialized) init();
-		if (failure != null) return;
+		releaseUnused(settings());
+		if (!ensurePrograms()) return;
 		long t0 = System.nanoTime();
 		ShaderSettings s = settings();
 		boolean reduced = reduced();
@@ -601,8 +739,7 @@ public final class PostProcessor {
 				bindTex(0, depthValid ? depthTarget.tex : 0);
 				cp.set("DepthInfo", 0);
 				cp.set("UseDepth", depthValid ? 1 : 0);
-				cp.set("InvProj", invProj);
-				cp.set("InvViewRot", invViewRot);
+				setRay(cp);
 				var cpos = client.gameRenderer.getCamera().getCameraPos();
 				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
 				cp.set("Far", far);
@@ -631,8 +768,7 @@ public final class PostProcessor {
 				bindTex(1, dev.nitrogenium.render.region.ShadowRenderer.texture());
 				vp.set("DepthInfo", 0);
 				vp.set("ShadowMap", 1);
-				vp.set("InvProj", invProj);
-				vp.set("InvViewRot", invViewRot);
+				setRay(vp);
 				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				var vcam = client.gameRenderer.getCamera().getCameraPos();
 				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
@@ -647,9 +783,14 @@ public final class PostProcessor {
 			boolean refl = solidValid && finalValid && depthValid;
 			boolean shadows = shadowsValid && depthValid;
 			boolean handMask = depthValid && fb.getDepthAttachment() != null;
+			boolean sharpen = !reduced && s.sharpen > 0;
+			boolean aberration = !reduced && s.chromaticAberration > 0;
+			boolean outline = depthValid && s.outline > 0;
+			boolean fog = depthValid && s.fog && s.fogDensity > 0;
 			int features = (bloomTex != 0 ? F_BLOOM : 0) | (depthValid ? F_DEPTH : 0) | (rays ? F_RAYS : 0)
 					| (shadows ? F_SHADOWS : 0) | (refl ? F_REFLECTIONS : 0) | (clouds ? F_CLOUDS : 0)
-					| (vlight ? F_VLIGHT : 0) | (handMask ? F_HAND : 0);
+					| (vlight ? F_VLIGHT : 0) | (handMask ? F_HAND : 0) | (sharpen ? F_SHARPEN : 0)
+					| (aberration ? F_ABERRATION : 0) | (outline ? F_OUTLINE : 0) | (fog ? F_FOG : 0);
 			GlProgram p = compositeFor(features);
 			outTarget.ensure(w, h);
 			outTarget.bindAsOutput();
@@ -705,6 +846,11 @@ public final class PostProcessor {
 			bindTex(9, handMask ? ((GlTexture) fb.getDepthAttachment()).getGlId() : 0);
 			p.set("HandDepth", 9);
 			p.set("UseHand", handMask ? 1 : 0);
+			p.set("UseSharpen", sharpen ? 1 : 0);
+			p.set("UseAberration", aberration ? 1 : 0);
+			p.set("UseOutline", outline ? 1 : 0);
+			p.set("UseFog", fog ? 1 : 0);
+			setRay(p);
 			setSky(p, client);
 			setLook(p, s, reduced);
 			draw();
@@ -732,8 +878,8 @@ public final class PostProcessor {
 				tp.set("DepthInfo", 2);
 				tp.set("HandDepth", 3);
 				tp.set("FinalDepth", 4);
-				tp.set("InvProj", invProj);
-				tp.set("InvViewRot", invViewRot);
+				setRay(tp);
+				tp.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
 				tp.set("PrevViewProj", prevViewProj);
 				tp.set("CamDelta", (float) dx, (float) dy, (float) dz);
 				tp.set("Far", far);
@@ -774,6 +920,7 @@ public final class PostProcessor {
 		for (int i = 0, lw = bw, lh = bh; i < levels && lw >= 4 && lh >= 4; i++, lw /= 2, lh /= 2) count++;
 		if (count == 0) return 0;
 		if (down.length != count) {
+			releaseBloom(); // the old levels' textures and framebuffers, not just the array
 			down = new Target[count];
 			up = new Target[count];
 			for (int i = 0; i < count; i++) {
@@ -821,6 +968,38 @@ public final class PostProcessor {
 	}
 
 	private static final float[] zenith = new float[3];
+
+	// view ray at uv (0,0), and its change per unit uv in x and y (see rayAt in common.glsl)
+	private static final float[] rayBase = new float[3], rayDx = new float[3], rayDy = new float[3];
+	private static final Vector4f RAY = new Vector4f();
+	private static final Matrix4f RAY_M = new Matrix4f();
+
+	private static void computeRay() {
+		rayCorner(0f, 0f, rayBase);
+		rayCorner(1f, 0f, rayDx);
+		rayCorner(0f, 1f, rayDy);
+		for (int i = 0; i < 3; i++) {
+			rayDx[i] -= rayBase[i];
+			rayDy[i] -= rayBase[i];
+		}
+	}
+
+	/** What the shaders' old per-pixel viewDir computed before normalising: far-plane point, rotated to world. */
+	private static void rayCorner(float u, float v, float[] out) {
+		RAY_M.set(invProj).transform(RAY.set(u * 2f - 1f, v * 2f - 1f, 1f, 1f));
+		float w = Math.abs(RAY.w) > 1e-12f ? RAY.w : 1e-12f;
+		RAY.set(RAY.x / w, RAY.y / w, RAY.z / w, 0f);
+		RAY_M.set(invViewRot).transform(RAY);
+		out[0] = RAY.x;
+		out[1] = RAY.y;
+		out[2] = RAY.z;
+	}
+
+	private static void setRay(GlProgram p) {
+		p.set("RayBase", rayBase[0], rayBase[1], rayBase[2]);
+		p.set("RayDX", rayDx[0], rayDx[1], rayDx[2]);
+		p.set("RayDY", rayDy[0], rayDy[1], rayDy[2]);
+	}
 
 	/** Deep zenith colour derived from the horizon (fog) colour, so both always match. */
 	private static void computeZenith() {
@@ -903,7 +1082,6 @@ public final class PostProcessor {
 		p.set("SunGlow", (float) s.sunGlow);
 		p.set("SkyEnhance", (float) s.skyEnhance);
 		p.set("InvProj", invProj);
-		p.set("InvViewRot", invViewRot);
 		p.set("OutlineThickness", (float) s.outlineThickness);
 	}
 
@@ -976,6 +1154,11 @@ public final class PostProcessor {
 
 	/** Lets the user retry after a failure (e.g. after a driver update or pack change). */
 	public static void resetFailure() {
+		try {
+			releaseAll();
+		} catch (Throwable t) {
+			Nitrogenium.LOGGER.debug("[Nitrogenium] release failed", t);
+		}
 		failure = null;
 		initialized = false;
 	}

@@ -5,8 +5,8 @@ in vec2 uv;
 out vec4 fragColor;
 void main() {
     ivec2 size = textureSize(DepthTex, 0);
-    float d = texelFetch(DepthTex, ivec2(uv * vec2(size)), 0).r;
-    float v = clamp(d, 0.0, 1.0) * 16777215.0;
+    float d = texelFetch(DepthTex, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).r;
+    float v = floor(clamp(d, 0.0, 1.0) * 16777215.0 + 0.5);
     float r = floor(v / 65536.0);
     float g = floor((v - r * 65536.0) / 256.0);
     float b = v - r * 65536.0 - g * 256.0;

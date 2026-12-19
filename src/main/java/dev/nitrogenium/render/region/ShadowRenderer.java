@@ -89,6 +89,22 @@ public final class ShadowRenderer {
 		valid = false;
 	}
 
+	/**
+	 * Frees the depth map (4 to 64 MB) while shadows are off; the next {@link #render} allocates it
+	 * again. Program, VAOs and the small entity buffer stay: they cost next to nothing.
+	 */
+	public static void releaseMap() {
+		if (depthTex == 0) return;
+		try {
+			GL11.glDeleteTextures(depthTex);
+		} catch (Throwable t) {
+			Nitrogenium.LOGGER.debug("[Nitrogenium] shadow map release failed", t);
+		}
+		depthTex = 0;
+		size = 0;
+		valid = false;
+	}
+
 	private static void init() {
 		String vs = """
 				#version 330 core
@@ -139,7 +155,6 @@ public final class ShadowRenderer {
 			sampler = 0;
 		}
 		fbo = GL30.glGenFramebuffers();
-		depthTex = GL11.glGenTextures();
 	}
 
 	private static int compile(int type, String src) {
@@ -147,13 +162,16 @@ public final class ShadowRenderer {
 		GL20.glShaderSource(s, src);
 		GL20.glCompileShader(s);
 		if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) {
-			throw new IllegalStateException("shadow compile: " + GL20.glGetShaderInfoLog(s));
+			String log = GL20.glGetShaderInfoLog(s);
+			GL20.glDeleteShader(s);
+			throw new IllegalStateException("shadow compile: " + log);
 		}
 		return s;
 	}
 
 	private static void ensureSize(int res) {
-		if (size == res) return;
+		if (size == res && depthTex != 0) return;
+		if (depthTex == 0) depthTex = GL11.glGenTextures();
 		size = res;
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTex);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, res, res, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
@@ -197,11 +215,18 @@ public final class ShadowRenderer {
 			Vector3f dir = DIR.set(lightDir).normalize();
 			Vector3f up = Math.abs(dir.y) > 0.99f ? UP.set(1, 0, 0) : UP.set(0, 0, 1);
 			Matrix4f view = VIEW.identity().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
-			// snap the centre to whole shadow texels so the map does not shimmer while moving
+			// Snap the centre to whole shadow texels so the map does not shimmer while moving. The grid
+			// is anchored to the world, not to the block origin: snapping relative to the origin moved
+			// the whole grid by a fraction of a texel every time the camera crossed a block boundary,
+			// which made every shadow edge flicker while walking. Done in double precision.
 			Vector4f c = view.transform(C4.set(center, 1f));
-			float texel = 2f * distance / resolution;
-			c.x = (float) Math.floor(c.x / texel) * texel;
-			c.y = (float) Math.floor(c.y / texel) * texel;
+			double texel = 2.0 * distance / resolution;
+			double ax = view.m00() * cam.x + view.m10() * cam.y + view.m20() * cam.z;
+			double ay = view.m01() * cam.x + view.m11() * cam.y + view.m21() * cam.z;
+			double ox = view.m00() * (double) originX + view.m10() * (double) originY + view.m20() * (double) originZ;
+			double oy = view.m01() * (double) originX + view.m11() * (double) originY + view.m21() * (double) originZ;
+			c.x = (float) (Math.floor(ax / texel) * texel - ox + view.m30());
+			c.y = (float) (Math.floor(ay / texel) * texel - oy + view.m31());
 			float depthRange = Math.max(256f, distance * 3f);
 			lightMat.identity()
 					.ortho(-distance, distance, -distance, distance, -depthRange, depthRange)
