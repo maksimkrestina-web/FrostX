@@ -123,6 +123,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	private static void onEndTick(MinecraftClient client) {
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
+		dev.nitrogenium.util.MemoryGuard.onTick(client);
 		while (openOptionsKey.wasPressed()) {
 			if (client.currentScreen == null) {
 				client.setScreen(new NitrogeniumOptionsScreen(null));

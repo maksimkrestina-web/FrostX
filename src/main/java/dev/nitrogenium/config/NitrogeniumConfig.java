@@ -22,7 +22,7 @@ import java.nio.file.StandardCopyOption;
  * so the holder only needs a volatile reference.
  */
 public final class NitrogeniumConfig {
-	public static final int CURRENT_VERSION = 1;
+	public static final int CURRENT_VERSION = 2;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
@@ -35,7 +35,9 @@ public final class NitrogeniumConfig {
 	/** 0 = automatic (thermal-aware). */
 	public int chunkUpdateThreads = 0;
 	public boolean alwaysDeferChunkUpdates = true;
-	public DrawBackend drawBackend = DrawBackend.AUTO;
+	public DrawBackend drawBackend = DrawBackend.REGIONS;
+	/** Android: keeps the render distance where the heap can hold it (32 chunks on a 2 GB heap ends in a crash). */
+	public boolean memoryGuard = true;
 	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
 	public boolean budgetedChunkUploads = true;
 	public double chunkUploadBudgetMs = 2.0;
@@ -196,7 +198,12 @@ public final class NitrogeniumConfig {
 		if (shaders == null) shaders = new dev.nitrogenium.render.post.ShaderSettings();
 		shaders.sanitize();
 		if (lastPreset == null) lastPreset = "";
-		if (drawBackend == null) drawBackend = DrawBackend.AUTO;
+		if (drawBackend == null) drawBackend = DrawBackend.REGIONS;
+		if (configVersion < 2) {
+			// v2: Nitrogenium's own chunk renderer is the explicit default (once, for existing configs too)
+			drawBackend = DrawBackend.REGIONS;
+			memoryGuard = true;
+		}
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
 		if (disabledModules == null) disabledModules = new java.util.ArrayList<>();

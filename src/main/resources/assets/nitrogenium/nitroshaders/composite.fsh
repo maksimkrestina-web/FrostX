@@ -393,9 +393,10 @@ void main() {
                 float facing = dot(nrm, LightDir);
                 float horiz = length(p0.xz);
                 float fade = 1.0 - smoothstep(ShadowDistance * 0.75, ShadowDistance * 0.95, horiz);
-                // faces turning away from the sun blend into shade over a few degrees instead of a
-                // hard cut (the grazing angles are exactly where depth-map shadows acne)
-                float away = 1.0 - smoothstep(0.0, 0.1, facing);
+                // faces turning away from the sun blend into shade over ~2 degrees instead of a hard cut.
+                // Kept narrow: at sunrise and sunset the sun is only a few degrees up, and a wide blend
+                // turned all flat ground into one even shade with no shadows left on it
+                float away = 1.0 - smoothstep(0.0, 0.035, facing);
                 float shade = 0.0;
                 if (away < 1.0 && fade > 0.0) {
                     // normal offset scaled to one shadow texel in blocks, more at grazing light;
@@ -413,7 +414,8 @@ void main() {
                 }
                 shade = mix(shade, 1.0, away);
                 // light parts get a touch of warm sun, shaded parts the cool sky colour
-                vec3 shadeCol = mix(vec3(1.0), vec3(0.5, 0.58, 0.78), ShadowStrength);
+                // deeper and cooler than before, so cast shadows read clearly against sunlit ground
+                vec3 shadeCol = mix(vec3(1.0), vec3(0.4, 0.48, 0.66), ShadowStrength);
                 vec3 sunCol = mix(vec3(1.0), SunColor * 1.1, ShadowStrength * 0.35 * clamp(facing * 2.0, 0.0, 1.0));
                 // faces turned away are already darkened by the terrain shader's face lighting
                 shadeCol = mix(shadeCol, mix(vec3(1.0), shadeCol, 0.2), away);

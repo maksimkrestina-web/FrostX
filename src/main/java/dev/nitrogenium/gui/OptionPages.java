@@ -444,6 +444,8 @@ public final class OptionPages {
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
 							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new SectionOption("chunks"),
+					new BooleanOption("memory_guard", () -> cfg().memoryGuard, v -> cfg().memoryGuard = v,
+							Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
 							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
 					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
