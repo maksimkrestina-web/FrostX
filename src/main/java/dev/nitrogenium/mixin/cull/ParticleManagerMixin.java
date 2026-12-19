@@ -44,7 +44,30 @@ public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cul
 	private void nitrogenium$particleCap(ParticleEffect effect, double x, double y, double z, double vx, double vy, double vz,
 			CallbackInfoReturnable<Particle> cir) {
 		// checked before the particle object is even created
-		if (nitrogenium$full()) cir.setReturnValue(null);
+		if (nitrogenium$full() || nitrogenium$thin(effect)) cir.setReturnValue(null);
+	}
+
+	@Unique
+	private int nitrogenium$thinCounter;
+
+	/**
+	 * Decorative particles that come in floods (smoke, campfires, explosions, clouds, splashes): with
+	 * "Fewer particles" on, two out of three are skipped. Gameplay cues (crits, hearts, portal,
+	 * redstone dust, block breaking) always stay.
+	 */
+	@Unique
+	private boolean nitrogenium$thin(ParticleEffect effect) {
+		if (!NitrogeniumConfig.get().thinParticles) return false;
+		var t = effect.getType();
+		boolean decorative = t == net.minecraft.particle.ParticleTypes.SMOKE || t == net.minecraft.particle.ParticleTypes.LARGE_SMOKE
+				|| t == net.minecraft.particle.ParticleTypes.CAMPFIRE_COSY_SMOKE || t == net.minecraft.particle.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE
+				|| t == net.minecraft.particle.ParticleTypes.POOF || t == net.minecraft.particle.ParticleTypes.CLOUD
+				|| t == net.minecraft.particle.ParticleTypes.EXPLOSION || t == net.minecraft.particle.ParticleTypes.SPLASH
+				|| t == net.minecraft.particle.ParticleTypes.BUBBLE || t == net.minecraft.particle.ParticleTypes.FALLING_WATER
+				|| t == net.minecraft.particle.ParticleTypes.DRIPPING_WATER || t == net.minecraft.particle.ParticleTypes.WHITE_ASH
+				|| t == net.minecraft.particle.ParticleTypes.ASH || t == net.minecraft.particle.ParticleTypes.SPORE_BLOSSOM_AIR
+				|| t == net.minecraft.particle.ParticleTypes.FALLING_SPORE_BLOSSOM;
+		return decorative && (++nitrogenium$thinCounter % 3) != 0;
 	}
 
 	/** Particles added as objects (block breaking, mods) count against the same cap. */

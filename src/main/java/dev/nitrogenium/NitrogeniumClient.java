@@ -44,6 +44,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.inv.InventoryTweaks.register();
 		dev.nitrogenium.util.chat.ChatCopy.register();
 		dev.nitrogenium.util.AutoReconnect.register();
+		dev.nitrogenium.util.inv.ContainerTooltip.register();
+		dev.nitrogenium.util.map.Waypoints.register();
+		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
 		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
 		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
@@ -131,6 +134,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.AutoSprint.onTick(client);
 		dev.nitrogenium.util.ScreenshotGallery.onTick(client);
 		dev.nitrogenium.render.post.LightOverlay.onTick(client);
+		dev.nitrogenium.util.map.Minimap.onTick(client);
+		dev.nitrogenium.util.map.Waypoints.onTick(client);
+		dev.nitrogenium.util.map.WaypointKeys.onTick(client);
+		dev.nitrogenium.governor.HealthWarnings.onTick(client);
 		while (openOptionsKey.wasPressed()) {
 			if (client.currentScreen == null) {
 				client.setScreen(new NitrogeniumOptionsScreen(null));

@@ -386,8 +386,21 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 						net.minecraft.entity.effect.StatusEffects.POISON, 300, 0));
 				client.player.setPitch(60f);
 			});
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().minimap = true;
+				dev.nitrogenium.util.map.Waypoints.addHere(client, "Test");
+			});
 			context.waitTicks(25);
 			context.takeScreenshot("nitrogenium-util-hud-overlay");
+			context.setScreen(() -> new dev.nitrogenium.util.map.WaypointScreen(null));
+			context.waitTicks(5);
+			context.takeScreenshot("nitrogenium-util-waypoints");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().minimap = false;
+				dev.nitrogenium.util.map.Waypoints.all().clear();
+				dev.nitrogenium.util.map.Waypoints.save();
+			});
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().lightOverlay = false;
 				NitrogeniumConfig.get().durabilityHud = false;

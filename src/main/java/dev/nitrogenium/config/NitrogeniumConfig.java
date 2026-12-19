@@ -24,7 +24,7 @@ import java.nio.file.StandardCopyOption;
 public final class NitrogeniumConfig {
 	public static final int CURRENT_VERSION = 2;
 	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
-	public static final int HUD_PANELS = 5;
+	public static final int HUD_PANELS = 6;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
@@ -60,6 +60,23 @@ public final class NitrogeniumConfig {
 	public boolean screenshotsToGallery = true;
 	/** Marks blocks where hostile mobs can spawn (block light 0). */
 	public boolean lightOverlay = false;
+	/** Saturation and food value next to the hotbar. */
+	public boolean foodInfo = true;
+	/** Ping in milliseconds instead of bars in the player list. */
+	public boolean pingNumbers = true;
+	/** Contents of shulker boxes (and other filled containers) in the item tooltip. */
+	public boolean containerTooltip = true;
+	/** Minimap in a HUD panel. */
+	public boolean minimap = false;
+	public int minimapSize = 96;
+	/** Waypoint markers in the world and on the minimap. */
+	public boolean waypoints = true;
+	/** Adds a waypoint where the player dies. */
+	public boolean deathWaypoint = true;
+	/** Warnings for full memory, overheating and low battery. */
+	public boolean healthWarnings = true;
+	/** Skips two of three decorative particles (smoke, campfires, explosions, splashes). */
+	public boolean thinParticles = false;
 	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
 	public boolean budgetedChunkUploads = true;
 	public double chunkUploadBudgetMs = 2.0;
@@ -92,6 +109,8 @@ public final class NitrogeniumConfig {
 	public int maxParticles = 4000;
 	/** FPS while a pause or settings screen is open in a world; 0 = no limit. */
 	public int menuFpsLimit = 30;
+	/** FPS while the game window is not focused (0 = no limit). */
+	public int backgroundFpsLimit = 10;
 
 	/** Skip faces between neighbouring leaf blocks even with see-through leaves. */
 	public boolean leavesCulling = true;
@@ -129,7 +148,7 @@ public final class NitrogeniumConfig {
 	/** Size of all Nitrogenium panels relative to the GUI scale. */
 	public double hudScale = 1.0;
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
-	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
 	/** Built-in shaders (post-processing). */
 	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
@@ -239,6 +258,7 @@ public final class NitrogeniumConfig {
 		renderScale = clamp(renderScale, 0.25, 1.0);
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
 		hudOpacity = clamp(hudOpacity, 0.0, 1.0);
+		minimapSize = (int) clamp(minimapSize, 64, 160);
 		hudScale = clamp(hudScale, 0.5, 1.5);
 		int panels = HUD_PANELS;
 		if (hudPositions == null) hudPositions = new double[0][];
@@ -255,6 +275,7 @@ public final class NitrogeniumConfig {
 		particleDistance = Math.max(16, Math.min(128, particleDistance));
 		maxParticles = Math.max(500, Math.min(16384, maxParticles));
 		if (menuFpsLimit != 0 && menuFpsLimit != 15 && menuFpsLimit != 30 && menuFpsLimit != 60) menuFpsLimit = 30;
+		if (!java.util.Set.of(0, 5, 10, 15, 30).contains(backgroundFpsLimit)) backgroundFpsLimit = 10;
 		minRenderScale = clamp(minRenderScale, 0.25, 1.0);
 		reservedCores = clamp(reservedCores, 1, 4);
 		if (!java.util.Set.of(30, 60, 90, 120, 144, 165, 240).contains(targetFps)) {

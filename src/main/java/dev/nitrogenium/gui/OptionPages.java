@@ -414,7 +414,17 @@ public final class OptionPages {
 					new BooleanOption("chat_copy", () -> cfg().chatCopy, v -> cfg().chatCopy = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SectionOption("map"),
+					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+					SliderOption.ofInt("minimap_size", 64, 160, 8, v -> Text.literal((int) Math.round(v) + " px"),
+							() -> cfg().minimapSize, v -> cfg().minimapSize = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("waypoints", () -> cfg().waypoints, v -> cfg().waypoints = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("death_waypoint", () -> cfg().deathWaypoint, v -> cfg().deathWaypoint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("waypoint_list", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.util.map.WaypointScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("misc"),
+					new BooleanOption("health_warnings", () -> cfg().healthWarnings, v -> cfg().healthWarnings = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("container_tooltip", () -> cfg().containerTooltip, v -> cfg().containerTooltip = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("ping_numbers", () -> cfg().pingNumbers, v -> cfg().pingNumbers = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("durability_warning", () -> cfg().durabilityWarning, v -> cfg().durabilityWarning = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
@@ -446,7 +456,8 @@ public final class OptionPages {
 					new SectionOption("extra_hud"),
 					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("effects_hud", () -> cfg().effectsHud, v -> cfg().effectsHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+					new BooleanOption("effects_hud", () -> cfg().effectsHud, v -> cfg().effectsHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("food_info", () -> cfg().foodInfo, v -> cfg().foodInfo = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
 					new SectionOption("renderer"),
@@ -522,6 +533,7 @@ public final class OptionPages {
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
 					new VanillaOption("entity_distance", GameOptions::getEntityDistanceScaling, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
 					new SectionOption("cull_particles"),
+					new BooleanOption("thin_particles", () -> cfg().thinParticles, v -> cfg().thinParticles = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					SliderOption.ofInt("max_particles", 500, 16384, 500,
 							v -> v >= 16384 ? Text.translatable("nitrogenium.value.vanilla_particles")
 									: Text.literal(Integer.toString((int) Math.round(v))),
@@ -545,6 +557,10 @@ public final class OptionPages {
 							v -> v == 0 ? Text.translatable("nitrogenium.value.unlimited") : Text.literal(v + " FPS"),
 							() -> cfg().menuFpsLimit, v -> cfg().menuFpsLimit = v,
 							Impact.of(Level.LOW, Target.GPU_CPU, Level.HIGH)),
+					new CycleOption<>("background_fps_limit", List.of(0, 5, 10, 15, 30),
+							v -> v == 0 ? Text.translatable("nitrogenium.value.unlimited") : Text.literal(v + " FPS"),
+							() -> cfg().backgroundFpsLimit, v -> cfg().backgroundFpsLimit = v,
+							Impact.of(Level.NONE, Target.GPU_CPU, Level.HIGH)),
 					new BooleanOption("dynamic_resolution", () -> cfg().dynamicResolution,
 							v -> cfg().dynamicResolution = v, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
 					new SliderOption("min_render_scale", 0.25, 1.0, 0.05, OptionPages::percent,

@@ -68,6 +68,7 @@ public abstract class GameRendererUtilMixin {
 		try {
 			dev.nitrogenium.render.post.PostProcessor.afterWorld(client, scratch, fogColor);
 			dev.nitrogenium.render.post.LightOverlay.render(client, scratch);
+			dev.nitrogenium.util.map.Waypoints.capture(client, scratch);
 		} finally {
 			scratch[0] = scratch[1] = scratch[2] = null; // no frame's matrices kept alive
 		}

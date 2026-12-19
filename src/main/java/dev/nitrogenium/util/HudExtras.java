@@ -39,6 +39,30 @@ public final class HudExtras {
 		if (cfg.lookAtHud) renderLookAt(c, client);
 		if (cfg.durabilityHud) renderDurability(c, client);
 		if (cfg.effectsHud) renderEffects(c, client);
+		if (cfg.foodInfo) renderFood(c, client);
+		if (cfg.minimap || cfg.waypoints) dev.nitrogenium.util.map.Minimap.render(c, client);
+	}
+
+	/**
+	 * Saturation (hidden in vanilla) right of the hotbar, and what the held food would add:
+	 * "+4 / +2.4" (hunger points / saturation).
+	 */
+	private static void renderFood(DrawContext c, MinecraftClient client) {
+		if (client.interactionManager == null || !client.interactionManager.hasStatusBars()) return;
+		TextRenderer tr = client.textRenderer;
+		var hunger = client.player.getHungerManager();
+		int x = c.getScaledWindowWidth() / 2 + 96;
+		int y = c.getScaledWindowHeight() - 19;
+		Text sat = Text.literal(String.format(Locale.ROOT, "\u2726 %.1f", hunger.getSaturationLevel())).formatted(Formatting.GOLD);
+		c.drawText(tr, sat, x, y, 0xFFFFFFFF, true);
+		ItemStack held = client.player.getMainHandStack();
+		var food = held.get(net.minecraft.component.DataComponentTypes.FOOD);
+		if (food == null) food = client.player.getOffHandStack().get(net.minecraft.component.DataComponentTypes.FOOD);
+		if (food != null) {
+			Text gain = Text.literal(String.format(Locale.ROOT, "+%d / +%.1f", food.nutrition(), food.saturation()))
+					.formatted(Formatting.GREEN);
+			c.drawText(tr, gain, x, y + 10, 0xFFFFFFFF, true);
+		}
 	}
 
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
