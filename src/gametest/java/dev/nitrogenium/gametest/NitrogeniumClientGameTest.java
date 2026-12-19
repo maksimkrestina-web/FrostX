@@ -356,6 +356,46 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			}
 			context.setScreen(() -> null);
 
+			// 2-util) Utilities: container screen hooks load (sort button, drag mixin), sorting runs,
+			// chat history screen, effect/durability panels and the mob spawn overlay.
+			context.setScreen(() -> new net.minecraft.client.gui.screen.ingame.InventoryScreen(net.minecraft.client.MinecraftClient.getInstance().player));
+			context.waitTicks(10);
+			boolean sortButton = context.computeOnClient(client -> client.currentScreen != null
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.currentScreen).stream()
+					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
+			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
+					(net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen));
+			context.waitTicks(5);
+			context.takeScreenshot("nitrogenium-util-inventory");
+			context.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen("", false));
+			context.waitTicks(5);
+			boolean chatButton = context.computeOnClient(client -> client.currentScreen != null
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.currentScreen).stream()
+					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
+			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
+			context.waitTicks(5);
+			context.takeScreenshot("nitrogenium-util-chat-history");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().effectsHud = true;
+				NitrogeniumConfig.get().durabilityHud = true;
+				NitrogeniumConfig.get().lightOverlay = true;
+				client.player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+						net.minecraft.entity.effect.StatusEffects.SPEED, 2400, 1));
+				client.player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+						net.minecraft.entity.effect.StatusEffects.POISON, 300, 0));
+				client.player.setPitch(60f);
+			});
+			context.waitTicks(25);
+			context.takeScreenshot("nitrogenium-util-hud-overlay");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().lightOverlay = false;
+				NitrogeniumConfig.get().durabilityHud = false;
+				client.player.clearStatusEffects();
+			});
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] utilities: sort button {}, chat copy button {}", sortButton, chatButton);
+			if (!companion && (!sortButton || !chatButton)) throw new AssertionError("Utility buttons missing");
+
 			// 2-hud) Interface customization: hide lines, scale, opacity, custom positions, editor.
 			String temps = context.computeOnClient(client -> {
 				net.minecraft.text.Text t = dev.nitrogenium.gui.hud.Temperatures.line(true);
