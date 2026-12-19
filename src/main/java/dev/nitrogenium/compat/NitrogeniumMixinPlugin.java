@@ -41,7 +41,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"render.anim.", new String[]{"sodium-extra"});
 
 	/** Everything that changes rendering or game behaviour; safe mode leaves all of these out. */
-	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.anim.", "util.", "world."};
+	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.anim.", "util.", "world.", "inv."};
 
 	/**
 	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would

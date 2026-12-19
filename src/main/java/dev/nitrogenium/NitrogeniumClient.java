@@ -41,6 +41,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.nitrogenium.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
 		dev.nitrogenium.util.Utilities.registerKeys(category);
+		dev.nitrogenium.util.inv.InventoryTweaks.register();
+		dev.nitrogenium.util.chat.ChatCopy.register();
+		dev.nitrogenium.util.AutoReconnect.register();
 
 		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
 		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
@@ -124,6 +127,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.util.MemoryGuard.onTick(client);
+		dev.nitrogenium.util.inv.InventoryTweaks.onTick(client);
+		dev.nitrogenium.util.AutoSprint.onTick(client);
+		dev.nitrogenium.util.ScreenshotGallery.onTick(client);
+		dev.nitrogenium.render.post.LightOverlay.onTick(client);
 		while (openOptionsKey.wasPressed()) {
 			if (client.currentScreen == null) {
 				client.setScreen(new NitrogeniumOptionsScreen(null));

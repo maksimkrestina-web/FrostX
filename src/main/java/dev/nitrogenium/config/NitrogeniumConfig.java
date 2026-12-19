@@ -23,6 +23,8 @@ import java.nio.file.StandardCopyOption;
  */
 public final class NitrogeniumConfig {
 	public static final int CURRENT_VERSION = 2;
+	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
+	public static final int HUD_PANELS = 5;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
@@ -38,6 +40,26 @@ public final class NitrogeniumConfig {
 	public DrawBackend drawBackend = DrawBackend.REGIONS;
 	/** Android: keeps the render distance where the heap can hold it (32 chunks on a 2 GB heap ends in a crash). */
 	public boolean memoryGuard = true;
+
+	// ---- Utilities: inventory, chat, connection, screenshots, world ------------------------------
+	/** Dragging over slots with an empty cursor moves each stack (like Mouse Tweaks). */
+	public boolean dragMove = true;
+	/** Sort button on chests, shulker boxes and the inventory. */
+	public boolean sortButton = true;
+	/** Refill the selected hotbar slot when its last item is used up. */
+	public boolean autoRefill = true;
+	/** Status effect timers panel. */
+	public boolean effectsHud = true;
+	/** Button in the chat screen that opens the copyable message history. */
+	public boolean chatCopy = true;
+	/** Keep sprinting while moving forward. */
+	public boolean autoSprint = false;
+	/** Reconnect with a countdown after losing the connection to a server. */
+	public boolean autoReconnect = true;
+	/** Android: copy new screenshots to Pictures/Minecraft so they show up in the gallery. */
+	public boolean screenshotsToGallery = true;
+	/** Marks blocks where hostile mobs can spawn (block light 0). */
+	public boolean lightOverlay = false;
 	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
 	public boolean budgetedChunkUploads = true;
 	public double chunkUploadBudgetMs = 2.0;
@@ -107,7 +129,7 @@ public final class NitrogeniumConfig {
 	/** Size of all Nitrogenium panels relative to the GUI scale. */
 	public double hudScale = 1.0;
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
-	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
 	/** Built-in shaders (post-processing). */
 	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
@@ -218,8 +240,15 @@ public final class NitrogeniumConfig {
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
 		hudOpacity = clamp(hudOpacity, 0.0, 1.0);
 		hudScale = clamp(hudScale, 0.5, 1.5);
-		if (hudPositions == null || hudPositions.length != 4) hudPositions = new double[][]{{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
-		for (int i = 0; i < 4; i++) {
+		int panels = HUD_PANELS;
+		if (hudPositions == null) hudPositions = new double[0][];
+		if (hudPositions.length != panels) {
+			// a panel was added: keep the positions the player already set for the others
+			double[][] grown = new double[panels][];
+			for (int i = 0; i < panels; i++) grown[i] = i < hudPositions.length ? hudPositions[i] : null;
+			hudPositions = grown;
+		}
+		for (int i = 0; i < panels; i++) {
 			if (hudPositions[i] == null || hudPositions[i].length != 2) hudPositions[i] = new double[]{-1, -1};
 		}
 		blockEntityDistance = Math.max(16, Math.min(64, blockEntityDistance));

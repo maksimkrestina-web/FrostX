@@ -38,7 +38,66 @@ public final class HudExtras {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.lookAtHud) renderLookAt(c, client);
 		if (cfg.durabilityHud) renderDurability(c, client);
+		if (cfg.effectsHud) renderEffects(c, client);
 	}
+
+	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
+
+	/** Status effects with their remaining time (vanilla shows only icons). */
+	private static void renderEffects(DrawContext c, MinecraftClient client) {
+		TextRenderer tr = client.textRenderer;
+		java.util.Collection<net.minecraft.entity.effect.StatusEffectInstance> effects = client.player.getStatusEffects();
+		if (effects.isEmpty() && !HudLayout.editing) return;
+		float tickRate = client.world.getTickManager().getTickRate();
+		java.util.List<Text> names = new java.util.ArrayList<>();
+		java.util.List<Text> times = new java.util.ArrayList<>();
+		java.util.List<Integer> colors = new java.util.ArrayList<>();
+		int w = 40;
+		for (net.minecraft.entity.effect.StatusEffectInstance e : effects) {
+			if (!e.shouldShowIcon()) continue;
+			var type = e.getEffectType().value();
+			int amp = e.getAmplifier();
+			Text name = Text.empty().append(type.getName()).append(amp > 0 && amp < ROMAN.length ? ROMAN[amp] : amp > 0 ? " " + (amp + 1) : "");
+			Text time = net.minecraft.entity.effect.StatusEffectUtil.getDurationText(e, 1.0f, tickRate);
+			names.add(name);
+			times.add(time);
+			colors.add(type.isBeneficial() ? 0xFF7CE38B : 0xFFFF7A7A);
+			w = Math.max(w, tr.getWidth(name) + tr.getWidth(time) + 16);
+		}
+		if (names.isEmpty() && !HudLayout.editing) return;
+		int rows = Math.max(1, names.size());
+		int h = rows * 11 + 4;
+		int ph = HudLayout.scaled(h);
+		int defX = 2;
+		int defY = c.getScaledWindowHeight() / 2 - ph / 2;
+		HudLayout.begin(c, HudLayout.Panel.EFFECTS, defX, defY, w, h);
+		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
+		if (names.isEmpty()) {
+			c.drawText(tr, Text.translatable("nitrogenium.editor.sample_effects"), 4, 3, 0xFFB0BEC5, true);
+		}
+		for (int i = 0; i < names.size(); i++) {
+			int y = 3 + i * 11;
+			c.drawText(tr, names.get(i), 4, y, colors.get(i), true);
+			Text t = times.get(i);
+			c.drawText(tr, t, w - 4 - tr.getWidth(t), y, 0xFFE0F2FE, true);
+		}
+		HudLayout.end(c);
+	}
+
+	/** How many of the held item the inventory holds in total; arrows for a bow or crossbow. */
+	private static int heldTotal(MinecraftClient client, ItemStack held) {
+		var inv = client.player.getInventory();
+		boolean ranged = held.isOf(net.minecraft.item.Items.BOW) || held.isOf(net.minecraft.item.Items.CROSSBOW);
+		int total = 0;
+		for (int i = 0; i < inv.size(); i++) {
+			ItemStack s = inv.getStack(i);
+			if (s.isEmpty()) continue;
+			if (ranged ? s.isIn(net.minecraft.registry.tag.ItemTags.ARROWS) : ItemStack.areItemsAndComponentsEqual(s, held)) total += s.getCount();
+		}
+		return total;
+	}
+
+	private static ItemStack ammoIcon = ItemStack.EMPTY;
 
 	// Look-at panel text, laid out only when the target (or its health) changes, not every frame.
 	private static Object lookKey;
@@ -122,6 +181,10 @@ public final class HudExtras {
 		for (EquipmentSlot slot : SLOTS) {
 			if (client.player.getEquippedStack(slot).isDamageable()) rows++;
 		}
+		ItemStack held = client.player.getMainHandStack();
+		boolean ranged = held.isOf(net.minecraft.item.Items.BOW) || held.isOf(net.minecraft.item.Items.CROSSBOW);
+		boolean countRow = ranged || (!held.isEmpty() && held.isStackable());
+		if (countRow) rows++;
 		int rowH = 17;
 		int w = 60;
 		int h = Math.max(1, rows) * rowH + 3;
@@ -146,6 +209,16 @@ public final class HudExtras {
 			c.drawItem(stack, 2, y);
 			c.drawText(tr, Integer.toString(left), 21, y + 4, color, true);
 			y += rowH;
+		}
+		if (countRow) {
+			if (ranged) {
+				if (ammoIcon.isEmpty()) ammoIcon = new ItemStack(net.minecraft.item.Items.ARROW);
+				c.drawItem(ammoIcon, 2, y);
+			} else {
+				c.drawItem(held, 2, y);
+			}
+			int total = heldTotal(client, held);
+			c.drawText(tr, Integer.toString(total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
 		}
 		HudLayout.end(c);
 	}

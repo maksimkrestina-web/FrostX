@@ -401,6 +401,19 @@ public final class OptionPages {
 									: Text.empty()),
 					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
 							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
+					new BooleanOption("light_overlay", () -> cfg().lightOverlay, v -> cfg().lightOverlay = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+					new SectionOption("inventory"),
+					new BooleanOption("drag_move", () -> cfg().dragMove, v -> cfg().dragMove = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("sort_button", () -> cfg().sortButton, v -> cfg().sortButton = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("auto_refill", () -> cfg().autoRefill, v -> cfg().autoRefill = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SectionOption("movement"),
+					new BooleanOption("auto_sprint", () -> cfg().autoSprint, v -> cfg().autoSprint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("sprint_toggled", GameOptions::getSprintToggled, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("sneak_toggled", GameOptions::getSneakToggled, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SectionOption("chat_net"),
+					new BooleanOption("chat_copy", () -> cfg().chatCopy, v -> cfg().chatCopy = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("misc"),
 					new BooleanOption("durability_warning", () -> cfg().durabilityWarning, v -> cfg().durabilityWarning = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
@@ -432,7 +445,8 @@ public final class OptionPages {
 					new BooleanOption("info_hud_time", () -> cfg().infoHudTime, v -> cfg().infoHudTime = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("extra_hud"),
 					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("effects_hud", () -> cfg().effectsHud, v -> cfg().effectsHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
 					new SectionOption("renderer"),

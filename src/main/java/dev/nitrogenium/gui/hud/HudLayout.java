@@ -9,13 +9,13 @@ import net.minecraft.client.gui.DrawContext;
  * (0, 0); {@link #begin} moves and scales them, {@link #end} restores the matrix.
  */
 public final class HudLayout {
-	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY }
+	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY, EFFECTS }
 
 	/** True while the panel editor is open: empty panels show sample content. */
 	public static boolean editing;
 
-	private static final int[][] RECTS = new int[4][4];
-	private static final long[] SEEN = new long[4];
+	private static final int[][] RECTS = new int[Panel.values().length][4];
+	private static final long[] SEEN = new long[Panel.values().length];
 	private static long frame;
 
 	private HudLayout() {

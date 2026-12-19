@@ -470,7 +470,7 @@ public final class PostProcessor {
 	 * instead of 50). The passes must not bind textures outside that range; {@link Target#ensure}
 	 * binds on the active unit, which is unit 0 after this.
 	 */
-	private static void save(int units) {
+	static void save(int units) {
 		Saved s = SAVED;
 		s.units = units;
 		s.fromCache = false;
@@ -562,7 +562,7 @@ public final class PostProcessor {
 		GL30.glBindVertexArray(vao);
 	}
 
-	private static void restore() {
+	static void restore() {
 		Saved s = SAVED;
 		for (int i = s.units - 1; i >= 0; i--) {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
