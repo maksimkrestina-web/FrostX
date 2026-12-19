@@ -52,6 +52,17 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
 - **First-launch auto preset** chosen from heap size, core count and GL translator.
 
+### New in 1.1.0 — FPS pass
+
+- **Stall-free built-in shaders.** Saving and restoring GL state around the shader passes used about 60 `glGet` queries per frame, and each one makes GL4ES, MobileGlues or ANGLE flush and wait. The state now comes from Blaze3D's own `GlStateManager` cache (*Mobile GPU → Stall-free Shader State*).
+- **Less garbage in every frame.** Block-entity distance checks no longer allocate a `Vec3d` per block entity, the entity frustum test no longer allocates an enlarged `Box` per entity, the HUD lays out text only when it changes, TAA jitters the projection matrix in place, and face-culling data sits on the vertex buffer instead of a `WeakHashMap`.
+- **Particle cap that holds within a tick.** The cap check is O(1) per particle and also counts particles queued in the same tick, so a single explosion can no longer exceed it.
+- **Occlusion culling v2.** Rays read block states straight from chunk sections (empty sections are skipped without a lookup), and a still scene is re-tested only every 250 ms or when something moves, which leaves the CPU to chunk meshing.
+- **Animated texture switches** for water, lava, fire, portals and everything else (*Mobile GPU → Animated Textures*). The *Extreme potato* preset turns off decorative animations.
+- **Experimental: reused chunk copies** (*World → Reuse Chunk Copies*, off by default) recycles the arrays of the section copies the game makes before meshing.
+- **Better mod compatibility.** No `@Redirect` is left: every hook is a MixinExtras `@WrapOperation`, `@ModifyExpressionValue` or `@WrapWithCondition`, so other mods patching the same calls chain instead of crashing. Animation switches step aside for Sodium Extra.
+- **Safe mode.** Start with `-Dnitrogenium.safeMode=true` to leave out every optimization module for one session, or list modules (`cull`, `render.terrain`, `render.shader`, `render.entity`, `render.anim`, `util`, `world`) in `disabledModules` in `config/nitrogenium.json`.
+
 ## Built-in shaders
 
 Nitrogenium has its own shaders, no Iris or Sodium needed (tab **Shaders**). One composite pass plus a
@@ -112,20 +123,20 @@ The Android-only parts (launcher detection, GL translator workarounds, writing J
 ## Getting the jar from GitHub Actions on a phone
 
 Every push builds the mod. Open the repository → **Actions** → latest **Build Nitrogenium** run → **Artifacts** → download `Nitrogenium-1.21.11-<run>` (a zip containing the jar).
-Pushing a tag such as `v1.0.0` also publishes a **GitHub Release** with the jar attached.
+Releases: set `mod_version` in `gradle.properties`, then push a matching tag such as `v1.1.0`; the **Release Nitrogenium** workflow builds it, checks that the tag and version agree, and publishes a **GitHub Release** with the jar (and the sources jar) attached.
 
 ## Building locally
 
 ```bash
 ./gradlew build
-# -> build/libs/Nitrogenium-1.21.11-1.0.0.jar
+# -> build/libs/Nitrogenium-1.21.11-1.1.0.jar
 ```
 
 Requires JDK 21. The Gradle wrapper (9.2.0) downloads everything else.
 
 ## Configuration
 
-`config/nitrogenium.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `nitrogenium.json.broken` and defaults are used.
+`config/nitrogenium.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `nitrogenium.json.broken` and defaults are used. `disabledModules` (restart needed) and the `-Dnitrogenium.safeMode=true` JVM argument help to find which part conflicts with another mod.
 
 ## Project layout
 

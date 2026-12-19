@@ -13,6 +13,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.hit.BlockHitResult;
@@ -39,19 +40,24 @@ public final class HudExtras {
 		if (cfg.durabilityHud) renderDurability(c, client);
 	}
 
+	// Look-at panel text, laid out only when the target (or its health) changes, not every frame.
+	private static Object lookKey;
+	private static float lookHealth = Float.NaN, lookMaxHealth = Float.NaN;
+	private static OrderedText lookTitle, lookDetail;
+	private static int lookTitleW, lookDetailW;
+
 	private static void renderLookAt(DrawContext c, MinecraftClient client) {
 		HitResult hit = client.crosshairTarget;
-		Text title;
-		Text detail = null;
 		ItemStack icon = ItemStack.EMPTY;
+		TextRenderer tr = client.textRenderer;
 		if (hit == null || hit.getType() == HitResult.Type.MISS) {
 			if (!HudLayout.editing) return;
-			title = Text.translatable("nitrogenium.editor.sample_look_at");
+			if (lookKey != HudExtras.class) setLook(tr, HudExtras.class, Text.translatable("nitrogenium.editor.sample_look_at"), null);
 		} else if (hit instanceof BlockHitResult bhr) {
 			BlockState state = client.world.getBlockState(bhr.getBlockPos());
 			if (state.isAir()) return;
 			Block block = state.getBlock();
-			title = block.getName();
+			if (lookKey != block) setLook(tr, block, block.getName(), null);
 			if (block != iconBlock) {
 				iconBlock = block;
 				iconStack = new ItemStack(block.asItem());
@@ -59,17 +65,23 @@ public final class HudExtras {
 			icon = iconStack;
 		} else if (hit instanceof EntityHitResult ehr) {
 			Entity e = ehr.getEntity();
-			title = e.getDisplayName();
 			if (e instanceof LivingEntity living) {
-				detail = Text.literal(String.format(Locale.ROOT, "\u2764 %.1f / %.0f", living.getHealth(), living.getMaxHealth()))
-						.formatted(Formatting.RED);
+				float hp = living.getHealth(), max = living.getMaxHealth();
+				if (lookKey != e || hp != lookHealth || max != lookMaxHealth) {
+					lookHealth = hp;
+					lookMaxHealth = max;
+					setLook(tr, e, e.getDisplayName(), Text.literal(String.format(Locale.ROOT, "\u2764 %.1f / %.0f", hp, max))
+							.formatted(Formatting.RED));
+				}
+			} else if (lookKey != e) {
+				setLook(tr, e, e.getDisplayName(), null);
 			}
 		} else {
 			return;
 		}
-		TextRenderer tr = client.textRenderer;
 		boolean hasIcon = !icon.isEmpty();
-		int textW = Math.max(tr.getWidth(title), detail == null ? 0 : tr.getWidth(detail));
+		OrderedText detail = lookDetail;
+		int textW = Math.max(lookTitleW, detail == null ? 0 : lookDetailW);
 		int w = textW + 10 + (hasIcon ? 20 : 0);
 		int h = hasIcon || detail != null ? 22 : 14;
 		int pw = HudLayout.scaled(w);
@@ -84,12 +96,24 @@ public final class HudExtras {
 			tx += 20;
 		}
 		if (detail == null) {
-			c.drawText(tr, title, tx, (h - 8) / 2, 0xFFFFFFFF, true);
+			c.drawText(tr, lookTitle, tx, (h - 8) / 2, 0xFFFFFFFF, true);
 		} else {
-			c.drawText(tr, title, tx, 3, 0xFFFFFFFF, true);
+			c.drawText(tr, lookTitle, tx, 3, 0xFFFFFFFF, true);
 			c.drawText(tr, detail, tx, 12, 0xFFFFFFFF, true);
 		}
 		HudLayout.end(c);
+	}
+
+	private static void setLook(TextRenderer tr, Object key, Text title, Text detail) {
+		if (!(key instanceof LivingEntity)) {
+			lookHealth = Float.NaN;
+			lookMaxHealth = Float.NaN;
+		}
+		lookKey = key;
+		lookTitle = title.asOrderedText();
+		lookTitleW = tr.getWidth(lookTitle);
+		lookDetail = detail == null ? null : detail.asOrderedText();
+		lookDetailW = lookDetail == null ? 0 : tr.getWidth(lookDetail);
 	}
 
 	private static void renderDurability(DrawContext c, MinecraftClient client) {

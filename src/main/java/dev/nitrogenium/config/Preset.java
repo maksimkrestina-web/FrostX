@@ -75,6 +75,8 @@ public enum Preset {
 		cfg.governorEnabled = true;
 		boolean light = this == BATTERY_SAVER || this == EXTREME_POTATO;
 		cfg.reservedCores = light ? 4 : 3;
+		// decorative animations (sea lanterns, prismarine, magma...) are the first thing to go on the weakest phones
+		cfg.animateOther = this != EXTREME_POTATO;
 		cfg.lastPreset = name();
 		cfg.sanitize();
 	}

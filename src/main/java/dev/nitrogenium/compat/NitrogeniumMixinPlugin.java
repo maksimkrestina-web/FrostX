@@ -12,15 +12,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Non-renderer mod interop.
+ * Decides at startup which Nitrogenium mixin packages load.
  * <p>
- * Full renderer replacements (Sodium, Embeddium, Rubidium, VulkanMod) are rejected by Fabric
- * Loader through the {@code breaks} block of {@code fabric.mod.json}. Everything else is allowed:
- * when a mod that already optimizes the same code path is installed, the overlapping Nitrogenium
- * mixin package is skipped so both mods never patch the same method.
+ * Renderer replacements that cannot coexist (Embeddium, Rubidium, VulkanMod) are rejected by Fabric
+ * Loader through the {@code breaks} block of {@code fabric.mod.json}. Sodium is allowed: Nitrogenium
+ * then runs in companion mode and leaves world rendering to Sodium (and Iris) through
+ * {@link #HARD_CONFLICTS}. When a mod that already optimizes the same code path is installed, the
+ * overlapping package is skipped ({@link #OVERLAPS}, unless {@code yieldToOtherMods} is off).
  * <p>
- * Rules are keyed by mixin package (relative to {@code dev.nitrogenium.mixin}); subsystem packages
- * that ship in later Nitrogenium modules are already listed so the rule set never has to change.
+ * For tracking down a conflict, whole modules can be left out: the {@code disabledModules} config
+ * list, or {@code -Dnitrogenium.safeMode=true} for all optimization modules at once (the settings
+ * screen, HUD and governor stay).
  */
 public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 	private static final String ROOT = "dev.nitrogenium.mixin.";
@@ -35,7 +37,11 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"cull.Entity", new String[]{"entityculling"},
 			"cull.BlockEntity", new String[]{"entityculling"},
 			"cull.LeavesBlock", new String[]{"moreculling"},
-			"cull.Particle", new String[]{"particlecore"});
+			"cull.Particle", new String[]{"particlecore"},
+			"render.anim.", new String[]{"sodium-extra"});
+
+	/** Everything that changes rendering or game behaviour; safe mode leaves all of these out. */
+	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.anim.", "util.", "world."};
 
 	/**
 	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would
@@ -46,6 +52,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"util.FramebufferOverride", new String[]{"iris"});
 
 	private NitrogeniumConfig config;
+	private boolean safeMode;
 
 	@Override
 	public void onLoad(String mixinPackage) {
@@ -54,6 +61,12 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not read config in mixin plugin, using defaults", t);
 			config = new NitrogeniumConfig();
+		}
+		safeMode = Boolean.getBoolean("nitrogenium.safeMode");
+		if (safeMode) {
+			Nitrogenium.LOGGER.warn("[Nitrogenium] Safe mode: all optimization modules are disabled for this session");
+		} else if (!config.disabledModules.isEmpty()) {
+			Nitrogenium.LOGGER.warn("[Nitrogenium] Modules disabled in the config: {}", config.disabledModules);
 		}
 		applyWorkerThreadBudget(config);
 		if (isLoaded("sodium")) {
@@ -98,6 +111,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
 		if (!mixinClassName.startsWith(ROOT)) return true;
 		String rel = mixinClassName.substring(ROOT.length());
+		if (moduleDisabled(rel)) return false;
 
 		for (Map.Entry<String, String[]> e : HARD_CONFLICTS.entrySet()) {
 			if (rel.startsWith(e.getKey())) {
@@ -118,6 +132,25 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			}
 		}
 		return true;
+	}
+
+	/** Safe mode or a {@code disabledModules} entry ("render.terrain" or "render.terrain.") covers this mixin. */
+	boolean moduleDisabled(String rel) {
+		return moduleDisabled(rel, safeMode, config.disabledModules);
+	}
+
+	static boolean moduleDisabled(String rel, boolean safeMode, List<String> disabledModules) {
+		if (safeMode) {
+			for (String m : MODULES) if (rel.startsWith(m)) return true;
+			return false;
+		}
+		for (String entry : disabledModules) {
+			if (entry == null || entry.isBlank()) continue;
+			String trimmed = entry.trim();
+			String prefix = trimmed.endsWith(".") ? trimmed : trimmed + ".";
+			if (rel.startsWith(prefix)) return true;
+		}
+		return false;
 	}
 
 	@Override

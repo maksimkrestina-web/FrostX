@@ -76,7 +76,7 @@ public final class HudLayout {
 		m.pushMatrix();
 		m.translate(x, y);
 		m.scale(s, s);
-		return new int[]{x, y};
+		return r; // x, y, width, height: shared per panel, read-only for callers (no array per frame)
 	}
 
 	public static void end(DrawContext c) {

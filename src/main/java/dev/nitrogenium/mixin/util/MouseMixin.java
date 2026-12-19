@@ -1,5 +1,7 @@
 package dev.nitrogenium.mixin.util;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.util.FreeLook;
 import dev.nitrogenium.util.Zoom;
 import net.minecraft.client.MinecraftClient;
@@ -10,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Slower look while zoomed, camera-only look during free look, wheel adjusts the zoom. */
@@ -20,14 +21,14 @@ public abstract class MouseMixin {
 	@Final
 	private MinecraftClient client;
 
-	@Redirect(method = "updateMouse", at = @At(value = "INVOKE",
+	@WrapOperation(method = "updateMouse", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/network/ClientPlayerEntity;changeLookDirection(DD)V"))
-	private void nitrogenium$look(ClientPlayerEntity player, double dx, double dy) {
+	private void nitrogenium$look(ClientPlayerEntity player, double dx, double dy, Operation<Void> original) {
 		double s = Zoom.sensitivityScale();
 		if (FreeLook.isActive()) {
 			FreeLook.turn(dx * s, dy * s);
 		} else {
-			player.changeLookDirection(dx * s, dy * s);
+			original.call(player, dx * s, dy * s);
 		}
 	}
 

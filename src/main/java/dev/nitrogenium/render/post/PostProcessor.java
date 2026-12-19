@@ -319,6 +319,8 @@ public final class PostProcessor {
 	private static final class Saved {
 		int program, drawFbo, readFbo, vao, activeTex;
 		int units;
+		/** Saved from GlStateManager: program, VAO, viewport, samplers and clear depth are left to Blaze3D. */
+		boolean fromCache;
 		final int[] viewport = new int[4];
 		final int[] textures = new int[UNITS];
 		final int[] samplers = new int[UNITS];
@@ -341,6 +343,41 @@ public final class PostProcessor {
 	private static void save(int units) {
 		Saved s = SAVED;
 		s.units = units;
+		s.fromCache = false;
+		if (GlStateCache.usable()) {
+			try {
+				saveFromCache(s, units);
+				s.fromCache = true;
+			} catch (Throwable t) {
+				GlStateCache.disable(t);
+			}
+		}
+		if (!s.fromCache) saveFromDriver(s, units);
+		baseline();
+	}
+
+	/** No driver round trips: the values Blaze3D's GlStateManager holds for everything it manages. */
+	private static void saveFromCache(Saved s, int units) {
+		s.drawFbo = GlStateCache.drawFramebuffer();
+		s.readFbo = GlStateCache.readFramebuffer();
+		s.activeTex = GL13.GL_TEXTURE0 + GlStateCache.activeTextureUnit();
+		for (int i = 0; i < units; i++) {
+			s.textures[i] = GlStateCache.boundTexture(i);
+			s.samplers[i] = -1; // not tracked: unbound for the passes, rebound by Blaze3D per render pass
+		}
+		s.blend = GlStateCache.blend();
+		s.depthTest = GlStateCache.depthTest();
+		s.cull = GlStateCache.cull();
+		s.scissor = GlStateCache.scissor();
+		s.depthMask = GlStateCache.depthMask();
+		s.polyOffset = GlStateCache.polygonOffset();
+		s.polyFactor = GlStateCache.polygonOffsetFactor();
+		s.polyUnits = GlStateCache.polygonOffsetUnits();
+		s.depthFunc = GlStateCache.depthFunc();
+		GlStateCache.colorMask(s.colorMask);
+	}
+
+	private static void saveFromDriver(Saved s, int units) {
 		s.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 		s.drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 		s.readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -374,14 +411,13 @@ public final class PostProcessor {
 			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, b);
 			for (int i = 0; i < 4; i++) s.colorMask[i] = b.get(i) != 0;
 		}
-		baseline();
 	}
 
 	/** State every full-screen pass expects; also re-established after the shadow pass. No queries. */
 	private static void baseline() {
 		if (samplersSupported) {
 			for (int i = 0; i < SAVED.units; i++) {
-				if (SAVED.samplers[i] != 0) GL33.glBindSampler(i, 0);
+				if (SAVED.samplers[i] != 0) GL33.glBindSampler(i, 0); // -1: unknown, unbind too
 			}
 			GL33.glBindSampler(0, 0);
 		}
@@ -401,14 +437,11 @@ public final class PostProcessor {
 		for (int i = s.units - 1; i >= 0; i--) {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
-			if (samplersSupported) GL33.glBindSampler(i, s.samplers[i]);
+			if (samplersSupported && !s.fromCache) GL33.glBindSampler(i, s.samplers[i]);
 		}
 		GL13.glActiveTexture(s.activeTex);
-		GL20.glUseProgram(s.program);
-		GL30.glBindVertexArray(s.vao);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, s.drawFbo);
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.readFbo);
-		GL11.glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
 		toggle(GL11.GL_BLEND, s.blend);
 		toggle(GL11.GL_DEPTH_TEST, s.depthTest);
 		toggle(GL11.GL_CULL_FACE, s.cull);
@@ -417,9 +450,23 @@ public final class PostProcessor {
 		toggle(GL11.GL_POLYGON_OFFSET_FILL, s.polyOffset);
 		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
 		GL11.glDepthFunc(s.depthFunc);
+		GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
+		if (s.fromCache) {
+			// GL now matches GlStateManager again; Blaze3D re-applies viewport, VAO, buffers, samplers
+			// and clear values for every render pass, and binds its program again after this:
+			try {
+				GlStateCache.invalidateProgram();
+			} catch (Throwable t) {
+				GlStateCache.disable(t);
+				GL20.glUseProgram(0);
+			}
+			return;
+		}
+		GL20.glUseProgram(s.program);
+		GL30.glBindVertexArray(s.vao);
+		GL11.glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
 		GL11.glClearDepth(s.clearDepth);
 		org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, s.arrayBuffer);
-		GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
 	}
 
 	private static void toggle(int cap, boolean on) {

@@ -142,6 +142,61 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] back to regions: image difference {}%, draw calls {}",
 					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
 					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
+			// experimental pooled chunk snapshots: rebuilt terrain must look exactly the same, also on
+			// the second rebuild, which reads copies made in arrays the first one handed back
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().pooledChunkSnapshots = true;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "pooled-snapshots");
+			context.waitTicks(20);
+			Path pooled = context.takeScreenshot("nitrogenium-terrain-pooled-snapshots");
+			context.runOnClient(client -> RegionRenderer.requestReload());
+			context.waitTicks(10);
+			waitForTerrain(context, "pooled-snapshots-2");
+			context.waitTicks(20);
+			Path pooled2 = context.takeScreenshot("nitrogenium-terrain-pooled-snapshots-2");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().pooledChunkSnapshots = false;
+				RegionRenderer.requestReload();
+			});
+			double pooledDiff = imageDiff(regions, pooled);
+			double pooled2Diff = imageDiff(regions, pooled2);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] pooled chunk snapshots: image difference {}% first rebuild, {}% second rebuild",
+					String.format(java.util.Locale.ROOT, "%.4f", pooledDiff * 100),
+					String.format(java.util.Locale.ROOT, "%.4f", pooled2Diff * 100));
+			if (Math.max(pooledDiff, pooled2Diff) > 0.001) {
+				throw new AssertionError("Pooled chunk snapshots changed the terrain: " + pooled2Diff * 100 + "%");
+			}
+			context.waitTicks(10);
+			waitForTerrain(context, "pooled-off");
+			// particle cap within a single tick, and animated texture switches
+			String particles = context.computeOnClient(client -> {
+				NitrogeniumConfig cfg = NitrogeniumConfig.get();
+				int before = cfg.maxParticles;
+				cfg.maxParticles = 500;
+				net.minecraft.client.network.ClientPlayerEntity p = client.player;
+				for (int i = 0; i < 3000; i++) {
+					client.particleManager.addParticle(net.minecraft.particle.ParticleTypes.FLAME,
+							p.getX(), p.getY() + 1.5, p.getZ(), 0.0, 0.0, 0.0);
+				}
+				cfg.animateWater = cfg.animateLava = cfg.animateFire = cfg.animatePortal = cfg.animateOther = false;
+				cfg.maxParticles = before;
+				return client.particleManager.getDebugString();
+			});
+			context.waitTicks(1);
+			String particlesAfterTick = context.computeOnClient(client -> client.particleManager.getDebugString());
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				NitrogeniumConfig cfg = NitrogeniumConfig.get();
+				cfg.animateWater = cfg.animateLava = cfg.animateFire = cfg.animatePortal = cfg.animateOther = true;
+			});
+			context.waitTicks(5);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] particle cap 500 after 3000 adds in one tick: queued '{}', after tick '{}'; animations off/on ok",
+					particles, particlesAfterTick);
+			int live = firstNumber(particlesAfterTick);
+			if (live > 700) throw new AssertionError("Particle cap not applied within a tick: " + particlesAfterTick);
 			// chunk fade-in: fading sections get their own uniform block inside the region path
 			context.runOnClient(client -> {
 				client.options.getChunkFade().setValue(1.0);
@@ -817,5 +872,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		} catch (IOException e) {
 			throw new AssertionError("Could not read screenshots", e);
 		}
+	}
+
+	/** First integer in a debug string, or -1. */
+	private static int firstNumber(String text) {
+		if (text == null) return -1;
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(text);
+		return m.find() ? Integer.parseInt(m.group()) : -1;
 	}
 }

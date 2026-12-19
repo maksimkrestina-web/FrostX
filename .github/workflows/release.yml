@@ -1,0 +1,112 @@
+name: Release Nitrogenium
+
+# Pushing a version tag (vX.Y.Z) builds the mod with that version and publishes a GitHub Release
+# with the jar attached. The tag must match mod_version in gradle.properties, so a release can
+# never carry a different version number than the code it was built from.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build and release, e.g. v1.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resolve tag
+        id: tag
+        shell: bash
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$tag' is not a version tag (vX.Y.Z)"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - name: Check version matches gradle.properties
+        shell: bash
+        run: |
+          declared=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          if [ "$declared" != "${{ steps.tag.outputs.version }}" ]; then
+            echo "::error::tag ${{ steps.tag.outputs.tag }} but gradle.properties has mod_version=$declared"
+            exit 1
+          fi
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle (wrapper validation + cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        id: build
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          set -o pipefail
+          ./gradlew build --stacktrace -Pmod_version=${{ steps.tag.outputs.version }} 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure() && steps.build.outcome == 'failure'
+        shell: bash
+        run: |
+          {
+            echo '## Release build failed'
+            echo '```'
+            grep -nE "error:|FAILURE|What went wrong|Could not|Exception|\.java:[0-9]+" build.log | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect jars
+        id: jars
+        shell: bash
+        run: |
+          v="${{ steps.tag.outputs.version }}"
+          main="build/libs/Nitrogenium-1.21.11-$v.jar"
+          sources="build/libs/Nitrogenium-1.21.11-$v-sources.jar"
+          test -f "$main" || { echo "::error::$main was not built"; ls -l build/libs; exit 1; }
+          # a jar that does not open would make every download useless
+          unzip -tq "$main"
+          unzip -p "$main" fabric.mod.json | grep -q "\"version\": \"$v\"" || { echo "::error::fabric.mod.json does not say $v"; exit 1; }
+          mkdir -p dist && cp "$main" dist/
+          [ -f "$sources" ] && cp "$sources" dist/
+          ls -l dist
+          echo "sha256<<EOF" >> "$GITHUB_OUTPUT"
+          (cd dist && sha256sum *.jar) >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: Nitrogenium ${{ steps.tag.outputs.version }} for Minecraft 1.21.11 (Fabric)
+          files: dist/*.jar
+          generate_release_notes: true
+          make_latest: 'true'
+          append_body: true
+          body: |
+            Requires Fabric Loader 0.18.4+, Fabric API and Java 21. Install `Nitrogenium-1.21.11-${{ steps.tag.outputs.version }}.jar`; the `-sources.jar` is only for developers.
+
+            SHA-256:
+            ```
+            ${{ steps.jars.outputs.sha256 }}
+            ```

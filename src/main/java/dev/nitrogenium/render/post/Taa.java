@@ -42,10 +42,10 @@ public final class Taa {
 		var w = MinecraftClient.getInstance().getWindow();
 		int fw = Math.max(1, w.getFramebufferWidth()), fh = Math.max(1, w.getFramebufferHeight());
 		// shifts the image by (jx, jy) pixels: clip.x += m20 * z, and ndc.x = clip.x / -z
-		Matrix4f j = new Matrix4f(m);
-		j.m20(j.m20() - jx * 2f / fw);
-		j.m21(j.m21() - jy * 2f / fh);
-		return j;
+		// vanilla builds a new projection matrix on every call, so it can be jittered in place
+		m.m20(m.m20() - jx * 2f / fw);
+		m.m21(m.m21() - jy * 2f / fh);
+		return m;
 	}
 
 	private static float halton(int i, int b) {

@@ -17,6 +17,7 @@ import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -27,6 +28,10 @@ public abstract class GameRendererUtilMixin {
 	@Shadow
 	@Final
 	private MinecraftClient client;
+
+	/** Render thread only: the three world matrices handed to the built-in shaders without a new array per frame. */
+	@Unique
+	private static final Matrix4f[] NITROGENIUM$MATRICES = new Matrix4f[3];
 
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
 	private float nitrogenium$zoomFov(float fov) {
@@ -56,6 +61,14 @@ public abstract class GameRendererUtilMixin {
 			Camera camera, Matrix4f m1, Matrix4f m2, Matrix4f m3, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
 			Operation<Void> original) {
 		original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, fogColor, thickFog);
-		dev.nitrogenium.render.post.PostProcessor.afterWorld(client, new Matrix4f[]{m1, m2, m3}, fogColor);
+		Matrix4f[] scratch = NITROGENIUM$MATRICES;
+		scratch[0] = m1;
+		scratch[1] = m2;
+		scratch[2] = m3;
+		try {
+			dev.nitrogenium.render.post.PostProcessor.afterWorld(client, scratch, fogColor);
+		} finally {
+			scratch[0] = scratch[1] = scratch[2] = null; // no frame's matrices kept alive
+		}
 	}
 }

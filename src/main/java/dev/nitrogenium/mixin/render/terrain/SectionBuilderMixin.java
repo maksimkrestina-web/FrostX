@@ -1,5 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.render.terrain.FaceSorter;
 import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.render.BuiltBuffer;
@@ -14,7 +16,6 @@ import org.spongepowered.asm.mixin.Unique;
 import dev.nitrogenium.render.region.RegionRenderer;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Map;
@@ -42,10 +43,10 @@ public abstract class SectionBuilderMixin {
 		s[2] = sectionPos.getSectionZ();
 	}
 
-	@Redirect(method = "build",
+	@WrapOperation(method = "build",
 			at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"))
 	@SuppressWarnings({"rawtypes", "unchecked"})
-	private Object nitrogenium$sortFaces(Map map, Object key, Object value) {
+	private Object nitrogenium$sortFaces(Map map, Object key, Object value, Operation<Object> original) {
 		if (key instanceof BlockRenderLayer layer && value instanceof BuiltBuffer built) {
 			dev.nitrogenium.render.terrain.SectionContext ctx = dev.nitrogenium.render.terrain.SectionContext.current();
 			if (ctx != null) {
@@ -68,12 +69,13 @@ public abstract class SectionBuilderMixin {
 				// the upload path shifts the vertices itself if this did not happen
 			}
 		}
-		return map.put(key, value);
+		return original.call(map, key, value);
 	}
 
 	@Inject(method = "build", at = @At("RETURN"))
 	private void nitrogenium$endSection(ChunkSectionPos sectionPos, ChunkRendererRegion region, VertexSorter sorter,
 			BlockBufferAllocatorStorage allocators, CallbackInfoReturnable<?> cir) {
 		dev.nitrogenium.render.terrain.SectionContext.end();
+		dev.nitrogenium.render.terrain.SnapshotPool.releaseRegion(region);
 	}
 }

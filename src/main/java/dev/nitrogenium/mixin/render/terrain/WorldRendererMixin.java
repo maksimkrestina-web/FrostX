@@ -1,5 +1,8 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.render.terrain.FaceCulling;
@@ -13,7 +16,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -50,19 +52,19 @@ public abstract class WorldRendererMixin {
 	 * the largest allocation site of the render thread in the profile). The copies are only read when
 	 * the section uniforms are written at the end of this method, so all sections share one.
 	 */
-	@Redirect(method = "renderBlockLayers", at = @At(value = "NEW", target = "(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"))
-	private org.joml.Matrix4f nitrogenium$shareModelView(Matrix4fc source) {
+	@WrapOperation(method = "renderBlockLayers", at = @At(value = "NEW", target = "(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"))
+	private org.joml.Matrix4f nitrogenium$shareModelView(Matrix4fc source, Operation<org.joml.Matrix4f> original) {
 		org.joml.Matrix4f shared = nitrogenium$sharedModelView;
-		return shared != null && source == nitrogenium$sharedSource ? shared : new org.joml.Matrix4f(source);
+		return shared != null && source == nitrogenium$sharedSource ? shared : original.call(source);
 	}
 
 	/** Splits each section draw into the ranges that face the camera. */
-	@Redirect(method = "renderBlockLayers",
+	@WrapOperation(method = "renderBlockLayers",
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
 	@SuppressWarnings("rawtypes")
-	private boolean nitrogenium$cullFaces(List list, Object element) {
+	private boolean nitrogenium$cullFaces(List list, Object element, Operation<Boolean> original) {
 		if (RegionRenderer.tryHandle(list, element)) return true;
-		return FaceCulling.add(list, element);
+		return FaceCulling.add(list, element, original);
 	}
 
 	/**
@@ -70,11 +72,9 @@ public abstract class WorldRendererMixin {
 	 * nearby sections synchronously on the render thread (tens of ms per section on phones). With
 	 * the option on, Nitrogenium treats the mode as threaded so those rebuilds run on worker threads.
 	 */
-	@Redirect(method = "updateChunks",
+	@ModifyExpressionValue(method = "updateChunks",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/SimpleOption;getValue()Ljava/lang/Object;"))
-	@SuppressWarnings("rawtypes")
-	private Object nitrogenium$deferChunkRebuilds(SimpleOption option) {
-		Object value = option.getValue();
+	private Object nitrogenium$deferChunkRebuilds(Object value) {
 		if (value instanceof ChunkBuilderMode && NitrogeniumConfig.get().alwaysDeferChunkUpdates) {
 			ChunkBuilderMode threaded = nitrogenium$threadedMode();
 			if (threaded != null) return threaded;
@@ -103,10 +103,12 @@ public abstract class WorldRendererMixin {
 	@Inject(method = "updateChunks", at = @At("HEAD"))
 	private void nitrogenium$beginChunks(Camera camera, CallbackInfo ci) {
 		FrameProfiler.begin(FrameProfiler.CHUNKS);
+		dev.nitrogenium.render.terrain.SnapshotPool.beginFrame(true);
 	}
 
 	@Inject(method = "updateChunks", at = @At("RETURN"))
 	private void nitrogenium$endChunks(Camera camera, CallbackInfo ci) {
+		dev.nitrogenium.render.terrain.SnapshotPool.endFrame();
 		FrameProfiler.end(FrameProfiler.CHUNKS);
 	}
 }

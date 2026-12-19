@@ -1,11 +1,12 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.render.terrain.ChunkStreaming;
 import net.minecraft.client.render.chunk.ChunkBuilder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Queue;
@@ -22,9 +23,9 @@ public abstract class ChunkUploadBudgetMixin {
 		ChunkStreaming.beginFrame();
 	}
 
-	@Redirect(method = "upload()V",
+	@WrapOperation(method = "upload()V",
 			at = @At(value = "INVOKE", target = "Ljava/util/Queue;poll()Ljava/lang/Object;", ordinal = 0))
-	private Object nitrogenium$budgetedPoll(Queue<?> uploadQueue) {
-		return ChunkStreaming.mayUploadMore(uploadQueue) ? uploadQueue.poll() : null;
+	private Object nitrogenium$budgetedPoll(Queue<?> uploadQueue, Operation<Object> original) {
+		return ChunkStreaming.mayUploadMore(uploadQueue) ? original.call(uploadQueue) : null;
 	}
 }

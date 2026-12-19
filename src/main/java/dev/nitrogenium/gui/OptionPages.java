@@ -463,14 +463,29 @@ public final class OptionPages {
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
-							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus));
+							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
+					new BooleanOption("pooled_chunk_snapshots", () -> cfg().pooledChunkSnapshots,
+							v -> cfg().pooledChunkSnapshots = v, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)).withStatus(OptionPages::sodiumStatus));
 
 			case GPU -> List.of(
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
 							v -> cfg().autoDriverWorkarounds = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new VanillaOption("improved_transparency", GameOptions::getImprovedTransparency, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
 					new VanillaOption("cutout_leaves", GameOptions::getCutoutLeaves, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
-					new VanillaOption("weather_radius", GameOptions::getWeatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)));
+					new VanillaOption("weather_radius", GameOptions::getWeatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new BooleanOption("cached_gl_state", () -> cfg().cachedGlState,
+							v -> cfg().cachedGlState = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
+					new SectionOption("animations"),
+					new BooleanOption("animate_water", () -> cfg().animateWater,
+							v -> cfg().animateWater = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("animate_lava", () -> cfg().animateLava,
+							v -> cfg().animateLava = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("animate_fire", () -> cfg().animateFire,
+							v -> cfg().animateFire = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("animate_portal", () -> cfg().animatePortal,
+							v -> cfg().animatePortal = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("animate_other", () -> cfg().animateOther,
+							v -> cfg().animateOther = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)));
 
 			case CULLING -> List.of(
 					new SectionOption("cull_entities"),

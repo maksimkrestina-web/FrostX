@@ -72,6 +72,24 @@ public final class NitrogeniumConfig {
 	/** Skip faces between neighbouring leaf blocks even with see-through leaves. */
 	public boolean leavesCulling = true;
 
+	// Animated textures: a switched-off category stays on its current frame (no per-tick atlas copies)
+	public boolean animateWater = true;
+	public boolean animateLava = true;
+	public boolean animateFire = true;
+	public boolean animatePortal = true;
+	public boolean animateOther = true;
+
+	/** Built-in shaders save GL state from Blaze3D's cache instead of glGet (no driver stalls). */
+	public boolean cachedGlState = true;
+	/** Experimental: reuse the arrays of the per-frame chunk-section copies made for meshing. */
+	public boolean pooledChunkSnapshots = false;
+	/**
+	 * Mixin packages to leave out at startup (applies after restart), for tracking down conflicts:
+	 * "cull", "render.terrain", "render.shader", "render.entity", "render.anim", "util", "world".
+	 * Starting the game with {@code -Dnitrogenium.safeMode=true} leaves out all of them.
+	 */
+	public java.util.List<String> disabledModules = new java.util.ArrayList<>();
+
 	// Interface: what each panel shows, look, positions
 	public boolean hudShowFps = true;
 	public boolean hudShowFrameLine = true;
@@ -181,6 +199,7 @@ public final class NitrogeniumConfig {
 		if (drawBackend == null) drawBackend = DrawBackend.AUTO;
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
+		if (disabledModules == null) disabledModules = new java.util.ArrayList<>();
 		chunkUpdateThreads = clamp(chunkUpdateThreads, 0, 8);
 		chunkUploadBudgetMs = clamp(chunkUploadBudgetMs, 0.5, 8.0);
 		if (!scalerIntroduced) {

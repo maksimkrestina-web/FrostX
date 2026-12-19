@@ -8,6 +8,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.Entity;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
@@ -22,6 +23,10 @@ import java.util.Locale;
 public final class InfoHud {
 	private static final int PAD = 4;
 	private static final List<Text> lines = new ArrayList<>(4);
+	/** Layout of {@link #lines}, made once per rebuild: no text reordering or width pass per frame. */
+	private static OrderedText[] laidOut = new OrderedText[8];
+	private static int laidOutCount;
+	private static int maxWidth;
 	private static long lastBuild;
 
 	private InfoHud() {
@@ -38,14 +43,13 @@ public final class InfoHud {
 		if (now - lastBuild >= 100L) {
 			lastBuild = now;
 			rebuild(client, cam, cfg);
+			layout(client.textRenderer);
 		}
 
-		if (lines.isEmpty()) return;
+		if (laidOutCount == 0) return;
 		TextRenderer tr = client.textRenderer;
-		int w = 0;
-		for (Text t : lines) w = Math.max(w, tr.getWidth(t));
-		w += PAD * 2;
-		int h = lines.size() * 10 + PAD * 2 - 1;
+		int w = maxWidth + PAD * 2;
+		int h = laidOutCount * 10 + PAD * 2 - 1;
 
 		int sw = c.getScaledWindowWidth();
 		int pw = HudLayout.scaled(w);
@@ -58,11 +62,25 @@ public final class InfoHud {
 		HudLayout.begin(c, HudLayout.Panel.INFO, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int ty = PAD;
-		for (Text t : lines) {
-			c.drawText(tr, t, PAD, ty, 0xFFE6F2FF, true);
+		for (int i = 0; i < laidOutCount; i++) {
+			c.drawText(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
 			ty += 10;
 		}
 		HudLayout.end(c);
+	}
+
+	private static void layout(TextRenderer tr) {
+		int n = lines.size();
+		if (laidOut.length < n) laidOut = new OrderedText[n];
+		int w = 0;
+		for (int i = 0; i < n; i++) {
+			OrderedText t = lines.get(i).asOrderedText();
+			laidOut[i] = t;
+			w = Math.max(w, tr.getWidth(t));
+		}
+		for (int i = n; i < laidOutCount; i++) laidOut[i] = null;
+		laidOutCount = n;
+		maxWidth = w;
 	}
 
 	private static void rebuild(MinecraftClient client, Entity cam, NitrogeniumConfig cfg) {

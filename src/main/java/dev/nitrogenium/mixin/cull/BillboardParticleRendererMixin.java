@@ -1,18 +1,24 @@
 package dev.nitrogenium.mixin.cull;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.nitrogenium.render.cull.OcclusionCuller;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.BillboardParticleRenderer;
-import net.minecraft.client.render.Frustum;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Particle distance limit on top of vanilla's frustum test. */
+/**
+ * Particle distance limit on top of vanilla's frustum test. Modifies the frustum result instead of
+ * replacing the call: no boxing per particle, and other mods hooking the same test still run.
+ */
 @Mixin(BillboardParticleRenderer.class)
 public abstract class BillboardParticleRendererMixin {
-	@Redirect(method = "render", at = @At(value = "INVOKE",
+	@ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/render/Frustum;intersectPoint(DDD)Z"))
-	private boolean nitrogenium$particleDistance(Frustum frustum, double x, double y, double z) {
-		return frustum.intersectPoint(x, y, z) && OcclusionCuller.particleVisible(x, y, z);
+	private boolean nitrogenium$particleDistance(boolean inFrustum, @Local BillboardParticle particle) {
+		if (!inFrustum) return false;
+		ParticleAccessor p = (ParticleAccessor) particle;
+		return OcclusionCuller.particleVisible(p.nitrogenium$x(), p.nitrogenium$y(), p.nitrogenium$z());
 	}
 }

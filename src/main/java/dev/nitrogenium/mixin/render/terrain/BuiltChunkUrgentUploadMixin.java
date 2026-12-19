@@ -1,12 +1,13 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.render.terrain.ChunkStreaming;
 import net.minecraft.client.render.chunk.ChunkBuilder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.CompletableFuture;
@@ -27,13 +28,13 @@ public abstract class BuiltChunkUrgentUploadMixin {
 		if (important) nitrogenium$urgentUpload = true;
 	}
 
-	@Redirect(method = "uploadLayer", at = @At(value = "INVOKE",
+	@WrapOperation(method = "uploadLayer", at = @At(value = "INVOKE",
 			target = "Ljava/util/concurrent/CompletableFuture;runAsync(Ljava/lang/Runnable;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"))
-	private CompletableFuture<Void> nitrogenium$urgentUpload(Runnable upload, Executor executor) {
+	private CompletableFuture<Void> nitrogenium$urgentUpload(Runnable upload, Executor executor, Operation<CompletableFuture<Void>> original) {
 		if (nitrogenium$urgentUpload) {
 			nitrogenium$urgentUpload = false;
 			upload = ChunkStreaming.urgent(upload);
 		}
-		return CompletableFuture.runAsync(upload, executor);
+		return original.call(upload, executor);
 	}
 }

@@ -3,7 +3,7 @@ name: Build Nitrogenium
 on:
   push:
     branches: [ main, master, 'dev/**' ]
-    tags: [ 'v*' ]
+    # version tags (v*) are built and released by release.yml
   pull_request:
   workflow_dispatch:
 
@@ -31,22 +31,12 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Resolve version
-        id: ver
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "args=-Pmod_version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "args=" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Build
         id: build
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew build --stacktrace ${{ steps.ver.outputs.args }} 2>&1 | tee build.log
+          ./gradlew build --stacktrace 2>&1 | tee build.log
 
       # On failure, put the compiler/mixin errors on the run page so they can be read without logs.
       - name: Report build errors
@@ -109,13 +99,6 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: true
           files: dist/*.jar
-
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.jar
-          generate_release_notes: true
 
   # Headless end-to-end test on dev branches: starts the real client under Xvfb + Mesa, loads a
   # world with Nitrogenium, takes screenshots and records frame times. Results go to

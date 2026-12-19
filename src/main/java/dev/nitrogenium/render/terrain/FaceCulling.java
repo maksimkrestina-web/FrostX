@@ -5,9 +5,9 @@ import com.mojang.blaze3d.systems.RenderPass;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Draw-time half of directional face culling (render thread only).
@@ -23,7 +23,6 @@ public final class FaceCulling {
 	private static final int MIN_SAVED_QUADS = 48;
 	private static final int QUADS_PER_EXTRA_DRAW = 128;
 
-	private static final Map<GpuBuffer, FaceRanges> BY_VERTEX_BUFFER = new WeakHashMap<>();
 	private static double camX, camY, camZ;
 	private static boolean enabled;
 	private static boolean allowSplit;
@@ -39,10 +38,17 @@ public final class FaceCulling {
 	private FaceCulling() {
 	}
 
+	/**
+	 * Face ranges live in a field on the vertex buffer itself ({@link FaceRangeCarrier} on
+	 * GpuBuffer): one field read per section and frame instead of a WeakHashMap lookup, which
+	 * also had to drain its reference queue on every call.
+	 */
 	public static void register(GpuBuffer vertexBuffer, FaceRanges ranges) {
-		if (vertexBuffer == null) return;
-		if (ranges == null) BY_VERTEX_BUFFER.remove(vertexBuffer);
-		else BY_VERTEX_BUFFER.put(vertexBuffer, ranges);
+		if (vertexBuffer instanceof FaceRangeCarrier c) c.nitrogenium$setBufferFaceRanges(ranges);
+	}
+
+	private static FaceRanges ranges(GpuBuffer vertexBuffer) {
+		return vertexBuffer instanceof FaceRangeCarrier c ? c.nitrogenium$getBufferFaceRanges() : null;
 	}
 
 	/** Start of {@code WorldRenderer#renderBlockLayers}: camera position for this frame. */
@@ -68,13 +74,13 @@ public final class FaceCulling {
 	 * draws is only allowed where multi-draw is cheap (desktop GL, Zink).
 	 */
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	public static boolean add(List list, Object element) {
+	public static boolean add(List list, Object element, Operation<Boolean> passThrough) {
 		if (!enabled || !(element instanceof RenderPass.RenderObject<?> ro) || ro.indexBuffer() != null) {
-			return list.add(element);
+			return passThrough.call(list, element);
 		}
-		FaceRanges r = BY_VERTEX_BUFFER.get(ro.vertexBuffer());
+		FaceRanges r = ranges(ro.vertexBuffer());
 		if (r == null || r.totalQuads * 6 != ro.indexCount()) {
-			return list.add(element);
+			return passThrough.call(list, element);
 		}
 
 		computeVisible(r);
@@ -95,7 +101,7 @@ public final class FaceCulling {
 		}
 		if (culled < MIN_SAVED_QUADS) {
 			quadsSubmitted += r.totalQuads;
-			return list.add(element);
+			return passThrough.call(list, element);
 		}
 
 		if (!allowSplit) {
@@ -104,7 +110,7 @@ public final class FaceCulling {
 			int drawn = e - s;
 			if (r.totalQuads - drawn < MIN_SAVED_QUADS) {
 				quadsSubmitted += r.totalQuads;
-				return list.add(element);
+				return passThrough.call(list, element);
 			}
 			quadsSubmitted += drawn;
 			quadsCulled += r.totalQuads - drawn;
@@ -127,7 +133,7 @@ public final class FaceCulling {
 		}
 		if (n > 1 && culled < QUADS_PER_EXTRA_DRAW * (n - 1)) {
 			quadsSubmitted += r.totalQuads;
-			return list.add(element);
+			return passThrough.call(list, element);
 		}
 		quadsCulled += culled;
 		quadsSubmitted += r.totalQuads - culled;
