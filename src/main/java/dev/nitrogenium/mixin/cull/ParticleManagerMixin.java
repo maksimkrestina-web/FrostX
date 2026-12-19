@@ -28,7 +28,7 @@ import java.util.Queue;
  * counted at all, so a single explosion could still exceed the cap.
  */
 @Mixin(ParticleManager.class)
-public abstract class ParticleManagerMixin {
+public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cull.ParticleCounter {
 	@Shadow
 	@Final
 	private Map<ParticleTextureSheet, ParticleRenderer<?>> particles;
@@ -68,6 +68,11 @@ public abstract class ParticleManagerMixin {
 	@Inject(method = "clearParticles", at = @At("RETURN"))
 	private void nitrogenium$cleared(CallbackInfo ci) {
 		nitrogenium$count = 0;
+	}
+
+	@Override
+	public int nitrogenium$liveParticles() {
+		return nitrogenium$count;
 	}
 
 	@Unique

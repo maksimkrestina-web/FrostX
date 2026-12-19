@@ -172,31 +172,37 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			waitForTerrain(context, "pooled-off");
 			// particle cap within a single tick, and animated texture switches
-			String particles = context.computeOnClient(client -> {
+			int[] particleCounts = context.computeOnClient(client -> {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
 				int before = cfg.maxParticles;
 				cfg.maxParticles = 500;
+				net.minecraft.client.particle.ParticleManager pm = client.particleManager;
+				int existing = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
 				net.minecraft.client.network.ClientPlayerEntity p = client.player;
+				int created = 0;
 				for (int i = 0; i < 3000; i++) {
-					client.particleManager.addParticle(net.minecraft.particle.ParticleTypes.FLAME,
-							p.getX(), p.getY() + 1.5, p.getZ(), 0.0, 0.0, 0.0);
+					if (pm.addParticle(net.minecraft.particle.ParticleTypes.FLAME,
+							p.getX(), p.getY() + 1.5, p.getZ(), 0.0, 0.0, 0.0) != null) created++;
 				}
+				int counted = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
 				cfg.animateWater = cfg.animateLava = cfg.animateFire = cfg.animatePortal = cfg.animateOther = false;
 				cfg.maxParticles = before;
-				return client.particleManager.getDebugString();
+				return new int[]{existing, created, counted};
 			});
 			context.waitTicks(1);
-			String particlesAfterTick = context.computeOnClient(client -> client.particleManager.getDebugString());
+			int afterTick = context.computeOnClient(client ->
+					((dev.nitrogenium.render.cull.ParticleCounter) client.particleManager).nitrogenium$liveParticles());
 			context.waitTicks(5);
 			context.runOnClient(client -> {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
 				cfg.animateWater = cfg.animateLava = cfg.animateFire = cfg.animatePortal = cfg.animateOther = true;
 			});
 			context.waitTicks(5);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] particle cap 500 after 3000 adds in one tick: queued '{}', after tick '{}'; animations off/on ok",
-					particles, particlesAfterTick);
-			int live = firstNumber(particlesAfterTick);
-			if (live > 700) throw new AssertionError("Particle cap not applied within a tick: " + particlesAfterTick);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] particle cap 500, 3000 adds in one tick: {} live before, {} created, {} counted, {} after the tick; animations off/on ok",
+					particleCounts[0], particleCounts[1], particleCounts[2], afterTick);
+			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
+				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
+			}
 			// chunk fade-in: fading sections get their own uniform block inside the region path
 			context.runOnClient(client -> {
 				client.options.getChunkFade().setValue(1.0);
@@ -874,10 +880,4 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	/** First integer in a debug string, or -1. */
-	private static int firstNumber(String text) {
-		if (text == null) return -1;
-		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(text);
-		return m.find() ? Integer.parseInt(m.group()) : -1;
-	}
 }
