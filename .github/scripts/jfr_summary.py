@@ -31,6 +31,8 @@ def first_interesting(fr):
 
 alloc_by_thread = Counter()
 alloc_sites = defaultdict(Counter)
+# render thread: whole call chains, so an allocation can be traced to the code that causes it
+main_stacks = Counter()
 alloc_types = defaultdict(Counter)
 for ev in events("jdk.ObjectAllocationSample"):
     v = ev["values"]
@@ -42,6 +44,9 @@ for ev in events("jdk.ObjectAllocationSample"):
     caller = next((f for f in fr if not SKIP.match(f) and f != site), "")
     alloc_sites[t][site + "  <-  " + caller] += w
     alloc_types[t][(v.get("objectClass") or {}).get("name", "?")] += w
+    if t == "main":
+        chain = [f for f in fr if not SKIP.match(f)][:8]
+        main_stacks["\n      <- ".join(chain)] += w
 
 cpu_by_thread = Counter()
 cpu_sites = defaultdict(Counter)
@@ -66,6 +71,9 @@ for t in [t for t, _ in alloc_by_thread.most_common(4)]:
     print(f"-- types: {t}")
     for s, w in alloc_types[t].most_common(12):
         print(f"{w/1048576:9.1f} MB  {s}")
+print("\n== render thread allocation stacks (top 15, 8 game frames)")
+for s_, w in main_stacks.most_common(15):
+    print(f"{w/1048576:9.1f} MB  {s_}")
 print("\n== CPU samples by thread")
 for t, n in cpu_by_thread.most_common(8):
     print(f"{n:8d}  {t}")
