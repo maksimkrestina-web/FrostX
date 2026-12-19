@@ -123,7 +123,7 @@ The Android-only parts (launcher detection, GL translator workarounds, writing J
 ## Getting the jar from GitHub Actions on a phone
 
 Every push builds the mod. Open the repository → **Actions** → latest **Build Nitrogenium** run → **Artifacts** → download `Nitrogenium-1.21.11-<run>` (a zip containing the jar).
-Releases: set `mod_version` in `gradle.properties`, then push a matching tag such as `v1.1.0`; the **Release Nitrogenium** workflow builds it, checks that the tag and version agree, and publishes a **GitHub Release** with the jar (and the sources jar) attached.
+Releases: set `mod_version` in `gradle.properties`, then push a matching tag such as `v1.1.0` (or open **Actions → Release Nitrogenium → Run workflow** and enter the tag — it is created on the selected branch if missing); the **Release Nitrogenium** workflow builds it, checks that the tag and version agree, and publishes a **GitHub Release** with the jar (and the sources jar) attached.
 
 ## Building locally
 
