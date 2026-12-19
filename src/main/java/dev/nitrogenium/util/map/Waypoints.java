@@ -190,10 +190,16 @@ public final class Waypoints {
 			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 			String label = w.name + "  " + (dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000));
 			int lw = tr.getWidth(label);
-			c.fill(sx - 3, sy - 3, sx + 4, sy + 4, 0xFF000000);
-			c.fill(sx - 2, sy - 2, sx + 3, sy + 3, w.color);
-			c.fill(sx - lw / 2 - 2, sy - 15, sx + lw / 2 + 2, sy - 5, 0x90000000);
-			c.drawText(tr, label, sx - lw / 2, sy - 14, 0xFFFFFFFF, true);
+			// diamond marker with a glow, then a glass label in the menu style
+			dev.nitrogenium.gui.cryo.CryoTheme.glow(c, sx, sy, 5, w.color);
+			for (int i = 0; i <= 3; i++) {
+				c.fill(sx - i, sy - 3 + i, sx + i + 1, sy - 2 + i, w.color);
+				c.fill(sx - i, sy + 3 - i, sx + i + 1, sy + 4 - i, w.color);
+			}
+			int bx = sx - lw / 2 - 4, by = sy - 18;
+			dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
+					dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
+			c.drawText(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 		}
 	}
 }

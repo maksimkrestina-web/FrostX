@@ -89,6 +89,21 @@ public final class InfoHud {
 		if (cfg.infoHudCoords) {
 			lines.add(Text.literal(String.format(Locale.ROOT, "X %d   Y %d   Z %d", pos.getX(), pos.getY(), pos.getZ())));
 		}
+		if (cfg.infoHudNether && client.world != null) {
+			var key = client.world.getRegistryKey();
+			if (key == World.OVERWORLD) {
+				lines.add(Text.translatable("nitrogenium.info.nether", Math.floorDiv(pos.getX(), 8), Math.floorDiv(pos.getZ(), 8))
+						.formatted(net.minecraft.util.Formatting.RED));
+			} else if (key == World.NETHER) {
+				lines.add(Text.translatable("nitrogenium.info.overworld", pos.getX() * 8, pos.getZ() * 8)
+						.formatted(net.minecraft.util.Formatting.GREEN));
+			}
+		}
+		if (cfg.infoHudSpeed && cam != null) {
+			var v = cam.getVelocity();
+			double bps = Math.sqrt(v.x * v.x + v.z * v.z) * 20.0;
+			lines.add(Text.translatable("nitrogenium.info.speed", String.format(Locale.ROOT, "%.1f", bps)));
+		}
 
 		Direction facing = cam.getHorizontalFacing();
 		String axis = switch (facing) {
@@ -139,8 +154,14 @@ public final class InfoHud {
 			int ticks = (int) (time % 24000L);
 			int hours = (ticks / 1000 + 6) % 24;
 			int minutes = (ticks % 1000) * 60 / 1000;
-			lines.add(Text.translatable("nitrogenium.info.time", day,
-					String.format(Locale.ROOT, "%02d:%02d", hours, minutes)));
+			Text timeLine = Text.translatable("nitrogenium.info.time", day,
+					String.format(Locale.ROOT, "%02d:%02d", hours, minutes));
+			// beds work from 12542 to 23459 (or during a thunderstorm)
+			boolean canSleep = world.getRegistryKey() == World.OVERWORLD && (world.isThundering() || (ticks >= 12542 && ticks < 23460));
+			if (canSleep) {
+				timeLine = timeLine.copy().append(Text.translatable("nitrogenium.info.can_sleep").formatted(net.minecraft.util.Formatting.AQUA));
+			}
+			lines.add(timeLine);
 		}
 	}
 }

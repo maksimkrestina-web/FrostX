@@ -373,6 +373,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					(net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-inventory");
+			context.runOnClient(client -> client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("Base at 120 64 -340, ask " + client.getSession().getUsername())));
 			context.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen("", false));
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.currentScreen != null
@@ -394,6 +395,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().minimap = true;
+				NitrogeniumConfig.get().chunkBorders = true;
+				NitrogeniumConfig.get().infoHud = true;
 				dev.nitrogenium.util.map.Waypoints.addHere(client, "Test");
 			});
 			context.waitTicks(25);
@@ -404,6 +407,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().minimap = false;
+				NitrogeniumConfig.get().chunkBorders = false;
+				NitrogeniumConfig.get().infoHud = false;
 				dev.nitrogenium.util.map.Waypoints.all().clear();
 				dev.nitrogenium.util.map.Waypoints.save();
 			});

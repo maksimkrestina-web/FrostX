@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
+import dev.nitrogenium.gui.cryo.CryoButton;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
@@ -42,7 +42,7 @@ public final class AutoReconnect {
 	// countdown of the disconnect screen on display; survives the screen's re-init on resize
 	private static Screen countdownScreen;
 	private static int ticksLeft = -1;
-	private static ButtonWidget button;
+	private static CryoButton button;
 
 	private static void afterInit(MinecraftClient client, Screen screen, int width, int height) {
 		if (!(screen instanceof DisconnectedScreen) || lastServer == null) return;
@@ -61,13 +61,12 @@ public final class AutoReconnect {
 				}
 			});
 		}
-		button = ButtonWidget.builder(label(ticksLeft), b -> reconnect(client, server))
-				.dimensions(width / 2 - 100, height - 30, 152, 20).build();
-		ButtonWidget cancel = ButtonWidget.builder(Text.literal("\u2715"), b -> {
+		button = new CryoButton(width / 2 - 100, height - 30, 152, 20, label(ticksLeft), b -> reconnect(client, server)).primary();
+		CryoButton cancel = new CryoButton(width / 2 + 56, height - 30, 44, 20, Text.literal("\u2715"), b -> {
 			ticksLeft = -1;
 			button.setMessage(label(-1));
 			b.active = false;
-		}).dimensions(width / 2 + 56, height - 30, 44, 20).build();
+		}).danger();
 		cancel.active = ticksLeft >= 0;
 		Screens.getButtons(screen).add(button);
 		Screens.getButtons(screen).add(cancel);

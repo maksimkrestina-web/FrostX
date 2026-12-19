@@ -1,21 +1,21 @@
 package dev.nitrogenium.util.chat;
 
+import dev.nitrogenium.gui.cryo.CryoButton;
+import dev.nitrogenium.gui.cryo.CryoScreen;
+import dev.nitrogenium.gui.cryo.CryoTheme;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Chat history list: tap a message to copy it to the clipboard. Newest at the bottom. */
-public final class ChatCopyScreen extends Screen {
-	private static final int LINE = 10;
-	private final Screen parent;
+/** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom. */
+public final class ChatCopyScreen extends CryoScreen {
+	private static final int LINE = 10, PAD = 4, GAP = 3;
 	private final List<ChatCopy.Entry> entries = ChatCopy.snapshot();
-	/** Each entry wrapped to the list width, and the y of its first line; built in init. */
 	private final List<List<OrderedText>> wrapped = new ArrayList<>();
 	private final List<Integer> tops = new ArrayList<>();
 	private int contentH;
@@ -26,16 +26,19 @@ public final class ChatCopyScreen extends Screen {
 	private boolean moved;
 
 	public ChatCopyScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.chat.copy_title"));
-		this.parent = parent;
+		super(Text.translatable("nitrogenium.chat.copy_title"), parent);
 	}
 
 	private int left() {
-		return 10;
+		return Math.max(8, (width - 420) / 2);
+	}
+
+	private int right() {
+		return width - left();
 	}
 
 	private int top() {
-		return 32;
+		return HEADER + 18;
 	}
 
 	private int bottom() {
@@ -46,61 +49,66 @@ public final class ChatCopyScreen extends Screen {
 	protected void init() {
 		wrapped.clear();
 		tops.clear();
-		int w = width - 20 - 8;
+		int w = right() - left() - 2 * PAD - 10;
 		int y = 0;
 		for (ChatCopy.Entry e : entries) {
-			Text line = Text.literal("[" + e.time() + "] ").formatted(net.minecraft.util.Formatting.GRAY).append(e.text());
-			List<OrderedText> lines = textRenderer.wrapLines(line, w);
+			List<OrderedText> lines = textRenderer.wrapLines(e.text(), w - 34);
 			wrapped.add(lines);
 			tops.add(y);
-			y += lines.size() * LINE + 4;
+			y += lines.size() * LINE + 2 * PAD + GAP;
 		}
 		contentH = y;
-		scroll = Math.max(0, contentH - (bottom() - top())); // start at the newest
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), b -> close())
-				.dimensions(width / 2 - 75, height - 26, 150, 20).build());
-	}
-
-	@Override
-	public void close() {
-		if (client != null) client.setScreen(parent);
+		scroll = Math.max(0, contentH - (bottom() - top()));
+		addDrawableChild(new CryoButton(width / 2 - 60, height - 26, 120, 20, Text.translatable("gui.done"), b -> close()).primary());
 	}
 
 	private int entryAt(double y) {
 		double cy = y - top() + scroll;
 		for (int i = 0; i < tops.size(); i++) {
-			int t = tops.get(i), h = wrapped.get(i).size() * LINE;
-			if (cy >= t - 2 && cy < t + h + 2) return i;
+			int t = tops.get(i), h = wrapped.get(i).size() * LINE + 2 * PAD;
+			if (cy >= t && cy < t + h) return i;
 		}
 		return -1;
 	}
 
 	@Override
-	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
-		super.render(c, mouseX, mouseY, delta);
-		c.drawCenteredTextWithShadow(textRenderer, title, width / 2, 6, 0xFFFFFFFF);
+	protected void drawContent(DrawContext c, int mouseX, int mouseY, float delta) {
+		c.drawText(textRenderer, Text.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
 		int top = top(), bottom = bottom();
-		c.fill(left() - 4, top - 4, width - 6, bottom + 4, 0x90000000);
 		if (entries.isEmpty()) {
-			c.drawCenteredTextWithShadow(textRenderer, Text.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 10, 0xFFB0BEC5);
+			panel(c, left(), top, right() - left(), 30);
+			c.drawCenteredTextWithShadow(textRenderer, Text.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
-		c.enableScissor(left() - 4, top - 2, width - 6, bottom + 2);
+		c.enableScissor(left(), top, right(), bottom);
 		int hover = mouseY >= top && mouseY < bottom ? entryAt(mouseY) : -1;
 		for (int i = 0; i < wrapped.size(); i++) {
 			int y = top + tops.get(i) - (int) scroll;
-			int h = wrapped.get(i).size() * LINE;
+			int h = wrapped.get(i).size() * LINE + 2 * PAD;
 			if (y + h < top || y > bottom) continue;
-			boolean recent = i == copied && System.currentTimeMillis() - copiedAt < 1500;
-			if (recent) c.fill(left() - 2, y - 2, width - 8, y + h + 1, 0x6034D399);
-			else if (i == hover) c.fill(left() - 2, y - 2, width - 8, y + h + 1, 0x30FFFFFF);
+			boolean flash = i == copied && System.currentTimeMillis() - copiedAt < 1500;
+			int border = flash ? CryoTheme.EMERALD : i == hover ? CryoTheme.BORDER_HI : CryoTheme.BORDER;
+			int fill = flash ? CryoTheme.alpha(CryoTheme.EMERALD, 0x40) : i == hover ? CryoTheme.PANEL_RAISED : CryoTheme.PANEL;
+			CryoTheme.glass(c, left(), y, right() - left() - 6, h, fill, border);
+			c.drawText(textRenderer, entries.get(i).time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			int ly = y + PAD;
 			for (OrderedText line : wrapped.get(i)) {
-				c.drawText(textRenderer, line, left(), y, 0xFFFFFFFF, true);
-				y += LINE;
+				c.drawText(textRenderer, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
+				ly += LINE;
+			}
+			if (flash) {
+				Text t = Text.translatable("nitrogenium.chat.copied");
+				c.drawText(textRenderer, t, right() - 12 - textRenderer.getWidth(t), y + PAD, CryoTheme.EMERALD, false);
 			}
 		}
+		// scrollbar
+		int viewH = bottom - top;
+		if (contentH > viewH) {
+			int barH = Math.max(12, viewH * viewH / contentH);
+			int barY = top + (int) ((viewH - barH) * (scroll / (contentH - viewH)));
+			CryoTheme.pill(c, right() - 3, barY, 3, barH, CryoTheme.alpha(CryoTheme.ICE, 0x90));
+		}
 		c.disableScissor();
-		c.drawCenteredTextWithShadow(textRenderer, Text.translatable("nitrogenium.chat.copy_hint"), width / 2, 18, 0xFF94A3B8);
 	}
 
 	@Override

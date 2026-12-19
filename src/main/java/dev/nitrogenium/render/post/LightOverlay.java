@@ -29,10 +29,10 @@ import java.nio.FloatBuffer;
  */
 public final class LightOverlay {
 	private static final int RADIUS = 16, UP = 6, DOWN = 12;
-	private static final float W = 0.06f, INSET = 0.15f, LIFT = 0.02f;
+	private static final float W = 0.045f, INSET = 0.18f, LIFT = 0.02f, LINE = 0.035f;
 
-	private static float[] red = new float[0], yellow = new float[0];
-	private static int redVerts, yellowVerts;
+	private static float[] red = new float[0], yellow = new float[0], ice = new float[0], violet = new float[0];
+	private static int redVerts, yellowVerts, iceVerts, violetVerts;
 	private static int originX, originY, originZ;
 	private static int ticks;
 	private static boolean dirty;
@@ -49,8 +49,10 @@ public final class LightOverlay {
 	// ---------------------------------------------------------------- scan (client tick)
 
 	public static void onTick(MinecraftClient client) {
-		if (!NitrogeniumConfig.get().lightOverlay || client.world == null || client.player == null) {
-			redVerts = yellowVerts = 0;
+		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+		boolean spawn = cfg.lightOverlay, chunks = cfg.chunkBorders;
+		if ((!spawn && !chunks) || client.world == null || client.player == null) {
+			redVerts = yellowVerts = iceVerts = violetVerts = 0;
 			return;
 		}
 		if (++ticks % 10 != 0) return;
@@ -59,7 +61,21 @@ public final class LightOverlay {
 		originX = center.getX();
 		originY = center.getY();
 		originZ = center.getZ();
-		FloatList r = new FloatList(), y = new FloatList();
+		FloatList r = new FloatList(), y = new FloatList(), ic = new FloatList(), vi = new FloatList();
+		if (spawn) scanSpawns(world, r, y);
+		if (chunks) chunkBorders(ic, vi);
+		red = r.toArray();
+		yellow = y.toArray();
+		ice = ic.toArray();
+		violet = vi.toArray();
+		redVerts = red.length / 3;
+		yellowVerts = yellow.length / 3;
+		iceVerts = ice.length / 3;
+		violetVerts = violet.length / 3;
+		dirty = true;
+	}
+
+	private static void scanSpawns(ClientWorld world, FloatList r, FloatList y) {
 		BlockPos.Mutable pos = new BlockPos.Mutable(), below = new BlockPos.Mutable();
 		for (int dx = -RADIUS; dx <= RADIUS; dx++) {
 			for (int dz = -RADIUS; dz <= RADIUS; dz++) {
@@ -77,11 +93,45 @@ public final class LightOverlay {
 				}
 			}
 		}
-		red = r.toArray();
-		yellow = y.toArray();
-		redVerts = red.length / 3;
-		yellowVerts = yellow.length / 3;
-		dirty = true;
+	}
+
+	/**
+	 * Chunk borders: the current chunk's edges as ice lines every 4 blocks of height (±16 around the
+	 * player) plus its corner posts; the corners of the eight neighbours as violet posts.
+	 */
+	private static void chunkBorders(FloatList ice, FloatList violet) {
+		int cx0 = (originX >> 4) << 4, cz0 = (originZ >> 4) << 4;
+		float x0 = cx0 - originX, z0 = cz0 - originZ, x1 = x0 + 16, z1 = z0 + 16;
+		for (int dy = -16; dy <= 16; dy += 4) {
+			float yy = dy;
+			hLine(ice, x0, z0, x1, z0, yy);
+			hLine(ice, x0, z1, x1, z1, yy);
+			hLine(ice, x0, z0, x0, z1, yy);
+			hLine(ice, x1, z0, x1, z1, yy);
+		}
+		for (float[] p : new float[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) post(ice, p[0], p[1], -16, 17);
+		for (int i = -1; i <= 2; i++) {
+			for (int j = -1; j <= 2; j++) {
+				boolean own = (i == 0 || i == 1) && (j == 0 || j == 1);
+				if (!own) post(violet, x0 + i * 16, z0 + j * 16, -16, 17);
+			}
+		}
+	}
+
+	/** Horizontal line in a vertical wall plane (thin strip, visible from both sides). */
+	private static void hLine(FloatList out, float x0, float z0, float x1, float z1, float y) {
+		float a = y - LINE, b = y + LINE;
+		out.tri(x0, a, z0, x1, a, z1, x1, b, z1);
+		out.tri(x0, a, z0, x1, b, z1, x0, b, z0);
+	}
+
+	/** Vertical post: two crossing thin strips. */
+	private static void post(FloatList out, float x, float z, float y0, float y1) {
+		float w = LINE * 1.4f;
+		out.tri(x - w, y0, z, x + w, y0, z, x + w, y1, z);
+		out.tri(x - w, y0, z, x + w, y1, z, x - w, y1, z);
+		out.tri(x, y0, z - w, x, y0, z + w, x, y1, z + w);
+		out.tri(x, y0, z - w, x, y1, z + w, x, y1, z - w);
 	}
 
 	/** Two thin diagonal quads (an X) on the top of the block below (dx, dy, dz). */
@@ -105,7 +155,7 @@ public final class LightOverlay {
 
 	/** Right after the world is drawn. */
 	public static void render(MinecraftClient client, Matrix4f[] matrices) {
-		if (broken || redVerts + yellowVerts == 0 || !NitrogeniumConfig.get().lightOverlay) return;
+		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
 		Framebuffer fb = client.getFramebuffer();
 		if (fb.getColorAttachment() == null || fb.getDepthAttachment() == null) return;
 		Matrix4f proj = null, viewRot = null;
@@ -141,14 +191,12 @@ public final class LightOverlay {
 			}
 			GL20.glEnableVertexAttribArray(0);
 			GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
-			if (redVerts > 0) {
-				program.set("Color", 1f, 0.2f, 0.15f);
-				GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, redVerts);
-			}
-			if (yellowVerts > 0) {
-				program.set("Color", 1f, 0.85f, 0.1f);
-				GL11.glDrawArrays(GL11.GL_TRIANGLES, redVerts, yellowVerts);
-			}
+			// the menu palette: rose = dangerous, amber = only at night, ice / violet = chunk lines
+			int first = 0;
+			first = drawSet(first, redVerts, 0xF43F5E);
+			first = drawSet(first, yellowVerts, 0xF59E0B);
+			first = drawSet(first, iceVerts, 0x7DD3FC);
+			drawSet(first, violetVerts, 0xA78BFA);
 			// detach: the textures belong to the game and may be recreated (resize)
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0);
@@ -160,15 +208,23 @@ public final class LightOverlay {
 		}
 	}
 
+	private static int drawSet(int first, int count, int rgb) {
+		if (count > 0) {
+			program.set("Color", ((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+			GL11.glDrawArrays(GL11.GL_TRIANGLES, first, count);
+		}
+		return first + count;
+	}
+
 	private static void upload() {
-		int floats = red.length + yellow.length;
+		int floats = red.length + yellow.length + ice.length + violet.length;
 		if (staging == null || stagingFloats < floats) {
 			if (staging != null) MemoryUtil.memFree(staging);
 			stagingFloats = Math.max(floats, 4096);
 			staging = MemoryUtil.memAllocFloat(stagingFloats);
 		}
 		staging.clear();
-		staging.put(red).put(yellow).flip();
+		staging.put(red).put(yellow).put(ice).put(violet).flip();
 		GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging, GL15.GL_DYNAMIC_DRAW);
 	}
 

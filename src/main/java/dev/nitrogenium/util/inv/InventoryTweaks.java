@@ -1,6 +1,7 @@
 package dev.nitrogenium.util.inv;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.mixin.inv.HandledScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -8,8 +9,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -49,13 +48,39 @@ public final class InventoryTweaks {
 		ScreenHandler handler = hs.getScreenHandler();
 		if (!sortable(handler) && playerMain(handler, client.player).isEmpty()) return;
 		HandledScreenAccessor a = (HandledScreenAccessor) hs;
-		int x = a.nitrogenium$x() + a.nitrogenium$backgroundWidth() - 14;
-		int y = a.nitrogenium$y() + 4;
-		ButtonWidget button = ButtonWidget.builder(Text.literal("\u21c5"), b -> sort(client, hs))
-				.dimensions(x, y, 11, 11)
-				.tooltip(Tooltip.of(Text.translatable("nitrogenium.inv.sort")))
-				.build();
-		Screens.getButtons(screen).add(button);
+		int x = a.nitrogenium$x() + a.nitrogenium$backgroundWidth() - 15;
+		int y = a.nitrogenium$y() + 3;
+		Screens.getButtons(screen).add(new CryoButton(x, y, 12, 12, Text.literal("\u21c5"), b -> sort(client, hs))
+				.tooltip(Text.translatable("nitrogenium.inv.sort")));
+		if (sortable(handler)) {
+			// put everything from the inventory that the chest already holds into it
+			Screens.getButtons(screen).add(new CryoButton(x - 14, y, 12, 12, Text.literal("\u21e3"), b -> deposit(client, hs))
+					.tooltip(Text.translatable("nitrogenium.inv.deposit")));
+		}
+	}
+
+	/**
+	 * Moves every stack of the main inventory (not the hotbar) whose item the container already
+	 * holds into the container, like a shift-click on each (Inventory Profiles' "dump matching").
+	 */
+	public static void deposit(MinecraftClient client, HandledScreen<?> screen) {
+		ClientPlayerEntity player = client.player;
+		if (player == null || client.interactionManager == null) return;
+		ScreenHandler handler = screen.getScreenHandler();
+		if (!handler.getCursorStack().isEmpty() || !sortable(handler)) return;
+		List<Slot> chest = containerSlots(handler, player);
+		for (Slot s : playerMain(handler, player)) {
+			ItemStack st = s.getStack();
+			if (st.isEmpty()) continue;
+			boolean present = false;
+			for (Slot c : chest) {
+				if (ItemStack.areItemsAndComponentsEqual(c.getStack(), st)) {
+					present = true;
+					break;
+				}
+			}
+			if (present) client.interactionManager.clickSlot(handler.syncId, s.id, 0, SlotActionType.QUICK_MOVE, player);
+		}
 	}
 
 	/** Chests, barrels, ender chests and shulker boxes: plain storage, safe to reorder. */

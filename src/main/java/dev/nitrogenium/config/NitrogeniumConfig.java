@@ -77,6 +77,16 @@ public final class NitrogeniumConfig {
 	public boolean healthWarnings = true;
 	/** Skips two of three decorative particles (smoke, campfires, explosions, splashes). */
 	public boolean thinParticles = false;
+	/** Chunk border lines in the world (key in Controls). */
+	public boolean chunkBorders = false;
+	/** Time stamps in front of chat messages. */
+	public boolean chatTimestamps = true;
+	/** Marker and sound for chat messages that contain your name. */
+	public boolean chatMentions = true;
+	/** Info panel: speed in blocks per second. */
+	public boolean infoHudSpeed = false;
+	/** Info panel: the matching coordinates in the other dimension (Nether ×1/8, Overworld ×8). */
+	public boolean infoHudNether = true;
 	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
 	public boolean budgetedChunkUploads = true;
 	public double chunkUploadBudgetMs = 2.0;

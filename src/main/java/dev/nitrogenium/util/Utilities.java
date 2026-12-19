@@ -17,6 +17,7 @@ public final class Utilities {
 	private static KeyBinding infoHudKey;
 	private static KeyBinding hideWeatherKey;
 	private static KeyBinding lightOverlayKey;
+	private static KeyBinding chunkBordersKey;
 	private static boolean zoomToggled;
 	private static boolean freelookToggled;
 
@@ -37,6 +38,9 @@ public final class Utilities {
 				"key.nitrogenium.hide_weather", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		lightOverlayKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.nitrogenium.light_overlay", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F7, category));
+		chunkBordersKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+				"key.nitrogenium.chunk_borders", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		AutoWalk.register(category);
 	}
 
 	public static KeyBinding zoomKey() {
@@ -70,6 +74,12 @@ public final class Utilities {
 			announce(client, "nitrogenium.option.light_overlay", cfg.lightOverlay);
 			NitrogeniumConfig.save();
 		}
+		while (chunkBordersKey.wasPressed()) {
+			cfg.chunkBorders = !cfg.chunkBorders;
+			announce(client, "nitrogenium.option.chunk_borders", cfg.chunkBorders);
+			NitrogeniumConfig.save();
+		}
+		AutoWalk.onTick(client);
 		while (hideWeatherKey.wasPressed()) {
 			cfg.hideWeather = !cfg.hideWeather;
 			announce(client, "nitrogenium.option.hide_weather", cfg.hideWeather);

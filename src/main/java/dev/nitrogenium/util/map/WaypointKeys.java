@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
+import dev.nitrogenium.gui.cryo.CryoButton;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
@@ -25,8 +25,8 @@ public final class WaypointKeys {
 		mapKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.nitrogenium.minimap", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (!(screen instanceof GameMenuScreen) || client.world == null) return;
-			Screens.getButtons(screen).add(ButtonWidget.builder(Text.translatable("nitrogenium.waypoint.title"),
-					b -> client.setScreen(new WaypointScreen(screen))).dimensions(4, 4, 90, 20).build());
+			Screens.getButtons(screen).add(new CryoButton(4, 4, 90, 20, Text.translatable("nitrogenium.waypoint.title"),
+					b -> client.setScreen(new WaypointScreen(screen))));
 		});
 	}
 

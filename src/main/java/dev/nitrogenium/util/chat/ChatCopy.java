@@ -1,14 +1,13 @@
 package dev.nitrogenium.util.chat;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.gui.cryo.CryoButton;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
 import java.time.LocalTime;
@@ -53,10 +52,7 @@ public final class ChatCopy {
 
 	private static void afterInit(MinecraftClient client, Screen screen, int width, int height) {
 		if (!(screen instanceof ChatScreen) || !NitrogeniumConfig.get().chatCopy) return;
-		ButtonWidget b = ButtonWidget.builder(Text.literal("\u29c9"), btn -> client.setScreen(new ChatCopyScreen(screen)))
-				.dimensions(width - 24, 4, 20, 20)
-				.tooltip(Tooltip.of(Text.translatable("nitrogenium.chat.copy_open")))
-				.build();
-		Screens.getButtons(screen).add(b);
+		Screens.getButtons(screen).add(new CryoButton(width - 24, 4, 20, 20, Text.literal("\u29c9"),
+				btn -> client.setScreen(new ChatCopyScreen(screen))).tooltip(Text.translatable("nitrogenium.chat.copy_open")));
 	}
 }
