@@ -40,7 +40,6 @@ float noise(vec3 x) {
                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
-// octave amplitudes sum to (1 - 0.5^n): normalised so coverage looks the same for every octave count
 float fbm(vec3 p, int octaves) {
     float v = 0.0, a = 0.5;
     for (int i = 0; i < OCTAVES; i++) {
@@ -49,7 +48,7 @@ float fbm(vec3 p, int octaves) {
         p = p * 2.03 + vec3(1.7, 9.2, 3.1);
         a *= 0.5;
     }
-    return v / (1.0 - a * 2.0) * 0.9375;
+    return v;
 }
 
 // cumulus: large-scale coverage noise cut by a threshold, rounded bottoms, eroded tops.
@@ -59,7 +58,9 @@ float density(vec3 p, bool full) {
     float h = (p.y - CloudBase) / CloudThickness;
     if (h < 0.0 || h > 1.0) return 0.0;
     vec3 q = p * vec3(0.005, 0.009, 0.005) + vec3(Time * 0.015, 0.0, Time * 0.006);
-    float base = fbm(q, full ? OCTAVES : OCTAVES - 1);
+    // shape: scaled to the 4-octave range, so coverage is the same on every quality. Light samples keep
+    // the raw, slightly lower sum of one octave less: that stands in for the detail erosion they skip
+    float base = full ? fbm(q, OCTAVES) * (0.9375 / (1.0 - exp2(-float(OCTAVES)))) : fbm(q, OCTAVES - 1);
     float cut = mix(0.6, 0.36, clamp(Coverage, 0.0, 1.0));
     float d = (base - cut) / (1.0 - cut);
     float profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.35, 1.0, h));
