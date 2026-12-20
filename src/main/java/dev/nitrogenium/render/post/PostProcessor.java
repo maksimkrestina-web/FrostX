@@ -755,6 +755,7 @@ public final class PostProcessor {
 				cp.set("SkyColor", fogColor[0], fogColor[1], fogColor[2]);
 				computeZenith();
 				cp.set("SkyZenith", zenith[0], zenith[1], zenith[2]);
+				cp.set("Rain", client.world != null ? client.world.getRainGradient(1f) : 0f);
 				draw();
 			}
 			// volumetric light through the shadow map (half resolution)
@@ -1015,17 +1016,39 @@ public final class PostProcessor {
 	/** Daytime sky drawn in the composite pass (overworld, sun up, clear weather, camera in air). */
 	private static void setSky(GlProgram p, MinecraftClient client) {
 		computeZenith();
-		float proc = 0f, rain = 0f;
-		if (client.world != null && client.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD && !SunState.moon
+		float proc = 0f, rain = 0f, night = 0f;
+		if (client.world != null && client.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD
 				&& client.gameRenderer.getCamera().getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE
 				&& fogCaptured) {
 			rain = client.world.getRainGradient(1f);
-			proc = smooth(-0.05f, 0.1f, SunState.DIR.y) * (1f - rain);
+			if (SunState.moon) {
+				// drawn night sky fades in as the moon rises; the game's stars and moon are kept on top
+				night = smooth(0.0f, 0.25f, SunState.DIR.y) * (1f - rain);
+			} else {
+				proc = smooth(-0.07f, 0.05f, SunState.DIR.y) * (1f - rain);
+			}
 			var player = client.player;
 			if (player != null && (player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS)
-					|| player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.DARKNESS))) proc = 0f;
+					|| player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.DARKNESS))) {
+				proc = 0f;
+				night = 0f;
+			}
+		}
+		int dimension = 3;
+		float camSky = 1f;
+		if (client.world != null) {
+			var key = client.world.getRegistryKey();
+			dimension = key == net.minecraft.world.World.OVERWORLD ? 0 : key == net.minecraft.world.World.NETHER ? 1
+					: key == net.minecraft.world.World.END ? 2 : 3;
+			var bp = net.minecraft.util.math.BlockPos.ofFloored(client.gameRenderer.getCamera().getCameraPos());
+			// -1: the dimension has no sky light (Nether, End), so the shader must not treat it as a cave
+			camSky = client.world.getDimension().hasSkyLight()
+					? client.world.getLightLevel(net.minecraft.world.LightType.SKY, bp) / 15f : -1f;
 		}
 		p.set("ProcSky", proc);
+		p.set("NightSky", night);
+		p.set("Dimension", dimension);
+		p.set("CamSkyLight", camSky);
 		p.set("SkyZenith", zenith[0], zenith[1], zenith[2]);
 		p.set("SkyHorizon", fogColor[0], fogColor[1], fogColor[2]);
 		p.set("DaySun", SunState.moon ? 0f : SunState.strength);

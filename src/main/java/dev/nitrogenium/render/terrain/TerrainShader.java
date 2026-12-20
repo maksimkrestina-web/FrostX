@@ -68,7 +68,8 @@ public final class TerrainShader {
 			b.append("#define NITRO_SUNLIGHT ").append(fmt(s.sunLighting)).append('\n');
 			b.append("#define NITRO_TORCH ").append(fmt(s.torchWarmth)).append('\n');
 		}
-		if (s.shadows) b.append("#define NITRO_SKYALPHA\n");
+		// sky light in alpha: shadows use it, and the fog keeps caves and interiors clear with it
+		if (s.shadows || s.fog) b.append("#define NITRO_SKYALPHA\n");
 		if (s.coloredLight) b.append("#define NITRO_COLORED_LIGHT\n");
 		if (s.water) {
 			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
@@ -97,7 +98,7 @@ public final class TerrainShader {
 		out[4] = s.windSpeed;
 		out[5] = s.sunLighting;
 		out[6] = s.torchWarmth;
-		out[7] = s.shadows ? 1 : 0;
+		out[7] = (s.shadows ? 1 : 0) + (s.fog ? 2 : 0);
 		out[8] = s.coloredLight ? 1 : 0;
 		out[9] = s.water ? 1 : 0;
 		out[10] = s.waterTintHue;
@@ -217,11 +218,19 @@ public final class TerrainShader {
 			        vec3 c = nitroHsv(hue, sat * 0.7);
 			        nitroBlockTint = c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.25);
 			    } else {
-			        nitroBlockTint = vec3(1.1, 0.99, 0.84);
+			        // torches, lanterns, glowstone: soft orange-amber (luma ~1)
+			        nitroBlockTint = vec3(1.17, 0.97, 0.72);
 			    }
 			""";
 
 	private static final String FSH_HELPERS = """
+			// ---------------- LOOK: terrain art-direction constants (post-process ones: nitroshaders/common.glsl)
+			#define NITRO_ART_SSS        0.6   // foliage glow when the sun is behind it (subsurface scattering)
+			#define NITRO_ART_SSS_TINT   vec3(1.0, 0.88, 0.5) // warm light through leaves, keeps green from going acid
+			#define NITRO_ART_TORCH_TINT 0.85  // how strongly block light takes its warm colour
+			#define NITRO_ART_TORCH_CORE 0.35  // near a light source the colour washes to a hotter white
+			#define NITRO_ART_WATER_TEAL vec3(0.82, 0.97, 1.04) // body colour of water, before depth absorption
+			// ----------------
 			in float nitroTag;
 			in vec3 nitroRel;
 			in vec3 nitroWorld;
@@ -275,8 +284,16 @@ public final class TerrainShader {
 			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
-			        tint *= mix(vec3(1.0), nitroBlockTint, warm * 0.8);
+			        float blk4 = blk * blk * blk * blk;
+			        tint *= mix(vec3(1.0), nitroBlockTint, warm * NITRO_ART_TORCH_TINT * (1.0 - NITRO_ART_TORCH_CORE * blk4));
 			        color.rgb *= tint;
+			        // foliage: sunlight shining through leaves and grass towards the viewer
+			        if (nitroTag > 229.5 && nitroTag < 254.5 && nitroS.w > 0.0) {
+			            float back = clamp(dot(normalize(nitroRel), nitroL), 0.0, 1.0);
+			            float back2 = back * back;
+			            float sss = back2 * back2 * sky * sky * nitroS.w * NITRO_SUNLIGHT * NITRO_ART_SSS;
+			            color.rgb += color.rgb * nitroSunCol * NITRO_ART_SSS_TINT * sss;
+			        }
 			    }
 			#endif
 
@@ -298,7 +315,7 @@ public final class TerrainShader {
 			        vec3 sky = mix(horizon, zenith, sqrt(clamp(r.y, 0.0, 1.0)));
 			        sky += nitroSunCol * nitroS.w * 0.35 * pow(max(dot(r, nitroL), 0.0), 6.0);
 			        sky *= 0.35 + 0.65 * nitroLight.y;
-			        vec3 base = color.rgb * NITRO_WATER_TINT * 0.85;
+			        vec3 base = color.rgb * NITRO_WATER_TINT * NITRO_ART_WATER_TEAL * 0.85;
 			        color.rgb = mix(base, sky, clamp(fres * NITRO_WATER_REFLECT * 1.1, 0.0, 0.8));
 			        float spec = pow(max(dot(r, nitroL), 0.0), 220.0) * 6.0 + pow(max(dot(r, nitroL), 0.0), 24.0) * 0.25;
 			        color.rgb += nitroSunCol * spec * nitroS.w * NITRO_WATER_REFLECT * nitroLight.y;
