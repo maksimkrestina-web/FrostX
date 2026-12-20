@@ -327,9 +327,17 @@ public final class TerrainShader {
 	private static final String FSH_END = """
 
 			#ifdef NITRO_SKYALPHA
-			    // sky light for the post chain (shadows only where the sky reaches); opaque texels only
+			    // for the post chain, opaque texels only: alpha = 128 + face * 16 + sky light (0..15).
+			    // face 0..5 = +X -X +Y -Y +Z -Z (the exact block face, so shadows need no normals rebuilt
+			    // from depth), 6 = foliage and plants (no single face). 255 stays "not terrain"
 			    if (fragColor.a >= 0.999 && abs(nitroTag - 252.0) > 0.5) {
-			        fragColor.a = (239.0 + floor(nitroLight.y * 15.0 + 0.5)) / 255.0;
+			        vec3 an = abs(nitroNormal);
+			        float face;
+			        if (nitroTag > 229.5 && nitroTag < 254.5) face = 6.0;
+			        else if (an.x >= an.y && an.x >= an.z) face = nitroNormal.x >= 0.0 ? 0.0 : 1.0;
+			        else if (an.y >= an.z) face = nitroNormal.y >= 0.0 ? 2.0 : 3.0;
+			        else face = nitroNormal.z >= 0.0 ? 4.0 : 5.0;
+			        fragColor.a = (128.0 + face * 16.0 + floor(clamp(nitroLight.y, 0.0, 1.0) * 15.0 + 0.5)) / 255.0;
 			    }
 			#endif
 			""";
