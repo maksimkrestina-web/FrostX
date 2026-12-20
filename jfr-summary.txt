@@ -1,0 +1,411 @@
+== allocation by thread (MB, sampled weight)
+    4242.5  main
+    3355.3  Worker-Main
+    1245.8  Server thread
+     731.6  Test thread
+     227.2  IO-Worker
+     104.4  Datafixer Bootstrap
+      78.4  Netty Local IO
+       7.6  JFR Periodic Tasks
+
+== allocation sites: main
+    166.5 MB  net/minecraft/util/math/Vec3d.add  <-  net/minecraft/util/math/Vec3d.ofCenter
+    141.0 MB  java/util/HashMap.newNode  <-  java/util/HashMap.putVal
+    118.0 MB  java/util/ImmutableCollections$AbstractImmutableList.iterator  <-  net/minecraft/world/attribute/WorldEnvironmentAttributeAccess$Entry.computeAt
+    111.8 MB  java/util/Arrays.copyOf  <-  java/lang/AbstractStringBuilder.ensureCapacityInternal
+     95.9 MB  net/minecraft/util/shape/SimplePairList.<init>  <-  net/minecraft/util/shape/VoxelShapes.createListPair
+     94.0 MB  net/minecraft/client/render/WorldRenderer.renderBlockLayers  <-  net/minecraft/client/render/WorldRenderer.method_62214
+     88.3 MB  net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getRawClassByteArray  <-  net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPreMixinClassByteArray
+     87.5 MB  java/lang/StringUTF16.compress  <-  java/lang/String.<init>
+     85.5 MB  java/util/Arrays.copyOfRangeByte  <-  java/util/Arrays.copyOfRange
+     83.7 MB  java/util/Arrays.copyOf  <-  java/util/ArrayList.grow
+     64.7 MB  org/objectweb/asm/SymbolTable.addConstantUtf8  <-  org/objectweb/asm/SymbolTable.<init>
+     61.6 MB  java/io/ByteArrayOutputStream.<init>  <-  net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getRawClassByteArray
+     59.7 MB  java/lang/Object.clone  <-  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.clone
+     59.2 MB  net/minecraft/util/collection/PackedIntegerArray.copy  <-  net/minecraft/world/chunk/PalettedContainer$Data.copy
+     57.5 MB  java/util/Arrays.copyOfRange  <-  java/lang/String.<init>
+     52.7 MB  java/util/zip/InflaterInputStream.<init>  <-  java/util/zip/ZipFile$ZipFileInflaterInputStream.<init>
+     51.7 MB  jdk/internal/misc/Unsafe.allocateUninitializedArray  <-  java/lang/StringConcatHelper.newArray
+     50.9 MB  java/lang/invoke/DirectMethodHandle.allocateInstance  <-  net/minecraft/util/shape/BitSetVoxelSet.method_1042
+     49.9 MB  it/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap$EntrySet$1.next  <-  java/util/AbstractCollection.containsAll
+     47.1 MB  org/objectweb/asm/ByteVector.<init>  <-  org/objectweb/asm/SymbolTable.<init>
+     46.0 MB  net/minecraft/world/biome/source/util/MultiNoiseUtil$ParameterRange.combine  <-  net/minecraft/world/biome/source/util/MultiNoiseUtil$SearchTree.getEnclosingParameters
+     45.7 MB  java/lang/invoke/DirectMethodHandle.allocateInstance  <-  java/lang/invoke/DirectMethodHandle$Holder.newInvokeSpecial
+     40.2 MB  jdk/internal/misc/Unsafe.allocateInstance  <-  java/lang/invoke/DirectMethodHandle.allocateInstance
+     37.6 MB  java/util/Arrays.copyOf  <-  java/io/ByteArrayOutputStream.toByteArray
+     37.5 MB  java/util/HashMap$KeySet.iterator  <-  java/util/AbstractCollection.addAll
+-- types: main
+    899.6 MB  [B
+    225.5 MB  [Ljava/lang/Object;
+    191.0 MB  net/minecraft/util/math/Vec3d
+    167.6 MB  [J
+    145.7 MB  [I
+    141.0 MB  java/util/HashMap$Node
+    136.8 MB  org/objectweb/asm/SymbolTable$Entry
+    121.8 MB  java/util/ImmutableCollections$ListItr
+    108.6 MB  java/lang/String
+     87.9 MB  it/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap$MapEntry
+     69.9 MB  net/minecraft/util/math/Box
+     64.9 MB  [C
+
+== allocation sites: Worker-Main
+    199.1 MB  java/io/BufferedReader.<init>  <-  net/minecraft/resource/Resource.getReader
+    178.2 MB  java/lang/invoke/DirectMethodHandle.allocateInstance  <-  java/lang/invoke/DirectMethodHandle$Holder.newInvokeSpecial
+    148.5 MB  java/nio/HeapByteBuffer.<init>  <-  java/nio/ByteBuffer.allocate
+    122.8 MB  java/lang/Object.clone  <-  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.clone
+    109.7 MB  com/mojang/serialization/DataResult$Success.setLifecycle  <-  com/mojang/serialization/DataResult.apply2stable
+    107.1 MB  java/util/ArrayList.grow  <-  java/util/ArrayList.add
+    101.1 MB  jdk/internal/misc/Unsafe.allocateUninitializedArray  <-  java/lang/StringConcatHelper.newArray
+     92.8 MB  net/minecraft/nbt/NbtCompound.<init>  <-  net/minecraft/nbt/NbtOps$MapBuilder.initBuilder
+     85.2 MB  java/util/HashMap.resize  <-  java/util/HashMap.putVal
+     80.3 MB  com/google/common/collect/ImmutableList$Builder.<init>  <-  com/google/common/collect/ImmutableList.builder
+     61.6 MB  net/minecraft/client/render/model/BakedQuadFactory.bake  <-  net/minecraft/client/render/model/UnbakedGeometry.bakeGeometry
+     59.2 MB  java/io/ByteArrayOutputStream.<init>  <-  net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getRawClassByteArray
+     56.6 MB  com/mojang/serialization/CompressorHolder.<init>  <-  com/mojang/serialization/MapEncoder$Implementation.<init>
+     51.3 MB  java/util/HashMap$Values.iterator  <-  java/util/Collections$UnmodifiableCollection$1.<init>
+     49.2 MB  net/minecraft/util/collection/Int2ObjectBiMap.<init>  <-  net/minecraft/util/collection/Int2ObjectBiMap.resize
+     47.5 MB  com/mojang/datafixers/util/Pair.of  <-  net/minecraft/server/world/ServerLightingProvider.method_17313
+     46.0 MB  java/lang/Object.clone  <-  it/unimi/dsi/fastutil/longs/Long2IntOpenHashMap.clone
+     43.7 MB  com/mojang/blaze3d/platform/TextureUtil.solidify  <-  net/minecraft/client/texture/MipmapHelper.getMipmapLevelsImages
+     42.8 MB  java/util/Collections.unmodifiableMap  <-  net/minecraft/world/chunk/Chunk.getStructureStarts
+     42.6 MB  net/minecraft/server/world/LevelPrioritizedQueue.poll  <-  net/minecraft/server/world/ChunkTaskScheduler.poll
+     42.3 MB  java/nio/channels/Channels$ReadableByteChannelImpl.read  <-  com/mojang/blaze3d/platform/TextureUtil.readResource
+     38.8 MB  com/google/common/collect/Iterators.singletonIterator  <-  com/google/common/collect/SingletonImmutableList.iterator
+     38.7 MB  java/util/HashMap.newNode  <-  java/util/HashMap.putVal
+     37.8 MB  com/mojang/serialization/DynamicOps.listBuilder  <-  com/mojang/serialization/codecs/ListCodec.encode
+     35.8 MB  java/lang/StringConcatHelper.newString  <-  java/lang/invoke/DirectMethodHandle$Holder.invokeStatic
+-- types: Worker-Main
+    474.0 MB  [B
+    339.0 MB  [Ljava/lang/Object;
+    275.8 MB  com/mojang/serialization/DataResult$Success
+    245.1 MB  [C
+    207.1 MB  [J
+    144.4 MB  [I
+    128.2 MB  net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainRenderContext$$Lambda/0x00007f643d56e748
+    113.9 MB  java/util/HashMap
+     85.7 MB  [Ljava/util/HashMap$Node;
+     65.7 MB  com/mojang/datafixers/util/Pair
+     64.7 MB  java/lang/String
+     59.7 MB  it/unimi/dsi/fastutil/objects/Object2ObjectArrayMap
+
+== allocation sites: Server thread
+    103.0 MB  net/minecraft/world/World.getRandomPosInChunk  <-  net/minecraft/server/world/ServerWorld.tickChunk
+     71.5 MB  java/lang/Object.clone  <-  it/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap.clone
+     56.2 MB  java/lang/invoke/DirectMethodHandle.allocateInstance  <-  java/lang/invoke/DirectMethodHandle$Holder.newInvokeSpecial
+     54.9 MB  java/util/concurrent/locks/ReentrantLock.<init>  <-  net/minecraft/util/thread/LockHelper.<init>
+     47.3 MB  net/minecraft/world/chunk/PalettedContainer.copy  <-  net/minecraft/world/chunk/ChunkSection.<init>
+     46.1 MB  it/unimi/dsi/fastutil/longs/LongLinkedOpenHashSet.rehash  <-  net/minecraft/world/chunk/light/PendingUpdateQueue$1.rehash
+     35.9 MB  net/minecraft/util/math/BlockPos.add  <-  net/minecraft/block/SpreadableBlock.randomTick
+     32.9 MB  net/minecraft/util/shape/VoxelShapes.cuboidUnchecked  <-  net/minecraft/util/shape/VoxelShapes.cuboid
+     27.3 MB  net/minecraft/world/chunk/PalettedContainer.getCompatibleData  <-  net/minecraft/world/chunk/PalettedContainer.<init>
+     25.2 MB  java/util/concurrent/Semaphore.<init>  <-  net/minecraft/util/thread/LockHelper.<init>
+     23.2 MB  it/unimi/dsi/fastutil/doubles/DoubleArrayList.wrap  <-  net/minecraft/util/shape/VoxelShapes.cuboidUnchecked
+     22.6 MB  net/minecraft/util/math/Box.expand  <-  net/minecraft/util/math/Box.contract
+     22.2 MB  net/minecraft/util/thread/LockHelper.<init>  <-  net/minecraft/world/chunk/PalettedContainer.<init>
+     21.6 MB  java/util/Arrays.copyOf  <-  java/util/ArrayList.toArray
+     19.7 MB  jdk/internal/misc/Unsafe.allocateInstance  <-  java/lang/invoke/DirectMethodHandle.allocateInstance
+     15.2 MB  net/minecraft/util/math/Box.expand  <-  net/minecraft/world/EntityView.getEntityCollisions
+     15.1 MB  net/minecraft/util/collection/BoundedRegionArray.<init>  <-  net/minecraft/util/collection/BoundedRegionArray.create
+     14.4 MB  java/util/zip/InflaterInputStream.<init>  <-  java/util/zip/ZipFile$ZipFileInflaterInputStream.<init>
+     13.6 MB  net/minecraft/world/chunk/ChunkNibbleArray.copy  <-  net/minecraft/network/packet/s2c/play/LightData.putChunk
+     13.2 MB  net/minecraft/util/math/Vec3d.add  <-  net/minecraft/util/math/Vec3d.subtract
+     12.2 MB  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.rehash  <-  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.insert
+     12.0 MB  net/minecraft/world/chunk/Chunk.fillSectionArray  <-  net/minecraft/world/chunk/Chunk.<init>
+     11.8 MB  net/minecraft/util/math/BlockPos.offset  <-  net/minecraft/util/math/BlockPos.up
+     11.6 MB  net/minecraft/world/BlockCollisionSpliterator.<init>  <-  net/minecraft/world/CollisionView.method_71397
+     10.7 MB  java/lang/Object.clone  <-  net/minecraft/world/chunk/ChunkNibbleArray.copy
+-- types: Server thread
+    166.9 MB  net/minecraft/util/math/BlockPos
+    140.5 MB  [J
+     81.5 MB  [B
+     77.5 MB  [Ljava/lang/Object;
+     62.4 MB  net/minecraft/util/math/Box
+     60.3 MB  net/minecraft/world/chunk/PalettedContainer
+     54.9 MB  java/util/concurrent/locks/ReentrantLock$NonfairSync
+     25.2 MB  java/util/concurrent/Semaphore$NonfairSync
+     23.6 MB  [D
+     23.2 MB  it/unimi/dsi/fastutil/doubles/DoubleArrayList
+     22.5 MB  net/minecraft/util/math/Vec3d
+     22.5 MB  net/minecraft/util/thread/LockHelper
+
+== allocation sites: Test thread
+    455.1 MB  sun/awt/image/ByteInterleavedRaster.getDataElements  <-  java/awt/image/BufferedImage.getRGB
+    130.9 MB  java/awt/image/DataBufferByte.<init>  <-  java/awt/image/ComponentSampleModel.createDataBuffer
+    100.5 MB  sun/awt/image/ByteInterleavedRaster.getByteData  <-  sun/awt/image/ByteInterleavedRaster.getDataElements
+     19.2 MB  java/util/regex/Pattern.matcher  <-  org/apache/logging/log4j/core/filter/RegexFilter.filter
+     18.6 MB  javax/imageio/stream/ImageInputStreamImpl.<init>  <-  com/sun/imageio/plugins/common/SubImageInputStream.<init>
+      3.8 MB  java/util/concurrent/Phaser.internalAwaitAdvance  <-  java/util/concurrent/Phaser.arriveAndAwaitAdvance
+      1.0 MB  java/lang/invoke/InnerClassLambdaMetafactory.<init>  <-  java/lang/invoke/LambdaMetafactory.metafactory
+      0.5 MB  org/objectweb/asm/SymbolTable.addConstantMemberReference  <-  org/objectweb/asm/SymbolTable.<init>
+      0.4 MB  jdk/internal/org/objectweb/asm/SymbolTable.addConstantUtf8  <-  jdk/internal/org/objectweb/asm/MethodWriter.computeMethodInfoSize
+      0.3 MB  org/objectweb/asm/SymbolTable.addConstantUtf8  <-  org/objectweb/asm/SymbolTable.<init>
+      0.2 MB  jdk/internal/util/ReferencedKeyMap.lookupKey  <-  jdk/internal/util/ReferencedKeyMap.getNoCheckStale
+      0.1 MB  com/sun/imageio/plugins/png/PNGMetadata.<init>  <-  com/sun/imageio/plugins/png/PNGImageReader.<init>
+      0.1 MB  java/lang/StringUTF16.compress  <-  java/lang/String.<init>
+      0.1 MB  java/util/Arrays.copyOfRangeByte  <-  java/util/Arrays.copyOfRange
+      0.1 MB  org/objectweb/asm/ByteVector.<init>  <-  org/objectweb/asm/SymbolTable.<init>
+      0.1 MB  java/io/UnixFileSystem.resolve  <-  java/io/File.<init>
+      0.1 MB  java/lang/invoke/DirectMethodHandle.allocateInstance  <-  java/lang/invoke/DirectMethodHandle$Holder.newInvokeSpecial
+      0.1 MB  java/util/Arrays.copyOf  <-  java/lang/AbstractStringBuilder.ensureCapacityInternal
+      0.1 MB  com/sun/imageio/plugins/png/PNGImageReader.paethPredictor  <-  com/sun/imageio/plugins/png/PNGImageReader.decodePaethFilter
+      0.1 MB  java/io/BufferedInputStream.getBufIfOpen  <-  java/io/BufferedInputStream.fill
+      0.1 MB  javax/imageio/stream/ImageInputStreamImpl.<init>  <-  javax/imageio/stream/FileImageInputStream.<init>
+      0.0 MB  net/fabricmc/loader/impl/transformer/EnvironmentStrippingData.visitMethod  <-  org/objectweb/asm/ClassReader.readMethod
+      0.0 MB  java/util/zip/InflaterInputStream.<init>  <-  java/util/zip/ZipFile$ZipFileInflaterInputStream.<init>
+      0.0 MB  jdk/internal/loader/URLClassPath$FileLoader.getResource  <-  jdk/internal/loader/URLClassPath$FileLoader.findResource
+      0.0 MB  jdk/internal/org/objectweb/asm/SymbolTable.addConstantUtf8  <-  jdk/internal/org/objectweb/asm/SymbolTable.addConstantUtf8Reference
+-- types: Test thread
+    706.0 MB  [B
+     19.2 MB  java/util/regex/Matcher
+      3.8 MB  java/util/concurrent/Phaser$QNode
+      1.0 MB  jdk/internal/org/objectweb/asm/ClassWriter
+      0.8 MB  org/objectweb/asm/SymbolTable$Entry
+      0.4 MB  jdk/internal/org/objectweb/asm/SymbolTable$Entry
+      0.2 MB  jdk/internal/util/StrongReferenceKey
+      0.1 MB  java/util/ArrayList
+      0.1 MB  net.fabricmc.fabric.impl.client.gametest.context.ClientGameTestContextImpl$$Lambda/0x00007f643d5f5d48
+      0.0 MB  java/net/URL
+      0.0 MB  jdk/internal/org/objectweb/asm/MethodWriter
+
+== render thread allocation stacks (top 15, 8 game frames)
+    166.5 MB  net/minecraft/util/math/Vec3d.add
+      <- net/minecraft/util/math/Vec3d.ofCenter
+      <- net/minecraft/world/attribute/EnvironmentAttributeAccess.getAttributeValue
+      <- net/minecraft/client/world/ClientWorld.randomBlockDisplayTick
+      <- net/minecraft/client/world/ClientWorld.doRandomBlockDisplayTicks
+      <- net/minecraft/client/MinecraftClient.tick
+      <- net/minecraft/client/MinecraftClient.render
+      <- net/minecraft/client/MinecraftClient.run$mixinextras$wrapped$289
+    118.0 MB  java/util/ImmutableCollections$AbstractImmutableList.iterator
+      <- net/minecraft/world/attribute/WorldEnvironmentAttributeAccess$Entry.computeAt
+      <- net/minecraft/world/attribute/WorldEnvironmentAttributeAccess$Entry.getAt
+      <- net/minecraft/world/attribute/WorldEnvironmentAttributeAccess.getAttributeValue
+      <- net/minecraft/world/attribute/EnvironmentAttributeAccess.getAttributeValue
+      <- net/minecraft/world/attribute/EnvironmentAttributeAccess.getAttributeValue
+      <- net/minecraft/client/world/ClientWorld.randomBlockDisplayTick
+      <- net/minecraft/client/world/ClientWorld.doRandomBlockDisplayTicks
+     94.0 MB  net/minecraft/client/render/WorldRenderer.renderBlockLayers
+      <- net/minecraft/client/render/WorldRenderer.method_62214
+      <- net.minecraft.client.render.WorldRenderer$$Lambda/0x00007f643d555a30.run
+      <- net/minecraft/client/render/FrameGraphBuilder.run
+      <- net/minecraft/client/render/WorldRenderer.render
+      <- net/minecraft/client/render/GameRenderer.mixinextras$bridge$render$72
+      <- net.minecraft.client.render.GameRenderer$$Lambda/0x00007f643d548ac8.call
+      <- net/minecraft/client/render/GameRenderer.wrapOperation$zkg000$nitrogenium$afterWorld
+     59.2 MB  net/minecraft/util/collection/PackedIntegerArray.copy
+      <- net/minecraft/world/chunk/PalettedContainer$Data.copy
+      <- net/minecraft/world/chunk/PalettedContainer.<init>
+      <- net/minecraft/world/chunk/PalettedContainer.copy
+      <- net/minecraft/client/render/chunk/RenderedChunk.<init>
+      <- net/minecraft/client/render/chunk/ChunkRendererRegionBuilder.method_72043
+      <- net.minecraft.client.render.chunk.ChunkRendererRegionBuilder$$Lambda/0x00007f643d563830.get
+      <- it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.computeIfAbsent
+     56.9 MB  org/objectweb/asm/SymbolTable.addConstantUtf8
+      <- org/objectweb/asm/SymbolTable.<init>
+      <- org/objectweb/asm/ClassWriter.<init>
+      <- net/fabricmc/loader/impl/transformer/FabricTransformer.transform
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPreMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPostMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.tryLoadClass
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.loadClass
+     56.5 MB  java/io/ByteArrayOutputStream.<init>
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getRawClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPreMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPostMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.tryLoadClass
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.loadClass
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassLoader.loadClass
+      <- java/lang/ClassLoader.loadClass
+     49.9 MB  java/util/zip/InflaterInputStream.<init>
+      <- java/util/zip/ZipFile$ZipFileInflaterInputStream.<init>
+      <- java/util/zip/ZipFile$ZipFileInflaterInputStream.<init>
+      <- java/util/zip/ZipFile.getInputStream
+      <- java/util/jar/JarFile.getInputStream
+      <- sun/net/www/protocol/jar/JarURLConnection.getInputStream
+      <- java/net/URL.openStream
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getRawClassByteArray
+     47.0 MB  java/lang/StringUTF16.compress
+      <- java/lang/String.<init>
+      <- java/lang/String.<init>
+      <- org/objectweb/asm/ClassReader.readUtf
+      <- org/objectweb/asm/ClassReader.readUtf
+      <- org/objectweb/asm/SymbolTable.<init>
+      <- org/objectweb/asm/ClassWriter.<init>
+      <- net/fabricmc/loader/impl/transformer/FabricTransformer.transform
+     46.9 MB  it/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap$EntrySet$1.next
+      <- it/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap$EntrySet$1.next
+      <- java/util/AbstractCollection.containsAll
+      <- it/unimi/dsi/fastutil/objects/AbstractReference2ObjectMap.equals
+      <- java/util/HashMap.getNode
+      <- java/util/LinkedHashMap.get
+      <- net/minecraft/state/State.method_64217
+      <- net.minecraft.state.State$$Lambda/0x00007f643c553070.apply
+     44.9 MB  java/lang/invoke/DirectMethodHandle.allocateInstance
+      <- net/minecraft/util/shape/BitSetVoxelSet.method_1042
+      <- net.minecraft.util.shape.BitSetVoxelSet$$Lambda/0x00007f643c5995b0.merge
+      <- net/minecraft/util/shape/SimplePairList.forEachPair
+      <- net/minecraft/util/shape/BitSetVoxelSet.method_1041
+      <- net.minecraft.util.shape.BitSetVoxelSet$$Lambda/0x00007f643c59fc08.merge
+      <- net/minecraft/util/shape/SimplePairList.forEachPair
+      <- net/minecraft/util/shape/BitSetVoxelSet.combine
+     44.2 MB  java/lang/Object.clone
+      <- it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.clone
+      <- net/minecraft/world/chunk/light/SkyLightStorage$Data.copy
+      <- net/minecraft/world/chunk/light/SkyLightStorage$Data.copy
+      <- net/minecraft/world/chunk/light/LightStorage.notifyChanges
+      <- net/minecraft/world/chunk/light/ChunkLightProvider.doLightUpdates
+      <- net/minecraft/world/chunk/light/LightingProvider.doLightUpdates
+      <- net/minecraft/client/render/WorldRenderer.render
+     42.0 MB  net/minecraft/util/shape/SimplePairList.<init>
+      <- net/minecraft/util/shape/VoxelShapes.createListPair
+      <- net/minecraft/util/shape/VoxelShapes.matchesAnywhere
+      <- net/minecraft/block/SideShapeType$2.matches
+      <- net/minecraft/block/AbstractBlock$AbstractBlockState$ShapeCache.<init>
+      <- net/minecraft/block/AbstractBlock$AbstractBlockState.initShapeCache
+      <- net/minecraft/block/Blocks.<clinit>
+      <- net/minecraft/block/FireBlock.registerDefaultFlammables
+     39.4 MB  java/lang/invoke/DirectMethodHandle.allocateInstance
+      <- java/lang/invoke/DirectMethodHandle$Holder.newInvokeSpecial
+      <- java/lang/invoke/Invokers$Holder.linkToTargetMethod
+      <- net/minecraft/client/render/WorldRenderer.renderBlockLayers
+      <- net/minecraft/client/render/WorldRenderer.method_62214
+      <- net.minecraft.client.render.WorldRenderer$$Lambda/0x00007f643d555a30.run
+      <- net/minecraft/client/render/FrameGraphBuilder.run
+      <- net/minecraft/client/render/WorldRenderer.render
+     37.4 MB  org/objectweb/asm/ByteVector.<init>
+      <- org/objectweb/asm/SymbolTable.<init>
+      <- org/objectweb/asm/ClassWriter.<init>
+      <- net/fabricmc/loader/impl/transformer/FabricTransformer.transform
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPreMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.getPostMixinClassByteArray
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.tryLoadClass
+      <- net/fabricmc/loader/impl/launch/knot/KnotClassDelegate.loadClass
+     37.2 MB  java/util/Arrays.copyOfRange
+      <- java/lang/String.<init>
+      <- java/lang/String.<init>
+      <- jdk/nio/zipfs/ZipCoder$UTF8.toString
+      <- jdk/nio/zipfs/ZipFileSystem.getString
+      <- jdk/nio/zipfs/ZipPath.toString
+      <- com/google/common/base/Joiner.toString
+      <- com/google/common/base/Joiner.appendTo
+
+== CPU samples by thread
+    2044  Worker-Main
+     852  main
+     549  Server thread
+      75  Test thread
+      38  IO-Worker
+      27  Datafixer Bootstrap
+      27  Netty Local IO
+       5  Yggdrasil Key Fetcher
+
+== CPU top frames: Worker-Main
+    500  net/minecraft/world/WorldView.getBiomeForNoiseGen
+    500    [first game frame] net/minecraft/world/WorldView.getBiomeForNoiseGen
+     84  java/util/BitSet.expandTo
+     84    [first game frame] java/util/BitSet.expandTo
+     79  net/minecraft/block/AbstractBlock$AbstractBlockState.isSideInvisible
+     79    [first game frame] net/minecraft/block/AbstractBlock$AbstractBlockState.isSideInvisible
+     77  net/minecraft/world/chunk/SingularPalette.get
+     77    [first game frame] net/minecraft/world/chunk/SingularPalette.get
+     74  net/minecraft/client/render/chunk/ChunkRendererRegion.getBlockEntity
+     74    [first game frame] net/minecraft/client/render/chunk/ChunkRendererRegion.getBlockEntity
+     73  net/minecraft/world/chunk/PalettedContainer.wrapOperation$zia000$nitrogenium$repackPooled
+     73    [first game frame] net/minecraft/world/chunk/PalettedContainer.wrapOperation$zia000$nitrogenium$repackPooled
+     52  net/minecraft/client/render/WorldRenderer.getLightmapCoordinates
+     52    [first game frame] net/minecraft/client/render/WorldRenderer.getLightmapCoordinates
+     46  it/unimi/dsi/fastutil/longs/Long2IntOpenHashMap.get
+     46    [first game frame] it/unimi/dsi/fastutil/longs/Long2IntOpenHashMap.get
+     35  net/fabricmc/fabric/impl/client/indigo/renderer/render/AbstractTerrainRenderContext.shadeQuad
+     35    [first game frame] net/fabricmc/fabric/impl/client/indigo/renderer/render/AbstractTerrainRenderContext.shadeQuad
+     32  net/minecraft/world/chunk/ChunkLoader.load
+     32    [first game frame] net/minecraft/world/chunk/ChunkLoader.load
+     31  net/fabricmc/fabric/impl/client/indigo/renderer/aocalc/AoCalculator.computeFace
+     31    [first game frame] net/fabricmc/fabric/impl/client/indigo/renderer/aocalc/AoCalculator.computeFace
+     27  net/fabricmc/fabric/impl/client/indigo/renderer/mesh/QuadViewImpl.computeGeometry
+     27    [first game frame] net/fabricmc/fabric/impl/client/indigo/renderer/mesh/QuadViewImpl.computeGeometry
+     25  net/minecraft/server/world/ServerChunkManager.getChunk
+     25    [first game frame] net/minecraft/server/world/ServerChunkManager.getChunk
+     24  net/fabricmc/fabric/impl/client/indigo/renderer/render/TerrainRenderContext.bufferModel
+     24    [first game frame] net/fabricmc/fabric/impl/client/indigo/renderer/render/TerrainRenderContext.bufferModel
+     21  net/minecraft/client/render/chunk/RenderedChunk.getBlockState
+     21    [first game frame] net/minecraft/client/render/chunk/RenderedChunk.getBlockState
+     20  net/minecraft/block/AbstractBlock$AbstractBlockState.getRenderingSeed
+     20    [first game frame] net/minecraft/block/AbstractBlock$AbstractBlockState.getRenderingSeed
+     19  net/minecraft/client/texture/NativeImage.copyRect
+     19    [first game frame] net/minecraft/client/texture/NativeImage.copyRect
+     19  net/minecraft/world/WorldView.getBiome
+
+== CPU top frames: main
+     48  net/minecraft/client/gui/render/state/GuiRenderState.anyIntersect
+     48    [first game frame] net/minecraft/client/gui/render/state/GuiRenderState.anyIntersect
+     17  org/objectweb/asm/ClassReader.readCode
+     17    [first game frame] org/objectweb/asm/ClassReader.readCode
+     16  net/minecraft/client/world/ClientWorld.randomBlockDisplayTick
+     16    [first game frame] net/minecraft/client/world/ClientWorld.randomBlockDisplayTick
+     16  net/minecraft/world/chunk/SingularPalette.get
+     16    [first game frame] net/minecraft/world/chunk/SingularPalette.get
+     14  org/objectweb/asm/ClassReader.readUtf
+     14    [first game frame] org/objectweb/asm/ClassReader.readUtf
+     13  net/minecraft/world/BlockCollisionSpliterator.computeNext
+     13    [first game frame] net/minecraft/world/BlockCollisionSpliterator.computeNext
+     12  net/minecraft/util/shape/VoxelShape.isEmpty
+     12    [first game frame] net/minecraft/util/shape/VoxelShape.isEmpty
+     11  net/minecraft/server/world/ServerChunkManager.getChunk
+     11    [first game frame] net/minecraft/server/world/ServerChunkManager.getChunk
+      9  net/minecraft/world/WorldView.getChunk
+      9    [first game frame] net/minecraft/world/WorldView.getChunk
+      9  net/minecraft/util/math/random/BaseRandom.nextInt
+      9    [first game frame] net/minecraft/util/math/random/BaseRandom.nextInt
+      9  net/minecraft/util/math/random/CheckedRandom.next
+      9    [first game frame] net/minecraft/util/math/random/CheckedRandom.next
+      8  java/util/zip/ZipFile$Source.getEntryPos
+      8    [first game frame] java/util/zip/ZipFile$Source.getEntryPos
+      8    [first game frame] java/lang/invoke/DelegatingMethodHandle$Holder.delegate
+      7  net/fabricmc/loader/impl/lib/mappingio/format/ColumnFileReader.read
+      7    [first game frame] net/fabricmc/loader/impl/lib/mappingio/format/ColumnFileReader.read
+      7  net/minecraft/client/render/model/BakedQuad.getPosition
+      7    [first game frame] net/minecraft/client/render/model/BakedQuad.getPosition
+      6  java/lang/String.hashCode
+      6    [first game frame] java/lang/String.hashCode
+      6  java/util/ImmutableCollections$SetN.probe
+      6    [first game frame] java/util/ImmutableCollections$SetN.probe
+      6  net/minecraft/client/render/WorldRenderer.updateChunks
+      6    [first game frame] net/minecraft/client/render/WorldRenderer.updateChunks
+
+== CPU top frames: Server thread
+     87  net/minecraft/world/chunk/ChunkSection.hasRandomFluidTicks
+     87    [first game frame] net/minecraft/world/chunk/ChunkSection.hasRandomFluidTicks
+     31  it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap$MapIterator.nextEntry
+     31    [first game frame] it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap$MapIterator.nextEntry
+     28  net/minecraft/world/BlockCollisionSpliterator.computeNext
+     28    [first game frame] net/minecraft/world/BlockCollisionSpliterator.computeNext
+     25  it/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap.get
+     25    [first game frame] it/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap.get
+     23  net/minecraft/server/world/ServerChunkLoadingManager$LevelManager.isUnloaded
+     23    [first game frame] net/minecraft/server/world/ServerChunkLoadingManager$LevelManager.isUnloaded
+     18  it/unimi/dsi/fastutil/longs/Long2ByteOpenHashMap.get
+     18    [first game frame] it/unimi/dsi/fastutil/longs/Long2ByteOpenHashMap.get
+     17  net/minecraft/server/world/ChunkHolder.getWorldChunk
+     17    [first game frame] net/minecraft/server/world/ChunkHolder.getWorldChunk
+     15  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap$MapIterator.nextEntry
+     15    [first game frame] it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap$MapIterator.nextEntry
+     15  net/minecraft/world/World.method_31593
+     15    [first game frame] net/minecraft/world/World.method_31593
+     14  net/minecraft/server/world/ChunkTicket.tick
+     14    [first game frame] net/minecraft/server/world/ChunkTicket.tick
+      9  net.minecraft.server.world.ServerChunkManager$$Lambda/0x00007f643d509338.accept
+      9    [first game frame] net.minecraft.server.world.ServerChunkManager$$Lambda/0x00007f643d509338.accept
+      8  java/lang/ThreadLocal$ThreadLocalMap.getEntry
+      8    [first game frame] java/lang/ThreadLocal$ThreadLocalMap.getEntry
+      7  net/minecraft/world/chunk/ChunkToNibbleArrayMap.get
+      7    [first game frame] net/minecraft/world/chunk/ChunkToNibbleArrayMap.get
+      7  net/minecraft/world/chunk/SingularPalette.get
+      7    [first game frame] net/minecraft/world/chunk/SingularPalette.get
+      6  it/unimi/dsi/fastutil/longs/Long2IntOpenHashMap.get
+      6    [first game frame] it/unimi/dsi/fastutil/longs/Long2IntOpenHashMap.get
+      6  it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.get
+      6    [first game frame] it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.get
+      5  net/minecraft/server/world/ServerChunkLoadingManager.unloadChunks
+      5    [first game frame] net/minecraft/server/world/ServerChunkLoadingManager.unloadChunks
+      5  java/util/concurrent/Phaser.internalAwaitAdvance
