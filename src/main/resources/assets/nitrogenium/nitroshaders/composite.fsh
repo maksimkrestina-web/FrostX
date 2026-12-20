@@ -89,6 +89,9 @@ uniform vec3 SkyZenith;
 uniform vec3 SkyHorizon;
 uniform float DaySun;
 uniform float Rain;
+uniform float NightSky;  // 0..1 procedural night sky (overworld, moon up, clear)
+uniform int Dimension;   // 0 overworld, 1 nether, 2 end, 3 other
+uniform float CamSkyLight; // 0..1 sky light at the camera's block, -1 = dimension without sky light
 
 in vec2 uv;
 out vec4 fragColor;
@@ -135,19 +138,44 @@ vec3 uncharted(vec3 x) {
     return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F;
 }
 vec3 agx(vec3 x) {
-    // compact AgX-like curve: log encode, sigmoid, slight desaturation of highlights
-    x = max(x, vec3(1e-5));
-    vec3 l = clamp((log2(x) + 10.0) / 16.5, 0.0, 1.0);
-    vec3 l2 = l * l, l4 = l2 * l2;
-    vec3 c = 15.5 * l4 * l2 - 40.14 * l4 * l + 31.96 * l4 - 6.868 * l2 * l + 0.4298 * l2 + 0.1191 * l - 0.00232;
-    return clamp(c, 0.0, 1.0);
+    // AgX base: inset into a wider working space, log2 encode over [-12.47, +4.03] EV around 0.18,
+    // sigmoid, outset. The sigmoid output is display-encoded, so it is decoded back to linear here
+    // (the old version returned the encoded value as linear: a washed-out, flat picture)
+    const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+                            0.0784335999999992, 0.878468636469772, 0.0784336,
+                            0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+                             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+                             -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    const float minEv = -12.47393, maxEv = 4.026069;
+    vec3 v = inset * max(x, vec3(0.0));
+    v = clamp((log2(max(v, vec3(1e-10))) - minEv) / (maxEv - minEv), 0.0, 1.0);
+    vec3 v2 = v * v, v4 = v2 * v2;
+    v = 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;
+    v = outset * clamp(v, 0.0, 1.0);
+    return pow(clamp(v, 0.0, 1.0), vec3(2.2));
+}
+float shoulder(float x) {
+    float over = max(x - ART_SHOULDER, 0.0);
+    return min(x, ART_SHOULDER) + (1.0 - ART_SHOULDER) * (1.0 - exp(-over / (1.0 - ART_SHOULDER)));
 }
 vec3 natural(vec3 x) {
-    // identity up to 0.6 (sRGB ~0.8), then a C1 soft shoulder: keeps the picture's own contrast
-    // (the input is the game's display-referred image, so a filmic toe would only crush it)
-    const float k = 0.6;
-    vec3 over = max(x - k, 0.0);
-    return min(x, vec3(k)) + (1.0 - k) * (1.0 - exp(-over / (1.0 - k)));
+    // identity up to ART_SHOULDER (sRGB ~0.8), then a C1 soft shoulder: keeps the picture's own contrast
+    // (the input is the game's display-referred image, so a filmic toe would only crush it).
+    // The shoulder is a blend of per-channel and luminance (hue-keeping) roll-off; anything still
+    // outside 0..1 is pulled towards its own grey instead of clipped, and the brightest highlights
+    // bleach to white: a sunset or the sun fades into warm white, never into acid yellow or red
+    x = max(x, vec3(0.0));
+    vec3 pc = vec3(shoulder(x.r), shoulder(x.g), shoulder(x.b));
+    float l = luma(x);
+    float lc = shoulder(l);
+    vec3 hp = x * (lc / max(l, 1e-5));
+    vec3 c = mix(pc, hp, ART_HUE_KEEP);
+    float lo = luma(c);
+    float m = max(c.r, max(c.g, c.b));
+    if (m > 1.0) c = mix(c, vec3(lo), clamp((m - 1.0) / max(m - lo, 1e-4), 0.0, 1.0));
+    c = mix(c, vec3(lo), smoothstep(0.82, 1.0, lo) * ART_HIGHLIGHT_BLEACH);
+    return clamp(c, 0.0, 1.0);
 }
 vec3 curve(vec3 x) {
     if (TonemapMode == 1) return aces(x);
@@ -170,33 +198,80 @@ vec3 contrastCurve(vec3 c, float k) {
 
 // ---------------------------------------------------------------- sky
 
-// Daytime sky drawn by the shader: deep zenith, bright horizon that meets the fog, a glow around
-// the sun and a round sun disc (replaces the vanilla square).
+// Daytime sky drawn by the shader: a small analytic single-scattering model. Rayleigh (blue, deep at
+// the zenith, saturating to a bright horizon) plus Mie haze (forward glow around the sun), both lit
+// by sunlight that has crossed the air: white at noon, gold then orange-red as the sun gets low, so
+// sunrise and sunset grade from warm gold near the sun to indigo/lavender overhead on their own.
+// Linear, HDR (the sun halo goes above 1 and rolls off in the tonemap).
+float airmass(float y, float floorY) {
+    return 1.0 / (max(y, 0.0) * (1.0 - floorY) + floorY);
+}
+
+vec3 skyLinear(vec3 d) {
+    vec3 L = LightDir;
+    float mie = ART_MIE + ART_MIE_RAIN * Rain;
+    vec3 tauR = ART_RAYLEIGH;
+    vec3 tau = tauR + vec3(mie);
+    float up = max(d.y, 0.0);
+    // sunlight reaching the air: optical depth relative to noon (so noon light is white). Light seen
+    // high in the sky scattered high up, through less air: it stays bluer than at the horizon
+    float amS = airmass(L.y + 0.035, 0.085);
+    float extraAir = max(amS - 1.0, 0.0);
+    vec3 sunT = exp(-tau * extraAir * 0.6 * ART_SUNSET_WARMTH * (1.0 - 0.7 * sqrt(up)));
+    sunT *= exp(-ART_OZONE * extraAir * 0.25 * sqrt(up));
+    // in-scattering along the view ray: thin at the zenith (deep blue), saturated at the horizon (bright)
+    float amV = airmass(d.y + 0.015, 0.03);
+    vec3 inscat = 1.0 - exp(-tau * amV);
+    float mu = dot(d, L);
+    float pR = 0.75 * (1.0 + mu * mu);
+    float pM = mix(1.0, phaseHG(mu, ART_MIE_G), ART_MIE_HALO * (1.0 - 0.7 * Rain));
+    vec3 s = (tauR * pR + mie * pM) / tau * inscat * sunT;
+    // multiple scattering at dusk: indigo/lavender upper sky instead of a grey one
+    float lowSun = 1.0 - smoothstep(0.0, 0.35, L.y);
+    s += ART_DUSK_FILL * lowSun * smoothstep(-0.12, 0.05, L.y) * (0.35 + 0.65 * sqrt(up)) * (1.0 - 0.5 * Rain);
+    // light below the horizon line (seen from above the clouds or over the void): fade to haze
+    s = mix(s, s * 0.55, clamp(-d.y * 3.0, 0.0, 1.0));
+    // a little of the game's biome sky hue (relative to a neutral daytime fog)
+    vec3 biome = SkyHorizon / max(luma(SkyHorizon), 0.02) / vec3(0.89, 1.02, 1.22);
+    s *= mix(vec3(1.0), clamp(biome, 0.5, 1.6), ART_SKY_BIOME * (1.0 - lowSun));
+    return s * ART_SKY_INTENSITY * (0.3 + 0.7 * smoothstep(-0.06, 0.15, L.y));
+}
+
+// display-referred, unclamped (HDR halo kept for the tonemap)
 vec3 atmosphere(vec3 d) {
-    float up = d.y;
-    vec3 col = mix(SkyHorizon, SkyZenith, sqrt(clamp(up, 0.0, 1.0)));
-    col = mix(col, SkyHorizon * 0.8, clamp(-up * 4.0, 0.0, 1.0));
-    col += SkyHorizon * 0.08 * exp(-abs(up) * 14.0);
-    // sunrise / sunset: warm band on the sun's side of the horizon, dusky sky opposite
-    float sunset = (1.0 - smoothstep(0.02, 0.35, LightDir.y)) * step(0.001, DaySun);
-    if (sunset > 0.0) {
-        vec2 hd = d.xz * inversesqrt(max(dot(d.xz, d.xz), 1e-8));
-        vec2 hl = LightDir.xz * inversesqrt(max(dot(LightDir.xz, LightDir.xz), 1e-8));
-        float toward = dot(hd, hl) * 0.5 + 0.5;
-        toward *= toward * toward;
-        float low = exp(-max(up, 0.0) * 3.5);
-        col = mix(col, vec3(1.0, 0.52, 0.3) * (0.7 + 0.3 * luma(SkyHorizon)), sunset * toward * low * 0.65);
-        col = mix(col, col * vec3(0.85, 0.75, 0.95), sunset * (1.0 - toward) * 0.5);
-    }
-    float mu = max(dot(d, LightDir), 0.0);
-    float mu2 = mu * mu, mu5 = mu2 * mu2 * mu;
-    float clear = 1.0 - Rain * 0.85;
-    col += SunColor * (mu5 * 0.16 + pow(mu, 40.0) * 0.3) * DaySun * clear;
+    return toDisplayHdr(skyLinear(d));
+}
+
+vec3 nightLinear(vec3 d) {
+    float up = clamp(d.y, 0.0, 1.0);
+    vec3 col = mix(ART_NIGHT_HORIZON, ART_NIGHT_ZENITH, sqrt(up));
+    col *= 1.0 - 0.4 * clamp(-d.y * 3.0, 0.0, 1.0);
+    // moon (LightDir is the moon at night): a soft cool halo, brighter the higher the moon stands
+    float mu = dot(d, LightDir);
+    col += vec3(0.55, 0.65, 0.9) * (phaseHG(mu, 0.82) * 0.0045 + phaseHG(mu, 0.3) * 0.006) * ART_MOON_HALO
+         * smoothstep(-0.05, 0.25, LightDir.y);
     return col;
 }
 
+vec3 nightSky(vec3 d) {
+    return toDisplay(nightLinear(d));
+}
+
 float sunDisc(vec3 d) {
-    return smoothstep(0.99935, 0.99965, dot(d, LightDir));
+    float mu = dot(d, LightDir);
+    float disc = smoothstep(0.99935, 0.99965, mu);
+    // limb darkening: the rim is dimmer and warmer than the centre
+    float r = clamp((1.0 - mu) / (1.0 - 0.99935), 0.0, 1.0);
+    return disc * (1.0 - 0.45 * r * r);
+}
+
+// sunlit caustic network on a water bottom (0..1)
+float caustics(vec2 p, float t) {
+    float a = waterH(p * 0.9, t * 1.2);
+    float b = waterH(p * 1.4 + vec2(3.1, 1.7), -t);
+    float n = 1.0 - abs(sin(a * 2.3 + b * 1.7));
+    float n2 = n * n;
+    return n2 * n2 * n;
 }
 
 // ---------------------------------------------------------------- shadows
@@ -262,6 +337,12 @@ void main() {
         c = clamp((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0, 1.0);
     }
 
+    // sky light written by the terrain shader into alpha (239..254 = level 0..15); 255 = not terrain
+    float sceneA = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0;
+    // (entities, water and untagged terrain take the sky light at the camera instead)
+    float skyLight = (sceneA > 238.5 && sceneA < 254.5) ? (sceneA - 239.0) / 15.0 : CamSkyLight;
+    if (CamSkyLight < 0.0) skyLight = 1.0; // no sky light in this dimension: nothing is a "cave"
+
     // depth effects
     bool hand = false;
     bool sky = false;
@@ -288,13 +369,18 @@ void main() {
 
         if (sky) {
             if (ProcSky > 0.0) {
-                vec3 a = atmosphere(dir0) + SunColor * sunDisc(dir0) * 2.5 * DaySun * (1.0 - Rain);
+                vec3 a = toDisplayHdr(skyLinear(dir0) + SunColor * sunDisc(dir0) * ART_SUN_DISC * DaySun * (1.0 - Rain));
                 c = mix(c, a, ProcSky);
             }
-            if (SkyEnhance > 0.0 && ProcSky < 1.0) {
+            if (NightSky > 0.0) {
+                // keep the game's stars and moon (everything clearly brighter than its flat night sky)
+                vec3 detail = max(c - vec3(luma(SkyHorizon) * 1.15 + 0.02), 0.0);
+                c = mix(c, nightSky(dir0) + detail * 1.1, NightSky);
+            }
+            if (SkyEnhance > 0.0 && ProcSky < 1.0 && NightSky < 1.0) {
                 float lum = luma(c);
                 vec3 deep = mix(vec3(lum), c, 1.35) * vec3(0.9, 0.97, 1.12);
-                c = mix(c, clamp(deep, 0.0, 1.0), SkyEnhance * smoothstep(0.0, 0.7, dir0.y) * (1.0 - ProcSky));
+                c = mix(c, clamp(deep, 0.0, 1.0), SkyEnhance * smoothstep(0.0, 0.7, dir0.y) * (1.0 - ProcSky) * (1.0 - NightSky));
             }
         }
 
@@ -333,6 +419,25 @@ void main() {
                 float fm = 1.0 - clamp(dot(-dir, N), 0.0, 1.0);
                 float fm2 = fm * fm;
                 float fres = 0.04 + 0.96 * fm2 * fm2 * fm;
+                // water vs glass/ice: a water top sits ~0.8-0.9 into its block (waves dip it a little),
+                // glass and ice tops are on whole block heights
+                float fy = fract(P.y + CameraWorld.y);
+                if (isFlat && fy > 0.70 && fy < 0.97) {
+                    float bottom = viewDistance(uv, dSolid);
+                    float thick = clamp(bottom - surf, 0.0, 256.0);
+                    float lightHere = luma(c);
+                    // Beer-Lambert: red is absorbed first (clear -> turquoise), then green (deep blue)
+                    vec3 absorb = exp(-ART_WATER_ABSORB * thick);
+                    // sunlit caustics on shallow bottoms, fading with depth
+                    if (ART_CAUSTICS > 0.0 && DaySun > 0.0) {
+                        vec3 B = dir * bottom;
+                        float k = caustics((B + CameraWorld).xz, WaterTime) * exp(-thick * 0.35) * smoothstep(0.0, 0.6, thick);
+                        c += c * SunColor * k * ART_CAUSTICS * DaySun * (1.0 - Rain);
+                    }
+                    vec3 deep = ART_WATER_DEEP / luma(ART_WATER_DEEP) * lightHere * 0.75;
+                    float scatter = 1.0 - exp(-thick * ART_WATER_SCATTER);
+                    c = mix(c * absorb, deep, scatter * 0.85);
+                }
                 if (R.y > -0.2 && fres > 0.02) {
                     float t = 0.4;
                     vec3 hitCol = vec3(0.0);
@@ -374,10 +479,7 @@ void main() {
         }
 
         if (UseShadows == 1 && !sky && !hand && ShadowStrength > 0.0) {
-            // sky light written by the terrain shader into alpha (239..254 = level 0..15); 255 = not terrain
-            float a = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0;
-            float skyW = (a > 238.5 && a < 254.5) ? (a - 239.0) / 15.0 : 1.0;
-            skyW = smoothstep(0.35, 0.95, skyW);
+            float skyW = smoothstep(0.35, 0.95, skyLight);
             if (skyW > 0.0) {
                 vec3 p0 = dir0 * dist;
                 vec3 rel = CamRel + p0;
@@ -423,26 +525,51 @@ void main() {
             }
         }
 
+        // rain: sky-exposed surfaces look wet (darker, a touch richer in colour)
+        if (Rain > 0.0 && !sky && !hand) {
+            float wet = Rain * smoothstep(0.6, 1.0, skyLight) * ART_RAIN_WET;
+            float wl = luma(c);
+            c = mix(vec3(wl), c, 1.0 + wet * 1.5) * (1.0 - wet);
+        }
+
         if (UseFog == 1 && FogDensity > 0.0 && !hand) {
             float f;
             if (sky) {
-                f = FogSky * (1.0 - ProcSky * 0.7);
+                f = FogSky * (1.0 - max(ProcSky, NightSky) * 0.7);
             } else {
                 float start = FogStart * Far;
                 float x = max(dist - start, 0.0) / max(Far - start, 1.0);
-                f = 1.0 - exp(-FogDensity * 6.0 * x * x - FogDensity * 1.5 * x);
+                float dens = FogDensity * mix(1.0, ART_FOG_RAIN, Rain);
+                f = 1.0 - exp(-dens * 6.0 * x * x - dens * 1.5 * x);
                 if (FogHeight > 0.0) {
                     float worldY = CameraY + (d.y - 0.5) * 2.0 * Far;
                     float h = exp(-max(worldY - 62.0, 0.0) * 0.04 * FogHeight);
                     f *= mix(1.0, h * 1.6, FogHeight);
                 }
+                // caves and interiors: little haze, so they stay clear instead of a grey murk
+                f *= mix(ART_CAVE_FOG, 1.0, smoothstep(0.1, 0.7, skyLight));
             }
             vec3 fc = FogColor;
+            vec3 ad = safeNormalize(vec3(dir0.x, max(dir0.y, 0.0) * 0.5 + 0.04, dir0.z), vec3(0.0, 1.0, 0.0));
             if (ProcSky > 0.0) {
                 // aerial perspective: distant land fades into the sky colour of its direction
-                vec3 ad = safeNormalize(vec3(dir0.x, max(dir0.y, 0.0) * 0.5 + 0.04, dir0.z), vec3(0.0, 1.0, 0.0));
                 fc = mix(fc, atmosphere(ad), ProcSky * 0.85);
             }
+            if (NightSky > 0.0) {
+                fc = mix(fc, nightSky(ad), NightSky * 0.85);
+            }
+            if (Dimension == 1) {
+                fc = mix(fc, ART_NETHER_HAZE / luma(ART_NETHER_HAZE) * max(luma(fc), 0.05), ART_NETHER_GRADE * 1.5);
+            } else if (Dimension == 2) {
+                fc = mix(fc, ART_END_HAZE / luma(ART_END_HAZE) * max(luma(fc), 0.04), ART_END_GRADE * 1.5);
+            }
+            // Mie forward scatter: haze towards the sun is lit up by it
+            if (DaySun > 0.0 && !sky) {
+                float glowK = phaseHG(dot(dir0, LightDir), 0.72) * 0.035 * ART_FOG_SUN_SCATTER * DaySun * (1.0 - 0.6 * Rain);
+                fc += SunColor * min(glowK, 1.0);
+            }
+            // haze deep underground is dark, not sky-bright
+            if (!sky) fc *= mix(0.25, 1.0, smoothstep(0.0, 0.6, skyLight));
             c = mix(c, fc, clamp(f, 0.0, 1.0));
         }
     }
@@ -482,6 +609,18 @@ void main() {
     c = mix(vec3(l), c, 1.0 + Vibrance * (1.0 - clamp(sat, 0.0, 1.0)));
     c = contrastCurve(c, max(Contrast, 0.05)) + Brightness;
     l = clamp(luma(c), 0.0, 1.0);
+    // weather and dimension character: cooler, quieter colour in rain; amber Nether, violet End,
+    // with a small lift of the blacks there so dark corners stay readable
+    if (Rain > 0.0) {
+        c = mix(vec3(l), c, 1.0 - ART_RAIN_DESAT * Rain) * mix(vec3(1.0), ART_RAIN_COOL, Rain);
+    }
+    if (Dimension == 1 || Dimension == 2) {
+        vec3 haze = Dimension == 1 ? ART_NETHER_HAZE : ART_END_HAZE;
+        float k = Dimension == 1 ? ART_NETHER_GRADE : ART_END_GRADE;
+        haze /= luma(haze);
+        float sh = (1.0 - l) * (1.0 - l);
+        c = mix(c, c * haze, k * sh * 0.6) + haze * ART_DIM_LIFT * sh * (1.0 - l);
+    }
     c = mix(c, c * ShadowColor * 2.0, ShadowTone * (1.0 - l) * (1.0 - l) * 0.5);
     c = mix(c, c * HighlightColor * 2.0, HighlightTone * l * l * 0.5);
     c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / max(Gamma, 0.05)));

@@ -8,6 +8,51 @@
 #define NITRO_QUALITY 2
 #endif
 
+// ================================================================ LOOK: art-direction constants
+// One place to tune the taste of the built-in shaders. The menu sliders (exposure, bloom, fog density,
+// saturation...) still work on top of these; these set the character of the picture.
+//
+// sky (analytic Rayleigh + Mie, composite.fsh)
+#define ART_RAYLEIGH       vec3(0.10, 0.25, 0.62) // zenith optical depth per channel: more blue = deeper, cleaner zenith
+#define ART_MIE            0.045                 // clear-day haze thickness: higher = milkier horizon, bigger sun halo
+#define ART_MIE_RAIN       0.35                  // extra haze at full rain (grey, flat sky)
+#define ART_MIE_G          0.8                   // haze forward scattering: higher = tighter halo around the sun
+#define ART_MIE_HALO       0.16                  // brightness of that halo (keep low: it rolls into white quickly)
+#define ART_OZONE          vec3(0.20, 0.62, 0.03) // ozone: takes green/red out of low sunlight high up -> blue twilight zenith
+#define ART_DUSK_FILL      vec3(0.17, 0.17, 0.50) // indigo/lavender of the upper sky at sunrise/sunset (linear)
+#define ART_SKY_INTENSITY  0.95                  // overall daylight sky brightness (linear)
+#define ART_SKY_BIOME      0.25                  // how much the game's biome sky colour tints the drawn sky (0 = ignore)
+#define ART_SUNSET_WARMTH  1.25                  // 0..1.5 extra gold/peach at sunrise/sunset
+#define ART_SUN_DISC       9.0                   // sun disc brightness (linear, rolls off in the tonemap)
+// night (composite.fsh)
+#define ART_NIGHT_ZENITH   vec3(0.006, 0.010, 0.030)  // linear
+#define ART_NIGHT_HORIZON  vec3(0.020, 0.030, 0.060)  // linear
+#define ART_MOON_HALO      0.35                  // soft glow around the moon
+// fog / aerial perspective
+#define ART_FOG_SUN_SCATTER 0.55                 // Mie forward scatter: fog glows towards the sun
+#define ART_FOG_RAIN        1.8                  // fog density multiplier at full rain
+#define ART_CAVE_FOG        0.2                  // fog left where no sky light reaches (caves, interiors); 1 = same as outside
+// water (composite.fsh, needs screen-space reflections on)
+#define ART_WATER_ABSORB   vec3(0.40, 0.11, 0.075) // Beer-Lambert per block of water: red goes first -> teal, then deep blue
+#define ART_WATER_DEEP     vec3(0.035, 0.16, 0.22)  // colour deep water scatters back (display, scaled by local light)
+#define ART_WATER_SCATTER  0.18                  // how fast deep water turns opaque
+#define ART_CAUSTICS       0.55                  // sunlit caustics on the bottom of shallow water
+// weather / dimensions (grading)
+#define ART_RAIN_DESAT     0.22                  // colour taken out in rain
+#define ART_RAIN_COOL      vec3(0.94, 0.98, 1.06) // cool cast in rain
+#define ART_RAIN_WET       0.12                  // darkening of sky-exposed surfaces in rain (wet look)
+#define ART_NETHER_HAZE    vec3(1.0, 0.52, 0.22)  // warm amber haze of the Nether (fog hue)
+#define ART_NETHER_GRADE   0.35
+#define ART_END_HAZE       vec3(0.55, 0.45, 0.85) // cold mystic violet of the End
+#define ART_END_GRADE      0.35
+#define ART_DIM_LIFT       0.025                 // black lift in Nether/End so dark corners stay readable
+// tone
+#define ART_SHOULDER       0.6                   // NATURAL tonemap: linear up to here, soft roll-off above
+#define ART_HUE_KEEP       0.6                   // 0 = per-channel roll-off (hue shifts), 1 = luminance roll-off (keeps hue)
+#define ART_HIGHLIGHT_BLEACH 0.55                // brightest highlights fade to warm white instead of saturated yellow/red
+#define ART_BLOOM_SAT_WEIGHT 0.45                // 0 = bloom by luminance (saturated colours glow less), 1 = by brightest channel
+// ================================================================
+
 // View ray (world-space, camera-relative, not normalized) of a screen position. The ray is an affine
 // function of uv for any perspective projection (TAA jitter included), so the CPU uploads it at three
 // corners and the passes no longer run two mat4 multiplies per lookup.
@@ -47,6 +92,11 @@ vec3 toLinear(vec3 c) {
 
 vec3 toDisplay(vec3 c) {
     return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+
+// linear -> display curve without the clamp: HDR sky values above 1 stay above 1 until the tonemap
+vec3 toDisplayHdr(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
 }
 
 float hash12(vec2 p) {

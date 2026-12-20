@@ -16,6 +16,7 @@ uniform vec3 SunColor;
 uniform float SunStrength;
 uniform vec3 SkyColor;
 uniform vec3 SkyZenith;
+uniform float Rain;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -98,7 +99,9 @@ void main() {
     float mu = dot(dir, LightDir);
     // forward scattering (silver lining) plus a little back scattering
     float phase = mix(phaseHG(mu, -0.2), phaseHG(mu, 0.6), 0.35) * 0.55 + 0.35;
-    vec3 sun = SunColor * SunStrength * 1.25;
+    // rain: heavier, greyer clouds with little direct light
+    vec3 sun = SunColor * SunStrength * 1.25 * (1.0 - 0.6 * Rain);
+    float ambK = 1.0 - 0.35 * Rain;
     for (int i = 0; i < 64; i++) {
         if (i >= steps || trans < 0.03) break;
         vec3 p = CamPos + dir * t;
@@ -109,7 +112,7 @@ void main() {
             float powder = 1.0 - exp(-dd * 6.0);
             float hh = clamp((p.y - CloudBase) / CloudThickness, 0.0, 1.0);
             // undersides take the blue of the sky above the clouds, tops the bright horizon light
-            vec3 amb = mix(SkyZenith * 0.75 + SkyColor * 0.12, SkyColor * 0.75 + SkyZenith * 0.25, hh) * (0.55 + 0.45 * hh);
+            vec3 amb = mix(SkyZenith * 0.75 + SkyColor * 0.12, SkyColor * 0.75 + SkyZenith * 0.25, hh) * (0.55 + 0.45 * hh) * ambK;
             vec3 c = amb + sun * beer * mix(1.0, powder, 0.6) * phase;
             float a = 1.0 - exp(-dd * stepLen * 0.06);
             col += trans * a * c;
@@ -119,5 +122,9 @@ void main() {
     }
     float fade = 1.0 - smoothstep(1800.0, 4000.0, t0);
     col = badValue(col) ? vec3(0.0) : col;
-    fragColor = vec4(min(col, vec3(1.0)) * fade, clamp(1.0 - trans, 0.0, 1.0) * fade);
+    // aerial perspective: far clouds sink into the horizon haze (premultiplied, so tint by coverage)
+    float alpha = clamp(1.0 - trans, 0.0, 1.0);
+    float haze = smoothstep(400.0, 3200.0, t0) * (0.55 + 0.35 * Rain);
+    col = mix(col, SkyColor * alpha, haze);
+    fragColor = vec4(min(col, vec3(1.0)) * fade, alpha * fade);
 }
