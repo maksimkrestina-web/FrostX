@@ -1069,8 +1069,8 @@ public final class PostProcessor {
 		float r = 1f + 0.12f * t, gr = 1f - 0.08f * g, b = 1f - 0.18f * t;
 		float norm = 0.2126f * r + 0.7152f * gr + 0.0722f * b;
 		p.set("WhiteBalance", r / norm, gr / norm, b / norm);
-		float[] sc = toneColor(s.shadowHue);
-		float[] hc = toneColor(s.highlightHue);
+		float[] sc = toneColor(s.shadowHue, SHADOW_TONE);
+		float[] hc = toneColor(s.highlightHue, HIGHLIGHT_TONE);
 		p.set("ShadowColor", sc[0], sc[1], sc[2]);
 		p.set("ShadowTone", (float) s.shadowTone);
 		p.set("HighlightColor", hc[0], hc[1], hc[2]);
@@ -1083,7 +1083,7 @@ public final class PostProcessor {
 		p.set("FogSky", (float) s.fogSky);
 		float[] fc;
 		if (s.fogColorMode == ShaderSettings.FogColorMode.CUSTOM || !fogCaptured) {
-			fc = hsv(s.fogHue, s.fogSaturation, s.fogBrightness);
+			fc = hsv(s.fogHue, s.fogSaturation, s.fogBrightness, FOG_CUSTOM);
 		} else {
 			fc = fogColor;
 		}
@@ -1117,7 +1117,7 @@ public final class PostProcessor {
 		if (lightStrength <= 0.001f) return;
 		lightDir.set(SunState.DIR);
 		float dx = SunState.DIR.x, dy = SunState.DIR.y, dz = SunState.DIR.z;
-		org.joml.Vector4f clip = new org.joml.Vector4f(dx * 100f, dy * 100f, dz * 100f, 1f);
+		org.joml.Vector4f clip = SUN_CLIP.set(dx * 100f, dy * 100f, dz * 100f, 1f);
 		viewRot.transform(clip);
 		clip.w = 1f;
 		proj.transform(clip);
@@ -1152,15 +1152,27 @@ public final class PostProcessor {
 		return new float[]{1f + (c[0] * k - 1f) * st, 1f + (c[1] * k - 1f) * st, 1f + (c[2] * k - 1f) * st};
 	}
 
-	/** Split-toning color with luma 0.5, so multiplying by 2 keeps brightness. */
-	private static float[] toneColor(double hue) {
-		float[] c = hsv(hue, 0.6, 1.0);
+	// per-frame scratch for setLook/updateSun (render thread only, never handed out)
+	private static final float[] SHADOW_TONE = new float[3], HIGHLIGHT_TONE = new float[3], FOG_CUSTOM = new float[3];
+	private static final org.joml.Vector4f SUN_CLIP = new org.joml.Vector4f();
+
+	/** Split-toning color with luma 0.5, so multiplying by 2 keeps brightness; written into {@code out}. */
+	private static float[] toneColor(double hue, float[] out) {
+		float[] c = hsv(hue, 0.6, 1.0, out);
 		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
 		float k = 0.5f / Math.max(l, 1e-3f);
-		return new float[]{c[0] * k, c[1] * k, c[2] * k};
+		c[0] *= k;
+		c[1] *= k;
+		c[2] *= k;
+		return c;
 	}
 
 	static float[] hsv(double hue, double sat, double val) {
+		return hsv(hue, sat, val, new float[3]);
+	}
+
+	/** HSV to RGB into {@code out} (returned). */
+	static float[] hsv(double hue, double sat, double val, float[] out) {
 		double h = ((hue % 360) + 360) % 360 / 60.0;
 		double c = val * sat;
 		double x = c * (1 - Math.abs(h % 2 - 1));
@@ -1172,7 +1184,10 @@ public final class PostProcessor {
 		else if (h < 4) { r = 0; g = x; b = c; }
 		else if (h < 5) { r = x; g = 0; b = c; }
 		else { r = c; g = 0; b = x; }
-		return new float[]{(float) (r + m), (float) (g + m), (float) (b + m)};
+		out[0] = (float) (r + m);
+		out[1] = (float) (g + m);
+		out[2] = (float) (b + m);
+		return out;
 	}
 
 	/** Lets the user retry after a failure (e.g. after a driver update or pack change). */

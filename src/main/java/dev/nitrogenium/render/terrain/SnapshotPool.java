@@ -127,6 +127,17 @@ public final class SnapshotPool {
 		for (long[] a : arrays) give(a);
 	}
 
+	/**
+	 * Leaving the world: the pooled arrays (up to {@code PER_LENGTH} per length, several MB in the
+	 * old generation) are of no use until the next world streams in, so let the GC have them.
+	 * Snapshots still referenced by running builds return their arrays to the empty queues later.
+	 */
+	public static void clearPool() {
+		for (ArrayBlockingQueue<long[]> q : POOL) {
+			if (q != null) q.clear();
+		}
+	}
+
 	private static long[] take(int length) {
 		ArrayBlockingQueue<long[]> q = POOL[length];
 		long[] a = q == null ? null : q.poll();

@@ -109,6 +109,7 @@ public final class OcclusionCuller {
 		if (client.world == null || client.gameRenderer == null) {
 			cameraSet = false;
 			if (filling != null) filling.clear(); // drop references to the old world's entities
+			waveWorld = null; // otherwise the closed ClientWorld (all its chunks) stays reachable in menus
 			return;
 		}
 		Vec3d cam = client.gameRenderer.getCamera().getCameraPos();

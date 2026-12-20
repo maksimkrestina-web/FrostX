@@ -59,6 +59,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 			NitrogeniumConfig.save();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(NitrogeniumClient::onEndTick);
+		// leaving a world: drop per-world caches so the closed ClientWorld and its buffers are not kept
+		// in the old generation while the menus (or the next world) load
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+				(handler, client) -> client.execute(NitrogeniumClient::onWorldLeave));
 
 		Nitrogenium.LOGGER.info("[Nitrogenium] Initialized");
 	}
@@ -124,6 +128,13 @@ public final class NitrogeniumClient implements ClientModInitializer {
 			return Preset.BATTERY_SAVER;
 		}
 		return Preset.BALANCED;
+	}
+
+	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
+	private static void onWorldLeave() {
+		dev.nitrogenium.util.HudExtras.reset();
+		dev.nitrogenium.render.post.LightOverlay.reset();
+		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
 	}
 
 	private static void onEndTick(MinecraftClient client) {

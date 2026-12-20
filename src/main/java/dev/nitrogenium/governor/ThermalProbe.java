@@ -199,8 +199,31 @@ public final class ThermalProbe {
 		return list;
 	}
 
+	/** Sensor file contents; the worker thread is the only reader, so one small buffer is reused. */
+	private static final byte[] READ_BUF = new byte[64];
+
+	/**
+	 * First line of a small sysfs file. Each sensor is read every 2 s; a BufferedReader per read
+	 * allocated ~24 KB of buffers each time, this reads straight into {@link #READ_BUF}.
+	 */
+	private static String readSmall(Path p) {
+		try (java.io.InputStream in = Files.newInputStream(p)) {
+			int n = 0;
+			while (n < READ_BUF.length) {
+				int r = in.read(READ_BUF, n, READ_BUF.length - n);
+				if (r <= 0) break;
+				n += r;
+			}
+			int end = 0;
+			while (end < n && READ_BUF[end] != '\n' && READ_BUF[end] != '\r') end++;
+			return new String(READ_BUF, 0, end, StandardCharsets.US_ASCII);
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	private static Float read(Source s) {
-		String line = readLine(s.file());
+		String line = readSmall(s.file());
 		if (line == null) return null;
 		try {
 			float v = Float.parseFloat(line.trim());

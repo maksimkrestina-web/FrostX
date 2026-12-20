@@ -23,6 +23,8 @@ public final class FaceSorter {
 	/** Largest scratch buffer a worker keeps between sections (typical layers need well under this). */
 	private static final int SCRATCH_KEEP = 512 * 1024;
 	private static final ThreadLocal<byte[]> DIRS = ThreadLocal.withInitial(() -> new byte[4096]);
+	/** Per-thread counts (first GROUPS) and write cursors (second GROUPS); FaceRanges copies them. */
+	private static final ThreadLocal<int[]> GROUP_SCRATCH = ThreadLocal.withInitial(() -> new int[FaceRanges.GROUPS * 2]);
 
 	private FaceSorter() {
 	}
@@ -55,7 +57,9 @@ public final class FaceSorter {
 			dirs = new byte[Math.max(quads, dirs.length * 2)];
 			DIRS.set(dirs);
 		}
-		int[] counts = new int[FaceRanges.GROUPS];
+		int[] scratchInts = GROUP_SCRATCH.get();
+		int[] counts = scratchInts;
+		java.util.Arrays.fill(counts, 0, FaceRanges.GROUPS, 0);
 		int base = buf.position();
 		ByteBuffer rd = buf.duplicate().order(ByteOrder.nativeOrder());
 		boolean hasNormal = format.contains(VertexFormatElement.NORMAL)
@@ -85,7 +89,7 @@ public final class FaceSorter {
 
 		// Reorder only when more than one group is present.
 		int nonEmpty = 0;
-		for (int c : counts) if (c > 0) nonEmpty++;
+		for (int g = 0; g < FaceRanges.GROUPS; g++) if (counts[g] > 0) nonEmpty++;
 		if (nonEmpty > 1) {
 			int total = quads * quadBytes;
 			byte[] scratch = SCRATCH.get();
@@ -94,10 +98,11 @@ public final class FaceSorter {
 				SCRATCH.set(scratch);
 			}
 			buf.get(base, scratch, 0, total);
-			int[] cursor = new int[FaceRanges.GROUPS];
-			for (int g = 0; g < FaceRanges.GROUPS; g++) cursor[g] = ranges.start[g];
+			int[] cursor = scratchInts; // second half: GROUPS..2*GROUPS-1
+			int cb = FaceRanges.GROUPS;
+			for (int g = 0; g < FaceRanges.GROUPS; g++) cursor[cb + g] = ranges.start[g];
 			for (int q = 0; q < quads; q++) {
-				int dst = cursor[dirs[q]]++;
+				int dst = cursor[cb + dirs[q]]++;
 				buf.put(base + dst * quadBytes, scratch, q * quadBytes, quadBytes);
 			}
 			// one huge section (a few MB) must not stay pinned on every worker thread for good;

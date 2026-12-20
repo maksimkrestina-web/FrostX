@@ -35,6 +35,11 @@ public final class Waypoints {
 		public String dimension;
 		public int color;
 		public boolean visible = true;
+		// on-screen label cache (not saved): rebuilt when the shown distance or the name changes
+		transient String label;
+		transient String labelName;
+		transient long labelKey = Long.MIN_VALUE;
+		transient int labelWidth;
 
 		Waypoint(String name, int x, int y, int z, String dimension, int color) {
 			this.name = name;
@@ -73,8 +78,18 @@ public final class Waypoints {
 		return LIST;
 	}
 
+	// Identifier#toString builds a new string per call; asked several times per frame (HUD, minimap)
+	private static net.minecraft.registry.RegistryKey<net.minecraft.world.World> dimensionKey;
+	private static String dimensionName = "";
+
 	public static String dimension(MinecraftClient client) {
-		return client.world == null ? "" : client.world.getRegistryKey().getValue().toString();
+		if (client.world == null) return "";
+		var key = client.world.getRegistryKey();
+		if (key != dimensionKey) {
+			dimensionName = key.getValue().toString();
+			dimensionKey = key;
+		}
+		return dimensionName;
 	}
 
 	private static String key(MinecraftClient client) {
@@ -188,8 +203,16 @@ public final class Waypoints {
 			int sx = Math.round((nx * 0.5f + 0.5f) * sw);
 			int sy = Math.round((0.5f - ny * 0.5f) * sh);
 			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			String label = w.name + "  " + (dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000));
-			int lw = tr.getWidth(label);
+			// what the label shows: whole metres below 1 km, tenths of a km above (sign keeps the two apart)
+			long key = dist < 1000 ? Math.round(dist) : -1L - Math.round(dist / 100.0);
+			if (w.label == null || key != w.labelKey || w.name != w.labelName) {
+				w.label = w.name + "  " + (dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000));
+				w.labelKey = key;
+				w.labelName = w.name;
+				w.labelWidth = tr.getWidth(w.label);
+			}
+			String label = w.label;
+			int lw = w.labelWidth;
 			// diamond marker with a glow, then a glass label in the menu style
 			dev.nitrogenium.gui.cryo.CryoTheme.glow(c, sx, sy, 5, w.color);
 			for (int i = 0; i <= 3; i++) {

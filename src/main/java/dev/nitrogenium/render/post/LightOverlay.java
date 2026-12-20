@@ -31,7 +31,10 @@ public final class LightOverlay {
 	private static final int RADIUS = 16, UP = 6, DOWN = 12;
 	private static final float W = 0.045f, INSET = 0.18f, LIFT = 0.02f, LINE = 0.035f;
 
-	private static float[] red = new float[0], yellow = new float[0], ice = new float[0], violet = new float[0];
+	// geometry of the last scan; reused between scans (render thread: client ticks run on it too)
+	private static final FloatList RED = new FloatList(), YELLOW = new FloatList(), ICE = new FloatList(), VIOLET = new FloatList();
+	private static final Matrix4f VIEW_PROJ = new Matrix4f();
+	private static final float[] VIEW_PROJ_ARRAY = new float[16];
 	private static int redVerts, yellowVerts, iceVerts, violetVerts;
 	private static int originX, originY, originZ;
 	private static int ticks;
@@ -61,17 +64,26 @@ public final class LightOverlay {
 		originX = center.getX();
 		originY = center.getY();
 		originZ = center.getZ();
-		FloatList r = new FloatList(), y = new FloatList(), ic = new FloatList(), vi = new FloatList();
-		if (spawn) scanSpawns(world, r, y);
-		if (chunks) chunkBorders(ic, vi);
-		red = r.toArray();
-		yellow = y.toArray();
-		ice = ic.toArray();
-		violet = vi.toArray();
-		redVerts = red.length / 3;
-		yellowVerts = yellow.length / 3;
-		iceVerts = ice.length / 3;
-		violetVerts = violet.length / 3;
+		RED.clear();
+		YELLOW.clear();
+		ICE.clear();
+		VIOLET.clear();
+		if (spawn) scanSpawns(world, RED, YELLOW);
+		if (chunks) chunkBorders(ICE, VIOLET);
+		redVerts = RED.n / 3;
+		yellowVerts = YELLOW.n / 3;
+		iceVerts = ICE.n / 3;
+		violetVerts = VIOLET.n / 3;
+		dirty = true;
+	}
+
+	/** Leaving the world: give back the scan buffers (they grow with the busiest scan seen). */
+	public static void reset() {
+		redVerts = yellowVerts = iceVerts = violetVerts = 0;
+		RED.shrink();
+		YELLOW.shrink();
+		ICE.shrink();
+		VIOLET.shrink();
 		dirty = true;
 	}
 
@@ -109,7 +121,10 @@ public final class LightOverlay {
 			hLine(ice, x0, z0, x0, z1, yy);
 			hLine(ice, x1, z0, x1, z1, yy);
 		}
-		for (float[] p : new float[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) post(ice, p[0], p[1], -16, 17);
+		post(ice, x0, z0, -16, 17);
+		post(ice, x1, z0, -16, 17);
+		post(ice, x0, z1, -16, 17);
+		post(ice, x1, z1, -16, 17);
 		for (int i = -1; i <= 2; i++) {
 			for (int j = -1; j <= 2; j++) {
 				boolean own = (i == 0 || i == 1) && (j == 0 || j == 1);
@@ -165,7 +180,7 @@ public final class LightOverlay {
 			else if (viewRot == null && Math.abs(m.m33() - 1f) < 1e-5f && Math.abs(m.m30()) + Math.abs(m.m31()) + Math.abs(m.m32()) < 1e-5f) viewRot = m;
 		}
 		if (proj == null) return;
-		Matrix4f vp = new Matrix4f(proj);
+		Matrix4f vp = VIEW_PROJ.set(proj);
 		if (viewRot != null) vp.mul(viewRot);
 		var cam = client.gameRenderer.getCamera().getCameraPos();
 		PostProcessor.save(1);
@@ -181,7 +196,7 @@ public final class LightOverlay {
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
 			GL20.glUseProgram(program.id);
-			program.set("ViewProj", vp.get(new float[16]));
+			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
 			program.set("Offset", (float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z));
 			GL30.glBindVertexArray(vao);
 			GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
@@ -217,14 +232,14 @@ public final class LightOverlay {
 	}
 
 	private static void upload() {
-		int floats = red.length + yellow.length + ice.length + violet.length;
+		int floats = RED.n + YELLOW.n + ICE.n + VIOLET.n;
 		if (staging == null || stagingFloats < floats) {
 			if (staging != null) MemoryUtil.memFree(staging);
 			stagingFloats = Math.max(floats, 4096);
 			staging = MemoryUtil.memAllocFloat(stagingFloats);
 		}
 		staging.clear();
-		staging.put(red).put(yellow).put(ice).put(violet).flip();
+		staging.put(RED.a, 0, RED.n).put(YELLOW.a, 0, YELLOW.n).put(ICE.a, 0, ICE.n).put(VIOLET.a, 0, VIOLET.n).flip();
 		GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging, GL15.GL_DYNAMIC_DRAW);
 	}
 
@@ -253,19 +268,35 @@ public final class LightOverlay {
 		dirty = true;
 	}
 
-	/** Growable float array without boxing. */
+	/** Growable float array without boxing; one triangle per call, no varargs array. */
 	private static final class FloatList {
-		private float[] a = new float[1024];
+		private static final int INITIAL = 1024;
+		private float[] a = new float[INITIAL];
 		private int n;
 
-		void tri(float... v) {
-			if (n + v.length > a.length) a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, n + v.length));
-			System.arraycopy(v, 0, a, n, v.length);
-			n += v.length;
+		void clear() {
+			n = 0;
 		}
 
-		float[] toArray() {
-			return java.util.Arrays.copyOf(a, n);
+		void shrink() {
+			n = 0;
+			if (a.length > INITIAL) a = new float[INITIAL];
+		}
+
+		void tri(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2) {
+			if (n + 9 > a.length) a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, n + 9));
+			float[] d = a;
+			int i = n;
+			d[i] = x0;
+			d[i + 1] = y0;
+			d[i + 2] = z0;
+			d[i + 3] = x1;
+			d[i + 4] = y1;
+			d[i + 5] = z1;
+			d[i + 6] = x2;
+			d[i + 7] = y2;
+			d[i + 8] = z2;
+			n = i + 9;
 		}
 	}
 }

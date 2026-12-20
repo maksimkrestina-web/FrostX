@@ -53,17 +53,35 @@ public final class HudExtras {
 		var hunger = client.player.getHungerManager();
 		int x = c.getScaledWindowWidth() / 2 + 96;
 		int y = c.getScaledWindowHeight() - 19;
-		Text sat = Text.literal(String.format(Locale.ROOT, "\u2726 %.1f", hunger.getSaturationLevel())).formatted(Formatting.GOLD);
-		c.drawText(tr, sat, x, y, 0xFFFFFFFF, true);
+		float saturation = hunger.getSaturationLevel();
+		if (satText == null || Float.floatToIntBits(saturation) != Float.floatToIntBits(satValue)) {
+			satValue = saturation;
+			satText = Text.literal(String.format(Locale.ROOT, "\u2726 %.1f", saturation)).formatted(Formatting.GOLD);
+		}
+		c.drawText(tr, satText, x, y, 0xFFFFFFFF, true);
 		ItemStack held = client.player.getMainHandStack();
 		var food = held.get(net.minecraft.component.DataComponentTypes.FOOD);
 		if (food == null) food = client.player.getOffHandStack().get(net.minecraft.component.DataComponentTypes.FOOD);
 		if (food != null) {
-			Text gain = Text.literal(String.format(Locale.ROOT, "+%d / +%.1f", food.nutrition(), food.saturation()))
-					.formatted(Formatting.GREEN);
-			c.drawText(tr, gain, x, y + 10, 0xFFFFFFFF, true);
+			if (gainText == null || food.nutrition() != gainNutrition || Float.floatToIntBits(food.saturation()) != Float.floatToIntBits(gainSaturation)) {
+				gainNutrition = food.nutrition();
+				gainSaturation = food.saturation();
+				gainText = Text.literal(String.format(Locale.ROOT, "+%d / +%.1f", gainNutrition, gainSaturation))
+						.formatted(Formatting.GREEN);
+			}
+			c.drawText(tr, gainText, x, y + 10, 0xFFFFFFFF, true);
 		}
 	}
+
+	// food texts, formatted only when the values change (String.format every frame was pure garbage)
+	private static float satValue = Float.NaN, gainSaturation = Float.NaN;
+	private static int gainNutrition = -1;
+	private static Text satText, gainText;
+
+	// effect rows, reused every frame (no lists or boxed colors per frame)
+	private static final java.util.ArrayList<Text> EFFECT_NAMES = new java.util.ArrayList<>();
+	private static final java.util.ArrayList<Text> EFFECT_TIMES = new java.util.ArrayList<>();
+	private static int[] effectColors = new int[8];
 
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
@@ -73,9 +91,10 @@ public final class HudExtras {
 		java.util.Collection<net.minecraft.entity.effect.StatusEffectInstance> effects = client.player.getStatusEffects();
 		if (effects.isEmpty() && !HudLayout.editing) return;
 		float tickRate = client.world.getTickManager().getTickRate();
-		java.util.List<Text> names = new java.util.ArrayList<>();
-		java.util.List<Text> times = new java.util.ArrayList<>();
-		java.util.List<Integer> colors = new java.util.ArrayList<>();
+		java.util.ArrayList<Text> names = EFFECT_NAMES;
+		java.util.ArrayList<Text> times = EFFECT_TIMES;
+		names.clear();
+		times.clear();
 		int w = 40;
 		for (net.minecraft.entity.effect.StatusEffectInstance e : effects) {
 			if (!e.shouldShowIcon()) continue;
@@ -83,12 +102,17 @@ public final class HudExtras {
 			int amp = e.getAmplifier();
 			Text name = Text.empty().append(type.getName()).append(amp > 0 && amp < ROMAN.length ? ROMAN[amp] : amp > 0 ? " " + (amp + 1) : "");
 			Text time = net.minecraft.entity.effect.StatusEffectUtil.getDurationText(e, 1.0f, tickRate);
+			int idx = names.size();
+			if (idx == effectColors.length) effectColors = java.util.Arrays.copyOf(effectColors, idx * 2);
+			effectColors[idx] = type.isBeneficial() ? 0xFF7CE38B : 0xFFFF7A7A;
 			names.add(name);
 			times.add(time);
-			colors.add(type.isBeneficial() ? 0xFF7CE38B : 0xFFFF7A7A);
 			w = Math.max(w, tr.getWidth(name) + tr.getWidth(time) + 16);
 		}
-		if (names.isEmpty() && !HudLayout.editing) return;
+		if (names.isEmpty() && !HudLayout.editing) {
+			times.clear();
+			return;
+		}
 		int rows = Math.max(1, names.size());
 		int h = rows * 11 + 4;
 		int ph = HudLayout.scaled(h);
@@ -101,11 +125,13 @@ public final class HudExtras {
 		}
 		for (int i = 0; i < names.size(); i++) {
 			int y = 3 + i * 11;
-			c.drawText(tr, names.get(i), 4, y, colors.get(i), true);
+			c.drawText(tr, names.get(i), 4, y, effectColors[i], true);
 			Text t = times.get(i);
 			c.drawText(tr, t, w - 4 - tr.getWidth(t), y, 0xFFE0F2FE, true);
 		}
 		HudLayout.end(c);
+		names.clear(); // no Text kept alive between frames
+		times.clear();
 	}
 
 	/** How many of the held item the inventory holds in total; arrows for a bow or crossbow. */
@@ -124,7 +150,11 @@ public final class HudExtras {
 	private static ItemStack ammoIcon = ItemStack.EMPTY;
 
 	// Look-at panel text, laid out only when the target (or its health) changes, not every frame.
+	// Entities are remembered by id, never by reference: a static Entity kept its whole ClientWorld
+	// (chunks, entities) alive after leaving the world.
+	private static final Object ENTITY_KEY = new Object();
 	private static Object lookKey;
+	private static int lookEntityId = Integer.MIN_VALUE;
 	private static float lookHealth = Float.NaN, lookMaxHealth = Float.NaN;
 	private static OrderedText lookTitle, lookDetail;
 	private static int lookTitleW, lookDetailW;
@@ -135,12 +165,12 @@ public final class HudExtras {
 		TextRenderer tr = client.textRenderer;
 		if (hit == null || hit.getType() == HitResult.Type.MISS) {
 			if (!HudLayout.editing) return;
-			if (lookKey != HudExtras.class) setLook(tr, HudExtras.class, Text.translatable("nitrogenium.editor.sample_look_at"), null);
+			if (lookKey != HudExtras.class) setLook(tr, HudExtras.class, Integer.MIN_VALUE, Text.translatable("nitrogenium.editor.sample_look_at"), null, false);
 		} else if (hit instanceof BlockHitResult bhr) {
 			BlockState state = client.world.getBlockState(bhr.getBlockPos());
 			if (state.isAir()) return;
 			Block block = state.getBlock();
-			if (lookKey != block) setLook(tr, block, block.getName(), null);
+			if (lookKey != block) setLook(tr, block, Integer.MIN_VALUE, block.getName(), null, false);
 			if (block != iconBlock) {
 				iconBlock = block;
 				iconStack = new ItemStack(block.asItem());
@@ -148,16 +178,18 @@ public final class HudExtras {
 			icon = iconStack;
 		} else if (hit instanceof EntityHitResult ehr) {
 			Entity e = ehr.getEntity();
+			int id = e.getId();
+			boolean same = lookKey == ENTITY_KEY && lookEntityId == id;
 			if (e instanceof LivingEntity living) {
 				float hp = living.getHealth(), max = living.getMaxHealth();
-				if (lookKey != e || hp != lookHealth || max != lookMaxHealth) {
+				if (!same || hp != lookHealth || max != lookMaxHealth) {
+					setLook(tr, ENTITY_KEY, id, e.getDisplayName(), Text.literal(String.format(Locale.ROOT, "\u2764 %.1f / %.0f", hp, max))
+							.formatted(Formatting.RED), true);
 					lookHealth = hp;
 					lookMaxHealth = max;
-					setLook(tr, e, e.getDisplayName(), Text.literal(String.format(Locale.ROOT, "\u2764 %.1f / %.0f", hp, max))
-							.formatted(Formatting.RED));
 				}
-			} else if (lookKey != e) {
-				setLook(tr, e, e.getDisplayName(), null);
+			} else if (!same) {
+				setLook(tr, ENTITY_KEY, id, e.getDisplayName(), null, false);
 			}
 		} else {
 			return;
@@ -187,16 +219,33 @@ public final class HudExtras {
 		HudLayout.end(c);
 	}
 
-	private static void setLook(TextRenderer tr, Object key, Text title, Text detail) {
-		if (!(key instanceof LivingEntity)) {
+	private static void setLook(TextRenderer tr, Object key, int entityId, Text title, Text detail, boolean living) {
+		if (!living) {
 			lookHealth = Float.NaN;
 			lookMaxHealth = Float.NaN;
 		}
 		lookKey = key;
+		lookEntityId = entityId;
 		lookTitle = title.asOrderedText();
 		lookTitleW = tr.getWidth(lookTitle);
 		lookDetail = detail == null ? null : detail.asOrderedText();
 		lookDetailW = lookDetail == null ? 0 : tr.getWidth(lookDetail);
+	}
+
+	/** Leaving the world: forget everything that was laid out for it. */
+	public static void reset() {
+		lookKey = null;
+		lookEntityId = Integer.MIN_VALUE;
+		lookHealth = Float.NaN;
+		lookMaxHealth = Float.NaN;
+		lookTitle = null;
+		lookDetail = null;
+		iconBlock = null;
+		iconStack = ItemStack.EMPTY;
+		satText = null;
+		gainText = null;
+		EFFECT_NAMES.clear();
+		EFFECT_TIMES.clear();
 	}
 
 	private static void renderDurability(DrawContext c, MinecraftClient client) {
