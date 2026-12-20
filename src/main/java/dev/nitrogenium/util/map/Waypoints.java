@@ -146,6 +146,16 @@ public final class Waypoints {
 		return w;
 	}
 
+	/** Adds a waypoint at a given block (full-screen map). */
+	public static Waypoint addAt(MinecraftClient client, String name, int x, int y, int z) {
+		if (client.world == null) return null;
+		if (worldKey == null) worldKey = key(client);
+		Waypoint w = new Waypoint(name, x, y, z, dimension(client), COLORS[LIST.size() % COLORS.length]);
+		LIST.add(w);
+		save();
+		return w;
+	}
+
 	public static String nextName() {
 		return Text.translatable("nitrogenium.waypoint.default_name", LIST.size() + 1).getString();
 	}

@@ -419,6 +419,7 @@ public final class OptionPages {
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					SliderOption.ofInt("minimap_size", 64, 160, 8, v -> Text.literal((int) Math.round(v) + " px"),
 							() -> cfg().minimapSize, v -> cfg().minimapSize = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("waypoints", () -> cfg().waypoints, v -> cfg().waypoints = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),

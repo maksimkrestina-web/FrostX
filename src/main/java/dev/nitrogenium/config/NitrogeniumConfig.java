@@ -69,6 +69,8 @@ public final class NitrogeniumConfig {
 	/** Minimap in a HUD panel. */
 	public boolean minimap = false;
 	public int minimapSize = 96;
+	/** Minimap turns with the player (heading up) instead of north up. */
+	public boolean minimapRotate = false;
 	/** Waypoint markers in the world and on the minimap. */
 	public boolean waypoints = true;
 	/** Adds a waypoint where the player dies. */

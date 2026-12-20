@@ -133,6 +133,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
 	private static void onWorldLeave() {
 		dev.nitrogenium.util.HudExtras.reset();
+		dev.nitrogenium.util.map.Minimap.reset();
 		dev.nitrogenium.render.post.LightOverlay.reset();
 		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
 	}
