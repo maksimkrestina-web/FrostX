@@ -114,6 +114,20 @@ jobs:
           (cd dist && sha256sum *.jar) >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
 
+      - name: Release notes
+        shell: bash
+        run: |
+          {
+            notes="docs/releases/${{ steps.tag.outputs.tag }}.md"
+            if [ -f "$notes" ]; then cat "$notes"; echo; fi
+            echo "Requires Fabric Loader 0.18.4+, Fabric API and Java 21. Install \`Nitrogenium-1.21.11-${{ steps.tag.outputs.version }}.jar\`; the \`-sources.jar\` is only for developers."
+            echo
+            echo "SHA-256:"
+            echo '```'
+            (cd dist && sha256sum *.jar)
+            echo '```'
+          } > release-notes.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -122,11 +136,4 @@ jobs:
           files: dist/*.jar
           generate_release_notes: true
           make_latest: 'true'
-          append_body: true
-          body: |
-            Requires Fabric Loader 0.18.4+, Fabric API and Java 21. Install `Nitrogenium-1.21.11-${{ steps.tag.outputs.version }}.jar`; the `-sources.jar` is only for developers.
-
-            SHA-256:
-            ```
-            ${{ steps.jars.outputs.sha256 }}
-            ```
+          body_path: release-notes.md
