@@ -30,9 +30,10 @@ public abstract class LeavesBlockDepthMixin {
 	private static final ThreadLocal<BlockPos.MutableBlockPos> NITROGENIUM$BEYOND = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
 	@Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true, require = 0)
-	private static void nitrogenium$depthCulling(BlockAndTintGetter world, BlockState state, boolean cull, Direction side, BlockPos pos,
+	private void nitrogenium$depthCulling(BlockAndTintGetter world, BlockState state, Direction side, BlockPos pos,
 			CallbackInfoReturnable<Boolean> cir) {
-		if (!cull || !(state.getBlock() instanceof LeavesBlock)) return;
+		// 26.1: only faces that have a cull face reach this method, so there is no "cull" flag any more
+		if (!(state.getBlock() instanceof LeavesBlock)) return;
 		// fast (opaque) leaves are culled by vanilla already; the option off means vanilla's fancy look
 		if (!LeavesBlockAccess.cutout() || !NitrogeniumConfig.get().leavesCulling) return;
 		BlockState next = world.getBlockState(pos);
