@@ -22,17 +22,9 @@ import net.minecraft.client.renderer.LevelRenderer;
 
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
-	/** One copy of the model-view matrix per renderBlockLayers call, shared by every section's uniform value. */
-	@Unique
-	private static org.joml.Matrix4f nitrogenium$sharedModelView;
-	@Unique
-	private static Matrix4fc nitrogenium$sharedSource;
-
 	@Inject(method = "prepareChunkRenders", at = @At("HEAD"))
 	private void nitrogenium$beginDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
 			CallbackInfoReturnable<?> cir) {
-		nitrogenium$sharedSource = matrix;
-		nitrogenium$sharedModelView = new org.joml.Matrix4f(matrix);
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
 		RegionRenderer.beginFrame();
@@ -43,19 +35,7 @@ public abstract class WorldRendererMixin {
 	private void nitrogenium$endDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
 			CallbackInfoReturnable<?> cir) {
 		RegionRenderer.endCollect();
-		nitrogenium$sharedSource = null; // the frame's camera matrix is not kept past this call
 		FrameProfiler.end(FrameProfiler.DRAW);
-	}
-
-	/**
-	 * Vanilla copies the model-view matrix for every visible section (one Matrix4f each, every frame;
-	 * the largest allocation site of the render thread in the profile). The copies are only read when
-	 * the section uniforms are written at the end of this method, so all sections share one.
-	 */
-	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "NEW", target = "(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"))
-	private org.joml.Matrix4f nitrogenium$shareModelView(Matrix4fc source, Operation<org.joml.Matrix4f> original) {
-		org.joml.Matrix4f shared = nitrogenium$sharedModelView;
-		return shared != null && source == nitrogenium$sharedSource ? shared : original.call(source);
 	}
 
 	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */

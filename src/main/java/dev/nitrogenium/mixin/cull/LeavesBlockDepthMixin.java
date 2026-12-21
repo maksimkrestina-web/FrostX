@@ -21,8 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>
  * Decided where the mesher asks whether to draw a face ({@code shouldDrawFace}, HEAD, with the world
  * and the neighbour's position at hand) and only for leaf-against-leaf faces; everything else is left
- * to vanilla. {@code require = 0}: if this hook cannot be applied, {@link LeavesBlockMixin} still
- * culls every leaf-against-leaf face as before. Runs on the meshing threads.
+ * to vanilla. 1.21.10 has no separate leaf face check to fall back on. Runs on the meshing threads.
  */
 @Mixin(ModelBlockRenderer.class)
 public abstract class LeavesBlockDepthMixin {
@@ -34,7 +33,7 @@ public abstract class LeavesBlockDepthMixin {
 			CallbackInfoReturnable<Boolean> cir) {
 		if (!cull || !(state.getBlock() instanceof LeavesBlock)) return;
 		// fast (opaque) leaves are culled by vanilla already; the option off means vanilla's fancy look
-		if (!LeavesBlockAccess.cutout() || !NitrogeniumConfig.get().leavesCulling) return;
+		if (!dev.nitrogenium.compat.Leaves.cutout() || !NitrogeniumConfig.get().leavesCulling) return;
 		BlockState next = world.getBlockState(pos);
 		if (!(next.getBlock() instanceof LeavesBlock)) return;
 		BlockState beyond = world.getBlockState(NITROGENIUM$BEYOND.get().setWithOffset(pos, side));

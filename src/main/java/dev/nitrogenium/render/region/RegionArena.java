@@ -76,7 +76,7 @@ final class RegionArena {
 
 	void write(ArenaSlice slice, ByteBuffer data) {
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-		encoder.writeToBuffer(buffer.slice((long) slice.offset * quadBytes, (long) slice.quads * quadBytes), data);
+		encoder.writeToBuffer(buffer.slice(slice.offset * quadBytes, slice.quads * quadBytes), data);
 	}
 
 	/** Frees the slice's space (stale until zeroed). Releasing or shrinking the buffer is left to {@link #maintain()}. */
@@ -137,7 +137,7 @@ final class RegionArena {
 			int n = Math.min(e - s, chunkQuads);
 			ByteBuffer src = zeros.duplicate();
 			src.clear().limit(n * quadBytes);
-			encoder.writeToBuffer(buffer.slice((long) (e - n) * quadBytes, (long) n * quadBytes), src);
+			encoder.writeToBuffer(buffer.slice((e - n) * quadBytes, n * quadBytes), src);
 			written += (long) n * quadBytes;
 			stale.trimLast(e - n);
 		}
@@ -236,10 +236,11 @@ final class RegionArena {
 		int needed = used + extra;
 		// mostly full: double (few repacks while a region streams in); fragmented: compact with 50 % headroom
 		long target = used > capacity * 3L / 4 ? Math.max((long) capacity * 2, (long) needed * 3 / 2) : (long) needed * 3 / 2;
-		int newCapacity = (int) Math.max(MIN_CAPACITY_QUADS, Math.min(Integer.MAX_VALUE / 4, target));
+		// 1.21.10 buffers are int-sized
+		int newCapacity = (int) Math.max(MIN_CAPACITY_QUADS, Math.min(Integer.MAX_VALUE / quadBytes, target));
 		GpuBuffer fresh = RenderSystem.getDevice().createBuffer(
 				() -> "Nitrogenium region " + region.rx + "," + region.ry + "," + region.rz + " layer " + layerIndex,
-				USAGE, (long) newCapacity * quadBytes);
+				USAGE, newCapacity * quadBytes);
 		GpuBuffer old = buffer;
 		if (old != null && !live.isEmpty()) {
 			CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -258,8 +259,8 @@ final class RegionArena {
 					len += s.quads;
 					j++;
 				}
-				encoder.copyToBuffer(old.slice((long) srcStart * quadBytes, (long) len * quadBytes),
-						fresh.slice((long) dstStart * quadBytes, (long) len * quadBytes));
+				encoder.copyToBuffer(old.slice(srcStart * quadBytes, len * quadBytes),
+						fresh.slice(dstStart * quadBytes, len * quadBytes));
 				i = j;
 			}
 			live.sort(BY_OFFSET);

@@ -1,11 +1,21 @@
 package dev.nitrogenium.mixin.render.anim;
 
 import dev.nitrogenium.render.anim.AnimatorCategory;
-import net.minecraft.client.renderer.texture.SpriteContents;
+import com.mojang.blaze3d.textures.GpuTexture;
+import dev.nitrogenium.render.anim.AnimatedTextures;
+import dev.nitrogenium.render.anim.AnimationVisibility;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(SpriteContents.AnimationState.class)
+/**
+ * 1.21.10: each animated sprite's ticker. Switched-off texture categories do not advance, so they never
+ * become dirty and are not uploaded; nor do water, lava and portal textures while no drawn section uses
+ * them (see AnimationVisibility).
+ */
+@Mixin(targets = "net.minecraft.client.renderer.texture.SpriteContents$Ticker")
 public abstract class SpriteAnimatorMixin implements AnimatorCategory {
 	@Unique
 	private byte nitrogenium$category;
@@ -31,5 +41,10 @@ public abstract class SpriteAnimatorMixin implements AnimatorCategory {
 	@Override
 	public void nitrogenium$setVisibilityBit(byte bit) {
 		this.nitrogenium$visibilityBit = bit;
+	}
+
+	@Inject(method = "tickAndUpload", at = @At("HEAD"), cancellable = true)
+	private void nitrogenium$animate(int x, int y, GpuTexture texture, CallbackInfo ci) {
+		if (!AnimatedTextures.enabled(nitrogenium$category) || !AnimationVisibility.shouldTick(nitrogenium$visibilityBit)) ci.cancel();
 	}
 }

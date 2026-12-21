@@ -65,7 +65,7 @@ public final class RegionRenderer {
 
 	// per-frame collection state (render thread)
 	private static List<Object> uniformList;
-	private static DynamicUniforms.ChunkSectionInfo sectionValue;
+	private static DynamicUniforms.Transform sectionValue;
 	private static int sectionValueIndex = -1;
 	private static int fadeValueFor = -1;
 	private static int fadeValueIndex;
@@ -362,7 +362,7 @@ public final class RegionRenderer {
 	 */
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	public static boolean tryHandle(List list, Object element) {
-		if (element instanceof DynamicUniforms.ChunkSectionInfo value) {
+		if (element instanceof DynamicUniforms.Transform value) {
 			uniformList = list;
 			sectionValue = value;
 			list.add(value);
@@ -386,23 +386,13 @@ public final class RegionRenderer {
 			ve = (int) span;
 		}
 
-		int uniform;
-		if (sectionValue.visibility() < 1.0f) {
-			// still fading in: own uniform block, but with the region origin
-			if (fadeValueFor != sectionValueIndex) {
-				fadeValueFor = sectionValueIndex;
-				uniformList.add(regionValue(region, sectionValue.visibility()));
-				fadeValueIndex = uniformList.size() - 1;
-			}
-			uniform = fadeValueIndex;
-		} else {
-			if (region.uniformFrame != frame) {
-				region.uniformFrame = frame;
-				uniformList.add(regionValue(region, 1.0f));
-				region.uniformIndex = uniformList.size() - 1;
-			}
-			uniform = region.uniformIndex;
+		// 1.21.10 has no chunk fade-in: one uniform block per region and frame
+		if (region.uniformFrame != frame) {
+			region.uniformFrame = frame;
+			uniformList.add(regionValue(region));
+			region.uniformIndex = uniformList.size() - 1;
 		}
+		int uniform = region.uniformIndex;
 
 		Region.DrawList dl = slice.arena.draws;
 		if (dl.frame != frame) {
@@ -416,11 +406,14 @@ public final class RegionRenderer {
 		return true;
 	}
 
-	private static DynamicUniforms.ChunkSectionInfo regionValue(Region region, float visibility) {
-		return new DynamicUniforms.ChunkSectionInfo(sectionValue.modelView(), region.originX, region.originY,
-				region.originZ, visibility, sectionValue.textureAtlasWidth(), sectionValue.textureAtlasHeight());
+	private static DynamicUniforms.Transform regionValue(Region region) {
+		// the camera position travels in the terrain texture matrix (see TerrainTransformMixin)
+		org.joml.Vector3f offset = new org.joml.Vector3f((float) (region.originX - dev.nitrogenium.compat.TerrainData.cameraX),
+				(float) (region.originY - dev.nitrogenium.compat.TerrainData.cameraY),
+				(float) (region.originZ - dev.nitrogenium.compat.TerrainData.cameraZ));
+		return new DynamicUniforms.Transform(sectionValue.modelView(), sectionValue.colorModulator(), offset,
+				sectionValue.textureMatrix(), sectionValue.lineWidth());
 	}
-
 	/**
 	 * End of renderBlockLayers: grow the shared quad index buffer now, before any render pass
 	 * holds on to it (growing it mid-pass would close the buffer vanilla is drawing with).
@@ -503,7 +496,7 @@ public final class RegionRenderer {
 		if (index >= consumers.length) consumers = java.util.Arrays.copyOf(consumers, Math.max(index + 1, consumers.length * 2));
 		BiConsumer<Object, RenderPass.UniformUploader> c = consumers[index];
 		if (c == null) {
-			c = (slices, uploader) -> uploader.upload("ChunkSection", ((GpuBufferSlice[]) slices)[index]);
+			c = (slices, uploader) -> uploader.upload("DynamicTransforms", ((GpuBufferSlice[]) slices)[index]);
 			consumers[index] = c;
 		}
 		return c;

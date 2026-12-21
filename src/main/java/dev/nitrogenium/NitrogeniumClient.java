@@ -93,14 +93,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 				options.mipmapLevels().set(driver.maxMipmapLevels());
 				reloadTextures = true;
 			}
-			if (driver.disableAnisotropy()) {
-				OptionInstance<Integer> anisotropy = options.maxAnisotropyBit();
-				int off = lowestAccepted(anisotropy, anisotropy.get());
-				if (anisotropy.get() != off) {
-					anisotropy.set(off);
-					reloadTextures = true;
-				}
-			}
+			// 1.21.10: no anisotropic filtering option in vanilla yet
 		}
 
 		if (reloadTextures) {

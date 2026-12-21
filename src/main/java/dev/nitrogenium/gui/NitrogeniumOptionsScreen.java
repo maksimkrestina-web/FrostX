@@ -71,8 +71,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private final List<OptionInstance<?>> vanillaOptions;
 	private final List<Object> vanillaAtOpen = new ArrayList<>();
 	private int mipmapsApplied;
-	private int anisotropyApplied;
-	private Object filteringApplied;
 
 	private Tab tab;
 	private final List<Btn> buttons = new ArrayList<>();
@@ -162,8 +160,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			vanillaAtOpen.add(option.get());
 		}
 		this.mipmapsApplied = options.mipmapLevels().get();
-		this.anisotropyApplied = options.maxAnisotropyBit().get();
-		this.filteringApplied = options.textureFiltering().get();
 	}
 
 	// =============================================================================================
@@ -528,15 +524,11 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		NitrogeniumConfig.save();
 
 		int mipmaps = options.mipmapLevels().get();
-		int anisotropy = options.maxAnisotropyBit().get();
-		Object filtering = options.textureFiltering().get();
-		if (mipmaps != mipmapsApplied || anisotropy != anisotropyApplied || !Objects.equals(filtering, filteringApplied)) {
+		if (mipmaps != mipmapsApplied) {
 			MinecraftClientInvoker invoker = (MinecraftClientInvoker) minecraft;
 			invoker.nitrogenium$setMipmapLevels(mipmaps);
 			invoker.nitrogenium$reloadResourcesConcurrently();
 			mipmapsApplied = mipmaps;
-			anisotropyApplied = anisotropy;
-			filteringApplied = filtering;
 		}
 	}
 
@@ -788,7 +780,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent input) {
 		int key = input.input();
-		boolean ctrl = input.hasControlDownWithQuirk();
+		boolean ctrl = minecraft.hasControlDown();
 		keyboardMode = true;
 
 		if (confirmReset) {
