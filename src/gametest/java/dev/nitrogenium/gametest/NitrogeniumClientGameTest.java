@@ -197,6 +197,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// 1.21.10 has no chunk fade-in option
 			// leaves culling: mesh size with and without inner leaf faces
 			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			String leavesStats0 = dev.nitrogenium.compat.Leaves.stats();
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = false;
 				RegionRenderer.requestReload();
@@ -205,6 +206,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			waitForTerrain(context, "leaves-off");
 			context.waitTicks(20);
 			long leavesOff = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			String leavesStats1 = dev.nitrogenium.compat.Leaves.stats();
 			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = true;
@@ -215,7 +217,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}% ({})",
 					leavesOn / 1024, leavesOff / 1024,
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), dev.nitrogenium.compat.Leaves.stats());
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), leavesStats0 + " / " + leavesStats1 + " / " + dev.nitrogenium.compat.Leaves.stats());
 			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
 			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
