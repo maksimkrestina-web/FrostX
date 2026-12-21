@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AnimatedTexturesTest {
 	private static byte of(String path) {
-		return AnimatedTextures.category(Identifier.of("minecraft", path));
+		return AnimatedTextures.category(Identifier.fromNamespaceAndPath("minecraft", path));
 	}
 
 	@Test
@@ -29,13 +29,13 @@ class AnimatedTexturesTest {
 
 	@Test
 	void visibilityTracksOnlyTerrainOnlySprites() {
-		assertEquals(0, AnimationVisibility.bitOf(Identifier.of("minecraft", "block/water_still")));
-		assertEquals(3, AnimationVisibility.bitOf(Identifier.of("minecraft", "block/lava_flow")));
-		assertEquals(4, AnimationVisibility.bitOf(Identifier.of("minecraft", "block/nether_portal")));
+		assertEquals(0, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("minecraft", "block/water_still")));
+		assertEquals(3, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("minecraft", "block/lava_flow")));
+		assertEquals(4, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("minecraft", "block/nether_portal")));
 		// fire burns on mobs, sea lanterns show in the inventory: never paused
-		assertEquals(-1, AnimationVisibility.bitOf(Identifier.of("minecraft", "block/fire_0")));
-		assertEquals(-1, AnimationVisibility.bitOf(Identifier.of("minecraft", "block/sea_lantern")));
-		assertEquals(-1, AnimationVisibility.bitOf(Identifier.of("othermod", "block/water_still")));
+		assertEquals(-1, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("minecraft", "block/fire_0")));
+		assertEquals(-1, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("minecraft", "block/sea_lantern")));
+		assertEquals(-1, AnimationVisibility.bitOf(Identifier.fromNamespaceAndPath("othermod", "block/water_still")));
 		assertEquals(-1, AnimationVisibility.bitOf(null));
 		// before any frame: everything animates
 		org.junit.jupiter.api.Assertions.assertTrue(AnimationVisibility.shouldTick(-1));

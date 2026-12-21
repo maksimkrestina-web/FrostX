@@ -43,7 +43,7 @@ class BlockEntityDistanceTest {
 		}
 
 		@Override
-		public void render(BlockEntityRenderState state, PoseStack matrices, SubmitNodeCollector queue, CameraRenderState camera) {
+		public void submit(BlockEntityRenderState state, PoseStack matrices, SubmitNodeCollector queue, CameraRenderState camera) {
 		}
 	}
 
