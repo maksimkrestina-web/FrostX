@@ -52,6 +52,15 @@ jobs:
               line = line.strip()
               if not line or line.startswith('#'): continue
               cls, _, method = line.partition(' ')
+              if method.startswith('@grepjar'):
+                  # "@grepjar": classes whose bytes contain the string cls (constant pool search)
+                  import zipfile
+                  print(f'===== grepjar {cls}')
+                  with zipfile.ZipFile(jar) as z:
+                      for n in z.namelist():
+                          if n.endswith('.class') and cls.encode() in z.read(n):
+                              print('  ' + n[:-6].replace('/', '.'))
+                  continue
               if method.startswith('@res'):
                   # "@res <regex>": lines of a resource (cls = path in the jar) matching the regex
                   pat = method[4:].strip() or '.'
