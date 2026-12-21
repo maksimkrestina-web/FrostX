@@ -12,12 +12,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public abstract class GameRendererTimingMixin {
 	@Inject(method = "renderLevel", at = @At("HEAD"), require = 0)
-	private void nitrogenium$worldStart(DeltaTracker tickCounter, CallbackInfo ci) {
+	private void nitrogenium$worldStart(CallbackInfo ci) {
 		FrameProfiler.begin(FrameProfiler.WORLD);
 	}
 
 	@Inject(method = "renderLevel", at = @At("RETURN"), require = 0)
-	private void nitrogenium$worldEnd(DeltaTracker tickCounter, CallbackInfo ci) {
+	private void nitrogenium$worldEnd(CallbackInfo ci) {
 		FrameProfiler.end(FrameProfiler.WORLD);
 	}
 }

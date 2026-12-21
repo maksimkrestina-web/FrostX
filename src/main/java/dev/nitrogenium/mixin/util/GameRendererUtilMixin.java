@@ -43,12 +43,12 @@ public abstract class GameRendererUtilMixin {
 	}
 
 	@Inject(method = "renderLevel", at = @At("HEAD"))
-	private void nitrogenium$beginScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
+	private void nitrogenium$beginScaledWorld(CallbackInfo ci) {
 		RenderScaler.beginWorld(minecraft);
 	}
 
 	@Inject(method = "renderLevel", at = @At("RETURN"))
-	private void nitrogenium$endScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
+	private void nitrogenium$endScaledWorld(CallbackInfo ci) {
 		RenderScaler.endWorld(minecraft);
 		dev.nitrogenium.render.post.PostProcessor.endWorld(minecraft);
 	}
