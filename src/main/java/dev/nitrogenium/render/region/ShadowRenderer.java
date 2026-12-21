@@ -299,7 +299,7 @@ public final class ShadowRenderer {
 			int draws = 0;
 			// layer by layer: the alpha-test switch and the UV attribute change twice per frame, not per region
 			for (int li = 0; li < RegionRenderer.ARENA_LAYERS; li++) {
-				boolean alphaLayer = li == 1 && leaves && atlas != 0;
+				boolean alphaLayer = li >= 1 && leaves && atlas != 0;
 				int boundAlpha = -1, boundUv = -1;
 				for (int ri = 0, rn = RegionRenderer.regionListSize(); ri < rn; ri++) {
 					Region r = RegionRenderer.regionAt(ri);

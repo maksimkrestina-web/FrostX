@@ -40,14 +40,14 @@ import net.minecraft.core.SectionPos;
  * because they need per-section index sorting.
  */
 public final class RegionRenderer {
-	static final int ARENA_LAYERS = 2;
+	static final int ARENA_LAYERS = 3;
 
 	private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
 	/** The same regions as a list: indexed loops (shadow pass, statistics) allocate no iterator. */
 	private static final ArrayList<Region> REGION_LIST = new ArrayList<>();
 	/** Arenas with draws this frame, per layer. */
 	@SuppressWarnings("unchecked")
-	private static final ArrayList<RegionArena>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>()};
+	private static final ArrayList<RegionArena>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
 	private static final ArrayList<RenderPass.Draw<Object>> OBJECTS = new ArrayList<>();
 	private static final ArrayList<RegionArena> MAINTENANCE = new ArrayList<>();
 	/** Arenas with freed ranges that still hold old geometry (zeroed a little every frame). */
@@ -90,6 +90,8 @@ public final class RegionRenderer {
 	static int arenaIndex(ChunkSectionLayer layer) {
 		if (layer == ChunkSectionLayer.SOLID) return 0;
 		if (layer == ChunkSectionLayer.CUTOUT) return 1;
+		// 1.21.10 still has the mipped cutout layer (leaves, grass, most foliage)
+		if (layer == ChunkSectionLayer.CUTOUT_MIPPED) return 2;
 		return -1;
 	}
 
