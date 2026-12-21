@@ -44,6 +44,22 @@ jobs:
               line = line.strip()
               if not line or line.startswith('#'): continue
               cls, _, method = line.partition(' ')
+              if method.startswith('@res'):
+                  # "@res <regex>": lines of a resource (cls = path in the jar) matching the regex
+                  pat = method[4:].strip() or '.'
+                  data = subprocess.run(['unzip', '-p', jar, cls], capture_output=True, text=True).stdout
+                  print(f'===== res {cls}')
+                  for i, l in enumerate(data.splitlines(), 1):
+                      if re.search(pat, l):
+                          print(f'  {i}: {l}')
+                  continue
+              if method == '@find':
+                  names = subprocess.run(['unzip', '-Z1', jar], capture_output=True, text=True).stdout.split()
+                  print(f'===== find {cls}')
+                  for n in names:
+                      if n.endswith('.class') and re.search(r'(^|/|\$)' + re.escape(cls) + r'(\$|\.class$)', n):
+                          print('  ' + n[:-6].replace('/', '.'))
+                  continue
               if method == '@decl':
                   decl = subprocess.run(['javap', '-p', '-cp', jar, cls], capture_output=True, text=True).stdout
                   print(f'===== {cls} declarations')
