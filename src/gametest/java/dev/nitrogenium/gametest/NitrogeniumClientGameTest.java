@@ -374,7 +374,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(10);
 			boolean sortButton = context.computeOnClient(client -> client.gui.screen() != null
-					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen()));
@@ -384,7 +384,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.gui.screen() != null
-					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
 			context.waitTicks(5);
@@ -878,12 +878,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				var builder = client.levelRenderer.sectionRenderDispatcher();
 				return "upload=0 scheduled=" + builder.getCompileQueueSize()
 						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
-						+ " built=" + client.levelRenderer.countRenderedSections()
+						+ " built=" + client.levelExtractor.countRenderedSections()
 						+ " budget=" + NitrogeniumConfig.get().budgetedChunkUploads;
 			});
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} t={}s {}", label, second, state);
 			if (second >= 5 && context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()
-					&& client.levelRenderer.countRenderedSections() > 50)) return;
+					&& client.levelExtractor.countRenderedSections() > 50)) return;
 			if (second == 40) {
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] still loading after 40 s, disabling upload budget");
 				context.runOnClient(client -> NitrogeniumConfig.get().budgetedChunkUploads = false);
