@@ -311,8 +311,7 @@ public final class RegionRenderer {
 		REGION_LIST.clear();
 		MAINTENANCE.clear();
 		ZERO_QUEUE.clear();
-		VISIBLE[0].clear();
-		VISIBLE[1].clear();
+		for (ArrayList<RegionArena> v : VISIBLE) v.clear();
 	}
 
 	// ------------------------------------------------------------------ draw list collection
@@ -325,8 +324,7 @@ public final class RegionRenderer {
 		sectionValueIndex = -1;
 		fadeValueFor = -1;
 		maxQuadEnd = 0;
-		VISIBLE[0].clear();
-		VISIBLE[1].clear();
+		for (ArrayList<RegionArena> v : VISIBLE) v.clear();
 		lastDrawCalls = drawCalls;
 		lastSectionsBatched = sectionsBatched;
 		drawCalls = 0;
