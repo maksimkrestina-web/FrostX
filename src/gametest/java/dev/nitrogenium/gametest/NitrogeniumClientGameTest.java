@@ -863,7 +863,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	/** A small landscape (lake, terraced hill, trees, cottage) shot in the best settings, for eyes only. */
 	private static void beautyShots(ClientGameTestContext context, TestSingleplayerContext world) {
 		var srv = world.getServer();
-		srv.runCommand("tp @a 318 -50 300 0 10");
+		srv.runCommand("tp @a 322 -30 356 0 10");
 		context.waitTicks(60);
 		java.util.List<String> cmds = new java.util.ArrayList<>();
 		cmds.add("fill 312 -62 316 338 -61 336 water");
