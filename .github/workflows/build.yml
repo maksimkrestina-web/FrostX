@@ -19,11 +19,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Temurin JDK 21
+      - name: Read versions
+        id: props
+        shell: bash
+        run: |
+          echo "mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "java=$(grep '^java_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Temurin JDK
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: ${{ steps.props.outputs.java }}
 
       - name: Set up Gradle (wrapper validation + cache)
         uses: gradle/actions/setup-gradle@v4
@@ -76,7 +83,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          find build/libs -maxdepth 1 -name 'Nitrogenium-1.21.11-*.jar' \
+          find build/libs -maxdepth 1 -name "Nitrogenium-${{ steps.props.outputs.mc }}-*.jar" \
             ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} dist/ \;
           ls -l dist
           test -n "$(ls dist)"
@@ -84,7 +91,7 @@ jobs:
       - name: Upload jar artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Nitrogenium-1.21.11-${{ github.run_number }}
+          name: Nitrogenium-${{ steps.props.outputs.mc }}-${{ github.run_number }}
           path: dist/*.jar
           if-no-files-found: error
 
@@ -114,17 +121,28 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Read versions
+        id: props
+        shell: bash
+        run: |
+          echo "mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "java=$(grep '^java_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: ${{ steps.props.outputs.java }}
       - uses: gradle/actions/setup-gradle@v4
       - name: Prepare shader pack (iris variant)
         if: matrix.variant == 'iris'
         run: |
           mkdir -p build/run/clientGameTest/shaderpacks build/run/clientGameTest/config build/run/clientGameTest/mods
-          curl -sSfL -o build/run/clientGameTest/mods/sodium.jar "https://cdn.modrinth.com/data/AANobbMI/versions/YDluZZCl/sodium-fabric-0.8.15%2Bmc1.21.11.jar"
-          curl -sSfL -o build/run/clientGameTest/mods/iris.jar "https://cdn.modrinth.com/data/YL57xq9U/versions/ka9PDlsN/iris-fabric-1.10.8%2Bmc1.21.11.jar"
+          # Sodium/Iris builds for this Minecraft version: .github/compat-mods.txt, lines "<file name> <url>"
+          if [ ! -s .github/compat-mods.txt ]; then echo "No compat mods for this version"; touch no-compat; exit 0; fi
+          while read -r name url; do
+            [ -z "$name" ] || [ "${name:0:1}" = "#" ] && continue
+            curl -sSfL -o "build/run/clientGameTest/mods/$name" "$url"
+          done < .github/compat-mods.txt
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties
       - name: Install Mesa / Xvfb
@@ -136,6 +154,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           LP_NUM_THREADS: '2'
         run: |
+          if [ -f no-compat ]; then echo "Iris variant skipped: no Sodium/Iris for this version"; exit 0; fi
           chmod +x ./gradlew
           set -o pipefail
           for attempt in 1 2; do

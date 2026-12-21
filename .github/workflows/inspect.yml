@@ -15,10 +15,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Read versions
+        id: props
+        shell: bash
+        run: |
+          echo "mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "java=$(grep '^java_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: ${{ steps.props.outputs.java }}
       - uses: gradle/actions/setup-gradle@v4
       - name: Prepare mapped Minecraft
         run: chmod +x ./gradlew && ./gradlew compileJava --stacktrace || true
@@ -27,7 +34,7 @@ jobs:
         run: |
           jar=""
           for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null); do
-            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/MinecraftClient.class'; then jar="$j"; break; fi
+            if unzip -l "$j" 2>/dev/null | grep -qE 'net/minecraft/client/(MinecraftClient|Minecraft)\.class'; then jar="$j"; break; fi
           done
           echo "jar: $jar" > inspect-output.txt
           python3 - "$jar" >> inspect-output.txt <<'PY'
