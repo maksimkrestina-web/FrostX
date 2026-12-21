@@ -1,19 +1,9 @@
-net.minecraft.client.renderer.state.level.CameraRenderState @decl
-net.minecraft.client.renderer.Projection @decl
-net.minecraft.client.Minecraft renderFrame
-net.minecraft.client.renderer.GameRenderer renderLevel
-net.minecraft.client.renderer.GameRenderer renderItemInHand
-net.minecraft.client.Camera setupPerspective
-net.minecraft.client.Camera extractRenderState
-net.minecraft.client.Camera calculateFov
-net.minecraft.client.renderer.Projection getMatrix
-com.mojang.blaze3d.opengl.GlStateManager _colorMask
-com.mojang.blaze3d.systems.GpuDevice @decl
-com.mojang.blaze3d.systems.GpuDeviceBackend @decl
-com.mojang.blaze3d.systems.RenderSystem @decl
-net.minecraft.client.renderer.chunk.ChunkSectionsToRender @decl
-net.minecraft.client.renderer.chunk.SectionRenderDispatcher @decl
-net.minecraft.client.renderer.chunk.CompiledSectionMesh @decl
-net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection @decl
-net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSectionBufferSlice @decl
-net.minecraft.client.renderer.LevelRenderer prepareChunkRenders
+assets/minecraft/shaders/core/terrain.vsh @res (void main|Position|ChunkPosition|vertexColor|sample_lightmap|UV2|#version|#import|#moj_import|^\s*(in|out|uniform) )
+assets/minecraft/shaders/core/terrain.fsh @res (void main|vertexColor|texture|#version|#import|#moj_import|^\s*(in|out|uniform) |fragColor|discard|}$)
+net.minecraft.world.level.block.LeavesBlock skipRendering
+net.minecraft.client.renderer.block.ModelBlockRenderer shouldRenderFace
+net.minecraft.client.renderer.block.ModelBlockRenderer tesselateBlock
+net.minecraft.client.renderer.block.ModelBlockRenderer tesselateFlat
+net.minecraft.client.renderer.block.ModelBlockRenderer <init>
+net.minecraft.client.renderer.chunk.SectionCompiler @decl
+net.minecraft.client.renderer.chunk.SectionCompiler compile
