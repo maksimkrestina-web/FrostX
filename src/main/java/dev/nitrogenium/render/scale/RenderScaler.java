@@ -59,8 +59,15 @@ public final class RenderScaler {
 		int w = Math.max(1, (int) Math.round(main.width * scale));
 		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
+			// same color format as the real main target (26.2 no longer uses plain RGBA8 there)
+			com.mojang.blaze3d.GpuFormat format = main.getColorTexture().getFormat();
+			if (target != null && target.getColorTexture().getFormat() != format) {
+				target.destroyBuffers();
+				target = null;
+			}
 			if (target == null) {
-				target = new TextureTarget("Nitrogenium scaled world", w, h, true, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+				target = new TextureTarget("Nitrogenium scaled world", w, h, true, format);
+				Nitrogenium.LOGGER.info("[Nitrogenium] Render scale target {}x{} ({})", w, h, format);
 			} else if (target.width != w || target.height != h) {
 				target.resize(w, h);
 			}
