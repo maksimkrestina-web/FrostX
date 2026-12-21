@@ -73,7 +73,7 @@ public abstract class WorldRendererMixin {
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
 	@SuppressWarnings("rawtypes")
 	private boolean nitrogenium$cullFaces(List list, Object element, Operation<Boolean> original) {
-		if (element instanceof com.mojang.renderpearl.frontend.FrontendRenderPass.Draw<?> ro
+		if (element instanceof com.mojang.renderpearl.api.commands.RenderPass.Draw<?> ro
 				&& ro.vertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
 			dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(c.nitrogenium$getAnimMask());
 		}

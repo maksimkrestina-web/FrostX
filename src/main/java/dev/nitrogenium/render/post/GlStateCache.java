@@ -53,7 +53,7 @@ public final class GlStateCache {
 	}
 
 	static boolean blend() {
-		return GlStateManager.BLEND[0].mode.enabled;
+		return GlStateManager.BLEND_ENABLE[0]; // 26.3: enable flags per color target, one shared BlendState
 	}
 
 	static boolean depthTest() {

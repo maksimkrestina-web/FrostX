@@ -146,7 +146,7 @@ public final class PerformanceGovernor {
 		int cap = o.framerateLimit().get();
 		if (cap > 0 && cap < 260) fps = Math.min(fps, cap);
 		if (o.enableVsync().get()) {
-			int refresh = client.getWindow().getRefreshRate();
+			int refresh = Math.round(client.getWindow().getActiveVideoMode().getRefreshRate());
 			if (refresh > 0) fps = Math.min(fps, refresh);
 		}
 		return 1000f / Math.max(10, fps);

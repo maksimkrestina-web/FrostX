@@ -1,7 +1,7 @@
 package dev.nitrogenium.render.terrain;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.frontend.FrontendRenderPass;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 

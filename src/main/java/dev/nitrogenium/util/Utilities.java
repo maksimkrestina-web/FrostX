@@ -7,7 +7,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /** Key bindings and per-frame state of the quality-of-life utilities. */
 public final class Utilities {
@@ -27,19 +26,19 @@ public final class Utilities {
 	public static void registerKeys(KeyMapping.Category category) {
 		zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				// Z: C is vanilla's "save hotbar activator" (creative). Players who already bound zoom keep their key.
-				"key.nitrogenium.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
+				"key.nitrogenium.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, category));
 		freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
+				"key.nitrogenium.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, category));
 		fullbrightKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.fullbright", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+				"key.nitrogenium.fullbright", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		infoHudKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.info_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+				"key.nitrogenium.info_hud", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		hideWeatherKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.hide_weather", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+				"key.nitrogenium.hide_weather", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		lightOverlayKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.light_overlay", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, category));
+				"key.nitrogenium.light_overlay", InputConstants.Type.KEYBOARD, InputConstants.KEY_F7, category));
 		chunkBordersKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.chunk_borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+				"key.nitrogenium.chunk_borders", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		AutoWalk.register(category);
 	}
 

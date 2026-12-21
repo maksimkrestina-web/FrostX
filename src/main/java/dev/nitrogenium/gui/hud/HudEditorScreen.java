@@ -1,9 +1,9 @@
 package dev.nitrogenium.gui.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -285,14 +285,14 @@ public final class HudEditorScreen extends Screen {
 	@Override
 	public boolean keyReleased(KeyEvent input) {
 		int key = input.input();
-		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) altDown = false;
+		if (key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT) altDown = false;
 		return super.keyReleased(input);
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent input) {
 		int key = input.input();
-		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) {
+		if (key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT) {
 			altDown = true;
 			return true;
 		}
@@ -308,7 +308,7 @@ public final class HudEditorScreen extends Screen {
 			}
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_G) {
+		if (key == InputConstants.KEY_G) {
 			grid = !grid;
 			if (gridButton != null) gridButton.setMessage(gridLabel());
 			return true;
@@ -324,7 +324,7 @@ public final class HudEditorScreen extends Screen {
 				store(selected, nx, ny);
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+			if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) {
 				resetPanel(selected);
 				return true;
 			}

@@ -130,7 +130,8 @@ public final class TerrainShader {
 		if (applied != null && !want.equals(applied)) {
 			applied = want;
 			try {
-				RenderSystem.getDevice().clearPipelineCache();
+				// 26.3: compiled pipelines live in the current PipelineCache
+				if (RenderSystem.currentPipelineCache != null) RenderSystem.currentPipelineCache.clear();
 				Nitrogenium.LOGGER.info("[Nitrogenium] Terrain shader settings changed, recompiling");
 			} catch (Throwable t) {
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Could not clear the pipeline cache", t);

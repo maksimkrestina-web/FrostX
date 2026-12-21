@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /** Auto-walk: one key keeps walking forward until it, the forward or the back key is pressed again. */
 public final class AutoWalk {
@@ -16,7 +15,7 @@ public final class AutoWalk {
 	}
 
 	public static void register(KeyMapping.Category category) {
-		key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.auto_walk", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.auto_walk", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 	}
 
 	public static void onTick(Minecraft client) {

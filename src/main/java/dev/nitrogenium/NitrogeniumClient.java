@@ -22,7 +22,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public final class NitrogeniumClient implements ClientModInitializer {
 	private static KeyMapping openOptionsKey;
@@ -37,9 +36,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
 		openOptionsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.open_options", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+				"key.nitrogenium.open_options", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
 		toggleHudKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.nitrogenium.toggle_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
+				"key.nitrogenium.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, category));
 		dev.nitrogenium.util.Utilities.registerKeys(category);
 		dev.nitrogenium.util.inv.InventoryTweaks.register();
 		dev.nitrogenium.util.chat.ChatCopy.register();

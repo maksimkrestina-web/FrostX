@@ -1,7 +1,7 @@
 package dev.nitrogenium.render.region;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.nitrogenium.render.terrain.FaceRanges;
 import org.jetbrains.annotations.Nullable;

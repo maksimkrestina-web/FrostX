@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.Preset;
@@ -29,7 +30,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -812,13 +812,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				else searchFocused = false;
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+			if (key == InputConstants.KEY_BACKSPACE) {
 				if (ctrl) setQuery("");
 				else if (!query.isEmpty()) setQuery(query.substring(0, query.offsetByCodePoints(query.length(), -1)));
 				caretTime = 0f;
 				return true;
 			}
-			if (ctrl && key == GLFW.GLFW_KEY_V) {
+			if (ctrl && key == InputConstants.KEY_V) {
 				String clip = minecraft.keyboardHandler.getClipboard();
 				if (clip != null) setQuery(limitQuery(query + clip.replace('\n', ' ').replace('\r', ' ')));
 				return true;
@@ -829,20 +829,20 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				ensureVisible(selected);
 				return true;
 			}
-			if (ctrl && key == GLFW.GLFW_KEY_A) return true;
+			if (ctrl && key == InputConstants.KEY_A) return true;
 			return true; // swallow other keys while typing
 		}
 
-		if ((ctrl && key == GLFW.GLFW_KEY_F) || key == GLFW.GLFW_KEY_SLASH) {
+		if ((ctrl && key == InputConstants.KEY_F) || key == InputConstants.KEY_SLASH) {
 			searchFocused = true;
 			caretTime = 0f;
 			return true;
 		}
-		if (ctrl && key == GLFW.GLFW_KEY_Z) {
+		if (ctrl && key == InputConstants.KEY_Z) {
 			undo();
 			return true;
 		}
-		if (ctrl && key == GLFW.GLFW_KEY_S) {
+		if (ctrl && key == InputConstants.KEY_S) {
 			apply();
 			return true;
 		}
@@ -864,16 +864,16 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			moveSelection(input.isUp() ? -1 : 1);
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
+		if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) {
 			int steps = Math.max(1, bodyH / (cardH + CARD_GAP) - 1);
-			for (int i = 0; i < steps; i++) moveSelection(key == GLFW.GLFW_KEY_PAGE_UP ? -1 : 1);
+			for (int i = 0; i < steps; i++) moveSelection(key == InputConstants.KEY_PAGEUP ? -1 : 1);
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+		if (key == InputConstants.KEY_HOME || key == InputConstants.KEY_END) {
 			Card target = null;
 			for (Card c : cards) {
 				if (c.hidden) continue;
-				if (target == null || key == GLFW.GLFW_KEY_END) target = c;
+				if (target == null || key == InputConstants.KEY_END) target = c;
 			}
 			if (target != null) {
 				selected = target;
@@ -922,7 +922,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				ensureVisible(sel);
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+			if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) {
 				resetOption(sel);
 				return true;
 			}
