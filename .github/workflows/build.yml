@@ -75,7 +75,9 @@ jobs:
             echo "---- tail ----"
             tail -n 80 "$GITHUB_WORKSPACE/build.log"
           } > result.txt
-          git add result.txt
+          # full compiler output (all errors with their "symbol:" lines) for porting work
+          grep -vE "^\s+at " "$GITHUB_WORKSPACE/build.log" | gzip -c > build.log.gz
+          git add result.txt build.log.gz
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "CI result $GITHUB_RUN_NUMBER"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
 
