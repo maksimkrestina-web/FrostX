@@ -66,8 +66,8 @@ public final class RenderScaler {
 				target = null;
 			}
 			if (target == null) {
-				// 26.3: depth format (nullable = no depth) replaced the boolean, color format last
-				target = new TextureTarget("Nitrogenium scaled world", w, h, main.getDepthTexture().getFormat(), format);
+				// 26.3: color format, then depth format (nullable = no depth) instead of the boolean
+				target = new TextureTarget("Nitrogenium scaled world", w, h, format, main.getDepthTexture().getFormat());
 				Nitrogenium.LOGGER.info("[Nitrogenium] Render scale target {}x{} ({})", w, h, format);
 			} else if (target.width != w || target.height != h) {
 				target.resize(w, h);
