@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Leaves culling with depth: a face between two leaf blocks is dropped only when the leaf block it
+ * Leaves culling. Fast (opaque) leaves: every face between two leaf blocks is dropped. Fancy leaves, with depth: a face between two leaf blocks is dropped only when the leaf block it
  * faces is itself covered on the far side (by leaves or a solid block). The first layer of inner
  * faces stays, so through the gaps of fancy leaves one still sees leaves, not a hollow canopy with
  * the sky behind it; the bulk of a forest's inner faces still goes.
@@ -31,11 +31,14 @@ public abstract class LeavesBlockDepthMixin {
 	@Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true, require = 0)
 	private static void nitrogenium$depthCulling(BlockAndTintGetter world, BlockState state, boolean cull, Direction side, BlockPos pos,
 			CallbackInfoReturnable<Boolean> cir) {
-		if (!cull || !(state.getBlock() instanceof LeavesBlock)) return;
-		// fast (opaque) leaves are culled by vanilla already; the option off means vanilla's fancy look
-		if (!dev.nitrogenium.compat.Leaves.cutout() || !NitrogeniumConfig.get().leavesCulling) return;
+		if (!cull || !(state.getBlock() instanceof LeavesBlock) || !NitrogeniumConfig.get().leavesCulling) return;
 		BlockState next = world.getBlockState(pos);
 		if (!(next.getBlock() instanceof LeavesBlock)) return;
+		// 1.21.10 keeps every inner face of fast (opaque) leaves too; there they can never be seen
+		if (!dev.nitrogenium.compat.Leaves.cutout()) {
+			cir.setReturnValue(false);
+			return;
+		}
 		BlockState beyond = world.getBlockState(NITROGENIUM$BEYOND.get().setWithOffset(pos, side));
 		cir.setReturnValue(!(beyond.getBlock() instanceof LeavesBlock || beyond.isSolidRender()));
 	}
