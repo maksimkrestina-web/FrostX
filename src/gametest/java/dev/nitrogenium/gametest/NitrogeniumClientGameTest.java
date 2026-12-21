@@ -772,6 +772,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
 			}
 			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+			beautyShots(context, world);
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
@@ -859,6 +860,91 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	 * Waits until the chunk builder is idle, logging queue sizes every 5 s. If it is still busy after
 	 * 40 s with Nitrogenium upload budgeting on, budgeting is switched off to tell whether it is the cause.
 	 */
+	/** A small landscape (lake, terraced hill, trees, cottage) shot in the best settings, for eyes only. */
+	private static void beautyShots(ClientGameTestContext context, TestSingleplayerContext world) {
+		var srv = world.getServer();
+		srv.runCommand("tp @a 318 -50 300 0 10");
+		context.waitTicks(60);
+		java.util.List<String> cmds = new java.util.ArrayList<>();
+		cmds.add("fill 312 -62 316 338 -61 336 water");
+		cmds.add("fill 311 -61 315 311 -61 337 sand");
+		cmds.add("fill 339 -61 315 339 -61 337 sand");
+		cmds.add("fill 311 -61 315 339 -61 315 sand");
+		cmds.add("fill 311 -61 337 339 -61 337 sand");
+		for (int k = 0; k < 10; k++) {
+			cmds.add("fill " + (344 + k * 3) + " " + (-60 + k) + " 296 400 " + (-60 + k) + " 380 grass_block");
+		}
+		for (int k = 0; k < 6; k++) {
+			cmds.add("fill 270 " + (-60 + k) + " " + (350 + k * 3) + " 345 " + (-60 + k) + " 420 grass_block");
+		}
+		String[] trees = {"oak 308 -60 322", "birch 305 -60 330", "fancy_oak 300 -60 340", "oak 342 -60 312", "birch 343 -60 328",
+				"fancy_oak 352 -57 320", "oak 358 -55 334", "birch 364 -53 312", "oak 370 -51 326", "fancy_oak 377 -50 342",
+				"oak 320 -60 346", "birch 330 -59 355", "fancy_oak 312 -58 362", "oak 296 -57 372", "birch 304 -60 312",
+				"spruce 386 -48 318", "spruce 392 -46 334", "oak 326 -57 366"};
+		for (String t : trees) {
+			String[] a = t.split(" ");
+			cmds.add("place feature minecraft:" + a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
+		}
+		for (int i = 0; i < 14; i++) {
+			int x = 296 + (i * 37) % 90, z = 300 + (i * 53) % 80;
+			cmds.add("place feature minecraft:patch_grass_plain " + x + " -60 " + z);
+			if (i % 2 == 0) cmds.add("place feature minecraft:flower_plain " + (x + 3) + " -60 " + (z + 2));
+		}
+		// cottage by the lake
+		cmds.add("fill 298 -60 316 304 -57 322 spruce_planks hollow");
+		cmds.add("fill 298 -56 316 304 -56 322 dark_oak_planks");
+		cmds.add("fill 299 -60 316 303 -58 316 air");
+		cmds.add("setblock 301 -59 316 glass");
+		cmds.add("setblock 305 -60 317 lantern");
+		cmds.add("setblock 305 -60 321 lantern");
+		cmds.add("setblock 310 -60 318 campfire");
+		cmds.add("setblock 301 -60 319 lantern");
+		cmds.add("kill @e[type=item]");
+		for (String c : cmds) srv.runCommand(c);
+		srv.runCommand("summon minecraft:horse 322 -60 340");
+		srv.runCommand("summon minecraft:sheep 340 -57 350");
+		context.runOnClient(client -> client.options.hudHidden = true);
+
+		record Shot(String name, String time, String tp, dev.nitrogenium.render.post.ShaderSettings.Preset preset,
+				dev.nitrogenium.render.post.ShaderSettings.Look look) {
+		}
+		var U = dev.nitrogenium.render.post.ShaderSettings.Preset.ULTRA;
+		var H = dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH;
+		var M = dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM;
+		var OFF = dev.nitrogenium.render.post.ShaderSettings.Preset.OFF;
+		var N = dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL;
+		var W = dev.nitrogenium.render.post.ShaderSettings.Look.WARM;
+		var C = dev.nitrogenium.render.post.ShaderSettings.Look.CINEMATIC;
+		String wide = "318 -55 302 -20 6";
+		Shot[] shots = {
+				new Shot("vanilla-noon", "6000", wide, OFF, N),
+				new Shot("medium-noon", "6000", wide, M, N),
+				new Shot("high-noon", "6000", wide, H, N),
+				new Shot("ultra-noon", "6000", wide, U, N),
+				new Shot("ultra-morning", "23400", "330 -54 300 20 4", U, W),
+				new Shot("ultra-afternoon", "9500", "296 -55 304 -45 8", U, N),
+				new Shot("ultra-lake", "7000", "325 -57 322 10 28", U, N),
+				new Shot("ultra-sunset", "12300", "318 -55 302 -60 4", U, C),
+				new Shot("ultra-dusk-cottage", "13200", "312 -58 312 120 10", U, W),
+				new Shot("ultra-night", "18000", "312 -58 312 120 10", U, N),
+				new Shot("ultra-hill-view", "8000", "384 -46 330 100 18", U, N),
+		};
+		for (Shot shot : shots) {
+			srv.runCommand("time set " + shot.time());
+			srv.runCommand("tp @a " + shot.tp());
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().shaders.apply(shot.preset());
+				NitrogeniumConfig.get().shaders.applyLook(shot.look());
+				NitrogeniumConfig.get().shaders.autoReduce = false;
+			});
+			context.waitTicks(50);
+			waitForTerrain(context, "beauty");
+			context.waitTicks(20);
+			context.takeScreenshot("nitrogenium-beauty-" + shot.name());
+		}
+		context.runOnClient(client -> client.options.hudHidden = false);
+	}
+
 	private static void waitForTerrain(ClientGameTestContext context, String label) {
 		if (dev.nitrogenium.compat.Compat.SODIUM) {
 			context.waitTicks(100); // Sodium has its own chunk pipeline; give it time instead
