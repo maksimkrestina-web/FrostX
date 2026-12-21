@@ -290,6 +290,13 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Path half = context.takeScreenshot("nitrogenium-scale-50");
 			double active = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
 			double scaleDiff = imageDiff(off2, half);
+			// diagnostics: the plain (nearest) stretch, without the bicubic shader
+			context.runOnClient(client -> NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.NEAREST);
+			context.waitTicks(3);
+			Path halfNearest = context.takeScreenshot("nitrogenium-scale-50-nearest");
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50% nearest: brightness {}",
+					String.format(java.util.Locale.ROOT, "%.1f", brightness(halfNearest)));
+			context.runOnClient(client -> NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.BILINEAR);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50%: active {}, difference to native {}%, brightness native {} / scaled {}",
 					active, String.format(java.util.Locale.ROOT, "%.2f", scaleDiff * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(off2)),
