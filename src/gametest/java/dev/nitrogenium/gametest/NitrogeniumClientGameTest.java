@@ -93,7 +93,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion mode {}, iris {}, shaders active {}", companion,
 					dev.nitrogenium.compat.Compat.IRIS, context.computeOnClient(client -> dev.nitrogenium.compat.Compat.shadersActive()));
 			if (companion) {
-				context.runOnClient(client -> client.options.hideGui = true);
+				context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
 				context.waitTicks(40);
 				context.takeScreenshot("nitrogenium-iris-world");
 				float irisMs = measureFrameMs(context);
@@ -103,7 +103,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
-				client.options.hideGui = true;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true);
 			});
 			context.waitTicks(20);
 			Path regions = context.takeScreenshot("nitrogenium-terrain-regions");
@@ -352,7 +352,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// 2) HUD and options screen.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = true;
-				client.options.hideGui = false;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 			});
 			context.waitTicks(10);
 			context.takeScreenshot("nitrogenium-hud");
@@ -373,18 +373,18 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 						net.minecraft.network.chat.Component.literal("Test chest"));
 			});
 			context.waitTicks(10);
-			boolean sortButton = context.computeOnClient(client -> client.screen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.screen).stream()
+			boolean sortButton = context.computeOnClient(client -> client.gui.screen() != null
+					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
-					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
+					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen()));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-inventory");
 			context.runOnClient(client -> client.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
-			boolean chatButton = context.computeOnClient(client -> client.screen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.screen).stream()
+			boolean chatButton = context.computeOnClient(client -> client.gui.screen() != null
+					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
 			context.waitTicks(5);
@@ -480,7 +480,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
 			world.getServer().runCommand("setblock 4 -44 0 glowstone");
 			world.getServer().runCommand("setblock 4 -43 0 lava");
-			context.runOnClient(client -> client.options.hideGui = true);
+			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
 			context.waitTicks(40);
 			waitForTerrain(context, "shaders");
 			Path plain = context.takeScreenshot("nitrogenium-shader-off");
@@ -688,7 +688,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				sh.shadows = true;
 				sh.entityShadows = true;
 				sh.ownShadow = true;
-				client.options.hideGui = true;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true);
 			});
 			context.waitTicks(30);
 			Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
@@ -736,7 +736,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("nitrogenium-shader-taa-off");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.taa = true;
-				client.options.hideGui = false;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 			});
 
 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
@@ -747,7 +747,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
-			context.runOnClient(client -> client.options.hideGui = true);
+			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
 			String[] times = {"6000", "12250"};
 			String[] timeNames = {"noon", "sunset"};
 			for (int ti = 0; ti < times.length; ti++) {
@@ -775,7 +775,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					NitrogeniumConfig.get().shaders.apply(preset);
 					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 					NitrogeniumConfig.get().shaders.autoReduce = false;
-					client.options.hideGui = false;
+					((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 				});
 				context.waitTicks(30);
 				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
@@ -784,13 +784,13 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hideGui = false;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tick freeze");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hideGui = false;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 			});
 			context.waitTicks(4);
 			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
@@ -799,7 +799,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
-			context.runOnClient(client -> client.options.hideGui = true);
+			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
 			context.waitTicks(40);
 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
 			Path wallOn = context.takeScreenshot("nitrogenium-entity-culling-wall");
@@ -827,7 +827,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2b) Full bright at night, info panel.
 			world.getServer().runCommand("time set 18000");
-			context.runOnClient(client -> client.options.hideGui = true);
+			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
 			context.waitTicks(20);
 			Path night = context.takeScreenshot("nitrogenium-night");
 			context.runOnClient(client -> NitrogeniumConfig.get().fullbright = true);
@@ -842,7 +842,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				NitrogeniumConfig.get().infoHud = true;
 				NitrogeniumConfig.get().lookAtHud = true;
 				NitrogeniumConfig.get().durabilityHud = true;
-				client.options.hideGui = false;
+				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
 			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
@@ -875,7 +875,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		}
 		for (int second = 0; second <= 90; second += 5) {
 			String state = context.computeOnClient(client -> {
-				var builder = client.levelRenderer.getSectionRenderDispatcher();
+				var builder = client.levelRenderer.sectionRenderDispatcher();
 				return "upload=0 scheduled=" + builder.getCompileQueueSize()
 						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
 						+ " built=" + client.levelRenderer.countRenderedSections()

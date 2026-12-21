@@ -24,7 +24,7 @@ public abstract class LightmapMixin {
 
 	/** Must not call vanilla when faked: it reads the (missing) Night Vision effect instance. */
 	@WrapOperation(method = "extract", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/GameRenderer;getNightVisionScale(Lnet/minecraft/world/entity/LivingEntity;F)F"))
+			target = "Lnet/minecraft/client/renderer/GameRenderer;nightVisionScale(Lnet/minecraft/world/entity/LivingEntity;F)F"))
 	private float nitrogenium$nightVisionStrength(LivingEntity entity, float tickProgress, Operation<Float> original) {
 		if (NitrogeniumConfig.get().fullbright) return 1.0f;
 		return original.call(entity, tickProgress);

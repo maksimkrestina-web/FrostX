@@ -7,7 +7,6 @@ import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import org.joml.Vector4f;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.util.Zoom;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -55,11 +54,11 @@ public abstract class GameRendererUtilMixin {
 
 	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
 	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZLnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;)V"))
+			target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
 	private void nitrogenium$afterWorld(LevelRenderer renderer, GraphicsResourceAllocator allocator, DeltaTracker counter, boolean outline,
 			CameraRenderState camera, Matrix4fc modelView, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
-			ChunkSectionsToRender sections, Operation<Void> original) {
-		original.call(renderer, allocator, counter, outline, camera, modelView, fog, fogColor, thickFog, sections);
+			Operation<Void> original) {
+		original.call(renderer, allocator, counter, outline, camera, modelView, fog, fogColor, thickFog);
 		Matrix4f[] scratch = NITROGENIUM$MATRICES;
 		scratch[0] = NITROGENIUM$MODEL_VIEW.set(modelView);
 		scratch[1] = camera.projectionMatrix;
