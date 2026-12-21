@@ -196,6 +196,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			}
 			// 1.21.10 has no chunk fade-in option
 			// leaves culling: mesh size with and without inner leaf faces
+			// 1.21.10: vanilla already culls inner faces of fast (opaque) leaves; measure with fancy leaves
+			net.minecraft.client.GraphicsStatus graphicsBefore = context.computeOnClient(client -> client.options.graphicsMode().get());
+			context.runOnClient(client -> client.options.graphicsMode().set(net.minecraft.client.GraphicsStatus.FANCY));
+			context.waitTicks(10);
+			waitForTerrain(context, "leaves-fancy");
+			context.waitTicks(20);
 			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
 			String leavesStats0 = dev.nitrogenium.compat.Leaves.stats();
 			context.runOnClient(client -> {
@@ -218,6 +224,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}% ({})",
 					leavesOn / 1024, leavesOff / 1024,
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), leavesStats0 + " / " + leavesStats1 + " / " + dev.nitrogenium.compat.Leaves.stats());
+			context.runOnClient(client -> client.options.graphicsMode().set(graphicsBefore));
+			context.waitTicks(10);
+			waitForTerrain(context, "leaves-restore");
 			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
 			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
