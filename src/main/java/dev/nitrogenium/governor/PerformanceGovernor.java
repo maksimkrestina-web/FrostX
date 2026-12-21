@@ -121,7 +121,7 @@ public final class PerformanceGovernor {
 			return;
 		}
 		// Menus, pause and loading have unrepresentative frame times: hold the current levels.
-		if (client.level == null || client.screen != null || windowFrames < 3) {
+		if (client.level == null || client.gui.screen() != null || windowFrames < 3) {
 			policy.hold();
 			return;
 		}

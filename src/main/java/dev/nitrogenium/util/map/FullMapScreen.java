@@ -100,7 +100,7 @@ public final class FullMapScreen extends CryoScreen {
 		int x = width - 4;
 		x -= 70;
 		addRenderableWidget(new CryoButton(x, y, 70, 20, Component.translatable("nitrogenium.waypoint.title"),
-				b -> minecraft.setScreen(new WaypointScreen(this))));
+				b -> minecraft.gui.setScreen(new WaypointScreen(this))));
 		x -= 58;
 		addRenderableWidget(new CryoButton(x, y, 56, 20, Component.translatable("nitrogenium.map.center"), b -> centering = true).primary());
 		x -= bw + 2;
@@ -351,7 +351,7 @@ public final class FullMapScreen extends CryoScreen {
 			int bx = (int) Math.floor(toWorldX(click.x())), bz = (int) Math.floor(toWorldZ(click.y()));
 			Waypoints.Waypoint w = Waypoints.addAt(minecraft, Waypoints.nextName(), bx, groundY(bx, bz), bz);
 			if (w != null && minecraft.gui != null) {
-				minecraft.gui.setOverlayMessage(Component.translatable("nitrogenium.waypoint.added", w.name), false);
+				minecraft.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.waypoint.added", w.name), false);
 			}
 		}
 		return true;

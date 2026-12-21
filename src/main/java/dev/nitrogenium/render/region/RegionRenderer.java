@@ -34,7 +34,7 @@ public final class RegionRenderer {
 	public static void onFrameStart(Minecraft client) {
 		if (reloadRequested) {
 			reloadRequested = false;
-			if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
+			dev.nitrogenium.compat.Terrain.rebuildAll(client);
 		}
 	}
 

@@ -61,10 +61,10 @@ public final class ScreenshotGallery {
 			boolean ok = copy(f.toPath());
 			client.execute(() -> {
 				if (client.gui == null) return;
-				if (ok) client.gui.setOverlayMessage(Component.translatable("nitrogenium.screenshot.gallery"), false);
+				if (ok) client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.screenshot.gallery"), false);
 				else if (!warned) {
 					warned = true;
-					client.gui.setOverlayMessage(Component.translatable("nitrogenium.screenshot.no_access"), false);
+					client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.screenshot.no_access"), false);
 				}
 			});
 			if (!ok) {

@@ -110,6 +110,6 @@ public final class HealthWarnings {
 	}
 
 	private static void show(Minecraft client, Component text) {
-		client.gui.setOverlayMessage(text.copy().withStyle(ChatFormatting.GOLD), false);
+		client.gui.hud.setOverlayMessage(text.copy().withStyle(ChatFormatting.GOLD), false);
 	}
 }

@@ -134,7 +134,7 @@ public final class OcclusionCuller {
 			waveWorld = null; // otherwise the closed ClientWorld (all its chunks) stays reachable in menus
 			return;
 		}
-		Vec3 cam = client.gameRenderer.getMainCamera().position();
+		Vec3 cam = client.gameRenderer.mainCamera().position();
 		camX = cam.x;
 		camY = cam.y;
 		camZ = cam.z;

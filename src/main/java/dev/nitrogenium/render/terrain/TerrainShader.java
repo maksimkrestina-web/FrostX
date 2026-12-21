@@ -125,7 +125,7 @@ public final class TerrainShader {
 	public static void onFrame(Minecraft client) {
 		// recompiling (and re-meshing) costs a noticeable hitch on phones: never while a menu is open,
 		// so dragging a slider does not stutter; it happens once, when the player returns to the game
-		if (client.screen != null) return;
+		if (client.gui.screen() != null) return;
 		String want = currentDefines();
 		if (applied != null && !want.equals(applied)) {
 			applied = want;
@@ -142,7 +142,7 @@ public final class TerrainShader {
 			boolean first = builtSignature == -1;
 			builtSignature = sig;
 			if (!first || sig != 0) {
-				if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
+				dev.nitrogenium.compat.Terrain.rebuildAll(client);
 			}
 		}
 	}

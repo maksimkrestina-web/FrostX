@@ -129,7 +129,7 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	private void status(String key) {
-		if (minecraft.gui != null) minecraft.gui.setOverlayMessage(Component.translatable(key), false);
+		if (minecraft.gui != null) minecraft.gui.hud.setOverlayMessage(Component.translatable(key), false);
 	}
 
 	private void updateButtons() {

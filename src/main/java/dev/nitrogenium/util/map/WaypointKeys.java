@@ -27,9 +27,9 @@ public final class WaypointKeys {
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (!(screen instanceof PauseScreen) || client.level == null) return;
 			Screens.getWidgets(screen).add(new CryoButton(4, 4, 90, 20, Component.translatable("nitrogenium.waypoint.title"),
-					b -> client.setScreen(new WaypointScreen(screen))));
+					b -> client.gui.setScreen(new WaypointScreen(screen))));
 			Screens.getWidgets(screen).add(new CryoButton(4, 26, 90, 20, Component.translatable("nitrogenium.map.title"),
-					b -> client.setScreen(new FullMapScreen(screen))));
+					b -> client.gui.setScreen(new FullMapScreen(screen))));
 		});
 	}
 
@@ -38,14 +38,14 @@ public final class WaypointKeys {
 		while (addKey.consumeClick()) {
 			Waypoints.Waypoint wp = Waypoints.addHere(client, Waypoints.nextName());
 			if (wp != null && client.gui != null) {
-				client.gui.setOverlayMessage(Component.translatable("nitrogenium.waypoint.added", wp.name), false);
+				client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.waypoint.added", wp.name), false);
 			}
 		}
 		while (listKey.consumeClick()) {
-			if (client.screen == null) client.setScreen(new WaypointScreen(null));
+			if (client.gui.screen() == null) client.gui.setScreen(new WaypointScreen(null));
 		}
 		while (fullMapKey.consumeClick()) {
-			if (client.screen == null) client.setScreen(new FullMapScreen(null));
+			if (client.gui.screen() == null) client.gui.setScreen(new FullMapScreen(null));
 		}
 		while (mapKey.consumeClick()) {
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();

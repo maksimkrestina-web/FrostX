@@ -266,7 +266,7 @@ public final class Waypoints {
 		}
 		VIEW_PROJ.set(proj);
 		if (viewRot != null) VIEW_PROJ.mul(viewRot);
-		var cam = client.gameRenderer.getMainCamera().position();
+		var cam = client.gameRenderer.mainCamera().position();
 		camX = cam.x;
 		camY = cam.y;
 		camZ = cam.z;

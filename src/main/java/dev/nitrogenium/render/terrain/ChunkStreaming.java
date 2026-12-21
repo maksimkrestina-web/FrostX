@@ -79,7 +79,7 @@ public final class ChunkStreaming {
 	/** Render thread, once per frame. */
 	public static void updateCamera(Minecraft client) {
 		if (client.gameRenderer == null) return;
-		Camera camera = client.gameRenderer.getMainCamera();
+		Camera camera = client.gameRenderer.mainCamera();
 		if (camera == null || !camera.isInitialized()) {
 			lookValid = false;
 			return;
@@ -153,7 +153,7 @@ public final class ChunkStreaming {
 		// Only spread uploads while actually playing. On loading screens and menus the game waits
 		// for terrain, so everything is uploaded at once there (otherwise slow devices load longer).
 		Minecraft client = Minecraft.getInstance();
-		enabled = NitrogeniumConfig.get().budgetedChunkUploads && client.level != null && client.screen == null;
+		enabled = NitrogeniumConfig.get().budgetedChunkUploads && client.level != null && client.gui.screen() == null;
 		long now = System.nanoTime();
 		long interval = lastFrameStart == 0 ? 0 : now - lastFrameStart;
 		lastFrameStart = now;

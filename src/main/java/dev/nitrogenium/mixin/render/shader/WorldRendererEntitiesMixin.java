@@ -25,7 +25,7 @@ public abstract class WorldRendererEntitiesMixin {
 	private EntityRenderState nitrogenium$liftSelf(LevelRenderer renderer, Entity entity, float tickProgress, Operation<EntityRenderState> original) {
 		EntityRenderState state = original.call(renderer, entity, tickProgress);
 		Minecraft mc = Minecraft.getInstance();
-		Camera camera = mc.gameRenderer.getMainCamera();
+		Camera camera = mc.gameRenderer.mainCamera();
 		if (entity == camera.entity() && !camera.isDetached() && OwnShadow.wanted(mc)) {
 			state.y += OwnShadow.OFFSET;
 		}

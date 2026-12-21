@@ -216,7 +216,7 @@ public final class PostProcessor {
 	private static boolean reflectionsWanted(Minecraft client) {
 		ShaderSettings s = settings();
 		if (!s.reflections || s.reflectionStrength <= 0) return false;
-		var cam = client.gameRenderer.getMainCamera();
+		var cam = client.gameRenderer.mainCamera();
 		return cam.getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE;
 	}
 
@@ -242,7 +242,7 @@ public final class PostProcessor {
 		solidValid = false;
 		if (!active() || !reflectionsWanted(client)) return;
 		if (!ensurePrograms()) return;
-		RenderTarget fb = client.getMainRenderTarget();
+		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getDepthTexture() == null) return;
 		save(1);
 		try {
@@ -715,11 +715,11 @@ public final class PostProcessor {
 		if (!needsDepth(s) && !solidValid) return;
 		if (!ensurePrograms()) return;
 
-		RenderTarget fb = client.getMainRenderTarget();
+		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getDepthTexture() == null) return;
 		shadowsValid = false;
 		far = Math.max(32f, client.options.getEffectiveRenderDistance() * 16f);
-		camY = (float) client.gameRenderer.getMainCamera().position().y;
+		camY = (float) client.gameRenderer.mainCamera().position().y;
 		// shadow map and depth pass share one save/restore; both use texture unit 0 only
 		save(1);
 		try {
@@ -772,7 +772,7 @@ public final class PostProcessor {
 		long t0 = System.nanoTime();
 		ShaderSettings s = settings();
 		boolean reduced = reduced();
-		RenderTarget fb = client.getMainRenderTarget();
+		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		int w = fb.width, h = fb.height;
 		int scene = ((GlTexture) fb.getColorTexture()).glId();
 		save(UNITS);
@@ -806,7 +806,7 @@ public final class PostProcessor {
 				cp.set("DepthInfo", 0);
 				cp.set("UseDepth", depthValid ? 1 : 0);
 				setRay(cp);
-				var cpos = client.gameRenderer.getMainCamera().position();
+				var cpos = client.gameRenderer.mainCamera().position();
 				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
 				cp.set("Far", far);
 				cp.set("CloudBase", (float) s.cloudHeight);
@@ -837,7 +837,7 @@ public final class PostProcessor {
 				vp.set("ShadowMap", 1);
 				setRay(vp);
 				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
-				var vcam = client.gameRenderer.getMainCamera().position();
+				var vcam = client.gameRenderer.mainCamera().position();
 				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
 						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
@@ -880,7 +880,7 @@ public final class PostProcessor {
 			p.set("FinalDepth", 6);
 			p.set("UseReflections", refl ? 1 : 0);
 			if (refl) {
-				var camPos = client.gameRenderer.getMainCamera().position();
+				var camPos = client.gameRenderer.mainCamera().position();
 				p.set("ReflectStrength", (float) s.reflectionStrength);
 				p.set("ReflectSteps", s.reflectionSteps);
 				p.set("ViewProj", viewProj);
@@ -891,7 +891,7 @@ public final class PostProcessor {
 			p.set("ShadowMap", 4);
 			p.set("UseShadows", shadows ? 1 : 0);
 			if (shadows) {
-				var cam = client.gameRenderer.getMainCamera().position();
+				var cam = client.gameRenderer.mainCamera().position();
 				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
@@ -924,7 +924,7 @@ public final class PostProcessor {
 
 			// temporal anti-aliasing
 			int resultFbo = outTarget.fbo;
-			var camNow = client.gameRenderer.getMainCamera().position();
+			var camNow = client.gameRenderer.mainCamera().position();
 			// view direction at the screen centre, from the corner rays of this frame
 			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
 			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
@@ -1126,7 +1126,7 @@ public final class PostProcessor {
 		computeZenith();
 		float proc = 0f, rain = 0f, night = 0f;
 		if (client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD
-				&& client.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
+				&& client.gameRenderer.mainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
 				&& fogCaptured) {
 			rain = client.level.getRainLevel(1f);
 			if (SunState.moon) {
@@ -1148,7 +1148,7 @@ public final class PostProcessor {
 			var key = client.level.dimension();
 			dimension = key == net.minecraft.world.level.Level.OVERWORLD ? 0 : key == net.minecraft.world.level.Level.NETHER ? 1
 					: key == net.minecraft.world.level.Level.END ? 2 : 3;
-			var bp = net.minecraft.core.BlockPos.containing(client.gameRenderer.getMainCamera().position());
+			var bp = net.minecraft.core.BlockPos.containing(client.gameRenderer.mainCamera().position());
 			// -1: the dimension has no sky light (Nether, End), so the shader must not treat it as a cave
 			camSky = client.level.dimensionType().hasSkyLight()
 					? client.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, bp) / 15f : -1f;

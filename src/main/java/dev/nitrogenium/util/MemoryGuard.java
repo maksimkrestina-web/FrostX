@@ -37,7 +37,7 @@ public final class MemoryGuard {
 
 	public static void onTick(Minecraft client) {
 		// not while a menu is open: the video settings slider would jump back under the finger
-		if (client.options == null || client.screen != null || !active()) return;
+		if (client.options == null || client.gui.screen() != null || !active()) return;
 		long heap = EnvironmentDetector.get().heapMaxMb();
 		int cap = safeViewDistance(heap);
 		var view = client.options.renderDistance();
@@ -57,7 +57,7 @@ public final class MemoryGuard {
 			Nitrogenium.LOGGER.info("[Nitrogenium] Memory guard: render distance capped at {} chunks, simulation at {} (heap {} MB)",
 					cap, simCap, heap);
 			if (client.gui != null) {
-				client.gui.setOverlayMessage(Component.translatable("nitrogenium.memory_guard.capped", cap, heap), false);
+				client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.memory_guard.capped", cap, heap), false);
 			}
 		}
 	}

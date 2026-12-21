@@ -55,7 +55,7 @@ public final class RenderScaler {
 			NitrogeniumRuntime.reportActiveRenderScale(1.0);
 			return;
 		}
-		RenderTarget main = client.getMainRenderTarget();
+		RenderTarget main = client.gameRenderer.mainRenderTarget();
 		int w = Math.max(1, (int) Math.round(main.width * scale));
 		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
@@ -77,7 +77,7 @@ public final class RenderScaler {
 		if (!active) return;
 		active = false;
 		TextureTarget src = target;
-		RenderTarget dst = client.getMainRenderTarget();
+		RenderTarget dst = client.gameRenderer.mainRenderTarget();
 		if (src == null) return;
 		try {
 			int srcTex = ((GlTexture) src.getColorTexture()).glId();

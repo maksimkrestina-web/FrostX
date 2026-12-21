@@ -239,7 +239,7 @@ public final class InventoryTweaks {
 		Inventory inv = player.getInventory();
 		int sel = inv.getSelectedSlot();
 		ItemStack now = inv.getSelectedItem();
-		if (NitrogeniumConfig.get().autoRefill && client.screen == null && sel == prevSelected
+		if (NitrogeniumConfig.get().autoRefill && client.gui.screen() == null && sel == prevSelected
 				&& now.isEmpty() && prevStack.getCount() == 1 && !prevStack.isEmpty() && player.isAlive()) {
 			refill(client, player, inv, sel, prevStack);
 			now = inv.getSelectedItem();

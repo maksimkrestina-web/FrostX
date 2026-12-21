@@ -40,7 +40,7 @@ public final class Reminders {
 					Component.literal(coords).withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
 							.withStyle(s -> s.withClickEvent(new ClickEvent.CopyToClipboard(coords))),
 					Component.translatableWithFallback("nitrogenium.dimension." + dim.substring(dim.indexOf(':') + 1).replace('/', '.'), dim));
-			client.gui.getChat().addClientSystemMessage(msg.withStyle(ChatFormatting.GRAY));
+			client.gui.hud.getChat().addClientSystemMessage(msg.withStyle(ChatFormatting.GRAY));
 		}
 		wasDead = dead;
 
@@ -55,7 +55,7 @@ public final class Reminders {
 				boolean low = left <= Math.max(5, stack.getMaxDamage() / 20);
 				if (low && warned[i] != stack) {
 					warned[i] = stack;
-					client.gui.setOverlayMessage(Component.translatable("nitrogenium.durability.warning",
+					client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.durability.warning",
 							stack.getHoverName(), left).withStyle(ChatFormatting.RED), false);
 				} else if (!low && warned[i] == stack) {
 					warned[i] = null;

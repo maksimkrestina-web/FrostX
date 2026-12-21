@@ -1,8 +1,8 @@
 package dev.nitrogenium.render.terrain;
 
+import dev.nitrogenium.compat.VertexLayout;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -46,12 +46,11 @@ public final class FaceSorter {
 		if (!NitrogeniumConfig.get().directionalFaceCulling) return;
 		if (layer.translucent() || !layer.pipeline().isCull()) return;
 		MeshData.DrawState params = built.drawState();
-		if (params.mode() != VertexFormat.Mode.QUADS) return;
+		if (!VertexLayout.isQuads(params)) return;
 		VertexFormat format = params.format();
-		if (!format.contains(VertexFormatElement.POSITION)
-				|| VertexFormatElement.POSITION.type() != VertexFormatElement.Type.FLOAT) return;
+		int posOffset = VertexLayout.offset(format, VertexLayout.Attr.POSITION);
+		if (posOffset < 0) return;
 		int stride = format.getVertexSize();
-		int posOffset = format.getOffset(VertexFormatElement.POSITION);
 		int quads = params.vertexCount() / 4;
 		ByteBuffer buf = built.vertexBuffer();
 		int quadBytes = stride * 4;
@@ -67,9 +66,8 @@ public final class FaceSorter {
 		java.util.Arrays.fill(counts, 0, FaceRanges.GROUPS, 0);
 		int base = buf.position();
 		ByteBuffer rd = buf.duplicate().order(ByteOrder.nativeOrder());
-		boolean hasNormal = format.contains(VertexFormatElement.NORMAL)
-				&& VertexFormatElement.NORMAL.type() == VertexFormatElement.Type.BYTE;
-		int normalOffset = hasNormal ? format.getOffset(VertexFormatElement.NORMAL) : -1;
+		int normalOffset = VertexLayout.offset(format, VertexLayout.Attr.NORMAL);
+		boolean hasNormal = normalOffset >= 0;
 		for (int q = 0; q < quads; q++) {
 			int v0 = base + q * quadBytes + posOffset;
 			float x0 = rd.getFloat(v0), y0 = rd.getFloat(v0 + 4), z0 = rd.getFloat(v0 + 8);

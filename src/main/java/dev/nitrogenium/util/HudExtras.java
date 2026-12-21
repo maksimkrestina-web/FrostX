@@ -33,7 +33,7 @@ public final class HudExtras {
 
 	public static void render(GuiGraphicsExtractor c, DeltaTracker tickCounter) {
 		Minecraft client = Minecraft.getInstance();
-		if (client.options.hideGui || client.level == null || client.player == null) return;
+		if (client.gui.hud.isHidden() || client.level == null || client.player == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.lookAtHud) renderLookAt(c, client);
 		if (cfg.durabilityHud) renderDurability(c, client);

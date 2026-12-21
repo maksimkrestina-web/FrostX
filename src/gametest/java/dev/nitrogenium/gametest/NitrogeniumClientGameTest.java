@@ -380,7 +380,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-inventory");
-			context.runOnClient(client -> client.gui.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
+			context.runOnClient(client -> client.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.screen != null

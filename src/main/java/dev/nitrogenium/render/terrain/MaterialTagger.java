@@ -1,8 +1,8 @@
 package dev.nitrogenium.render.terrain;
 
+import dev.nitrogenium.compat.VertexLayout;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import net.minecraft.core.BlockPos;
@@ -26,11 +26,12 @@ public final class MaterialTagger {
 	/** Worker thread, inside {@code SectionBuilder.build} of the section {@code ctx} describes. */
 	public static void tag(MeshData built, SectionContext ctx) {
 		MeshData.DrawState params = built.drawState();
-		if (params.mode() != VertexFormat.Mode.QUADS) return;
+		if (!VertexLayout.isQuads(params)) return;
 		VertexFormat format = params.format();
-		if (!format.contains(VertexFormatElement.POSITION) || !format.contains(VertexFormatElement.COLOR)
-				|| !format.contains(VertexFormatElement.UV2)
-				|| VertexFormatElement.POSITION.type() != VertexFormatElement.Type.FLOAT) return;
+		int posOff = VertexLayout.offset(format, VertexLayout.Attr.POSITION);
+		int colorOff = VertexLayout.offset(format, VertexLayout.Attr.COLOR);
+		int lightOff = VertexLayout.offset(format, VertexLayout.Attr.UV2);
+		if (posOff < 0 || colorOff < 0 || lightOff < 0) return;
 		int stride = format.getVertexSize();
 		int quads = params.vertexCount() / 4;
 		ByteBuffer buf = built.vertexBuffer();
@@ -38,12 +39,8 @@ public final class MaterialTagger {
 
 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
 		int base = buf.position();
-		int posOff = format.getOffset(VertexFormatElement.POSITION);
-		int colorOff = format.getOffset(VertexFormatElement.COLOR);
-		int lightOff = format.getOffset(VertexFormatElement.UV2);
-		boolean byteNormal = format.contains(VertexFormatElement.NORMAL)
-				&& VertexFormatElement.NORMAL.type() == VertexFormatElement.Type.BYTE;
-		int normalOff = byteNormal ? format.getOffset(VertexFormatElement.NORMAL) : -1;
+		int normalOff = VertexLayout.offset(format, VertexLayout.Attr.NORMAL);
+		boolean byteNormal = normalOff >= 0;
 		BlockPos.MutableBlockPos cell = CELL.get();
 
 		for (int q = 0; q < quads; q++) {

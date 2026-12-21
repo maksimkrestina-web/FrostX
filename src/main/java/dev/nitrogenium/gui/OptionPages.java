@@ -77,8 +77,8 @@ public final class OptionPages {
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 		try {
 			Class<?> cls = Class.forName("net.irisshaders.iris.gui.screen.ShaderPackScreen");
-			mc.setScreen((net.minecraft.client.gui.screens.Screen) cls
-					.getConstructor(net.minecraft.client.gui.screens.Screen.class).newInstance(mc.screen));
+			mc.gui.setScreen((net.minecraft.client.gui.screens.Screen) cls
+					.getConstructor(net.minecraft.client.gui.screens.Screen.class).newInstance(mc.gui.screen()));
 		} catch (Throwable t) {
 			dev.nitrogenium.Nitrogenium.LOGGER.warn("[Nitrogenium] Could not open the Iris shader pack screen", t);
 		}
@@ -418,7 +418,7 @@ public final class OptionPages {
 					new BooleanOption("chat_mentions", () -> cfg().chatMentions, v -> cfg().chatMentions = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.gui.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.gui.screen())); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -426,7 +426,7 @@ public final class OptionPages {
 							() -> cfg().minimapSize, v -> cfg().minimapSize = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("waypoints", () -> cfg().waypoints, v -> cfg().waypoints = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("death_waypoint", () -> cfg().deathWaypoint, v -> cfg().deathWaypoint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new ActionOption("waypoint_list", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.map.WaypointScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("waypoint_list", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.gui.setScreen(new dev.nitrogenium.util.map.WaypointScreen(mc.gui.screen())); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("misc"),
 					new BooleanOption("health_warnings", () -> cfg().healthWarnings, v -> cfg().healthWarnings = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("container_tooltip", () -> cfg().containerTooltip, v -> cfg().containerTooltip = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -435,7 +435,7 @@ public final class OptionPages {
 					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case HUD -> List.of(
-					new ActionOption("hud_editor", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.gui.hud.HudEditorScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("hud_editor", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.gui.setScreen(new dev.nitrogenium.gui.hud.HudEditorScreen(mc.gui.screen())); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SliderOption("hud_scale", 0.5, 1.5, 0.05, OptionPages::percent, () -> cfg().hudScale, v -> cfg().hudScale = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SliderOption("hud_opacity", 0.0, 1.0, 0.05, OptionPages::percent, () -> cfg().hudOpacity, v -> cfg().hudOpacity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("perf_hud"),

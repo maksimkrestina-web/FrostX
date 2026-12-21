@@ -53,7 +53,7 @@ public final class NitrogeniumHudOverlay {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.telemetryHud) return;
 		Minecraft client = Minecraft.getInstance();
-		if (client.options.hideGui) return;
+		if (client.gui.hud.isHidden()) return;
 
 		long now = System.currentTimeMillis();
 		if (now - lastBuild >= 250L) {
@@ -193,7 +193,7 @@ public final class NitrogeniumHudOverlay {
 		int build = 0;
 		LevelRenderer wr = client.levelRenderer;
 		if (wr != null && client.level != null) {
-			SectionRenderDispatcher builder = wr.getSectionRenderDispatcher();
+			SectionRenderDispatcher builder = wr.sectionRenderDispatcher();
 			if (builder != null) {
 				// 26.1 has no upload queue count (sections go straight into the uber buffer)
 				build = builder.getCompileQueueSize();

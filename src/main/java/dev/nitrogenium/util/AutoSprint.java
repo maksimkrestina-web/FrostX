@@ -11,7 +11,7 @@ public final class AutoSprint {
 
 	public static void onTick(Minecraft client) {
 		LocalPlayer p = client.player;
-		if (p == null || !NitrogeniumConfig.get().autoSprint || client.screen != null) return;
+		if (p == null || !NitrogeniumConfig.get().autoSprint || client.gui.screen() != null) return;
 		boolean canRun = p.getFoodData().getFoodLevel() > 6 || p.getAbilities().mayfly;
 		if (client.options.keyUp.isDown() && canRun && !p.isShiftKeyDown() && !p.isUsingItem()
 				&& !p.horizontalCollision && !p.isSprinting()) {

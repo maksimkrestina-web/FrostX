@@ -506,7 +506,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	private void openVanilla() {
 		ScreenRedirect.bypassNext();
-		minecraft.setScreen(new VideoSettingsScreen(this, minecraft, minecraft.options));
+		minecraft.gui.setScreen(new VideoSettingsScreen(this, minecraft, minecraft.options));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -546,7 +546,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		minecraft.setScreen(parent);
+		minecraft.gui.setScreen(parent);
 	}
 
 	@Override

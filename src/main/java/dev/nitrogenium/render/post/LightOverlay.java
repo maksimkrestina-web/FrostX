@@ -299,7 +299,7 @@ public final class LightOverlay {
 				below.set(pos.getX(), y - 1, pos.getZ());
 				BlockState ground = world.getBlockState(below);
 				if (!ground.isFaceSturdy(world, below, Direction.UP)) continue;
-				if (!ground.isValidSpawn(world, below, EntityType.ZOMBIE)) continue;
+				if (!ground.isValidSpawn(world, below, net.minecraft.world.entity.EntityTypes.ZOMBIE)) continue;
 				if (world.getBrightness(LightLayer.BLOCK, pos) > 0) continue;
 				boolean yellow = world.getBrightness(LightLayer.SKY, pos) > 0;
 				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
@@ -391,7 +391,7 @@ public final class LightOverlay {
 	/** Right after the world is drawn. */
 	public static void render(Minecraft client, Matrix4f[] matrices) {
 		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
-		RenderTarget fb = client.getMainRenderTarget();
+		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
 		Matrix4f proj = null, viewRot = null;
 		for (Matrix4f m : matrices) {
@@ -402,7 +402,7 @@ public final class LightOverlay {
 		if (proj == null) return;
 		Matrix4f vp = VIEW_PROJ.set(proj);
 		if (viewRot != null) vp.mul(viewRot);
-		var cam = client.gameRenderer.getMainCamera().position();
+		var cam = client.gameRenderer.mainCamera().position();
 		PostProcessor.save(1);
 		try {
 			if (program == null) init();

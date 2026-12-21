@@ -25,7 +25,7 @@ public final class AutoWalk {
 			on = !on;
 			if (!on) client.options.keyUp.setDown(false);
 			if (client.gui != null) {
-				client.gui.setOverlayMessage(Component.translatable(on ? "nitrogenium.auto_walk.on" : "nitrogenium.auto_walk.off"), false);
+				client.gui.hud.setOverlayMessage(Component.translatable(on ? "nitrogenium.auto_walk.on" : "nitrogenium.auto_walk.off"), false);
 			}
 		}
 		if (!on) return;
@@ -34,6 +34,6 @@ public final class AutoWalk {
 			client.options.keyUp.setDown(false);
 			return;
 		}
-		if (client.screen == null) client.options.keyUp.setDown(true);
+		if (client.gui.screen() == null) client.options.keyUp.setDown(true);
 	}
 }

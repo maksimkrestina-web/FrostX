@@ -17,6 +17,6 @@ public final class OwnShadow {
 	public static boolean wanted(Minecraft client) {
 		ShaderSettings s = PostProcessor.settings();
 		return PostProcessor.active() && s.shadows && s.entityShadows && s.ownShadow
-				&& client.gameRenderer != null && !client.gameRenderer.getMainCamera().isDetached();
+				&& client.gameRenderer != null && !client.gameRenderer.mainCamera().isDetached();
 	}
 }

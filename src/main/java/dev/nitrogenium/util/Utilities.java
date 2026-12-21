@@ -95,7 +95,7 @@ public final class Utilities {
 	public static void onFrame(Minecraft client) {
 		if (zoomKey == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		boolean inGame = client.player != null && client.screen == null;
+		boolean inGame = client.player != null && client.gui.screen() == null;
 		if (!cfg.zoomToggle) zoomToggled = false;
 		if (!cfg.freelookToggle) freelookToggled = false;
 		boolean zoom = client.player != null && (cfg.zoomToggle ? zoomToggled : inGame && zoomKey.isDown());
@@ -108,6 +108,6 @@ public final class Utilities {
 		if (client.gui == null) return;
 		Component state = Component.translatable(on ? "options.on" : "options.off")
 				.withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED);
-		client.gui.setOverlayMessage(Component.translatable("nitrogenium.toggle.message", Component.translatable(key), state), false);
+		client.gui.hud.setOverlayMessage(Component.translatable("nitrogenium.toggle.message", Component.translatable(key), state), false);
 	}
 }

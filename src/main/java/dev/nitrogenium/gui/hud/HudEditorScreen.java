@@ -336,7 +336,7 @@ public final class HudEditorScreen extends Screen {
 	public void onClose() {
 		HudLayout.editing = false;
 		NitrogeniumConfig.save();
-		if (minecraft != null) minecraft.setScreen(parent);
+		if (minecraft != null) minecraft.gui.setScreen(parent);
 	}
 
 	@Override

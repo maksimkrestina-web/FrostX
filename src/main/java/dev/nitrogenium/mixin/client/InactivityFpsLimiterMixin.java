@@ -18,7 +18,7 @@ public abstract class InactivityFpsLimiterMixin {
 		if (background > 0 && client.level != null && !client.isWindowActive()) limit = Math.min(limit, background);
 		int menu = NitrogeniumConfig.get().menuFpsLimit;
 		if (menu <= 0) return limit;
-		if (client.level == null || client.screen == null || !client.screen.isPauseScreen()) return limit;
+		if (client.level == null || client.gui.screen() == null || !client.gui.screen().isPauseScreen()) return limit;
 		return Math.min(limit, menu);
 	}
 }

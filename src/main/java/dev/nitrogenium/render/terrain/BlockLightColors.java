@@ -34,12 +34,20 @@ public final class BlockLightColors {
 				Blocks.CRYING_OBSIDIAN, Blocks.NETHER_PORTAL, Blocks.RESPAWN_ANCHOR, Blocks.ENDER_CHEST, Blocks.PEARLESCENT_FROGLIGHT);
 		put(120, 0.55f, Blocks.VERDANT_FROGLIGHT, Blocks.GLOW_LICHEN, Blocks.SEA_PICKLE, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT);
 		put(160, 0.55f, Blocks.SCULK_CATALYST, Blocks.SCULK_SENSOR, Blocks.CALIBRATED_SCULK_SENSOR);
-		put(50, 0.45f, Blocks.COPPER_BULB, Blocks.EXPOSED_COPPER_BULB, Blocks.WEATHERED_COPPER_BULB, Blocks.OXIDIZED_COPPER_BULB);
+		// by id: Minecraft 26.2 keeps the copper variants in a WeatheringCopperCollection
+		put(50, 0.45f, byId("copper_bulb"), byId("exposed_copper_bulb"), byId("weathered_copper_bulb"), byId("oxidized_copper_bulb"),
+				byId("waxed_copper_bulb"), byId("waxed_exposed_copper_bulb"), byId("waxed_weathered_copper_bulb"), byId("waxed_oxidized_copper_bulb"));
 	}
 
 	private static void put(float hue, float sat, Block... blocks) {
 		float[] rgb = hsv(hue, sat);
-		for (Block b : blocks) COLORS.put(b, rgb);
+		for (Block b : blocks) {
+			if (b != null && b != Blocks.AIR) COLORS.put(b, rgb);
+		}
+	}
+
+	private static Block byId(String path) {
+		return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(path));
 	}
 
 	private BlockLightColors() {
