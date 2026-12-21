@@ -239,8 +239,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
 					leavesOn / 1024, leavesOff / 1024,
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
-			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
-			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
+			// Minecraft 26.1+: no region arenas to measure (RegionRenderer is a stub there), so the
+			// leaves check falls back to the image: hidden inner leaf faces must change what is drawn
+			boolean regionsAvailable = arenaInfo.startsWith("0 regions") ? batched > 0 : true;
+			if (regionsAvailable) {
+				if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
+			} else if (imageDiff(regions, leavesOffShot) < 0.001) {
+				throw new AssertionError("Leaves culling changed nothing on screen");
+			}
+			if (regionsAvailable && batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
 				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
 			}

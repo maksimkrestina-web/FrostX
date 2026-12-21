@@ -207,7 +207,7 @@ public final class TerrainShader {
 	private static final String VSH_AFTER_COLOR = """
 
 			    if (nitroT > 229.5 && nitroT < 254.5) vertexColor.a = 1.0;
-			    vec4 nitroLm = minecraft_sample_lightmap(Sampler2, UV2);
+			    vec4 nitroLm = NITRO_SAMPLE_LIGHTMAP(Sampler2, UV2);
 			    nitroSkyLight = max(nitroLm.r, max(nitroLm.g, nitroLm.b));
 			    nitroNormal = Normal;
 			    nitroLight = clamp(vec2(nitroUV2) / 240.0, 0.0, 1.0);
@@ -401,16 +401,18 @@ public final class TerrainShader {
 
 	private static String patchVertex(String src, String defs) {
 		String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
-		String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
+		// 1.21.x calls it minecraft_sample_lightmap, 26.1+ sample_lightmap
+		String sampler = src.contains("minecraft_sample_lightmap(Sampler2, UV2)") ? "minecraft_sample_lightmap" : "sample_lightmap";
+		String colorLine = "vertexColor = Color * " + sampler + "(Sampler2, UV2);";
 		// block light carries a colored-light code in its high byte: decode before the lightmap lookup
 		String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
-				+ "    vertexColor = Color * minecraft_sample_lightmap(Sampler2, nitroUV2);";
+				+ "    vertexColor = Color * " + sampler + "(Sampler2, nitroUV2);";
 		int main = src.lastIndexOf("void main()");
 		int pos = src.indexOf(posLine);
 		int col = src.indexOf(colorLine);
 		if (main < 0 || pos < main || col < main) return null;
 		String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
-				+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR
+				+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR.replace("NITRO_SAMPLE_LIGHTMAP", sampler)
 				+ src.substring(col + colorLine.length());
 		String withGlobals = globals(out);
 		return withGlobals == null ? null : insertDefines(withGlobals, defs);

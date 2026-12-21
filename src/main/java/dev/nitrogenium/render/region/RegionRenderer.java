@@ -12,6 +12,8 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
  * so the 1.21.x region renderer does not apply; terrain is drawn by vanilla until it is rewritten.
  */
 public final class RegionRenderer {
+	private static volatile boolean reloadRequested;
+
 	private RegionRenderer() {
 	}
 
@@ -28,10 +30,16 @@ public final class RegionRenderer {
 	public static void beginFrame() {
 	}
 
+	/** Option changes that affect meshes (leaves, culling) still rebuild the terrain, on the render thread. */
 	public static void onFrameStart(Minecraft client) {
+		if (reloadRequested) {
+			reloadRequested = false;
+			if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
+		}
 	}
 
 	public static void requestReload() {
+		reloadRequested = true;
 	}
 
 	public static void countVanillaDraws(int n) {
