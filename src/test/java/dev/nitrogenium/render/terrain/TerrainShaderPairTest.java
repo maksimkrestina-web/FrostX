@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Shape of vanilla core/terrain (after imports are inlined), reduced to the lines the patch looks for. */
 class TerrainShaderPairTest {
+	/** 1.21.10: terrain imports DynamicTransforms (no Globals); the patch reads its texture matrix. */
 	private static final String GLOBALS = """
-			layout(std140) uniform Globals {
-			    ivec3 CameraBlockPos;
-			    vec3 CameraOffset;
-			    vec2 ScreenSize;
-			    float GameTime;
+			layout(std140) uniform DynamicTransforms {
+			    mat4 ModelViewMat;
+			    vec4 ColorModulator;
+			    vec3 ModelOffset;
+			    mat4 TextureMat;
+			    float LineWidth;
 			};
 			""";
 
@@ -24,7 +26,7 @@ class TerrainShaderPairTest {
 			in vec3 Normal;
 			out vec4 vertexColor;
 			void main() {
-			    vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;
+			    vec3 pos = Position + ModelOffset;
 			    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 			    vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);
 			}
@@ -48,7 +50,7 @@ class TerrainShaderPairTest {
 		assertTrue(p.vertex().contains("out float nitroTag;"));
 		assertTrue(p.fragment().contains("in float nitroTag;"));
 		assertTrue(p.vertex().startsWith("#version 330\n#define NITRO_WAVING\n"));
-		assertTrue(p.fragment().contains("float NitroSunX;") && p.vertex().contains("float NitroSunY;"));
+		assertTrue(p.fragment().contains("#define NITRO_SUN_X TextureMat[1].w") && p.vertex().contains("#define NITRO_CAMERA TextureMat[3].xyz"));
 	}
 
 	@Test
@@ -62,8 +64,8 @@ class TerrainShaderPairTest {
 	}
 
 	@Test
-	void missingStageOrGlobalsLeavesBothUntouched() {
+	void missingStageOrTransformsLeavesBothUntouched() {
 		assertNull(TerrainShader.patchPair(VERTEX, null, ""));
-		assertNull(TerrainShader.patchPair(VERTEX.replace("ivec3 CameraBlockPos;", "ivec3 BlockPos;"), FRAGMENT, ""));
+		assertNull(TerrainShader.patchPair(VERTEX.replace("mat4 TextureMat;", "mat4 OtherMat;"), FRAGMENT, ""));
 	}
 }
