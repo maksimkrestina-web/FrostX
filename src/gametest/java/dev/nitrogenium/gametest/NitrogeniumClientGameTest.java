@@ -873,7 +873,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		cmds.add("fill 311 -61 337 339 -61 337 sand");
 		// stepped mountain behind the lake, two blocks up every two blocks
 		for (int k = 0; k < 12; k++) {
-			cmds.add("fill 270 " + (-60 + 2 * k) + " " + (345 + 2 * k) + " 380 " + (-59 + 2 * k) + " 420 grass_block");
+			for (int x0 = 270; x0 <= 380; x0 += 16) {
+				for (int z0 = 345 + 2 * k; z0 <= 420; z0 += 16) {
+					cmds.add("fill " + x0 + " " + (-60 + 2 * k) + " " + z0 + " " + Math.min(380, x0 + 15) + " " + (-59 + 2 * k)
+							+ " " + Math.min(420, z0 + 15) + " grass_block");
+				}
+			}
 		}
 		java.util.List<String> treeList = new java.util.ArrayList<>(java.util.List.of("oak 308 -60 324", "birch 306 -60 332",
 				"fancy_oak 343 -60 330", "oak 342 -60 312", "birch 344 -60 320", "birch 304 -60 310", "oak 326 -60 342"));
