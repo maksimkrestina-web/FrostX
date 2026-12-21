@@ -202,9 +202,15 @@ public final class PostProcessor {
 		return lastPassMs;
 	}
 
+	/** Heavy effects off while the governor's GPU axis is lowered (CPU or GC trouble leaves them on). */
 	private static boolean reduced() {
 		ShaderSettings s = settings();
-		return s.autoReduce && PerformanceGovernor.get().level() >= 2;
+		return s.autoReduce && PerformanceGovernor.get().gpuLevel() >= 1;
+	}
+
+	/** Whether the governor's first GPU step has something to switch off. */
+	public static boolean autoReduceAvailable() {
+		return active() && settings().autoReduce;
 	}
 
 	private static boolean reflectionsWanted(MinecraftClient client) {

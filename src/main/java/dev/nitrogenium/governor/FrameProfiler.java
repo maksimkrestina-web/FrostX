@@ -22,6 +22,8 @@ public final class FrameProfiler {
 	private static final float[] last = new float[PHASES];
 	private static final float[] smooth = new float[PHASES];
 	private static long lastLogMs;
+	/** Smoothed total frame time, for {@link #swapShare()}. */
+	private static float smoothFrame;
 
 	private FrameProfiler() {
 	}
@@ -45,6 +47,7 @@ public final class FrameProfiler {
 			smooth[i] = smooth[i] * 0.9f + last[i] * 0.1f;
 			accum[i] = 0L;
 		}
+		if (frameMs > 0f && frameMs < 1000f) smoothFrame = smoothFrame * 0.9f + frameMs * 0.1f;
 		if (frameMs > 50f && frameMs > avgMs * 2.5f) {
 			long now = System.currentTimeMillis();
 			if (now - lastLogMs > 1000L) {
@@ -63,6 +66,15 @@ public final class FrameProfiler {
 
 	public static float smoothed(int phase) {
 		return smooth[phase];
+	}
+
+	/**
+	 * Fraction of the frame the render thread spends in the buffer swap, where the driver blocks
+	 * until the GPU has caught up (or for vsync, which the governor's target already accounts for).
+	 * A large share means the GPU, not the CPU, sets the frame rate. 0 when unknown.
+	 */
+	public static float swapShare() {
+		return smoothFrame > 0f ? Math.min(1f, smooth[SWAP] / smoothFrame) : 0f;
 	}
 
 	public static String name(int phase) {

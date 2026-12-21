@@ -129,8 +129,9 @@ public final class ChunkStreaming {
 	public static long uploadBudgetNanos() {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		double ms = cfg.chunkUploadBudgetMs;
-		int level = PerformanceGovernor.get().level();
-		if (level > 0) ms = Math.max(0.5, ms * (1.0 - 0.12 * level));
+		// only CPU trouble shrinks the upload budget; a GPU-bound frame does not get faster from it
+		int level = PerformanceGovernor.get().cpuLevel();
+		if (level > 0) ms = Math.max(0.5, ms * (1.0 - 0.15 * level));
 		return (long) (ms * 1_000_000.0);
 	}
 

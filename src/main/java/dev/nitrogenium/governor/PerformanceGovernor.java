@@ -9,44 +9,53 @@ import net.minecraft.particle.ParticlesMode;
 /**
  * Adaptive frame-time governor.
  * <p>
- * Every 500 ms it looks at the average and 99th-percentile frame time of the frames rendered in
- * that window plus the time lost to GC. When the game misses the target it steps the quality
- * level down (lower 3D render scale, fewer particles, shorter entity render distance); after
- * several healthy windows, and only if the device is not thermally hot, it steps back up.
+ * Every 500 ms it looks at the frames rendered in that window (average and 99th percentile frame
+ * time), the time lost to GC pauses, how much of the frame the render thread waits for the GPU in
+ * the buffer swap, and the device temperature. {@link GovernorPolicy} turns that into two separate
+ * quality ladders with hysteresis and cooldowns:
+ * <ul>
+ *   <li>CPU axis (CPU-bound or GC-bound): fewer particles, shorter entity distance, smaller chunk
+ *       upload budget;</li>
+ *   <li>GPU axis (GPU-bound or thermal-bound): the built-in shaders' heavy effects off, then a lower
+ *       3D render scale.</li>
+ * </ul>
+ * so a GPU problem no longer costs particles and a GC problem no longer costs resolution.
  * <p>
  * Particle and entity-distance changes are reversible: the user's own values are remembered as a
- * baseline and restored when the level returns to 0, when an options screen opens and when the
+ * baseline and restored when the CPU axis returns to 0, when an options screen opens and when the
  * game closes, so degraded values are never written to options.txt as the user's choice.
  * <p>
  * Render thread only.
  */
 public final class PerformanceGovernor {
-	public static final int MAX_LEVEL = 6;
+	/** Highest value {@link #level()} can report. */
+	public static final int MAX_LEVEL = GovernorPolicy.AXIS_MAX;
 	private static final long WINDOW_NANOS = 500_000_000L;
-	private static final int BAD_WINDOWS_TO_DROP = 2;
-	private static final int GOOD_WINDOWS_TO_RAISE = 8;
-	private static final long COOLDOWN_NANOS = 1_500_000_000L;
+	private static final long TELEMETRY_NANOS = 250_000_000L;
+	/** HUD statistics cover up to the last 10 seconds. */
+	private static final float STATS_SPAN_MS = 10_000f;
 
 	private static final PerformanceGovernor INSTANCE = new PerformanceGovernor();
 
 	private final FrameTimeTracker frames = new FrameTimeTracker();
 	private final GcMonitor gc = new GcMonitor();
 	private final GcMonitor frameGc = new GcMonitor();
+	private final GovernorPolicy policy = new GovernorPolicy();
 	private long lastFrameNanos;
 
-	private int level;
 	private long windowStart;
 	private long windowStartFrames;
-	private long lastChange;
-	private int badWindows;
-	private int goodWindows;
+	private int appliedCpu = -1, appliedGpu = -1;
 
 	// telemetry (refreshed every 250 ms for the HUD)
 	private long telemetryStamp;
 	private float hudFps;
 	private float hudOnePercentLowFps;
+	private float hudPointOnePercentLowFps;
 	private float hudFrameMs;
+	private float hudMedianMs, hudP95Ms, hudP99Ms;
 	private float lastGcFraction;
+	private long lastGcCount;
 
 	// baseline of the user's own values while the governor has lowered them
 	private boolean hasBaseline;
@@ -73,13 +82,19 @@ public final class PerformanceGovernor {
 		}
 		lastFrameNanos = now;
 
-		if (now - telemetryStamp >= 250_000_000L) {
+		if (now - telemetryStamp >= TELEMETRY_NANOS) {
 			telemetryStamp = now;
+			// average FPS over the last second
 			frames.compute(FrameTimeTracker.CAPACITY, 1000f);
-			hudFps = frames.avgMs() > 0f ? 1000f / frames.avgMs() : 0f;
+			hudFps = frames.avgFps();
 			hudFrameMs = frames.avgMs();
-			frames.compute(300, Float.MAX_VALUE);
-			hudOnePercentLowFps = frames.p99Ms() > 0f ? 1000f / frames.p99Ms() : 0f;
+			// distribution over the last 10 seconds: enough frames for a meaningful 0.1 % low
+			frames.compute(FrameTimeTracker.CAPACITY, STATS_SPAN_MS);
+			hudOnePercentLowFps = frames.onePercentLowFps();
+			hudPointOnePercentLowFps = frames.pointOnePercentLowFps();
+			hudMedianMs = frames.medianMs();
+			hudP95Ms = frames.p95Ms();
+			hudP99Ms = frames.p99Ms();
 		}
 
 		if (windowStart == 0L) {
@@ -94,52 +109,31 @@ public final class PerformanceGovernor {
 		windowStart = now;
 		windowStartFrames = frames.framesTotal();
 		long gcMs = gc.deltaMs();
+		lastGcCount = gc.deltaCount();
 		lastGcFraction = (float) (gcMs * 1_000_000.0 / windowNanos);
 
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.governorEnabled) {
-			if (level != 0) setLevel(client, 0, cfg);
+			if (policy.level() != 0 || hasBaseline) {
+				policy.reset();
+				apply(client, cfg);
+			}
 			return;
 		}
-		// Menus, pause and loading have unrepresentative frame times: hold the current level.
+		// Menus, pause and loading have unrepresentative frame times: hold the current levels.
 		if (client.world == null || client.currentScreen != null || windowFrames < 3) {
-			badWindows = 0;
-			goodWindows = 0;
+			policy.hold();
 			return;
 		}
 
 		frames.compute(windowFrames, Float.MAX_VALUE);
 		float target = targetFrameMs(client, cfg);
-		float avg = frames.avgMs();
-		float p99 = frames.p99Ms();
-		boolean gcSpike = lastGcFraction > 0.08f;
-		boolean bad = avg > target * 1.15f || p99 > target * 1.8f || gcSpike;
-		boolean good = avg < target * 0.85f && p99 < target * 1.25f && !gcSpike;
-
-		if (bad) {
-			badWindows++;
-			goodWindows = 0;
-		} else if (good) {
-			goodWindows++;
-			badWindows = 0;
-		} else {
-			badWindows = 0;
-			goodWindows = 0;
-		}
-
-		boolean cooled = now - lastChange >= COOLDOWN_NANOS;
-		if (badWindows >= BAD_WINDOWS_TO_DROP && level < MAX_LEVEL && cooled) {
-			setLevel(client, level + 1, cfg);
-			lastChange = now;
-			badWindows = 0;
-		} else if (goodWindows >= GOOD_WINDOWS_TO_RAISE && level > 0 && cooled
-				&& !(cfg.thermalAware && ThermalProbe.isHot())) {
-			setLevel(client, level - 1, cfg);
-			lastChange = now;
-			goodWindows = 0;
-		} else if (level == 0) {
-			NitrogeniumRuntime.requestRenderScale(cfg.renderScale);
-		}
+		boolean thermal = cfg.thermalAware;
+		policy.gpuUseful = cfg.dynamicResolution || dev.nitrogenium.render.post.PostProcessor.autoReduceAvailable();
+		boolean changed = policy.window(now, frames.avgMs(), frames.p99Ms(), target, lastGcFraction,
+				FrameProfiler.swapShare(), thermal && ThermalProbe.isHot(), thermal && ThermalProbe.isWarm());
+		if (changed || appliedCpu != policy.cpu || appliedGpu != policy.gpu) apply(client, cfg);
+		else if (policy.gpu == 0) NitrogeniumRuntime.requestRenderScale(cfg.renderScale);
 	}
 
 	/**
@@ -158,50 +152,53 @@ public final class PerformanceGovernor {
 		return 1000f / Math.max(10, fps);
 	}
 
-	private void setLevel(MinecraftClient client, int newLevel, NitrogeniumConfig cfg) {
-		level = Math.max(0, Math.min(MAX_LEVEL, newLevel));
+	/** Puts the policy's CPU and GPU steps into effect. */
+	private void apply(MinecraftClient client, NitrogeniumConfig cfg) {
+		int cpu = policy.cpu, gpu = policy.gpu;
+		appliedCpu = cpu;
+		appliedGpu = gpu;
 		GameOptions o = client.options;
-		SimpleOption<ParticlesMode> particles = o.getParticles();
-		SimpleOption<Double> entityDistance = o.getEntityDistanceScaling();
 
-		if (level == 0) {
+		if (cpu == 0) {
 			restoreBaselineInternal(o);
-			NitrogeniumRuntime.requestRenderScale(cfg.renderScale);
-			return;
-		}
-
-		if (!hasBaseline) {
-			baseParticles = particles.getValue();
-			baseEntityDistance = entityDistance.getValue();
-			hasBaseline = true;
 		} else {
-			// The user changed a value while we were active: adopt it as the new baseline.
-			if (particles.getValue() != setParticles) baseParticles = particles.getValue();
-			if (Math.abs(entityDistance.getValue() - setEntityDistance) > 1.0E-6) baseEntityDistance = entityDistance.getValue();
+			SimpleOption<ParticlesMode> particles = o.getParticles();
+			SimpleOption<Double> entityDistance = o.getEntityDistanceScaling();
+			if (!hasBaseline) {
+				baseParticles = particles.getValue();
+				baseEntityDistance = entityDistance.getValue();
+				hasBaseline = true;
+			} else {
+				// The user changed a value while we were active: adopt it as the new baseline.
+				if (particles.getValue() != setParticles) baseParticles = particles.getValue();
+				if (Math.abs(entityDistance.getValue() - setEntityDistance) > 1.0E-6) baseEntityDistance = entityDistance.getValue();
+			}
+			ParticlesMode wanted = baseParticles;
+			if (cpu >= 3) wanted = ParticlesMode.MINIMAL;
+			else if (rank(baseParticles) < rank(ParticlesMode.DECREASED)) wanted = ParticlesMode.DECREASED;
+			double wantedEntity = Math.max(0.5, Math.min(baseEntityDistance, baseEntityDistance * (1.0 - 0.125 * cpu)));
+			particles.setValue(wanted);
+			entityDistance.setValue(wantedEntity);
+			setParticles = particles.getValue();
+			setEntityDistance = entityDistance.getValue();
 		}
 
-		ParticlesMode wanted = baseParticles;
-		if (level >= 4) wanted = ParticlesMode.MINIMAL;
-		else if (level >= 2 && rank(baseParticles) < rank(ParticlesMode.DECREASED)) wanted = ParticlesMode.DECREASED;
-		double wantedEntity = Math.max(0.5, Math.min(baseEntityDistance, baseEntityDistance * (1.0 - 0.1 * level)));
-
-		particles.setValue(wanted);
-		entityDistance.setValue(wantedEntity);
-		setParticles = particles.getValue();
-		setEntityDistance = entityDistance.getValue();
-
-		double scale = cfg.dynamicResolution
-				? Math.max(Math.min(cfg.minRenderScale, cfg.renderScale), cfg.renderScale - 0.08 * level)
+		// GPU step 1 only switches the shaders' heavy effects off (see PostProcessor); steps 2..4 lower
+		// the render scale 0.08 each, never below the configured minimum.
+		int scaleSteps = Math.max(0, gpu - 1);
+		if (!dev.nitrogenium.render.post.PostProcessor.autoReduceAvailable()) scaleSteps = gpu;
+		double scale = cfg.dynamicResolution && scaleSteps > 0
+				? Math.max(Math.min(cfg.minRenderScale, cfg.renderScale), cfg.renderScale - 0.08 * scaleSteps)
 				: cfg.renderScale;
 		NitrogeniumRuntime.requestRenderScale(scale);
 	}
 
 	/** Puts the user's own values back (options screen opened, governor disabled, game closing). */
 	public void restoreBaseline(MinecraftClient client) {
-		if (level != 0 || hasBaseline) {
-			level = 0;
-			badWindows = 0;
-			goodWindows = 0;
+		if (policy.level() != 0 || hasBaseline) {
+			policy.reset();
+			appliedCpu = 0;
+			appliedGpu = 0;
 			restoreBaselineInternal(client.options);
 			NitrogeniumRuntime.requestRenderScale(NitrogeniumConfig.get().renderScale);
 		}
@@ -264,8 +261,24 @@ public final class PerformanceGovernor {
 		return frames.copyRecent(out);
 	}
 
+	/** Overall step (the higher of the two axes), 0 = nothing lowered. */
 	public int level() {
-		return level;
+		return policy.level();
+	}
+
+	/** CPU-axis step: particles, entity distance, chunk upload budget. */
+	public int cpuLevel() {
+		return policy.cpu;
+	}
+
+	/** GPU-axis step: shader effects (1+), render scale (2+). */
+	public int gpuLevel() {
+		return policy.gpu;
+	}
+
+	/** What the last slow window was attributed to: none, cpu, gpu, gc or thermal. */
+	public String bottleneck() {
+		return policy.bottleneck.name().toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public float hudFps() {
@@ -278,6 +291,28 @@ public final class PerformanceGovernor {
 
 	public float hudFrameMs() {
 		return hudFrameMs;
+	}
+
+	/** Average frame rate of the slowest 0.1 % of the frames of the last 10 seconds. */
+	public float hudPointOnePercentLowFps() {
+		return hudPointOnePercentLowFps;
+	}
+
+	public float hudMedianMs() {
+		return hudMedianMs;
+	}
+
+	public float hudP95Ms() {
+		return hudP95Ms;
+	}
+
+	public float hudP99Ms() {
+		return hudP99Ms;
+	}
+
+	/** Pausing collections during the last 500 ms window. */
+	public long gcCount() {
+		return lastGcCount;
 	}
 
 	public float gcFraction() {

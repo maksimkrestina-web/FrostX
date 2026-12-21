@@ -29,6 +29,12 @@ import java.util.Map;
  * tuned G1 flags there, so they are active from the next launch. Only Nitrogenium's own flags are added
  * or removed; any other arguments in the profile are kept. A backup of the original file is made
  * once. Turning the option off removes the flags again.
+ * <p>
+ * Only flags the running JVM actually knows are written: the tuner stays off on JVMs that are not
+ * HotSpot (OpenJ9 and others treat these {@code -XX} flags differently), and every flag is checked
+ * against the running VM through {@code HotSpotDiagnosticMXBean} where that is available, so a JRE
+ * that dropped or never had a flag cannot be left unable to start. Nitrogenium never calls
+ * {@code System.gc()}: a forced full collection is exactly the long freeze this tuning avoids.
  */
 public final class JvmTuner {
 	public enum Status { NOT_SUPPORTED, ACTIVE, APPLIES_AFTER_RESTART, DISABLED, FAILED, OTHER_COLLECTOR }
@@ -54,6 +60,12 @@ public final class JvmTuner {
 	 * profile is treated as the user's own from then on.
 	 */
 	static final String MIRROR_KEY = "nitrogeniumMirroredJavaArgs";
+	/**
+	 * Experimental flags: a VM without {@code -XX:+UnlockExperimentalVMOptions} hides them from
+	 * {@code getVMOption}, so their absence there proves nothing. They exist in every HotSpot G1
+	 * since JDK 9.
+	 */
+	private static final java.util.Set<String> EXPERIMENTAL = java.util.Set.of("G1NewSizePercent", "G1MaxNewSizePercent");
 
 	private static volatile Status status = Status.NOT_SUPPORTED;
 
@@ -71,6 +83,57 @@ public final class JvmTuner {
 				"-XX:G1NewSizePercent=10", "-XX:G1MaxNewSizePercent=25", "-XX:G1HeapRegionSize=4M",
 				"-XX:G1ReservePercent=15", "-XX:ParallelGCThreads=" + parallel, "-XX:ConcGCThreads=" + concurrent,
 				"-XX:+ParallelRefProcEnabled");
+	}
+
+	/** Name of an {@code -XX} flag ({@code -XX:+UseG1GC} and {@code -XX:MaxGCPauseMillis=40} give UseG1GC, MaxGCPauseMillis), or null. */
+	static String flagName(String flag) {
+		if (!flag.startsWith("-XX:")) return null;
+		String rest = flag.substring(4);
+		if (rest.startsWith("+") || rest.startsWith("-")) return rest.substring(1);
+		int eq = rest.indexOf('=');
+		return eq > 0 ? rest.substring(0, eq) : rest;
+	}
+
+	/**
+	 * The flags the running VM accepts. {@code known} answers whether the VM has a flag of that name,
+	 * or is null when that cannot be asked (no java.management on some Android JREs): then the list
+	 * stays as it is, since every flag in it exists in all HotSpot versions Minecraft 1.21 runs on.
+	 * Experimental flags are kept without asking (see {@link #EXPERIMENTAL}).
+	 */
+	static List<String> supportedFlags(List<String> flags, java.util.function.Predicate<String> known) {
+		if (known == null) return flags;
+		List<String> out = new ArrayList<>(flags.size());
+		for (String f : flags) {
+			String name = flagName(f);
+			if (name == null || EXPERIMENTAL.contains(name) || known.test(name)) out.add(f);
+		}
+		return out;
+	}
+
+	/** Whether the running VM is HotSpot, the only VM these flags are written for. */
+	static boolean hotSpot(String vmName) {
+		if (vmName == null) return false;
+		String n = vmName.toLowerCase(java.util.Locale.ROOT);
+		return (n.contains("hotspot") || n.contains("openjdk")) && !n.contains("openj9") && !n.contains("j9");
+	}
+
+	/** Asks the running VM for a flag; null when the diagnostic bean is not available. */
+	private static java.util.function.Predicate<String> runningVmFlags() {
+		try {
+			com.sun.management.HotSpotDiagnosticMXBean bean =
+					ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+			if (bean == null) return null;
+			return name -> {
+				try {
+					bean.getVMOption(name);
+					return true;
+				} catch (IllegalArgumentException e) {
+					return false;
+				}
+			};
+		} catch (Throwable t) {
+			return null;
+		}
 	}
 
 	/** Runs once at startup on a background thread. */
@@ -102,6 +165,12 @@ public final class JvmTuner {
 			return;
 		}
 		boolean enable = NitrogeniumConfig.get().jvmTuning;
+		String vmName = System.getProperty("java.vm.name");
+		boolean hotSpot = hotSpot(vmName);
+		if (enable && !hotSpot) {
+			// still clean up flags an earlier run wrote, but add nothing
+			Nitrogenium.LOGGER.info("[Nitrogenium] JVM tuning: {} is not HotSpot, G1 flags are not written", vmName);
+		}
 
 		JsonObject root;
 		try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -116,7 +185,8 @@ public final class JvmTuner {
 		boolean changed = false;
 		int matched = 0;
 		String conflict = null;
-		List<String> flags = tunedFlags(env);
+		List<String> flags = supportedFlags(tunedFlags(env), runningVmFlags());
+		if (!flags.contains(MARKER) || !flags.contains("-XX:+UseG1GC")) hotSpot = false;
 		// a collector the launcher adds on its own (not stored in any profile) shows up here
 		String runtimeCollector = otherCollector(ManagementFactory.getRuntimeMXBean().getInputArguments());
 		String[] globalArgs = {null};
@@ -130,7 +200,7 @@ public final class JvmTuner {
 			JsonElement version = profile.get("lastVersionId");
 			if (version == null || !version.isJsonPrimitive() || !matchesVersion(version.getAsString(), versionId)) continue;
 			matched++;
-			ProfileUpdate update = updateProfile(profile, global, enable, flags, runtimeCollector);
+			ProfileUpdate update = updateProfile(profile, global, enable && hotSpot, flags, runtimeCollector);
 			changed |= update.changed();
 			if (update.otherCollector() != null && conflict == null) conflict = update.otherCollector();
 		}
@@ -153,6 +223,7 @@ public final class JvmTuner {
 		}
 
 		if (!enable) status = Status.DISABLED;
+		else if (!hotSpot) status = Status.NOT_SUPPORTED;
 		else if (conflict != null) {
 			status = Status.OTHER_COLLECTOR;
 			Nitrogenium.LOGGER.warn("[Nitrogenium] JVM tuning skipped: the launcher arguments select another garbage collector ({})", conflict);

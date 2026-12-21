@@ -25,6 +25,12 @@ import java.util.concurrent.TimeUnit;
  * </ul>
  * Windows and macOS do not expose CPU temperature to a normal (non-admin) process, so it stays
  * unavailable there. Every value is NaN when unknown.
+ * <p>
+ * Nothing here runs on the render thread: the getters only read volatile fields. The worker never
+ * waits on a process without a timeout, drops sensors that are slow to read (some Android zones
+ * sit behind a sleeping I2C bus), and if it stops producing readings (a read hangs in the kernel)
+ * the values go back to NaN after {@link #STALE_MS}, so a stale "hot" never holds the governor.
+ * On systems without readable sensors the thread logs one line and ends.
  */
 public final class ThermalProbe {
 	private static final boolean ANDROID = System.getProperty("java.vendor", "").toLowerCase(Locale.ROOT).contains("android")
@@ -35,11 +41,48 @@ public final class ThermalProbe {
 	private static volatile float gpuC = Float.NaN;
 	private static volatile float deviceC = Float.NaN;
 	private static volatile boolean deviceIsBattery;
+	/** Battery charge in percent, -1 when unknown. Read here so the game thread never touches sysfs. */
+	private static volatile int batteryPercent = -1;
+	private static final Path[] BATTERY_CAPACITY = {Path.of("/sys/class/power_supply/battery/capacity"),
+			Path.of("/sys/class/power_supply/BAT0/capacity"), Path.of("/sys/class/power_supply/BAT1/capacity")};
+	private static final long BATTERY_POLL_MS = 30_000L;
 	private static volatile boolean started;
+	/** Time of the last completed poll; values older than {@link #STALE_MS} read as unknown. */
+	private static volatile long updatedMs;
+
+	private static final long POLL_MS = 2000L;
+	private static final long STALE_MS = 10_000L;
+	/** A sensor whose read takes longer than this twice in a row is dropped. */
+	private static final long SLOW_READ_NANOS = 250_000_000L;
+	private static final long NVIDIA_TIMEOUT_MS = 2000L;
+	/** Degrees below the hot limit from which the governor stops raising quality. */
+	private static final float WARM_MARGIN = 5f;
 
 	private enum Kind { CPU, GPU, SKIN, BATTERY }
 
-	private record Source(Path file, Kind kind, float divisor) {
+	private static final class Source {
+		final Path file;
+		final Kind kind;
+		final float divisor;
+		int slowReads;
+
+		Source(Path file, Kind kind, float divisor) {
+			this.file = file;
+			this.kind = kind;
+			this.divisor = divisor;
+		}
+
+		Path file() {
+			return file;
+		}
+
+		Kind kind() {
+			return kind;
+		}
+
+		float divisor() {
+			return divisor;
+		}
 	}
 
 	private ThermalProbe() {
@@ -56,21 +99,30 @@ public final class ThermalProbe {
 
 	/** Highest CPU / SoC temperature in °C, or NaN. */
 	public static float cpuTemperature() {
-		return cpuC;
+		return fresh() ? cpuC : Float.NaN;
+	}
+
+	private static boolean fresh() {
+		return System.currentTimeMillis() - updatedMs <= STALE_MS;
 	}
 
 	/** GPU temperature in °C, or NaN. */
 	public static float gpuTemperature() {
-		return gpuC;
+		return fresh() ? gpuC : Float.NaN;
 	}
 
 	/** Battery (or, if no battery sensor, phone body) temperature in °C, or NaN. */
 	public static float deviceTemperature() {
-		return deviceC;
+		return fresh() ? deviceC : Float.NaN;
 	}
 
 	public static boolean deviceIsBattery() {
 		return deviceIsBattery;
+	}
+
+	/** Battery charge in percent, or -1 where the system does not expose it (or it is stale). */
+	public static int batteryPercent() {
+		return System.currentTimeMillis() - updatedMs <= STALE_MS + BATTERY_POLL_MS ? batteryPercent : -1;
 	}
 
 	public static boolean isAndroid() {
@@ -78,7 +130,7 @@ public final class ThermalProbe {
 	}
 
 	public static boolean anyAvailable() {
-		return !Float.isNaN(cpuC) || !Float.isNaN(gpuC) || !Float.isNaN(deviceC);
+		return !Float.isNaN(cpuTemperature()) || !Float.isNaN(gpuTemperature()) || !Float.isNaN(deviceTemperature());
 	}
 
 	/** CPU temperature from which the game should stop raising quality. */
@@ -95,7 +147,13 @@ public final class ThermalProbe {
 	}
 
 	public static boolean isHot() {
-		return over(cpuC, cpuHot()) || over(gpuC, gpuHot()) || over(deviceC, deviceHot());
+		return over(cpuTemperature(), cpuHot()) || over(gpuTemperature(), gpuHot()) || over(deviceTemperature(), deviceHot());
+	}
+
+	/** Within a few degrees of a limit: quality is not raised, nothing is lowered because of it. */
+	public static boolean isWarm() {
+		return over(cpuTemperature(), cpuHot() - WARM_MARGIN) || over(gpuTemperature(), gpuHot() - WARM_MARGIN)
+				|| over(deviceTemperature(), deviceHot() - 2f);
 	}
 
 	private static boolean over(float v, float limit) {
@@ -105,16 +163,44 @@ public final class ThermalProbe {
 	// ------------------------------------------------------------------ worker
 
 	private static void run() {
-		List<Source> sources = discover();
-		boolean nvidia = !ANDROID && nvidiaSmi() != null;
+		List<Source> sources;
+		boolean nvidia;
+		Path capacity = null;
+		try {
+			sources = discover();
+			nvidia = !ANDROID && nvidiaSmi() != null;
+			for (Path p : BATTERY_CAPACITY) {
+				if (readPercent(p) >= 0) {
+					capacity = p;
+					break;
+				}
+			}
+		} catch (Throwable t) {
+			// unexpected platform behaviour: temperatures simply stay unknown
+			Nitrogenium.LOGGER.info("[Nitrogenium] Temperature sensors unavailable ({})", t.toString());
+			return;
+		}
 		Nitrogenium.LOGGER.info("[Nitrogenium] Temperature sensors: {} readable{}", sources.size(),
 				nvidia ? " + nvidia-smi" : "");
-		if (sources.isEmpty() && !nvidia) return;
+		if (sources.isEmpty() && !nvidia && capacity == null) return;
 		long lastNvidia = 0;
+		long lastBattery = 0;
+		int nvidiaFailures = 0;
 		while (true) {
 			float cpu = Float.NaN, gpu = Float.NaN, skin = Float.NaN, battery = Float.NaN;
-			for (Source s : sources) {
+			for (int i = sources.size() - 1; i >= 0; i--) {
+				Source s = sources.get(i);
+				long t0 = System.nanoTime();
 				Float c = read(s);
+				if (System.nanoTime() - t0 > SLOW_READ_NANOS) {
+					if (++s.slowReads >= 2) {
+						sources.remove(i);
+						Nitrogenium.LOGGER.info("[Nitrogenium] Temperature sensor {} is slow to read, no longer polled", s.file());
+						continue;
+					}
+				} else {
+					s.slowReads = 0;
+				}
 				if (c == null) continue;
 				switch (s.kind()) {
 					case CPU -> cpu = max(cpu, c);
@@ -126,8 +212,13 @@ public final class ThermalProbe {
 			if (nvidia && System.currentTimeMillis() - lastNvidia >= 4000) {
 				lastNvidia = System.currentTimeMillis();
 				Float g = nvidiaSmi();
-				if (g == null) nvidia = false;
-				else gpu = max(gpu, g);
+				if (g == null) {
+					// one failed query (driver busy) is retried; three in a row and the tool is left alone
+					if (++nvidiaFailures >= 3) nvidia = false;
+				} else {
+					nvidiaFailures = 0;
+					gpu = max(gpu, g);
+				}
 			} else if (nvidia && !Float.isNaN(gpuC)) {
 				gpu = max(gpu, gpuC);
 			}
@@ -135,8 +226,16 @@ public final class ThermalProbe {
 			gpuC = gpu;
 			deviceIsBattery = !Float.isNaN(battery);
 			deviceC = deviceIsBattery ? battery : skin;
+			if (capacity != null && System.currentTimeMillis() - lastBattery >= BATTERY_POLL_MS) {
+				lastBattery = System.currentTimeMillis();
+				int pct = readPercent(capacity);
+				batteryPercent = pct;
+				if (pct < 0) capacity = null; // went away (unplugged laptop battery): stop asking
+			}
+			updatedMs = System.currentTimeMillis();
+			if (sources.isEmpty() && !nvidia && capacity == null) return;
 			try {
-				Thread.sleep(2000L);
+				Thread.sleep(POLL_MS);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -222,6 +321,17 @@ public final class ThermalProbe {
 		}
 	}
 
+	private static int readPercent(Path p) {
+		String line = readSmall(p);
+		if (line == null) return -1;
+		try {
+			int v = Integer.parseInt(line.trim());
+			return v >= 0 && v <= 100 ? v : -1;
+		} catch (NumberFormatException e) {
+			return -1;
+		}
+	}
+
 	private static Float read(Source s) {
 		String line = readSmall(s.file());
 		if (line == null) return null;
@@ -235,23 +345,39 @@ public final class ThermalProbe {
 		}
 	}
 
+	/**
+	 * GPU temperature from nvidia-smi, or null. Waits for the process with a timeout first and only
+	 * then reads its output: the answer is a few bytes, far below the pipe buffer, so the process
+	 * never blocks on a full pipe, and a hung driver can no longer stall the worker inside
+	 * {@code readLine()} (the old order read first and only then applied the timeout).
+	 */
 	private static Float nvidiaSmi() {
+		Process p = null;
 		try {
-			Process p = new ProcessBuilder("nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits")
+			p = new ProcessBuilder("nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits")
 					.redirectErrorStream(true).start();
+			p.getOutputStream().close();
+			if (!p.waitFor(NVIDIA_TIMEOUT_MS, TimeUnit.MILLISECONDS)) return null;
+			if (p.exitValue() != 0) return null;
 			String line;
 			try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.US_ASCII))) {
 				line = r.readLine();
 			}
-			if (!p.waitFor(3, TimeUnit.SECONDS)) {
-				p.destroyForcibly();
-				return null;
-			}
-			if (p.exitValue() != 0 || line == null) return null;
+			if (line == null) return null;
+			// several GPUs: one line each, the first is enough for the HUD
 			float v = Float.parseFloat(line.trim());
 			return v > 0 && v < 150 ? v : null;
-		} catch (IOException | NumberFormatException | InterruptedException e) {
+		} catch (IOException | NumberFormatException | SecurityException e) {
 			return null;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return null;
+		} finally {
+			if (p != null && p.isAlive()) {
+				// wrapper scripts (some distributions) leave children behind otherwise
+				p.descendants().forEach(ProcessHandle::destroyForcibly);
+				p.destroyForcibly();
+			}
 		}
 	}
 

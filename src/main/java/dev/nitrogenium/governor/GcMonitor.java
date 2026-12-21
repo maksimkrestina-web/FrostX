@@ -2,40 +2,61 @@ package dev.nitrogenium.governor;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tracks time spent in garbage collection. Some Android JREs ship without java.management,
- * in which case the monitor silently reports zero.
+ * Tracks time the game is stopped by garbage collection. Some Android JREs ship without
+ * java.management, in which case the monitor silently reports zero.
+ * <p>
+ * Only collectors whose time is pause time count. G1's "G1 Concurrent GC" bean and ZGC's /
+ * Shenandoah's "Cycles" beans report work done next to the running game (on other cores); counting
+ * it made the governor treat a healthy concurrent collector as a GC problem. ZGC and Shenandoah
+ * report their real stops in separate "Pauses" beans, which are kept.
  */
 public final class GcMonitor {
 	private static boolean loggedOnce;
-	private final List<GarbageCollectorMXBean> beans;
+	private final GarbageCollectorMXBean[] beans;
 	private long lastTotalMs;
+	private long lastCount;
 
 	public GcMonitor() {
-		List<GarbageCollectorMXBean> found;
+		List<GarbageCollectorMXBean> all;
 		try {
-			found = ManagementFactory.getGarbageCollectorMXBeans();
+			all = ManagementFactory.getGarbageCollectorMXBeans();
 		} catch (Throwable t) {
-			found = List.of();
+			all = List.of();
 		}
-		this.beans = found;
+		List<GarbageCollectorMXBean> pauses = new ArrayList<>();
+		for (GarbageCollectorMXBean b : all) {
+			if (countsAsPause(b.getName())) pauses.add(b);
+		}
+		this.beans = pauses.toArray(new GarbageCollectorMXBean[0]);
 		this.lastTotalMs = totalMs();
+		this.lastCount = totalCount();
 		if (!loggedOnce) {
 			loggedOnce = true;
 			StringBuilder names = new StringBuilder();
-			for (GarbageCollectorMXBean b : found) names.append(b.getName()).append("; ");
+			for (GarbageCollectorMXBean b : all) {
+				names.append(b.getName()).append(countsAsPause(b.getName()) ? "" : " (concurrent, not counted)").append("; ");
+			}
 			dev.nitrogenium.Nitrogenium.LOGGER.info("[Nitrogenium] Garbage collectors: {} max heap {} MB", names.length() == 0 ? "unknown" : names,
 					Runtime.getRuntime().maxMemory() / (1024 * 1024));
 		}
 	}
 
-	public boolean available() {
-		return !beans.isEmpty();
+	/** Whether a collector bean's time is time the application is stopped. */
+	static boolean countsAsPause(String name) {
+		if (name == null) return false;
+		// "G1 Concurrent GC", "ZGC Cycles", "ZGC Major Cycles", "ZGC Minor Cycles", "Shenandoah Cycles"
+		return !(name.contains("Concurrent") || name.endsWith("Cycles"));
 	}
 
-	/** Milliseconds spent in GC since the previous call. */
+	public boolean available() {
+		return beans.length > 0;
+	}
+
+	/** Milliseconds spent in GC pauses since the previous call. */
 	public long deltaMs() {
 		long now = totalMs();
 		long delta = Math.max(0L, now - lastTotalMs);
@@ -43,11 +64,28 @@ public final class GcMonitor {
 		return delta;
 	}
 
+	/** Collections (pausing ones) since the previous call. */
+	public long deltaCount() {
+		long now = totalCount();
+		long delta = Math.max(0L, now - lastCount);
+		lastCount = now;
+		return delta;
+	}
+
 	private long totalMs() {
 		long total = 0L;
-		for (int i = 0, n = beans.size(); i < n; i++) {
-			long t = beans.get(i).getCollectionTime();
+		for (GarbageCollectorMXBean b : beans) {
+			long t = b.getCollectionTime();
 			if (t > 0) total += t;
+		}
+		return total;
+	}
+
+	private long totalCount() {
+		long total = 0L;
+		for (GarbageCollectorMXBean b : beans) {
+			long c = b.getCollectionCount();
+			if (c > 0) total += c;
 		}
 		return total;
 	}

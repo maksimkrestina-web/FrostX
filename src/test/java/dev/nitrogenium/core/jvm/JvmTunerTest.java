@@ -117,4 +117,33 @@ class JvmTunerTest {
 		assertTrue(JvmTuner.updateProfile(p, () -> "-Dglobal=2", true, FLAGS, null).changed());
 		assertEquals("-Dglobal=2 " + TUNED, args(p));
 	}
+
+	@Test
+	void flagNames() {
+		assertEquals("UseG1GC", JvmTuner.flagName("-XX:+UseG1GC"));
+		assertEquals("ParallelRefProcEnabled", JvmTuner.flagName("-XX:-ParallelRefProcEnabled"));
+		assertEquals("MaxGCPauseMillis", JvmTuner.flagName("-XX:MaxGCPauseMillis=40"));
+		assertNull(JvmTuner.flagName("-Xmx2G"));
+	}
+
+	@Test
+	void onlyFlagsTheVmKnowsAreKept() {
+		List<String> flags = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=40",
+				"-XX:G1NewSizePercent=10", "-XX:G1ReservePercent=15");
+		// a VM without G1ReservePercent; experimental flags are hidden from it and kept anyway
+		List<String> kept = JvmTuner.supportedFlags(flags, name -> !name.equals("G1ReservePercent") && !name.startsWith("G1New"));
+		assertEquals(List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=40",
+				"-XX:G1NewSizePercent=10"), kept);
+		// the VM cannot be asked: the list stays as it is
+		assertEquals(flags, JvmTuner.supportedFlags(flags, null));
+	}
+
+	@Test
+	void onlyHotSpotIsTuned() {
+		assertTrue(JvmTuner.hotSpot("OpenJDK 64-Bit Server VM"));
+		assertTrue(JvmTuner.hotSpot("Java HotSpot(TM) 64-Bit Server VM"));
+		assertFalse(JvmTuner.hotSpot("Eclipse OpenJ9 VM"));
+		assertFalse(JvmTuner.hotSpot("Dalvik"));
+		assertFalse(JvmTuner.hotSpot(null));
+	}
 }
