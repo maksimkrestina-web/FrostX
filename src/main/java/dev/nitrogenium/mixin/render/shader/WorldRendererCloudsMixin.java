@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererCloudsMixin {
 	@Inject(method = "addCloudsPass", at = @At("HEAD"), cancellable = true)
-	private void nitrogenium$volumetricClouds(FrameGraphBuilder builder, CloudStatus mode, Vec3 cameraPos, long ticks,
+	private void nitrogenium$volumetricClouds(FrameGraphBuilder builder, CloudStatus mode, Vec3 cameraPos,
 			float tickProgress, int color, float cloudHeight, CallbackInfo ci) {
 		if (PostProcessor.cloudsActive()) ci.cancel();
 	}

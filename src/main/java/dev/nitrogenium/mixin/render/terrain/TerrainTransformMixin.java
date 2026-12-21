@@ -1,4 +1,4 @@
-package dev.nitrogenium.mixin.render.shader;
+package dev.nitrogenium.mixin.render.terrain;
 
 import dev.nitrogenium.compat.TerrainData;
 import dev.nitrogenium.render.post.SunState;
