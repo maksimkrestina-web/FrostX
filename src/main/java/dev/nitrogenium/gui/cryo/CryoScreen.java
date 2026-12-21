@@ -25,8 +25,11 @@ public abstract class CryoScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
-		super.extractBackground(c, mouseX, mouseY, delta);
+	public void extractBackground(GuiGraphicsExtractor c) {
+		int mouseX = c.mouseX();
+		int mouseY = c.mouseY();
+		float delta = c.partialTicks();
+		super.extractBackground(c);
 		c.fill(0, 0, width, height, CryoTheme.OBSIDIAN);
 		drawHeader(c);
 		drawContent(c, mouseX, mouseY, delta);

@@ -541,7 +541,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	}
 
 	private void click() {
-		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f, 0.25f));
 	}
 
 	@Override
@@ -970,14 +970,20 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	// =============================================================================================
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-		super.extractBackground(context, mouseX, mouseY, delta);
+	public void extractBackground(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float delta = context.partialTicks();
+		super.extractBackground(context);
 		context.fill(0, 0, width, height, OBSIDIAN);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
-		super.extractRenderState(c, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor c) {
+		int mouseX = c.mouseX();
+		int mouseY = c.mouseY();
+		float delta = c.partialTicks();
+		super.extractRenderState(c);
 		dt = frameDelta(lastNanos);
 		time += dt;
 		caretTime += dt;

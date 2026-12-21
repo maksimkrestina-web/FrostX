@@ -3,7 +3,7 @@ package dev.nitrogenium.render.region;
 import com.mojang.renderpearl.backend.opengl.GlBuffer;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.nitrogenium.Nitrogenium;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;

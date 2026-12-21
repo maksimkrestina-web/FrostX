@@ -2,10 +2,10 @@ package dev.nitrogenium.mixin.render.shader;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.backend.api.SpvModule;
-import com.mojang.renderpearl.frontend.shaders.GlslCompiler;
+import com.mojang.renderpearl.api.pipeline.SpvModule;
+import com.mojang.blaze3d.pipeline.GlslCompiler;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.render.terrain.TerrainShader;
 import net.minecraft.client.renderer.ShaderDefines;

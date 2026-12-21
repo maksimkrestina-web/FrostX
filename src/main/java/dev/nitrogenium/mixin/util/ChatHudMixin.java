@@ -34,7 +34,7 @@ public abstract class ChatHudMixin {
 		if (cfg.chatMentions && nitrogenium$mentions(message)) {
 			out.append(Component.literal("\u25B6 ").withStyle(s -> s.withColor(TextColor.fromRgb(0x7DD3FC))));
 			Minecraft client = Minecraft.getInstance();
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f));
+			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f, 0.25f));
 		}
 		if (cfg.chatTimestamps) {
 			out.append(Component.literal(LocalTime.now().format(NITROGENIUM$TIME) + " ").withStyle(s -> s.withColor(TextColor.fromRgb(0x64748B))));

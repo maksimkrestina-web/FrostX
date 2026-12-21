@@ -38,7 +38,8 @@ public final class InfoHud {
 	private InfoHud() {
 	}
 
-	public static void render(GuiGraphicsExtractor c, DeltaTracker tickCounter) {
+	public static void render(GuiGraphicsExtractor c) {
+		DeltaTracker tickCounter = c.deltaTracker();
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		Minecraft client = Minecraft.getInstance();
 		if (!cfg.infoHud || client.gui.hud.isHidden() || client.level == null) return;

@@ -94,12 +94,18 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+	public void extractBackground(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float delta = context.partialTicks();
 		// no blur or darkening: the real HUD and world stay visible while arranging
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor c) {
+		int mouseX = c.mouseX();
+		int mouseY = c.mouseY();
+		float delta = c.partialTicks();
 		dt = frameDelta(lastNanos);
 		if (dragging != null && glide) {
 			shownX = approach(shownX, targetX, 28f, dt);
@@ -139,7 +145,7 @@ public final class HudEditorScreen extends Screen {
 		}
 
 		drawStrip(c, any);
-		super.extractRenderState(c, mouseX, mouseY, delta);
+		super.extractRenderState(c);
 	}
 
 	/** Hint and the three live graphs above the buttons. */
