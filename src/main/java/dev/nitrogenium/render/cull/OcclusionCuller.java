@@ -2,23 +2,22 @@ package dev.nitrogenium.render.cull;
 
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.block.entity.BeaconBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.EndGatewayBlockEntity;
-import net.minecraft.block.entity.StructureBlockBlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
-
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.StructureBlockEntity;
+import net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Entity Culling: entities and block entities hidden behind solid blocks are not rendered.
@@ -58,7 +57,7 @@ public final class OcclusionCuller {
 		/** Test wave the results are written for. */
 		int wave;
 		/** World the targets belong to; the worker never tests a batch against another world. */
-		ClientWorld world;
+		ClientLevel world;
 
 		boolean add(Object o, double x0, double y0, double z0, double x1, double y1, double z1) {
 			if (size >= MAX_BATCH) return false;
@@ -116,7 +115,7 @@ public final class OcclusionCuller {
 	private static int wave;
 	private static double waveCamX, waveCamY, waveCamZ;
 	private static long waveStart;
-	private static net.minecraft.world.World waveWorld;
+	private static net.minecraft.world.level.Level waveWorld;
 
 	private OcclusionCuller() {
 	}
@@ -128,14 +127,14 @@ public final class OcclusionCuller {
 	 * {@code PENDING} belongs to the worker until it comes back through {@code FREE}/{@code SPARE},
 	 * cleared. A batch never outlives its world: leaving the world clears the one being filled.
 	 */
-	public static void onFrameStart(MinecraftClient client) {
-		if (client.world == null || client.gameRenderer == null) {
+	public static void onFrameStart(Minecraft client) {
+		if (client.level == null || client.gameRenderer == null) {
 			cameraSet = false;
 			if (filling != null) filling.clear(); // drop references to the old world's entities
 			waveWorld = null; // otherwise the closed ClientWorld (all its chunks) stays reachable in menus
 			return;
 		}
-		Vec3d cam = client.gameRenderer.getCamera().getCameraPos();
+		Vec3 cam = client.gameRenderer.getMainCamera().position();
 		camX = cam.x;
 		camY = cam.y;
 		camZ = cam.z;
@@ -155,10 +154,10 @@ public final class OcclusionCuller {
 		if (blocksChanged) {
 			// a block near the player was placed or broken: every result before this wave is suspect
 			blocksChanged = false;
-			newWave(client.world, now);
+			newWave(client.level, now);
 			trustedFromWave = wave;
-		} else if (client.world != waveWorld || now - waveStart >= WAVE_NANOS || wdx * wdx + wdy * wdy + wdz * wdz > WAVE_MOVE_SQ) {
-			newWave(client.world, now);
+		} else if (client.level != waveWorld || now - waveStart >= WAVE_NANOS || wdx * wdx + wdy * wdy + wdz * wdz > WAVE_MOVE_SQ) {
+			newWave(client.level, now);
 		}
 
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -176,7 +175,7 @@ public final class OcclusionCuller {
 				// camera instead of piling every frame's objects into it; the dropped objects must
 				// be queued again, so a new wave starts
 				filling.clear();
-				newWave(client.world, System.nanoTime());
+				newWave(client.level, System.nanoTime());
 			}
 		}
 		if (filling == null) {
@@ -192,7 +191,7 @@ public final class OcclusionCuller {
 			filling.eyeX = camX + velX * ahead;
 			filling.eyeY = camY + velY * ahead;
 			filling.eyeZ = camZ + velZ * ahead;
-			filling.world = client.world;
+			filling.world = client.level;
 		}
 		if (filling != null) filling.wave = wave;
 	}
@@ -237,7 +236,7 @@ public final class OcclusionCuller {
 		return tested >= wave - 1 && tested >= trustedFromWave;
 	}
 
-	private static void newWave(net.minecraft.world.World world, long now) {
+	private static void newWave(net.minecraft.world.level.Level world, long now) {
 		wave++;
 		waveCamX = camX;
 		waveCamY = camY;
@@ -249,11 +248,11 @@ public final class OcclusionCuller {
 	/** Wraps vanilla's entity visibility decision (frustum, distance). */
 	public static boolean filterEntity(Entity entity, boolean vanilla) {
 		if (!vanilla || !NitrogeniumConfig.get().entityCulling) return vanilla;
-		if (entity instanceof PlayerEntity && !NitrogeniumConfig.get().cullPlayers) return true;
-		if (entity.isGlowing() || entity.hasPassengers() || entity.hasVehicle()) return true;
+		if (entity instanceof Player && !NitrogeniumConfig.get().cullPlayers) return true;
+		if (entity.isCurrentlyGlowing() || entity.isVehicle() || entity.isPassenger()) return true;
 		Cullable c = (Cullable) entity;
 		if (filling != null && c.nitrogenium$needsTest(wave, entity.getX(), entity.getY(), entity.getZ())) {
-			Box box = entity.getBoundingBox();
+			AABB box = entity.getBoundingBox();
 			if (!filling.add(entity, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
 				c.nitrogenium$setOccluded(false); // not tested this round: draw it
 				c.nitrogenium$needsTest(wave - 1, 0, 0, 0); // and queue it again next frame
@@ -271,7 +270,7 @@ public final class OcclusionCuller {
 	public static boolean filterBlockEntity(BlockEntity be, boolean vanilla) {
 		if (!vanilla) return false;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		BlockPos pos = be.getPos();
+		BlockPos pos = be.getBlockPos();
 		Cullable c = (Cullable) be;
 		blockEntitiesSeen++;
 		if (cameraSet) {
@@ -289,7 +288,7 @@ public final class OcclusionCuller {
 		}
 		if (!cfg.blockEntityCulling) return true;
 		// these draw far outside their block (beams, structure outlines)
-		if (be instanceof BeaconBlockEntity || be instanceof EndGatewayBlockEntity || be instanceof StructureBlockBlockEntity) {
+		if (be instanceof BeaconBlockEntity || be instanceof TheEndGatewayBlockEntity || be instanceof StructureBlockEntity) {
 			return true;
 		}
 		if (filling != null && c.nitrogenium$needsTest(wave, pos.getX(), pos.getY(), pos.getZ())
@@ -373,9 +372,9 @@ public final class OcclusionCuller {
 	}
 
 	private static void process(Batch batch, Tracer tracer) {
-		ClientWorld world = batch.world;
+		ClientLevel world = batch.world;
 		// the player left or changed worlds since the batch was filled: its results mean nothing now
-		if (world == null || world != MinecraftClient.getInstance().world) return;
+		if (world == null || world != Minecraft.getInstance().level) return;
 		tracer.begin(world);
 		double ex = batch.eyeX - batch.camX, ey = batch.eyeY - batch.camY, ez = batch.eyeZ - batch.camZ;
 		boolean secondEye = ex * ex + ey * ey + ez * ez > 0.09;
@@ -397,13 +396,13 @@ public final class OcclusionCuller {
 	 * are see-through without touching any block data.
 	 */
 	static final class Tracer {
-		private ClientWorld world;
+		private ClientLevel world;
 		private int secX = Integer.MIN_VALUE, secY, secZ;
-		private ChunkSection section;
+		private LevelChunkSection section;
 		private int chunkX = Integer.MIN_VALUE, chunkZ;
-		private WorldChunk chunk;
+		private LevelChunk chunk;
 
-		void begin(ClientWorld world) {
+		void begin(ClientLevel world) {
 			this.world = world;
 			forget();
 			memoGeneration++;
@@ -471,32 +470,32 @@ public final class OcclusionCuller {
 				secZ = sz;
 				section = sectionAt(sx, sy, sz);
 			}
-			ChunkSection s = section;
+			LevelChunkSection s = section;
 			if (s == null) return false;
 			try {
-				return s.getBlockState(x & 15, y & 15, z & 15).isOpaqueFullCube();
+				return s.getBlockState(x & 15, y & 15, z & 15).isSolidRender();
 			} catch (RuntimeException e) {
 				return false; // section changed under us: treat as see-through
 			}
 		}
 
-		private ChunkSection sectionAt(int sx, int sy, int sz) {
+		private LevelChunkSection sectionAt(int sx, int sy, int sz) {
 			if (sx != chunkX || sz != chunkZ) {
 				chunkX = sx;
 				chunkZ = sz;
 				try {
-					chunk = world.getChunkManager().getChunk(sx, sz, ChunkStatus.FULL, false);
+					chunk = world.getChunkSource().getChunk(sx, sz, ChunkStatus.FULL, false);
 				} catch (RuntimeException e) {
 					chunk = null;
 				}
 			}
-			WorldChunk c = chunk;
+			LevelChunk c = chunk;
 			if (c == null) return null;
-			ChunkSection[] sections = c.getSectionArray();
-			int index = sy - (c.getBottomY() >> 4);
+			LevelChunkSection[] sections = c.getSections();
+			int index = sy - (c.getMinY() >> 4);
 			if (index < 0 || index >= sections.length) return null;
-			ChunkSection s = sections[index];
-			return s == null || s.isEmpty() ? null : s;
+			LevelChunkSection s = sections[index];
+			return s == null || s.hasOnlyAir() ? null : s;
 		}
 
 		boolean boxVisible(double cx, double cy, double cz, double x0, double y0, double z0, double x1, double y1, double z1) {

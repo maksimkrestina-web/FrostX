@@ -1,12 +1,8 @@
 package dev.nitrogenium.util.shots;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.util.IoExecutor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
-
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /**
  * Screenshot thumbnails for the gallery screen. A missing thumbnail is decoded and scaled down on
@@ -76,7 +75,7 @@ public final class ThumbnailCache {
 	}
 
 	/** Render thread, once per frame of the gallery: turns decoded images into textures. */
-	public static void pump(MinecraftClient client, int maxPerFrame) {
+	public static void pump(Minecraft client, int maxPerFrame) {
 		for (int i = 0; i < maxPerFrame; i++) {
 			Decoded d = DONE.poll();
 			if (d == null) return;
@@ -86,10 +85,10 @@ public final class ThumbnailCache {
 				continue;
 			}
 			try {
-				Identifier id = Identifier.of(Nitrogenium.MOD_ID, "shot/" + (serial++));
+				Identifier id = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "shot/" + (serial++));
 				NativeImage img = d.image();
 				Thumb thumb = new Thumb(id, img.getWidth(), img.getHeight());
-				client.getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "nitrogenium screenshot thumbnail", img));
+				client.getTextureManager().register(id, new DynamicTexture(() -> "nitrogenium screenshot thumbnail", img));
 				CACHE.put(d.key(), thumb);
 			} catch (Throwable t) {
 				d.image().close();
@@ -100,26 +99,26 @@ public final class ThumbnailCache {
 		}
 	}
 
-	private static void evict(MinecraftClient client) {
+	private static void evict(Minecraft client) {
 		Iterator<Map.Entry<String, Thumb>> it = CACHE.entrySet().iterator();
 		while (CACHE.size() > MAX && it.hasNext()) {
 			Thumb t = it.next().getValue();
 			it.remove();
-			client.getTextureManager().destroyTexture(t.id());
+			client.getTextureManager().release(t.id());
 		}
 	}
 
 	/** Forgets one file (deleted). */
-	public static void forget(MinecraftClient client, Path file, long modified) {
+	public static void forget(Minecraft client, Path file, long modified) {
 		String key = key(file, modified);
 		Thumb t = CACHE.remove(key);
-		if (t != null) client.getTextureManager().destroyTexture(t.id());
+		if (t != null) client.getTextureManager().release(t.id());
 		FAILED.remove(key);
 	}
 
 	/** Frees every thumbnail texture (gallery closed for good, resource reload). */
-	public static void clear(MinecraftClient client) {
-		for (Thumb t : CACHE.values()) client.getTextureManager().destroyTexture(t.id());
+	public static void clear(Minecraft client) {
+		for (Thumb t : CACHE.values()) client.getTextureManager().release(t.id());
 		CACHE.clear();
 		FAILED.clear();
 		// images still being decoded are freed when they arrive

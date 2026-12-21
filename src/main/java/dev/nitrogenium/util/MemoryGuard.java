@@ -4,8 +4,8 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * Keeps the render distance within what the Java heap can hold on Android. With the integrated
@@ -35,29 +35,29 @@ public final class MemoryGuard {
 		return env != null && env.android() && NitrogeniumConfig.get().memoryGuard;
 	}
 
-	public static void onTick(MinecraftClient client) {
+	public static void onTick(Minecraft client) {
 		// not while a menu is open: the video settings slider would jump back under the finger
-		if (client.options == null || client.currentScreen != null || !active()) return;
+		if (client.options == null || client.screen != null || !active()) return;
 		long heap = EnvironmentDetector.get().heapMaxMb();
 		int cap = safeViewDistance(heap);
-		var view = client.options.getViewDistance();
+		var view = client.options.renderDistance();
 		boolean changed = false;
-		if (view.getValue() > cap) {
-			view.setValue(cap);
+		if (view.get() > cap) {
+			view.set(cap);
 			changed = true;
 		}
-		var sim = client.options.getSimulationDistance();
+		var sim = client.options.simulationDistance();
 		int simCap = safeSimulationDistance(heap);
-		if (sim.getValue() > simCap) {
-			sim.setValue(simCap);
+		if (sim.get() > simCap) {
+			sim.set(simCap);
 			changed = true;
 		}
 		if (changed) {
-			client.options.write();
+			client.options.save();
 			Nitrogenium.LOGGER.info("[Nitrogenium] Memory guard: render distance capped at {} chunks, simulation at {} (heap {} MB)",
 					cap, simCap, heap);
-			if (client.inGameHud != null) {
-				client.inGameHud.setOverlayMessage(Text.translatable("nitrogenium.memory_guard.capped", cap, heap), false);
+			if (client.gui != null) {
+				client.gui.setOverlayMessage(Component.translatable("nitrogenium.memory_guard.capped", cap, heap), false);
 			}
 		}
 	}

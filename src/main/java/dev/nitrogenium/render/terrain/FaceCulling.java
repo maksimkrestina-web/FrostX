@@ -75,7 +75,7 @@ public final class FaceCulling {
 	 */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static boolean add(List list, Object element, Operation<Boolean> passThrough) {
-		if (!enabled || !(element instanceof RenderPass.RenderObject<?> ro) || ro.indexBuffer() != null) {
+		if (!enabled || !(element instanceof RenderPass.Draw<?> ro) || ro.indexBuffer() != null) {
 			return passThrough.call(list, element);
 		}
 		FaceRanges r = ranges(ro.vertexBuffer());
@@ -114,7 +114,7 @@ public final class FaceCulling {
 			}
 			quadsSubmitted += drawn;
 			quadsCulled += r.totalQuads - drawn;
-			return list.add(new RenderPass.RenderObject(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
+			return list.add(new RenderPass.Draw(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
 					ro.firstIndex() + s * 6, drawn * 6, ro.uniformUploaderConsumer()));
 		}
 
@@ -138,7 +138,7 @@ public final class FaceCulling {
 		quadsCulled += culled;
 		quadsSubmitted += r.totalQuads - culled;
 		for (int i = 0; i < n; i++) {
-			list.add(new RenderPass.RenderObject(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
+			list.add(new RenderPass.Draw(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
 					ro.firstIndex() + RANGE_START[i] * 6, (RANGE_END[i] - RANGE_START[i]) * 6, ro.uniformUploaderConsumer()));
 		}
 		return true;

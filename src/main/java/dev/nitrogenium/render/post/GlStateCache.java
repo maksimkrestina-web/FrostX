@@ -53,11 +53,11 @@ public final class GlStateCache {
 	}
 
 	static boolean blend() {
-		return GlStateManager.BLEND.capState.state;
+		return GlStateManager.BLEND.mode.enabled;
 	}
 
 	static boolean depthTest() {
-		return GlStateManager.DEPTH.capState.state;
+		return GlStateManager.DEPTH.mode.enabled;
 	}
 
 	static boolean depthMask() {
@@ -69,15 +69,15 @@ public final class GlStateCache {
 	}
 
 	static boolean cull() {
-		return GlStateManager.CULL.capState.state;
+		return GlStateManager.CULL.enable.enabled;
 	}
 
 	static boolean scissor() {
-		return GlStateManager.SCISSOR.capState.state;
+		return GlStateManager.SCISSOR.mode.enabled;
 	}
 
 	static boolean polygonOffset() {
-		return GlStateManager.POLY_OFFSET.capFill.state;
+		return GlStateManager.POLY_OFFSET.fill.enabled;
 	}
 
 	static float polygonOffsetFactor() {
@@ -102,7 +102,7 @@ public final class GlStateCache {
 	}
 
 	static int boundTexture(int unit) {
-		return unit < GlStateManager.TEXTURES.length ? GlStateManager.TEXTURES[unit].boundTexture : 0;
+		return unit < GlStateManager.TEXTURES.length ? GlStateManager.TEXTURES[unit].binding : 0;
 	}
 
 	static int readFramebuffer() {

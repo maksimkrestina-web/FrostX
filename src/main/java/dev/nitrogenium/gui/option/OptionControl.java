@@ -1,6 +1,6 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * One option card in the CryoGlass screen, independent of where the value is stored
@@ -11,14 +11,14 @@ public interface OptionControl {
 
 	Kind kind();
 
-	Text label();
+	Component label();
 
 	/** Current value as short text (sliders show the preview value while dragging). */
-	Text valueText();
+	Component valueText();
 
-	Text description();
+	Component description();
 
-	Text recommendation();
+	Component recommendation();
 
 	Impact impact();
 
@@ -73,8 +73,8 @@ public interface OptionControl {
 		return 0;
 	}
 
-	default Text choiceLabel(int index) {
-		return Text.empty();
+	default Component choiceLabel(int index) {
+		return Component.empty();
 	}
 
 	/** Index of the current value, or -1 when none of the chips matches (e.g. "Custom"). */

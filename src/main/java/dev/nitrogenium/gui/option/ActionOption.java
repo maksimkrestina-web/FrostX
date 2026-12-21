@@ -1,6 +1,6 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /** A card with a button (for example "Arrange panels"); tapping it runs the action. */
 public final class ActionOption extends NitrogeniumOption<Boolean> {
@@ -28,7 +28,7 @@ public final class ActionOption extends NitrogeniumOption<Boolean> {
 	}
 
 	@Override
-	public Text valueText() {
-		return Text.translatable("nitrogenium.option." + key + ".button");
+	public Component valueText() {
+		return Component.translatable("nitrogenium.option." + key + ".button");
 	}
 }

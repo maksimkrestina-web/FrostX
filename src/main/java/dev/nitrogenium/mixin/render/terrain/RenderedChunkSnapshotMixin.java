@@ -1,13 +1,13 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import dev.nitrogenium.render.terrain.SnapshotPool;
-import net.minecraft.client.render.chunk.RenderedChunk;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.client.renderer.chunk.SectionCopy;
 
-@Mixin(RenderedChunk.class)
+@Mixin(SectionCopy.class)
 public abstract class RenderedChunkSnapshotMixin implements SnapshotPool.Snapshot {
 	@Unique
 	private final AtomicInteger nitrogenium$refs = new AtomicInteger();

@@ -1,20 +1,19 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
-
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
 
 /** All values side by side as chips; one tap picks one. For the few choices that matter most. */
 public final class ChoiceOption<T> extends NitrogeniumOption<T> {
 	private final List<T> values;
-	private final Function<T, Text> valueText;
-	private final Supplier<Text> fallback;
+	private final Function<T, Component> valueText;
+	private final Supplier<Component> fallback;
 
-	public ChoiceOption(String key, List<T> values, Function<T, Text> valueText, Supplier<T> getter, Consumer<T> setter,
-			Impact impact, Supplier<Text> whenNone) {
+	public ChoiceOption(String key, List<T> values, Function<T, Component> valueText, Supplier<T> getter, Consumer<T> setter,
+			Impact impact, Supplier<Component> whenNone) {
 		super(key, getter, setter, impact);
 		this.values = List.copyOf(values);
 		this.valueText = valueText;
@@ -32,7 +31,7 @@ public final class ChoiceOption<T> extends NitrogeniumOption<T> {
 	}
 
 	@Override
-	public Text choiceLabel(int index) {
+	public Component choiceLabel(int index) {
 		return valueText.apply(values.get(index));
 	}
 
@@ -54,9 +53,9 @@ public final class ChoiceOption<T> extends NitrogeniumOption<T> {
 	}
 
 	@Override
-	public Text valueText() {
+	public Component valueText() {
 		int i = choiceIndex();
 		if (i >= 0) return choiceLabel(i);
-		return fallback != null ? fallback.get() : Text.empty();
+		return fallback != null ? fallback.get() : Component.empty();
 	}
 }

@@ -1,6 +1,6 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /** Section title in an options page; tapping it folds or unfolds the options that follow. */
 public final class SectionOption implements OptionControl {
@@ -27,23 +27,23 @@ public final class SectionOption implements OptionControl {
 	}
 
 	@Override
-	public Text label() {
-		return Text.translatable("nitrogenium.section." + key);
+	public Component label() {
+		return Component.translatable("nitrogenium.section." + key);
 	}
 
 	@Override
-	public Text valueText() {
-		return Text.empty();
+	public Component valueText() {
+		return Component.empty();
 	}
 
 	@Override
-	public Text description() {
-		return Text.empty();
+	public Component description() {
+		return Component.empty();
 	}
 
 	@Override
-	public Text recommendation() {
-		return Text.empty();
+	public Component recommendation() {
+		return Component.empty();
 	}
 
 	@Override

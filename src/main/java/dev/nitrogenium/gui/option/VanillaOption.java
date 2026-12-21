@@ -1,37 +1,36 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.text.Text;
-
 import java.util.List;
 import java.util.function.Function;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.network.chat.Component;
 
 /**
  * A vanilla video option shown as a CryoGlass card. The control type (toggle, slider, cycle)
  * and value range are read from the option's own callbacks (opened by nitrogenium.accesswidener),
- * and values are applied with {@link SimpleOption#setValue}, so vanilla validation and change
+ * and values are applied with {@link OptionInstance#set}, so vanilla validation and change
  * callbacks (e.g. chunk reload on render distance) run exactly as in vanilla.
  */
 public final class VanillaOption implements OptionControl {
 	private final String id;
-	private final Function<GameOptions, SimpleOption<?>> getter;
+	private final Function<Options, OptionInstance<?>> getter;
 	private final Impact impact;
 	private Binding<?> binding;
 
-	public VanillaOption(String id, Function<GameOptions, SimpleOption<?>> getter, Impact impact) {
+	public VanillaOption(String id, Function<Options, OptionInstance<?>> getter, Impact impact) {
 		this.id = id;
 		this.getter = getter;
 		this.impact = impact;
 	}
 
-	public SimpleOption<?> option(GameOptions options) {
+	public OptionInstance<?> option(Options options) {
 		return getter.apply(options);
 	}
 
 	private Binding<?> binding() {
-		SimpleOption<?> option = getter.apply(MinecraftClient.getInstance().options);
+		OptionInstance<?> option = getter.apply(Minecraft.getInstance().options);
 		if (binding == null || binding.option != option) {
 			binding = new Binding<>(option);
 		}
@@ -44,23 +43,23 @@ public final class VanillaOption implements OptionControl {
 	}
 
 	@Override
-	public Text label() {
-		return binding().option.text;
+	public Component label() {
+		return binding().option.caption;
 	}
 
 	@Override
-	public Text valueText() {
+	public Component valueText() {
 		return binding().valueText();
 	}
 
 	@Override
-	public Text description() {
-		return Text.translatable("nitrogenium.vanilla." + id + ".desc");
+	public Component description() {
+		return Component.translatable("nitrogenium.vanilla." + id + ".desc");
 	}
 
 	@Override
-	public Text recommendation() {
-		return Text.translatable("nitrogenium.vanilla." + id + ".rec");
+	public Component recommendation() {
+		return Component.translatable("nitrogenium.vanilla." + id + ".rec");
 	}
 
 	@Override
@@ -75,7 +74,7 @@ public final class VanillaOption implements OptionControl {
 
 	@Override
 	public boolean isOn() {
-		return Boolean.TRUE.equals(binding().option.getValue());
+		return Boolean.TRUE.equals(binding().option.get());
 	}
 
 	@Override
@@ -116,9 +115,9 @@ public final class VanillaOption implements OptionControl {
 	/** Compares with the option's own default (vanilla's, read through the access widener). */
 	@Override
 	public boolean isDefault() {
-		SimpleOption<?> o = binding().option;
-		Object d = o.defaultValue;
-		Object v = o.getValue();
+		OptionInstance<?> o = binding().option;
+		Object d = o.initialValue;
+		Object v = o.get();
 		if (d instanceof Double a && v instanceof Double b) return Math.abs(a - b) < 1e-9;
 		return java.util.Objects.equals(d, v);
 	}
@@ -130,30 +129,30 @@ public final class VanillaOption implements OptionControl {
 
 	/** Typed view of one SimpleOption. */
 	private static final class Binding<T> {
-		final SimpleOption<T> option;
+		final OptionInstance<T> option;
 		final Kind kind;
-		final SimpleOption.SliderCallbacks<T> slider;
+		final OptionInstance.SliderableValueSet<T> slider;
 		final List<T> values;
 		T previewValue;
 
 		@SuppressWarnings("unchecked")
-		Binding(SimpleOption<T> option) {
+		Binding(OptionInstance<T> option) {
 			this.option = option;
-			SimpleOption.Callbacks<T> cb = option.getCallbacks();
-			SimpleOption.SliderCallbacks<T> s = null;
+			OptionInstance.ValueSet<T> cb = option.values();
+			OptionInstance.SliderableValueSet<T> s = null;
 			List<T> v = List.of();
 			Kind k;
 			boolean asSlider;
-			if (cb instanceof SimpleOption.TypeChangeableCallbacks<?> changeable) {
-				asSlider = !changeable.isCycling();
+			if (cb instanceof OptionInstance.SliderableOrCyclableValueSet<?> changeable) {
+				asSlider = !changeable.createCycleButton();
 			} else {
-				asSlider = cb instanceof SimpleOption.SliderCallbacks<?>;
+				asSlider = cb instanceof OptionInstance.SliderableValueSet<?>;
 			}
-			if (asSlider && cb instanceof SimpleOption.SliderCallbacks<?> sliderCb) {
-				s = (SimpleOption.SliderCallbacks<T>) sliderCb;
+			if (asSlider && cb instanceof OptionInstance.SliderableValueSet<?> sliderCb) {
+				s = (OptionInstance.SliderableValueSet<T>) sliderCb;
 				k = Kind.SLIDER;
-			} else if (cb instanceof SimpleOption.CyclingCallbacks<?> cycling) {
-				v = List.copyOf(((SimpleOption.CyclingCallbacks<T>) cycling).getValues().getCurrent());
+			} else if (cb instanceof OptionInstance.CycleableValueSet<?> cycling) {
+				v = List.copyOf(((OptionInstance.CycleableValueSet<T>) cycling).valueListSupplier().getSelectedList());
 				k = v.size() == 2 && v.contains(Boolean.TRUE) && v.contains(Boolean.FALSE) ? Kind.TOGGLE : Kind.CYCLE;
 			} else {
 				k = Kind.CYCLE;
@@ -164,25 +163,25 @@ public final class VanillaOption implements OptionControl {
 		}
 
 		private T shown() {
-			return previewValue != null ? previewValue : option.getValue();
+			return previewValue != null ? previewValue : option.get();
 		}
 
-		Text valueText() {
-			Text full = option.textGetter.apply(shown());
+		Component valueText() {
+			Component full = option.toString.apply(shown());
 			String fullStr = full.getString();
-			String label = option.text.getString();
+			String label = option.caption.getString();
 			if (fullStr.startsWith(label)) {
 				String rest = fullStr.substring(label.length()).replaceFirst("^\\s*:\\s*", "").trim();
-				if (!rest.isEmpty()) return Text.literal(rest);
+				if (!rest.isEmpty()) return Component.literal(rest);
 			}
 			return full;
 		}
 
 		@SuppressWarnings("unchecked")
 		void toggle() {
-			Object v = option.getValue();
+			Object v = option.get();
 			if (v instanceof Boolean b) {
-				option.setValue((T) Boolean.valueOf(!b));
+				option.set((T) Boolean.valueOf(!b));
 			} else {
 				cycle(1);
 			}
@@ -190,40 +189,40 @@ public final class VanillaOption implements OptionControl {
 
 		double progress() {
 			if (slider == null) return 0.0;
-			return Math.max(0.0, Math.min(1.0, slider.toSliderProgress(shown())));
+			return Math.max(0.0, Math.min(1.0, slider.toSliderValue(shown())));
 		}
 
 		void preview(double p) {
 			if (slider == null) return;
-			previewValue = slider.toValue(Math.max(0.0, Math.min(1.0, p)));
+			previewValue = slider.fromSliderValue(Math.max(0.0, Math.min(1.0, p)));
 		}
 
 		void commit() {
 			if (previewValue != null) {
 				T v = previewValue;
 				previewValue = null;
-				option.setValue(v);
+				option.set(v);
 			}
 		}
 
 		void step(int direction) {
 			if (slider == null) return;
 			previewValue = null;
-			(direction < 0 ? slider.getPrevious(option.getValue()) : slider.getNext(option.getValue()))
-					.ifPresent(option::setValue);
+			(direction < 0 ? slider.previous(option.get()) : slider.next(option.get()))
+					.ifPresent(option::set);
 		}
 
 		void reset() {
 			previewValue = null;
 			// setValue validates and runs vanilla's change callback (chunk reload, texture reload...)
-			if (!java.util.Objects.equals(option.getValue(), option.defaultValue)) option.setValue(option.defaultValue);
+			if (!java.util.Objects.equals(option.get(), option.initialValue)) option.set(option.initialValue);
 		}
 
 		void cycle(int direction) {
 			if (values.isEmpty()) return;
-			int idx = values.indexOf(option.getValue());
+			int idx = values.indexOf(option.get());
 			int next = idx < 0 ? 0 : Math.floorMod(idx + (direction < 0 ? -1 : 1), values.size());
-			option.setValue(values.get(next));
+			option.set(values.get(next));
 		}
 	}
 }

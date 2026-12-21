@@ -1,12 +1,6 @@
 package dev.nitrogenium.mixin.util;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,38 +9,44 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * Chat in the Nitrogenium style: a dim time stamp in front of every message, and messages that
  * mention the player's name get an ice-blue marker and a soft ping sound.
  */
-@Mixin(ChatHud.class)
+@Mixin(ChatComponent.class)
 public abstract class ChatHudMixin {
 	@Unique
 	private static final DateTimeFormatter NITROGENIUM$TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-	@ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
+	@ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
 			at = @At("HEAD"), argsOnly = true, require = 0)
-	private Text nitrogenium$decorate(Text message) {
+	private Component nitrogenium$decorate(Component message) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (message == null || (!cfg.chatTimestamps && !cfg.chatMentions)) return message;
-		var out = Text.empty();
+		var out = Component.empty();
 		if (cfg.chatMentions && nitrogenium$mentions(message)) {
-			out.append(Text.literal("\u25B6 ").styled(s -> s.withColor(TextColor.fromRgb(0x7DD3FC))));
-			MinecraftClient client = MinecraftClient.getInstance();
-			client.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.BLOCK_NOTE_BLOCK_PLING, 1.6f));
+			out.append(Component.literal("\u25B6 ").withStyle(s -> s.withColor(TextColor.fromRgb(0x7DD3FC))));
+			Minecraft client = Minecraft.getInstance();
+			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f));
 		}
 		if (cfg.chatTimestamps) {
-			out.append(Text.literal(LocalTime.now().format(NITROGENIUM$TIME) + " ").styled(s -> s.withColor(TextColor.fromRgb(0x64748B))));
+			out.append(Component.literal(LocalTime.now().format(NITROGENIUM$TIME) + " ").withStyle(s -> s.withColor(TextColor.fromRgb(0x64748B))));
 		}
 		return out.append(message);
 	}
 
 	@Unique
-	private static boolean nitrogenium$mentions(Text message) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.getSession() == null) return false;
-		String name = client.getSession().getUsername();
+	private static boolean nitrogenium$mentions(Component message) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.getUser() == null) return false;
+		String name = client.getUser().getName();
 		if (name == null || name.length() < 3) return false;
 		String text = message.getString();
 		String lower = text.toLowerCase(Locale.ROOT), n = name.toLowerCase(Locale.ROOT);

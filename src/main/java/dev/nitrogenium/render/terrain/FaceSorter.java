@@ -1,13 +1,12 @@
 package dev.nitrogenium.render.terrain;
 
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.client.render.BuiltBuffer;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
 /**
  * Runs on chunk build worker threads right after a section layer mesh is finished: classifies every
@@ -43,18 +42,18 @@ public final class FaceSorter {
 		o[2] = originZ;
 	}
 
-	public static void sortIfEligible(BlockRenderLayer layer, BuiltBuffer built) {
+	public static void sortIfEligible(ChunkSectionLayer layer, MeshData built) {
 		if (!NitrogeniumConfig.get().directionalFaceCulling) return;
-		if (layer.isTranslucent() || !layer.getPipeline().isCull()) return;
-		BuiltBuffer.DrawParameters params = built.getDrawParameters();
-		if (params.mode() != VertexFormat.DrawMode.QUADS) return;
+		if (layer.sortOnUpload() || !layer.pipeline().isCull()) return;
+		MeshData.DrawState params = built.drawState();
+		if (params.mode() != VertexFormat.Mode.QUADS) return;
 		VertexFormat format = params.format();
 		if (!format.contains(VertexFormatElement.POSITION)
 				|| VertexFormatElement.POSITION.type() != VertexFormatElement.Type.FLOAT) return;
 		int stride = format.getVertexSize();
 		int posOffset = format.getOffset(VertexFormatElement.POSITION);
 		int quads = params.vertexCount() / 4;
-		ByteBuffer buf = built.getBuffer();
+		ByteBuffer buf = built.vertexBuffer();
 		int quadBytes = stride * 4;
 		if (quads <= 0 || buf.isReadOnly() || buf.remaining() < quads * quadBytes) return;
 

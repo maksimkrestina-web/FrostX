@@ -18,22 +18,21 @@ import dev.nitrogenium.gui.option.NitrogeniumOption;
 import dev.nitrogenium.gui.option.OptionControl;
 import dev.nitrogenium.gui.option.SliderOption;
 import dev.nitrogenium.gui.option.VanillaOption;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.network.chat.Component;
 
 /** Contents of the tabs of {@link NitrogeniumOptionsScreen}. */
 public final class OptionPages {
 	public enum Tab {
 		GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, GPU, CULLING, GOVERNOR;
 
-		public Text title() {
-			return Text.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
+		public Component title() {
+			return Component.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
 		}
 	}
 
@@ -46,18 +45,18 @@ public final class OptionPages {
 	}
 
 	/** Empty in normal mode; in companion mode says Sodium draws the world. */
-	private static Text sodiumStatus() {
+	private static Component sodiumStatus() {
 		return dev.nitrogenium.compat.Compat.SODIUM
-				? Text.translatable("nitrogenium.status.sodium_terrain").formatted(net.minecraft.util.Formatting.GOLD)
-				: Text.empty();
+				? Component.translatable("nitrogenium.status.sodium_terrain").withStyle(net.minecraft.ChatFormatting.GOLD)
+				: Component.empty();
 	}
 
-	private static Text percent(double v) {
-		return Text.literal(Math.round(v * 100.0) + "%");
+	private static Component percent(double v) {
+		return Component.literal(Math.round(v * 100.0) + "%");
 	}
 
-	private static Text enumText(Enum<?> e) {
-		return Text.translatable("nitrogenium.value." + e.name().toLowerCase(Locale.ROOT));
+	private static Component enumText(Enum<?> e) {
+		return Component.translatable("nitrogenium.value." + e.name().toLowerCase(Locale.ROOT));
 	}
 
 	public static List<OptionControl> entries(Tab tab) {
@@ -65,7 +64,7 @@ public final class OptionPages {
 		if (tab == Tab.GENERAL && dev.nitrogenium.compat.Compat.IRIS) {
 			List<OptionControl> withShaders = new java.util.ArrayList<>();
 			withShaders.add(new ActionOption("shader_packs", OptionPages::openShaderPacks, Impact.of(Level.HIGH, Target.GPU, Level.NONE))
-					.withStatus(() -> Text.translatable(dev.nitrogenium.compat.Compat.shadersActive()
+					.withStatus(() -> Component.translatable(dev.nitrogenium.compat.Compat.shadersActive()
 							? "nitrogenium.status.shaders_on" : "nitrogenium.status.shaders_off")));
 			withShaders.addAll(list);
 			return withShaders;
@@ -75,11 +74,11 @@ public final class OptionPages {
 
 	/** Opens Iris's shader pack picker; reflection keeps Iris optional. */
 	private static void openShaderPacks() {
-		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 		try {
 			Class<?> cls = Class.forName("net.irisshaders.iris.gui.screen.ShaderPackScreen");
-			mc.setScreen((net.minecraft.client.gui.screen.Screen) cls
-					.getConstructor(net.minecraft.client.gui.screen.Screen.class).newInstance(mc.currentScreen));
+			mc.setScreen((net.minecraft.client.gui.screens.Screen) cls
+					.getConstructor(net.minecraft.client.gui.screens.Screen.class).newInstance(mc.screen));
 		} catch (Throwable t) {
 			dev.nitrogenium.Nitrogenium.LOGGER.warn("[Nitrogenium] Could not open the Iris shader pack screen", t);
 		}
@@ -110,7 +109,7 @@ public final class OptionPages {
 		sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
 	}
 
-	private static SliderOption sl(String key, double min, double max, double step, java.util.function.DoubleFunction<Text> fmt,
+	private static SliderOption sl(String key, double min, double max, double step, java.util.function.DoubleFunction<Component> fmt,
 			java.util.function.Supplier<Double> get, java.util.function.Consumer<Double> set) {
 		return new SliderOption(key, min, max, step, fmt, get, v -> {
 			set.accept(v);
@@ -125,24 +124,24 @@ public final class OptionPages {
 		}, FREE);
 	}
 
-	private static Text signed(double v) {
+	private static Component signed(double v) {
 		long p = Math.round(v * 100);
-		return Text.literal((p > 0 ? "+" : "") + p + "%");
+		return Component.literal((p > 0 ? "+" : "") + p + "%");
 	}
 
-	private static Text stops(double v) {
-		return Text.literal(String.format(Locale.ROOT, "%+.1f EV", v));
+	private static Component stops(double v) {
+		return Component.literal(String.format(Locale.ROOT, "%+.1f EV", v));
 	}
 
-	private static Text decimal(double v) {
-		return Text.literal(String.format(Locale.ROOT, "%.2f", v));
+	private static Component decimal(double v) {
+		return Component.literal(String.format(Locale.ROOT, "%.2f", v));
 	}
 
-	private static Text times(double v) {
-		return Text.literal(String.format(Locale.ROOT, "×%.2f", v));
+	private static Component times(double v) {
+		return Component.literal(String.format(Locale.ROOT, "×%.2f", v));
 	}
 
-	private static Text hue(double v) {
+	private static Component hue(double v) {
 		String[] names = {"red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"};
 		int[] edges = {15, 45, 70, 160, 195, 255, 290, 340};
 		String n = "red";
@@ -152,32 +151,32 @@ public final class OptionPages {
 				break;
 			}
 		}
-		return Text.translatable("nitrogenium.hue." + n).append(" " + Math.round(v) + "°");
+		return Component.translatable("nitrogenium.hue." + n).append(" " + Math.round(v) + "°");
 	}
 
-	private static Text shaderEnum(Enum<?> e) {
-		return Text.translatable("nitrogenium.shader." + e.getDeclaringClass().getSimpleName().toLowerCase(Locale.ROOT)
+	private static Component shaderEnum(Enum<?> e) {
+		return Component.translatable("nitrogenium.shader." + e.getDeclaringClass().getSimpleName().toLowerCase(Locale.ROOT)
 				+ "." + e.name().toLowerCase(Locale.ROOT));
 	}
 
-	private static Text shadowStatus() {
+	private static Component shadowStatus() {
 		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
-		if (fail != null) return Text.translatable("nitrogenium.status.shader_failed", fail).formatted(net.minecraft.util.Formatting.RED);
+		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
 		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
-			return Text.translatable("nitrogenium.status.shadows_need_regions").formatted(net.minecraft.util.Formatting.GOLD);
+			return Component.translatable("nitrogenium.status.shadows_need_regions").withStyle(net.minecraft.ChatFormatting.GOLD);
 		}
-		return Text.empty();
+		return Component.empty();
 	}
 
-	private static Text shaderStatus() {
+	private static Component shaderStatus() {
 		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
-		if (fail != null) return Text.translatable("nitrogenium.status.shader_failed", fail).formatted(net.minecraft.util.Formatting.RED);
-		if (dev.nitrogenium.compat.Compat.shadersActive()) return Text.translatable("nitrogenium.status.shader_iris").formatted(net.minecraft.util.Formatting.GOLD);
+		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
+		if (dev.nitrogenium.compat.Compat.shadersActive()) return Component.translatable("nitrogenium.status.shader_iris").withStyle(net.minecraft.ChatFormatting.GOLD);
 		if (dev.nitrogenium.render.post.PostProcessor.active()) {
-			return Text.translatable("nitrogenium.status.shader_cost",
-					String.format(Locale.ROOT, "%.2f", dev.nitrogenium.render.post.PostProcessor.lastPassMs())).formatted(net.minecraft.util.Formatting.AQUA);
+			return Component.translatable("nitrogenium.status.shader_cost",
+					String.format(Locale.ROOT, "%.2f", dev.nitrogenium.render.post.PostProcessor.lastPassMs())).withStyle(net.minecraft.ChatFormatting.AQUA);
 		}
-		return Text.empty();
+		return Component.empty();
 	}
 
 	private static List<OptionControl> shaderEntries() {
@@ -198,7 +197,7 @@ public final class OptionPages {
 								sh().enabled = true;
 								dev.nitrogenium.render.post.PostProcessor.resetFailure();
 							}
-						}, FREE, () -> Text.translatable("nitrogenium.shader.preset.custom")).withStatus(OptionPages::shaderStatus),
+						}, FREE, () -> Component.translatable("nitrogenium.shader.preset.custom")).withStatus(OptionPages::shaderStatus),
 				new CycleOption<>("shader_look", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Look.values()), OptionPages::shaderEnum,
 						() -> sh().look, v -> sh().applyLook(v), FREE),
 				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
@@ -215,16 +214,16 @@ public final class OptionPages {
 					touched();
 				}, FREE).withStatus(OptionPages::shadowStatus),
 				sl("shader_shadow_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowStrength, v -> sh().shadowStrength = v),
-				sl("shader_shadow_distance", 24, 160, 8, v -> Text.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
+				sl("shader_shadow_distance", 24, 160, 8, v -> Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
 						() -> sh().shadowDistance, v -> sh().shadowDistance = v),
 				new CycleOption<>("shader_shadow_resolution", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.ShadowRes.values()),
-						r -> Text.literal(r.size + "×" + r.size), () -> sh().shadowResolution, v -> {
+						r -> Component.literal(r.size + "×" + r.size), () -> sh().shadowResolution, v -> {
 							sh().shadowResolution = v;
 							touched();
 						}, FREE),
 				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
-				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Text.translatable("nitrogenium.value.every_frame")
-								: Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
+				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Component.translatable("nitrogenium.value.every_frame")
+								: Component.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
 						() -> sh().shadowInterval, v -> {
 							sh().shadowInterval = v;
 							touched();
@@ -234,7 +233,7 @@ public final class OptionPages {
 				tg("shader_own_shadow", () -> sh().ownShadow, v -> sh().ownShadow = v),
 				tg("shader_volumetric", () -> sh().volumetricLight, v -> sh().volumetricLight = v),
 				sl("shader_volumetric_strength", 0, 2, 0.05, OptionPages::percent, () -> sh().volumetricStrength, v -> sh().volumetricStrength = v),
-				SliderOption.ofInt("shader_volumetric_steps", 8, 32, 2, v -> Text.literal(Integer.toString((int) Math.round(v))),
+				SliderOption.ofInt("shader_volumetric_steps", 8, 32, 2, v -> Component.literal(Integer.toString((int) Math.round(v))),
 						() -> sh().volumetricSteps, v -> {
 							sh().volumetricSteps = v;
 							touched();
@@ -265,7 +264,7 @@ public final class OptionPages {
 				sl("shader_bloom_intensity", 0, 2, 0.05, OptionPages::percent, () -> sh().bloomIntensity, v -> sh().bloomIntensity = v),
 				sl("shader_bloom_threshold", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomThreshold, v -> sh().bloomThreshold = v),
 				sl("shader_bloom_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomSoftness, v -> sh().bloomSoftness = v),
-				SliderOption.ofInt("shader_bloom_radius", 2, 7, 1, v -> Text.literal(Integer.toString((int) Math.round(v))),
+				SliderOption.ofInt("shader_bloom_radius", 2, 7, 1, v -> Component.literal(Integer.toString((int) Math.round(v))),
 						() -> sh().bloomRadius, v -> {
 							sh().bloomRadius = v;
 							touched();
@@ -302,7 +301,7 @@ public final class OptionPages {
 
 				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
 				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
-				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Text.literal(Integer.toString((int) Math.round(v))),
+				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Component.literal(Integer.toString((int) Math.round(v))),
 						() -> sh().reflectionSteps, v -> {
 							sh().reflectionSteps = v;
 							touched();
@@ -317,11 +316,11 @@ public final class OptionPages {
 				tg("shader_clouds", () -> sh().clouds, v -> sh().clouds = v),
 				sl("shader_cloud_coverage", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudCoverage, v -> sh().cloudCoverage = v),
 				sl("shader_cloud_density", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudDensity, v -> sh().cloudDensity = v),
-				sl("shader_cloud_height", 96, 320, 8, v -> Text.literal("Y " + (int) Math.round(v)), () -> sh().cloudHeight, v -> sh().cloudHeight = v),
-				sl("shader_cloud_thickness", 16, 160, 4, v -> Text.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
+				sl("shader_cloud_height", 96, 320, 8, v -> Component.literal("Y " + (int) Math.round(v)), () -> sh().cloudHeight, v -> sh().cloudHeight = v),
+				sl("shader_cloud_thickness", 16, 160, 4, v -> Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
 						() -> sh().cloudThickness, v -> sh().cloudThickness = v),
 				sl("shader_cloud_speed", 0, 4, 0.1, OptionPages::times, () -> sh().cloudSpeed, v -> sh().cloudSpeed = v),
-				SliderOption.ofInt("shader_cloud_steps", 8, 48, 2, v -> Text.literal(Integer.toString((int) Math.round(v))),
+				SliderOption.ofInt("shader_cloud_steps", 8, 48, 2, v -> Component.literal(Integer.toString((int) Math.round(v))),
 						() -> sh().cloudSteps, v -> {
 							sh().cloudSteps = v;
 							touched();
@@ -345,34 +344,34 @@ public final class OptionPages {
 			case SHADERS -> shaderEntries();
 			case GENERAL -> List.of(
 					new ChoiceOption<>("perf_profile", Arrays.asList(dev.nitrogenium.config.Preset.values()),
-							pr -> Text.translatable(pr.translationKey()),
+							pr -> Component.translatable(pr.translationKey()),
 							() -> {
 								for (dev.nitrogenium.config.Preset pr : dev.nitrogenium.config.Preset.values()) {
 									if (pr.name().equals(cfg().lastPreset)) return pr;
 								}
 								return null;
 							},
-							pr -> pr.apply(cfg(), net.minecraft.client.MinecraftClient.getInstance().options),
-							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH), () -> Text.translatable("nitrogenium.value.custom_profile")),
+							pr -> pr.apply(cfg(), net.minecraft.client.Minecraft.getInstance().options),
+							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH), () -> Component.translatable("nitrogenium.value.custom_profile")),
 					new SectionOption("view"),
-					new VanillaOption("view_distance", GameOptions::getViewDistance, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
-					new VanillaOption("simulation_distance", GameOptions::getSimulationDistance, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)),
+					new VanillaOption("view_distance", Options::renderDistance, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
+					new VanillaOption("simulation_distance", Options::simulationDistance, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)),
 					new SectionOption("graphics"),
-					new VanillaOption("brightness", GameOptions::getGamma, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new VanillaOption("biome_blend", GameOptions::getBiomeBlendRadius, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
-					new VanillaOption("chunk_fade", GameOptions::getChunkFade, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
-					new VanillaOption("smooth_lighting", GameOptions::getAo, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
-					new VanillaOption("clouds", GameOptions::getCloudRenderMode, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
-					new VanillaOption("cloud_distance", GameOptions::getCloudRenderDistance, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
-					new VanillaOption("particles", GameOptions::getParticles, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
-					new VanillaOption("entity_shadows", GameOptions::getEntityShadows, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("brightness", Options::gamma, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("biome_blend", Options::biomeBlendRadius, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
+					new VanillaOption("chunk_fade", Options::chunkSectionFadeInTime, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("smooth_lighting", Options::ambientOcclusion, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+					new VanillaOption("clouds", Options::cloudStatus, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("cloud_distance", Options::cloudRange, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new VanillaOption("particles", Options::particles, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
+					new VanillaOption("entity_shadows", Options::entityShadows, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new SectionOption("textures"),
-					new VanillaOption("mipmaps", GameOptions::getMipmapLevels, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)),
-					new VanillaOption("texture_filtering", GameOptions::getTextureFiltering, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
-					new VanillaOption("anisotropy", GameOptions::getMaxAnisotropy, Impact.of(Level.MEDIUM, Target.MEMORY, Level.MEDIUM)),
+					new VanillaOption("mipmaps", Options::mipmapLevels, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)),
+					new VanillaOption("texture_filtering", Options::textureFiltering, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("anisotropy", Options::maxAnisotropyBit, Impact.of(Level.MEDIUM, Target.MEMORY, Level.MEDIUM)),
 					new SectionOption("frames"),
-					new VanillaOption("max_fps", GameOptions::getMaxFps, Impact.of(Level.NONE, Target.NONE, Level.HIGH)),
-					new VanillaOption("vsync", GameOptions::getEnableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
+					new VanillaOption("max_fps", Options::framerateLimit, Impact.of(Level.NONE, Target.NONE, Level.HIGH)),
+					new VanillaOption("vsync", Options::enableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
 
 			case UTILITIES -> List.of(
 					new SectionOption("resolution"),
@@ -380,14 +379,14 @@ public final class OptionPages {
 							() -> cfg().renderScale, v -> cfg().renderScale = v,
 							Impact.of(Level.HIGH, Target.GPU, Level.HIGH))
 							.withStatus(() -> dev.nitrogenium.compat.Compat.IRIS
-									? Text.translatable("nitrogenium.status.iris_scale").formatted(net.minecraft.util.Formatting.GOLD)
-									: Text.empty()),
+									? Component.translatable("nitrogenium.status.iris_scale").withStyle(net.minecraft.ChatFormatting.GOLD)
+									: Component.empty()),
 					new CycleOption<>("upscale_filter", Arrays.asList(UpscaleFilter.values()), OptionPages::enumText,
 							() -> cfg().upscaleFilter, v -> cfg().upscaleFilter = v,
 							Impact.of(Level.NONE, Target.GPU, Level.NONE)),
 					new SectionOption("zoom"),
 					new SliderOption("zoom_level", 2.0, 20.0, 0.5,
-							v -> Text.literal(String.format(Locale.ROOT, "%.1f\u00d7", v)),
+							v -> Component.literal(String.format(Locale.ROOT, "%.1f\u00d7", v)),
 							() -> cfg().zoomLevel, v -> cfg().zoomLevel = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("zoom_toggle", () -> cfg().zoomToggle, v -> cfg().zoomToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("zoom_smooth", () -> cfg().zoomSmooth, v -> cfg().zoomSmooth = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -399,8 +398,8 @@ public final class OptionPages {
 					new BooleanOption("freelook_toggle", () -> cfg().freelookToggle, v -> cfg().freelookToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE))
 							.withStatus(() -> dev.nitrogenium.compat.Compat.shadersActive()
-									? Text.translatable("nitrogenium.status.shader_light").formatted(net.minecraft.util.Formatting.GOLD)
-									: Text.empty()),
+									? Component.translatable("nitrogenium.status.shader_light").withStyle(net.minecraft.ChatFormatting.GOLD)
+									: Component.empty()),
 					new BooleanOption("hide_weather", () -> cfg().hideWeather, v -> cfg().hideWeather = v,
 							Impact.of(Level.LOW, Target.GPU, Level.NONE)),
 					new BooleanOption("light_overlay", () -> cfg().lightOverlay, v -> cfg().lightOverlay = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
@@ -411,23 +410,23 @@ public final class OptionPages {
 					new BooleanOption("auto_refill", () -> cfg().autoRefill, v -> cfg().autoRefill = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("movement"),
 					new BooleanOption("auto_sprint", () -> cfg().autoSprint, v -> cfg().autoSprint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new VanillaOption("sprint_toggled", GameOptions::getSprintToggled, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new VanillaOption("sneak_toggled", GameOptions::getSneakToggled, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("sprint_toggled", Options::toggleSprint, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new VanillaOption("sneak_toggled", Options::toggleCrouch, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("chat_net"),
 					new BooleanOption("chat_copy", () -> cfg().chatCopy, v -> cfg().chatCopy = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("chat_timestamps", () -> cfg().chatTimestamps, v -> cfg().chatTimestamps = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("chat_mentions", () -> cfg().chatMentions, v -> cfg().chatMentions = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					SliderOption.ofInt("minimap_size", 64, 160, 8, v -> Text.literal((int) Math.round(v) + " px"),
+					SliderOption.ofInt("minimap_size", 64, 160, 8, v -> Component.literal((int) Math.round(v) + " px"),
 							() -> cfg().minimapSize, v -> cfg().minimapSize = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("waypoints", () -> cfg().waypoints, v -> cfg().waypoints = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("death_waypoint", () -> cfg().deathWaypoint, v -> cfg().deathWaypoint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new ActionOption("waypoint_list", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.util.map.WaypointScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("waypoint_list", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.map.WaypointScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("misc"),
 					new BooleanOption("health_warnings", () -> cfg().healthWarnings, v -> cfg().healthWarnings = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("container_tooltip", () -> cfg().containerTooltip, v -> cfg().containerTooltip = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -436,7 +435,7 @@ public final class OptionPages {
 					new BooleanOption("death_coordinates", () -> cfg().deathCoordinates, v -> cfg().deathCoordinates = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case HUD -> List.of(
-					new ActionOption("hud_editor", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.gui.hud.HudEditorScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("hud_editor", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.gui.hud.HudEditorScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SliderOption("hud_scale", 0.5, 1.5, 0.05, OptionPages::percent, () -> cfg().hudScale, v -> cfg().hudScale = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SliderOption("hud_opacity", 0.0, 1.0, 0.05, OptionPages::percent, () -> cfg().hudOpacity, v -> cfg().hudOpacity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("perf_hud"),
@@ -483,17 +482,17 @@ public final class OptionPages {
 					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
 							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
 					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
-							v -> Text.translatable("nitrogenium.unit.ms", String.format(Locale.ROOT, "%.1f", v)),
+							v -> Component.translatable("nitrogenium.unit.ms", String.format(Locale.ROOT, "%.1f", v)),
 							() -> cfg().chunkUploadBudgetMs, v -> cfg().chunkUploadBudgetMs = v,
 							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("camera_priority_rebuilds", () -> cfg().cameraPriorityRebuilds,
 							v -> cfg().cameraPriorityRebuilds = v, Impact.of(Level.LOW, Target.CPU, Level.NONE)).withStatus(OptionPages::sodiumStatus),
-					new VanillaOption("chunk_builder", GameOptions::getChunkBuilderMode, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
+					new VanillaOption("chunk_builder", Options::prioritizeChunkUpdates, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					SliderOption.ofInt("chunk_update_threads", 0, 8, 1,
 							v -> v < 0.5
-									? Text.translatable("nitrogenium.value.auto_threads",
+									? Component.translatable("nitrogenium.value.auto_threads",
 									ThreadBudget.workerThreads(cfg(), EnvironmentDetector.get()))
-									: Text.literal(Integer.toString((int) Math.round(v))),
+									: Component.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
 							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
@@ -506,9 +505,9 @@ public final class OptionPages {
 			case GPU -> List.of(
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
 							v -> cfg().autoDriverWorkarounds = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
-					new VanillaOption("improved_transparency", GameOptions::getImprovedTransparency, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
-					new VanillaOption("cutout_leaves", GameOptions::getCutoutLeaves, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
-					new VanillaOption("weather_radius", GameOptions::getWeatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("improved_transparency", Options::improvedTransparency, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+					new VanillaOption("cutout_leaves", Options::cutoutLeaves, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new VanillaOption("weather_radius", Options::weatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
 					new BooleanOption("cached_gl_state", () -> cfg().cachedGlState,
 							v -> cfg().cachedGlState = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					new SectionOption("animations"),
@@ -536,21 +535,21 @@ public final class OptionPages {
 					new BooleanOption("cull_players", () -> cfg().cullPlayers,
 							v -> cfg().cullPlayers = v, Impact.of(Level.LOW, Target.GPU_CPU, Level.LOW)),
 					SliderOption.ofInt("block_entity_distance", 16, 64, 8,
-							v -> v >= 64 ? Text.translatable("nitrogenium.value.vanilla_distance")
-									: Text.translatable("nitrogenium.value.blocks", (int) Math.round(v)),
+							v -> v >= 64 ? Component.translatable("nitrogenium.value.vanilla_distance")
+									: Component.translatable("nitrogenium.value.blocks", (int) Math.round(v)),
 							() -> cfg().blockEntityDistance, v -> cfg().blockEntityDistance = v,
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
-					new VanillaOption("entity_distance", GameOptions::getEntityDistanceScaling, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
+					new VanillaOption("entity_distance", Options::entityDistanceScaling, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)),
 					new SectionOption("cull_particles"),
 					new BooleanOption("thin_particles", () -> cfg().thinParticles, v -> cfg().thinParticles = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					SliderOption.ofInt("max_particles", 500, 16384, 500,
-							v -> v >= 16384 ? Text.translatable("nitrogenium.value.vanilla_particles")
-									: Text.literal(Integer.toString((int) Math.round(v))),
+							v -> v >= 16384 ? Component.translatable("nitrogenium.value.vanilla_particles")
+									: Component.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().maxParticles, v -> cfg().maxParticles = v,
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
 					SliderOption.ofInt("particle_distance", 16, 128, 8,
-							v -> v >= 128 ? Text.translatable("nitrogenium.value.unlimited")
-									: Text.translatable("nitrogenium.value.blocks", (int) Math.round(v)),
+							v -> v >= 128 ? Component.translatable("nitrogenium.value.unlimited")
+									: Component.translatable("nitrogenium.value.blocks", (int) Math.round(v)),
 							() -> cfg().particleDistance, v -> cfg().particleDistance = v,
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)));
 
@@ -559,15 +558,15 @@ public final class OptionPages {
 					new BooleanOption("governor", () -> cfg().governorEnabled,
 							v -> cfg().governorEnabled = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
 					new CycleOption<>("target_fps", List.of(30, 60, 90, 120, 144, 165, 240),
-							v -> Text.literal(v + " FPS"),
+							v -> Component.literal(v + " FPS"),
 							() -> cfg().targetFps, v -> cfg().targetFps = v,
 							Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
 					new CycleOption<>("menu_fps_limit", List.of(0, 15, 30, 60),
-							v -> v == 0 ? Text.translatable("nitrogenium.value.unlimited") : Text.literal(v + " FPS"),
+							v -> v == 0 ? Component.translatable("nitrogenium.value.unlimited") : Component.literal(v + " FPS"),
 							() -> cfg().menuFpsLimit, v -> cfg().menuFpsLimit = v,
 							Impact.of(Level.LOW, Target.GPU_CPU, Level.HIGH)),
 					new CycleOption<>("background_fps_limit", List.of(0, 5, 10, 15, 30),
-							v -> v == 0 ? Text.translatable("nitrogenium.value.unlimited") : Text.literal(v + " FPS"),
+							v -> v == 0 ? Component.translatable("nitrogenium.value.unlimited") : Component.literal(v + " FPS"),
 							() -> cfg().backgroundFpsLimit, v -> cfg().backgroundFpsLimit = v,
 							Impact.of(Level.NONE, Target.GPU_CPU, Level.HIGH)),
 					new BooleanOption("dynamic_resolution", () -> cfg().dynamicResolution,
@@ -579,12 +578,12 @@ public final class OptionPages {
 							v -> cfg().thermalAware = v, Impact.of(Level.LOW, Target.NONE, Level.HIGH)),
 					new SectionOption("system"),
 					SliderOption.ofInt("reserved_cores", 1, 4, 1,
-							v -> Text.literal(Integer.toString((int) Math.round(v))),
+							v -> Component.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().reservedCores, v -> cfg().reservedCores = v,
 							Impact.of(Level.LOW, Target.CPU, Level.HIGH)),
 					new BooleanOption("jvm_tuning", () -> cfg().jvmTuning,
 							v -> cfg().jvmTuning = v, Impact.of(Level.HIGH, Target.MEMORY, Level.LOW))
-							.withStatus(() -> Text.translatable("nitrogenium.jvm.status."
+							.withStatus(() -> Component.translatable("nitrogenium.jvm.status."
 									+ dev.nitrogenium.core.jvm.JvmTuner.status().name().toLowerCase(Locale.ROOT))),
 					new BooleanOption("replace_video_settings", () -> cfg().replaceVideoSettings,
 							v -> cfg().replaceVideoSettings = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -594,8 +593,8 @@ public final class OptionPages {
 	}
 
 	/** Every vanilla option shown in any tab (used for Undo snapshots). */
-	public static List<SimpleOption<?>> allVanilla(GameOptions options) {
-		List<SimpleOption<?>> out = new ArrayList<>();
+	public static List<OptionInstance<?>> allVanilla(Options options) {
+		List<OptionInstance<?>> out = new ArrayList<>();
 		for (Tab tab : Tab.values()) {
 			for (OptionControl entry : entries(tab)) {
 				if (entry instanceof VanillaOption v) {

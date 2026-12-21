@@ -5,11 +5,10 @@ import dev.nitrogenium.gui.cryo.CryoButton;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
@@ -28,7 +27,7 @@ public final class ChatCopy {
 	private static final ArrayDeque<Entry> HISTORY = new ArrayDeque<>();
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-	record Entry(String time, Text text, String plain, int repeats) {
+	record Entry(String time, Component text, String plain, int repeats) {
 	}
 
 	private ChatCopy() {
@@ -42,7 +41,7 @@ public final class ChatCopy {
 		ScreenEvents.AFTER_INIT.register(ChatCopy::afterInit);
 	}
 
-	private static synchronized void add(Text message) {
+	private static synchronized void add(Component message) {
 		if (message == null) return;
 		String plain = message.getString();
 		String time = LocalTime.now().format(TIME);
@@ -60,9 +59,9 @@ public final class ChatCopy {
 		return new ArrayList<>(HISTORY);
 	}
 
-	private static void afterInit(MinecraftClient client, Screen screen, int width, int height) {
+	private static void afterInit(Minecraft client, Screen screen, int width, int height) {
 		if (!(screen instanceof ChatScreen) || !NitrogeniumConfig.get().chatCopy) return;
-		Screens.getButtons(screen).add(new CryoButton(width - 24, 4, 20, 20, Text.literal("\u29c9"),
-				btn -> client.setScreen(new ChatCopyScreen(screen))).tooltip(Text.translatable("nitrogenium.chat.copy_open")));
+		Screens.getButtons(screen).add(new CryoButton(width - 24, 4, 20, 20, Component.literal("\u29c9"),
+				btn -> client.setScreen(new ChatCopyScreen(screen))).tooltip(Component.translatable("nitrogenium.chat.copy_open")));
 	}
 }

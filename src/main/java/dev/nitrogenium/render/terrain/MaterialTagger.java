@@ -1,15 +1,14 @@
 package dev.nitrogenium.render.terrain;
 
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Writes the built-in terrain shader's material tag (vertex alpha) and colored-light code (high byte
@@ -19,22 +18,22 @@ import java.nio.ByteOrder;
  * GUI, text, entities and chunks alike).
  */
 public final class MaterialTagger {
-	private static final ThreadLocal<BlockPos.Mutable> CELL = ThreadLocal.withInitial(BlockPos.Mutable::new);
+	private static final ThreadLocal<BlockPos.MutableBlockPos> CELL = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
 	private MaterialTagger() {
 	}
 
 	/** Worker thread, inside {@code SectionBuilder.build} of the section {@code ctx} describes. */
-	public static void tag(BuiltBuffer built, SectionContext ctx) {
-		BuiltBuffer.DrawParameters params = built.getDrawParameters();
-		if (params.mode() != VertexFormat.DrawMode.QUADS) return;
+	public static void tag(MeshData built, SectionContext ctx) {
+		MeshData.DrawState params = built.drawState();
+		if (params.mode() != VertexFormat.Mode.QUADS) return;
 		VertexFormat format = params.format();
 		if (!format.contains(VertexFormatElement.POSITION) || !format.contains(VertexFormatElement.COLOR)
 				|| !format.contains(VertexFormatElement.UV2)
 				|| VertexFormatElement.POSITION.type() != VertexFormatElement.Type.FLOAT) return;
 		int stride = format.getVertexSize();
 		int quads = params.vertexCount() / 4;
-		ByteBuffer buf = built.getBuffer();
+		ByteBuffer buf = built.vertexBuffer();
 		if (quads <= 0 || buf.isReadOnly() || buf.remaining() < quads * 4 * stride) return;
 
 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
@@ -45,7 +44,7 @@ public final class MaterialTagger {
 		boolean byteNormal = format.contains(VertexFormatElement.NORMAL)
 				&& VertexFormatElement.NORMAL.type() == VertexFormatElement.Type.BYTE;
 		int normalOff = byteNormal ? format.getOffset(VertexFormatElement.NORMAL) : -1;
-		BlockPos.Mutable cell = CELL.get();
+		BlockPos.MutableBlockPos cell = CELL.get();
 
 		for (int q = 0; q < quads; q++) {
 			int v0 = base + q * 4 * stride;
@@ -98,8 +97,8 @@ public final class MaterialTagger {
 				continue;
 			}
 			int tag;
-			if (state.getBlock() instanceof FluidBlock) {
-				tag = state.getFluidState().isIn(FluidTags.WATER) ? TerrainMaterial.WATER : TerrainMaterial.NONE;
+			if (state.getBlock() instanceof LiquidBlock) {
+				tag = state.getFluidState().is(FluidTags.WATER) ? TerrainMaterial.WATER : TerrainMaterial.NONE;
 			} else {
 				tag = TerrainMaterial.classify(state);
 			}

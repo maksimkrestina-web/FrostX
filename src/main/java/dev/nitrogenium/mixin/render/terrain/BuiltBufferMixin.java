@@ -1,12 +1,12 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.mojang.blaze3d.vertex.MeshData;
 import dev.nitrogenium.render.terrain.FaceRangeHolder;
 import dev.nitrogenium.render.terrain.FaceRanges;
-import net.minecraft.client.render.BuiltBuffer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(BuiltBuffer.class)
+@Mixin(MeshData.class)
 public abstract class BuiltBufferMixin implements FaceRangeHolder {
 	@Unique
 	private FaceRanges nitrogenium$faceRanges;

@@ -5,9 +5,8 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.render.post.ShaderSettings;
-import net.minecraft.client.MinecraftClient;
-
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
 
 /**
  * Built-in terrain effects (waving leaves and plants, animated water). The game's own
@@ -123,10 +122,10 @@ public final class TerrainShader {
 	}
 
 	/** Called every frame on the render thread: recompiles and re-meshes when settings changed. */
-	public static void onFrame(MinecraftClient client) {
+	public static void onFrame(Minecraft client) {
 		// recompiling (and re-meshing) costs a noticeable hitch on phones: never while a menu is open,
 		// so dragging a slider does not stutter; it happens once, when the player returns to the game
-		if (client.currentScreen != null) return;
+		if (client.screen != null) return;
 		String want = currentDefines();
 		if (applied != null && !want.equals(applied)) {
 			applied = want;
@@ -143,7 +142,7 @@ public final class TerrainShader {
 			boolean first = builtSignature == -1;
 			builtSignature = sig;
 			if (!first || sig != 0) {
-				if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
+				if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
 			}
 		}
 	}

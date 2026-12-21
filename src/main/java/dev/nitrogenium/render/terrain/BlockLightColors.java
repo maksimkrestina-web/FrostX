@@ -1,13 +1,12 @@
 package dev.nitrogenium.render.terrain;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockRenderView;
-
 import java.util.IdentityHashMap;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Colored block light. Each section build scans the light sources around it (the region the
@@ -66,7 +65,7 @@ public final class BlockLightColors {
 		int generation;
 		int ox, oy, oz;
 		/** Scan cursor, reused by every section build of this thread. */
-		final BlockPos.Mutable cursor = new BlockPos.Mutable();
+		final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 	}
 
 	private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
@@ -82,7 +81,7 @@ public final class BlockLightColors {
 	public static final java.util.concurrent.atomic.AtomicInteger ENCODED = new java.util.concurrent.atomic.AtomicInteger();
 
 	/** Called at the start of a section build. */
-	public static void scan(BlockRenderView world, int ox, int oy, int oz) {
+	public static void scan(BlockAndTintGetter world, int ox, int oy, int oz) {
 		int[] count = COUNT.get();
 		count[0] = 0;
 		if (!enabled) return;
@@ -92,7 +91,7 @@ public final class BlockLightColors {
 		memo.oy = oy - 1;
 		memo.oz = oz - 1;
 		float[] e = EMITTERS.get();
-		BlockPos.Mutable p = memo.cursor;
+		BlockPos.MutableBlockPos p = memo.cursor;
 		int n = 0;
 		scan:
 		for (int y = oy - 8; y < oy + 24; y++) {
@@ -104,7 +103,7 @@ public final class BlockLightColors {
 					} catch (Throwable t) {
 						continue;
 					}
-					int lum = s.getLuminance();
+					int lum = s.getLightEmission();
 					if (lum <= 0) continue;
 					if (n >= MAX_EMITTERS) break scan;
 					float[] rgb = COLORS.getOrDefault(s.getBlock(), UNKNOWN);

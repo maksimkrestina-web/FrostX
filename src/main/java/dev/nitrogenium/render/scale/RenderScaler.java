@@ -1,14 +1,14 @@
 package dev.nitrogenium.render.scale;
 
 import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
 import dev.nitrogenium.governor.NitrogeniumRuntime;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -16,7 +16,7 @@ import org.lwjgl.opengl.GL30;
 /**
  * Renders the 3D world at a lower resolution while the HUD, chat and menus stay at the native one.
  * <p>
- * While {@code GameRenderer.renderWorld} runs, {@link MinecraftClient#getFramebuffer()} returns a
+ * While {@code GameRenderer.renderWorld} runs, {@link Minecraft#getMainRenderTarget()} returns a
  * smaller framebuffer, so the world and every transient target derived from it (Fabulous layers,
  * clouds, weather, entity outlines) are rendered at the reduced size; viewports follow the target
  * size. When the world pass ends, the image is stretched onto the real framebuffer (a clamped bicubic
@@ -27,7 +27,7 @@ public final class RenderScaler {
 	private static final double MIN_SCALE = 0.25;
 
 	@Nullable
-	private static SimpleFramebuffer target;
+	private static TextureTarget target;
 	private static boolean active;
 	private static int readFbo;
 	private static int drawFbo;
@@ -48,20 +48,20 @@ public final class RenderScaler {
 	}
 
 	/** Called at the start of {@code GameRenderer.renderWorld}, before anything reads the framebuffer. */
-	public static void beginWorld(MinecraftClient client) {
+	public static void beginWorld(Minecraft client) {
 		active = false;
 		double scale = failed ? 1.0 : wantedScale();
 		if (scale >= 0.999) {
 			NitrogeniumRuntime.reportActiveRenderScale(1.0);
 			return;
 		}
-		Framebuffer main = client.getFramebuffer();
-		int w = Math.max(1, (int) Math.round(main.textureWidth * scale));
-		int h = Math.max(1, (int) Math.round(main.textureHeight * scale));
+		RenderTarget main = client.getMainRenderTarget();
+		int w = Math.max(1, (int) Math.round(main.width * scale));
+		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
 			if (target == null) {
-				target = new SimpleFramebuffer("Nitrogenium scaled world", w, h, true);
-			} else if (target.textureWidth != w || target.textureHeight != h) {
+				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
+			} else if (target.width != w || target.height != h) {
 				target.resize(w, h);
 			}
 		} catch (Throwable t) {
@@ -69,25 +69,25 @@ public final class RenderScaler {
 			return;
 		}
 		active = true;
-		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.textureWidth);
+		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
 	}
 
 	/** Called when {@code GameRenderer.renderWorld} returns: stretch the world onto the real framebuffer. */
-	public static void endWorld(MinecraftClient client) {
+	public static void endWorld(Minecraft client) {
 		if (!active) return;
 		active = false;
-		SimpleFramebuffer src = target;
-		Framebuffer dst = client.getFramebuffer();
+		TextureTarget src = target;
+		RenderTarget dst = client.getMainRenderTarget();
 		if (src == null) return;
 		try {
-			int srcTex = ((GlTexture) src.getColorAttachment()).getGlId();
-			int dstTex = ((GlTexture) dst.getColorAttachment()).getGlId();
+			int srcTex = ((GlTexture) src.getColorTexture()).glId();
+			int dstTex = ((GlTexture) dst.getColorTexture()).glId();
 			GlStateManager._disableScissorTest();
 			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
 			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
-					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.textureWidth, src.textureHeight,
-					dstTex, dst.textureWidth, dst.textureHeight)) {
+					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
+					dstTex, dst.width, dst.height)) {
 				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
 				return;
 			}
@@ -100,8 +100,8 @@ public final class RenderScaler {
 			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, dstTex, 0);
 			int filter = NitrogeniumConfig.get().upscaleFilter == UpscaleFilter.NEAREST ? GL11.GL_NEAREST : GL11.GL_LINEAR;
-			GL30.glBlitFramebuffer(0, 0, src.textureWidth, src.textureHeight,
-					0, 0, dst.textureWidth, dst.textureHeight, GL11.GL_COLOR_BUFFER_BIT, filter);
+			GL30.glBlitFramebuffer(0, 0, src.width, src.height,
+					0, 0, dst.width, dst.height, GL11.GL_COLOR_BUFFER_BIT, filter);
 			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
 		} catch (Throwable t) {
 			disable("upscaling failed", t);
@@ -110,7 +110,7 @@ public final class RenderScaler {
 
 	/** While the world renders at reduced resolution this replaces the main framebuffer. */
 	@Nullable
-	public static Framebuffer override() {
+	public static RenderTarget override() {
 		return active ? target : null;
 	}
 

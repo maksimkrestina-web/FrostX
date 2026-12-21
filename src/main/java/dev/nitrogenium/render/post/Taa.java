@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.post;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 
 /** Temporal anti-aliasing state: Halton jitter per frame. */
@@ -39,8 +39,8 @@ public final class Taa {
 
 	public static Matrix4f jitter(Matrix4f m) {
 		if (!active()) return m;
-		var w = MinecraftClient.getInstance().getWindow();
-		int fw = Math.max(1, w.getFramebufferWidth()), fh = Math.max(1, w.getFramebufferHeight());
+		var w = Minecraft.getInstance().getWindow();
+		int fw = Math.max(1, w.getWidth()), fh = Math.max(1, w.getHeight());
 		// shifts the image by (jx, jy) pixels: clip.x += m20 * z, and ndc.x = clip.x / -z
 		// vanilla builds a new projection matrix on every call, so it can be jittered in place
 		m.m20(m.m20() - jx * 2f / fw);

@@ -1,10 +1,10 @@
 package dev.nitrogenium.util.map;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.MapColor;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.MapColor;
 
 /**
  * Terrain colours for the minimap and the full-screen map, in two steps:
@@ -23,7 +23,7 @@ final class MapPainter {
 	/** Bit in the sample flags: the column is water. */
 	static final int WATER = 1;
 
-	private final BlockPos.Mutable pos = new BlockPos.Mutable();
+	private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
 	/** Last column read by {@link #sample}. */
 	int height;
@@ -31,8 +31,8 @@ final class MapPainter {
 	boolean water;
 
 	/** Reads one column; false when its chunk is not loaded. Client thread only. */
-	boolean sample(ClientWorld world, int wx, int wz, boolean nether, int playerY) {
-		if (!world.getChunkManager().isChunkLoaded(wx >> 4, wz >> 4)) return false;
+	boolean sample(ClientLevel world, int wx, int wz, boolean nether, int playerY) {
+		if (!world.getChunkSource().hasChunk(wx >> 4, wz >> 4)) return false;
 		int y;
 		if (nether) {
 			// under the bedrock roof: the first solid block at and below the player's height
@@ -40,17 +40,17 @@ final class MapPainter {
 			int bottom = playerY - 48;
 			while (y > bottom && world.getBlockState(pos.set(wx, y, wz)).isAir()) y--;
 		} else {
-			y = world.getTopY(Heightmap.Type.WORLD_SURFACE, wx, wz) - 1;
+			y = world.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz) - 1;
 		}
 		BlockState state = world.getBlockState(pos.set(wx, y, wz));
 		MapColor mc = state.getMapColor(world, pos);
-		for (int i = 0; i < 3 && mc == MapColor.CLEAR && y > world.getBottomY(); i++) {
+		for (int i = 0; i < 3 && mc == MapColor.NONE && y > world.getMinY(); i++) {
 			y--;
 			state = world.getBlockState(pos.set(wx, y, wz));
 			mc = state.getMapColor(world, pos);
 		}
 		height = y;
-		if (!state.getFluidState().isEmpty() && mc == MapColor.WATER_BLUE) {
+		if (!state.getFluidState().isEmpty() && mc == MapColor.WATER) {
 			water = true;
 			int depth = 0;
 			BlockState below = state;
@@ -59,10 +59,10 @@ final class MapPainter {
 				if (below.getFluidState().isEmpty()) break;
 				depth++;
 			}
-			rgb = waterColor(below.getMapColor(world, pos).color, depth);
+			rgb = waterColor(below.getMapColor(world, pos).col, depth);
 		} else {
 			water = false;
-			rgb = mc.color;
+			rgb = mc.col;
 		}
 		return true;
 	}

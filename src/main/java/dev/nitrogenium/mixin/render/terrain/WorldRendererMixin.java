@@ -7,10 +7,6 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.render.terrain.FaceCulling;
 import dev.nitrogenium.render.region.RegionRenderer;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.ChunkBuilderMode;
-import net.minecraft.client.render.WorldRenderer;
 import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,8 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
+import net.minecraft.client.Camera;
+import net.minecraft.client.PrioritizeChunkUpdates;
+import net.minecraft.client.renderer.LevelRenderer;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
 	/** One copy of the model-view matrix per renderBlockLayers call, shared by every section's uniform value. */
 	@Unique
@@ -29,7 +28,7 @@ public abstract class WorldRendererMixin {
 	@Unique
 	private static Matrix4fc nitrogenium$sharedSource;
 
-	@Inject(method = "renderBlockLayers", at = @At("HEAD"))
+	@Inject(method = "prepareChunkRenders", at = @At("HEAD"))
 	private void nitrogenium$beginDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
 			CallbackInfoReturnable<?> cir) {
 		nitrogenium$sharedSource = matrix;
@@ -37,10 +36,10 @@ public abstract class WorldRendererMixin {
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
 		RegionRenderer.beginFrame();
-		dev.nitrogenium.render.anim.AnimationVisibility.beginFrame(net.minecraft.client.MinecraftClient.getInstance());
+		dev.nitrogenium.render.anim.AnimationVisibility.beginFrame(net.minecraft.client.Minecraft.getInstance());
 	}
 
-	@Inject(method = "renderBlockLayers", at = @At("RETURN"))
+	@Inject(method = "prepareChunkRenders", at = @At("RETURN"))
 	private void nitrogenium$endDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
 			CallbackInfoReturnable<?> cir) {
 		RegionRenderer.endCollect();
@@ -53,7 +52,7 @@ public abstract class WorldRendererMixin {
 	 * the largest allocation site of the render thread in the profile). The copies are only read when
 	 * the section uniforms are written at the end of this method, so all sections share one.
 	 */
-	@WrapOperation(method = "renderBlockLayers", at = @At(value = "NEW", target = "(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"))
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "NEW", target = "(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"))
 	private org.joml.Matrix4f nitrogenium$shareModelView(Matrix4fc source, Operation<org.joml.Matrix4f> original) {
 		org.joml.Matrix4f shared = nitrogenium$sharedModelView;
 		return shared != null && source == nitrogenium$sharedSource ? shared : original.call(source);
@@ -61,20 +60,20 @@ public abstract class WorldRendererMixin {
 
 	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */
 	@Unique
-	private static final net.minecraft.client.render.BlockRenderLayer[] NITROGENIUM$LAYERS = net.minecraft.client.render.BlockRenderLayer.values();
+	private static final net.minecraft.client.renderer.chunk.ChunkSectionLayer[] NITROGENIUM$LAYERS = net.minecraft.client.renderer.chunk.ChunkSectionLayer.values();
 
-	@WrapOperation(method = "renderBlockLayers", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/render/BlockRenderLayer;values()[Lnet/minecraft/client/render/BlockRenderLayer;"))
-	private net.minecraft.client.render.BlockRenderLayer[] nitrogenium$sharedLayers(Operation<net.minecraft.client.render.BlockRenderLayer[]> original) {
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;values()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;"))
+	private net.minecraft.client.renderer.chunk.ChunkSectionLayer[] nitrogenium$sharedLayers(Operation<net.minecraft.client.renderer.chunk.ChunkSectionLayer[]> original) {
 		return NITROGENIUM$LAYERS;
 	}
 
 	/** Splits each section draw into the ranges that face the camera. */
-	@WrapOperation(method = "renderBlockLayers",
+	@WrapOperation(method = "prepareChunkRenders",
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
 	@SuppressWarnings("rawtypes")
 	private boolean nitrogenium$cullFaces(List list, Object element, Operation<Boolean> original) {
-		if (element instanceof com.mojang.blaze3d.systems.RenderPass.RenderObject<?> ro
+		if (element instanceof com.mojang.blaze3d.systems.RenderPass.Draw<?> ro
 				&& ro.vertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
 			dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(c.nitrogenium$getAnimMask());
 		}
@@ -87,27 +86,27 @@ public abstract class WorldRendererMixin {
 	 * nearby sections synchronously on the render thread (tens of ms per section on phones). With
 	 * the option on, Nitrogenium treats the mode as threaded so those rebuilds run on worker threads.
 	 */
-	@ModifyExpressionValue(method = "updateChunks",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/SimpleOption;getValue()Ljava/lang/Object;"))
+	@ModifyExpressionValue(method = "compileSections",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"))
 	private Object nitrogenium$deferChunkRebuilds(Object value) {
-		if (value instanceof ChunkBuilderMode && NitrogeniumConfig.get().alwaysDeferChunkUpdates) {
-			ChunkBuilderMode threaded = nitrogenium$threadedMode();
+		if (value instanceof PrioritizeChunkUpdates && NitrogeniumConfig.get().alwaysDeferChunkUpdates) {
+			PrioritizeChunkUpdates threaded = nitrogenium$threadedMode();
 			if (threaded != null) return threaded;
 		}
 		return value;
 	}
 
 	@Unique
-	private static ChunkBuilderMode nitrogenium$threaded;
+	private static PrioritizeChunkUpdates nitrogenium$threaded;
 	@Unique
 	private static boolean nitrogenium$threadedResolved;
 
 	@Unique
-	private static ChunkBuilderMode nitrogenium$threadedMode() {
+	private static PrioritizeChunkUpdates nitrogenium$threadedMode() {
 		if (!nitrogenium$threadedResolved) {
 			nitrogenium$threadedResolved = true;
 			try {
-				nitrogenium$threaded = ChunkBuilderMode.valueOf("NONE");
+				nitrogenium$threaded = PrioritizeChunkUpdates.valueOf("NONE");
 			} catch (IllegalArgumentException e) {
 				nitrogenium$threaded = null;
 			}
@@ -115,13 +114,13 @@ public abstract class WorldRendererMixin {
 		return nitrogenium$threaded;
 	}
 
-	@Inject(method = "updateChunks", at = @At("HEAD"))
+	@Inject(method = "compileSections", at = @At("HEAD"))
 	private void nitrogenium$beginChunks(Camera camera, CallbackInfo ci) {
 		FrameProfiler.begin(FrameProfiler.CHUNKS);
 		dev.nitrogenium.render.terrain.SnapshotPool.beginFrame(true);
 	}
 
-	@Inject(method = "updateChunks", at = @At("RETURN"))
+	@Inject(method = "compileSections", at = @At("RETURN"))
 	private void nitrogenium$endChunks(Camera camera, CallbackInfo ci) {
 		dev.nitrogenium.render.terrain.SnapshotPool.endFrame();
 		FrameProfiler.end(FrameProfiler.CHUNKS);

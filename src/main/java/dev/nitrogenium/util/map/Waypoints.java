@@ -7,10 +7,10 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -89,32 +89,32 @@ public final class Waypoints {
 	}
 
 	// Identifier#toString builds a new string per call; asked several times per frame (HUD, minimap)
-	private static net.minecraft.registry.RegistryKey<net.minecraft.world.World> dimensionKey;
+	private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimensionKey;
 	private static String dimensionName = "";
 
-	public static String dimension(MinecraftClient client) {
-		if (client.world == null) return "";
-		var key = client.world.getRegistryKey();
+	public static String dimension(Minecraft client) {
+		if (client.level == null) return "";
+		var key = client.level.dimension();
 		if (key != dimensionKey) {
-			dimensionName = key.getValue().toString();
+			dimensionName = key.identifier().toString();
 			dimensionKey = key;
 		}
 		return dimensionName;
 	}
 
-	private static String key(MinecraftClient client) {
+	private static String key(Minecraft client) {
 		String k;
-		if (client.isInSingleplayer() && client.getServer() != null) {
+		if (client.isLocalServer() && client.getSingleplayerServer() != null) {
 			String folder = null;
 			try {
-				java.nio.file.Path root = client.getServer().getSavePath(net.minecraft.util.WorldSavePath.ROOT).normalize();
+				java.nio.file.Path root = client.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize();
 				if (root.getFileName() != null) folder = root.getFileName().toString();
 			} catch (RuntimeException ignored) {
 				// fall back to the display name
 			}
-			k = "sp_" + (folder != null && !folder.isBlank() ? folder : client.getServer().getSaveProperties().getLevelName());
-		} else if (client.getCurrentServerEntry() != null) {
-			k = "mp_" + WorldKeys.serverKey(client.getCurrentServerEntry().address);
+			k = "sp_" + (folder != null && !folder.isBlank() ? folder : client.getSingleplayerServer().getWorldData().getLevelName());
+		} else if (client.getCurrentServer() != null) {
+			k = "mp_" + WorldKeys.serverKey(client.getCurrentServer().ip);
 		} else {
 			k = "unknown";
 		}
@@ -122,12 +122,12 @@ public final class Waypoints {
 	}
 
 	/** Key under the naming of older versions (world display name, raw server address). */
-	private static String legacyKey(MinecraftClient client) {
+	private static String legacyKey(Minecraft client) {
 		String k;
-		if (client.isInSingleplayer() && client.getServer() != null) {
-			k = "sp_" + client.getServer().getSaveProperties().getLevelName();
-		} else if (client.getCurrentServerEntry() != null) {
-			k = "mp_" + client.getCurrentServerEntry().address;
+		if (client.isLocalServer() && client.getSingleplayerServer() != null) {
+			k = "sp_" + client.getSingleplayerServer().getWorldData().getLevelName();
+		} else if (client.getCurrentServer() != null) {
+			k = "mp_" + client.getCurrentServer().ip;
 		} else {
 			return null;
 		}
@@ -138,7 +138,7 @@ public final class Waypoints {
 		return FabricLoader.getInstance().getConfigDir().resolve("nitrogenium").resolve("waypoints").resolve(key + ".json");
 	}
 
-	private static void load(MinecraftClient client) {
+	private static void load(Minecraft client) {
 		LIST.clear();
 		worldKey = key(client);
 		Path f = file(worldKey);
@@ -212,10 +212,10 @@ public final class Waypoints {
 	}
 
 	/** Adds a waypoint at the player's feet. */
-	public static Waypoint addHere(MinecraftClient client, String name) {
+	public static Waypoint addHere(Minecraft client, String name) {
 		if (client.player == null) return null;
 		if (worldKey == null) worldKey = key(client);
-		var p = client.player.getBlockPos();
+		var p = client.player.blockPosition();
 		Waypoint w = new Waypoint(name, p.getX(), p.getY(), p.getZ(), dimension(client), COLORS[LIST.size() % COLORS.length]);
 		LIST.add(w);
 		save();
@@ -223,8 +223,8 @@ public final class Waypoints {
 	}
 
 	/** Adds a waypoint at a given block (full-screen map). */
-	public static Waypoint addAt(MinecraftClient client, String name, int x, int y, int z) {
-		if (client.world == null) return null;
+	public static Waypoint addAt(Minecraft client, String name, int x, int y, int z) {
+		if (client.level == null) return null;
 		if (worldKey == null) worldKey = key(client);
 		Waypoint w = new Waypoint(name, x, y, z, dimension(client), COLORS[LIST.size() % COLORS.length]);
 		LIST.add(w);
@@ -233,18 +233,18 @@ public final class Waypoints {
 	}
 
 	public static String nextName() {
-		return Text.translatable("nitrogenium.waypoint.default_name", LIST.size() + 1).getString();
+		return Component.translatable("nitrogenium.waypoint.default_name", LIST.size() + 1).getString();
 	}
 
 	/** Client tick: death waypoint. */
-	public static void onTick(MinecraftClient client) {
+	public static void onTick(Minecraft client) {
 		if (client.player == null) {
 			wasDead = false;
 			return;
 		}
-		boolean dead = client.player.isDead();
+		boolean dead = client.player.isDeadOrDying();
 		if (dead && !wasDead && NitrogeniumConfig.get().deathWaypoint) {
-			Waypoint w = addHere(client, Text.translatable("nitrogenium.waypoint.death",
+			Waypoint w = addHere(client, Component.translatable("nitrogenium.waypoint.death",
 					java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))).getString());
 			if (w != null) w.color = 0xFFF87171;
 			save();
@@ -253,7 +253,7 @@ public final class Waypoints {
 	}
 
 	/** Render thread, right after the world: the matrices the markers are projected with. */
-	public static void capture(MinecraftClient client, Matrix4f[] matrices) {
+	public static void capture(Minecraft client, Matrix4f[] matrices) {
 		Matrix4f proj = null, viewRot = null;
 		for (Matrix4f m : matrices) {
 			if (m == null) continue;
@@ -266,7 +266,7 @@ public final class Waypoints {
 		}
 		VIEW_PROJ.set(proj);
 		if (viewRot != null) VIEW_PROJ.mul(viewRot);
-		var cam = client.gameRenderer.getCamera().getCameraPos();
+		var cam = client.gameRenderer.getMainCamera().position();
 		camX = cam.x;
 		camY = cam.y;
 		camZ = cam.z;
@@ -274,11 +274,11 @@ public final class Waypoints {
 	}
 
 	/** HUD: a diamond, the name and the distance over every visible waypoint in front of the camera. */
-	public static void renderMarkers(DrawContext c, MinecraftClient client) {
+	public static void renderMarkers(GuiGraphics c, Minecraft client) {
 		if (!haveMatrices || LIST.isEmpty() || client.player == null) return;
 		String dim = dimension(client);
-		TextRenderer tr = client.textRenderer;
-		int sw = c.getScaledWindowWidth(), sh = c.getScaledWindowHeight();
+		Font tr = client.font;
+		int sw = c.guiWidth(), sh = c.guiHeight();
 		for (Waypoint w : LIST) {
 			if (!w.visible || !dim.equals(w.dimension)) continue;
 			double dx = w.x + 0.5 - camX, dy = w.y + 1.2 - camY, dz = w.z + 0.5 - camZ;
@@ -295,7 +295,7 @@ public final class Waypoints {
 				w.label = w.name + "  " + (dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000));
 				w.labelKey = key;
 				w.labelName = w.name;
-				w.labelWidth = tr.getWidth(w.label);
+				w.labelWidth = tr.width(w.label);
 			}
 			String label = w.label;
 			int lw = w.labelWidth;
@@ -311,7 +311,7 @@ public final class Waypoints {
 			int bx = sx - lw / 2 - 4, by = sy - 18;
 			dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
 					dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
-			c.drawText(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
+			c.drawString(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 		}
 	}
 }

@@ -1,7 +1,7 @@
 package dev.nitrogenium.render.anim;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /**
  * Per-category switches for animated block textures. Every animated sprite advances each tick and,

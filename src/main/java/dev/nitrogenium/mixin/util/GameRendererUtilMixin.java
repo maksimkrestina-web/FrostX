@@ -4,15 +4,15 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.util.ObjectAllocator;
+import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import org.joml.Vector4f;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.util.Zoom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererUtilMixin {
 	@Shadow
 	@Final
-	private MinecraftClient client;
+	private Minecraft minecraft;
 
 	/** Render thread only: the three world matrices handed to the built-in shaders without a new array per frame. */
 	@Unique
@@ -38,26 +38,26 @@ public abstract class GameRendererUtilMixin {
 		return Zoom.applyToFov(fov);
 	}
 
-	@Inject(method = "renderHand", at = @At("HEAD"), cancellable = true, require = 0)
+	@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$hideHandWhileZoomed(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
 		if (Zoom.hideHand()) ci.cancel();
 	}
 
-	@Inject(method = "renderWorld", at = @At("HEAD"))
-	private void nitrogenium$beginScaledWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
-		RenderScaler.beginWorld(client);
+	@Inject(method = "renderLevel", at = @At("HEAD"))
+	private void nitrogenium$beginScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
+		RenderScaler.beginWorld(minecraft);
 	}
 
-	@Inject(method = "renderWorld", at = @At("RETURN"))
-	private void nitrogenium$endScaledWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
-		RenderScaler.endWorld(client);
-		dev.nitrogenium.render.post.PostProcessor.endWorld(client);
+	@Inject(method = "renderLevel", at = @At("RETURN"))
+	private void nitrogenium$endScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
+		RenderScaler.endWorld(minecraft);
+		dev.nitrogenium.render.post.PostProcessor.endWorld(minecraft);
 	}
 
 	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
-	@WrapOperation(method = "renderWorld", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/render/WorldRenderer;render(Lnet/minecraft/client/util/ObjectAllocator;Lnet/minecraft/client/render/RenderTickCounter;ZLnet/minecraft/client/render/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
-	private void nitrogenium$afterWorld(WorldRenderer renderer, ObjectAllocator allocator, RenderTickCounter counter, boolean outline,
+	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
+	private void nitrogenium$afterWorld(LevelRenderer renderer, GraphicsResourceAllocator allocator, DeltaTracker counter, boolean outline,
 			Camera camera, Matrix4f m1, Matrix4f m2, Matrix4f m3, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
 			Operation<Void> original) {
 		original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, fogColor, thickFog);
@@ -66,9 +66,9 @@ public abstract class GameRendererUtilMixin {
 		scratch[1] = m2;
 		scratch[2] = m3;
 		try {
-			dev.nitrogenium.render.post.PostProcessor.afterWorld(client, scratch, fogColor);
-			dev.nitrogenium.render.post.LightOverlay.render(client, scratch);
-			dev.nitrogenium.util.map.Waypoints.capture(client, scratch);
+			dev.nitrogenium.render.post.PostProcessor.afterWorld(minecraft, scratch, fogColor);
+			dev.nitrogenium.render.post.LightOverlay.render(minecraft, scratch);
+			dev.nitrogenium.util.map.Waypoints.capture(minecraft, scratch);
 		} finally {
 			scratch[0] = scratch[1] = scratch[2] = null; // no frame's matrices kept alive
 		}

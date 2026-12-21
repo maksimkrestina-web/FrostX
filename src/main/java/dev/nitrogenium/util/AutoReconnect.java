@@ -4,16 +4,16 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.DisconnectedScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.chat.Component;
 import dev.nitrogenium.gui.cryo.CryoButton;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.text.Text;
 
 /**
  * A "Reconnect" button on the disconnect screen, with an automatic countdown. Mobile networks drop
@@ -33,7 +33,7 @@ public final class AutoReconnect {
 	private static final String[] FINAL_REASONS = {"multiplayer.disconnect.banned", "multiplayer.disconnect.banned_ip",
 			"multiplayer.disconnect.not_whitelisted", "multiplayer.disconnect.kicked", "multiplayer.disconnect.outdated_client",
 			"multiplayer.disconnect.incompatible", "multiplayer.disconnect.duplicate_login", "multiplayer.disconnect.unverified_username"};
-	private static ServerInfo lastServer;
+	private static ServerData lastServer;
 	private static int attempts;
 
 	private AutoReconnect() {
@@ -41,8 +41,8 @@ public final class AutoReconnect {
 
 	public static void register() {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			ServerInfo info = client.getCurrentServerEntry();
-			if (info != null && !client.isInSingleplayer()) {
+			ServerData info = client.getCurrentServer();
+			if (info != null && !client.isLocalServer()) {
 				lastServer = info;
 				attempts = 0;
 			}
@@ -55,9 +55,9 @@ public final class AutoReconnect {
 	private static int ticksLeft = -1;
 	private static CryoButton button;
 
-	private static void afterInit(MinecraftClient client, Screen screen, int width, int height) {
+	private static void afterInit(Minecraft client, Screen screen, int width, int height) {
 		if (!(screen instanceof DisconnectedScreen) || lastServer == null) return;
-		ServerInfo server = lastServer;
+		ServerData server = lastServer;
 		if (countdownScreen != screen) {
 			countdownScreen = screen;
 			boolean auto = NitrogeniumConfig.get().autoReconnect && attempts < MAX_ATTEMPTS && !finalReason(screen);
@@ -73,7 +73,7 @@ public final class AutoReconnect {
 			});
 		}
 		button = new CryoButton(width / 2 - 100, height - 30, 152, 20, label(ticksLeft), b -> reconnect(client, server)).primary();
-		CryoButton cancel = new CryoButton(width / 2 + 56, height - 30, 44, 20, Text.literal("\u2715"), b -> {
+		CryoButton cancel = new CryoButton(width / 2 + 56, height - 30, 44, 20, Component.literal("\u2715"), b -> {
 			ticksLeft = -1;
 			button.setMessage(label(-1));
 			b.active = false;
@@ -88,30 +88,30 @@ public final class AutoReconnect {
 		if (!(screen instanceof dev.nitrogenium.mixin.util.DisconnectedScreenAccessor a)) return false;
 		try {
 			var info = a.nitrogenium$info();
-			Text reason = info == null ? null : info.reason();
+			Component reason = info == null ? null : info.reason();
 			return reason != null && isFinal(reason);
 		} catch (Throwable t) {
 			return false;
 		}
 	}
 
-	private static boolean isFinal(Text reason) {
-		if (reason.getContent() instanceof net.minecraft.text.TranslatableTextContent t) {
+	private static boolean isFinal(Component reason) {
+		if (reason.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) {
 			for (String k : FINAL_REASONS) if (t.getKey().startsWith(k)) return true;
 		}
-		for (Text sibling : reason.getSiblings()) if (isFinal(sibling)) return true;
+		for (Component sibling : reason.getSiblings()) if (isFinal(sibling)) return true;
 		return false;
 	}
 
-	private static Text label(int ticks) {
-		return ticks < 0 ? Text.translatable("nitrogenium.reconnect.now")
-				: Text.translatable("nitrogenium.reconnect.in", (ticks + 19) / 20);
+	private static Component label(int ticks) {
+		return ticks < 0 ? Component.translatable("nitrogenium.reconnect.now")
+				: Component.translatable("nitrogenium.reconnect.in", (ticks + 19) / 20);
 	}
 
-	private static void reconnect(MinecraftClient client, ServerInfo server) {
+	private static void reconnect(Minecraft client, ServerData server) {
 		attempts++;
 		ticksLeft = -1;
 		countdownScreen = null;
-		ConnectScreen.connect(new MultiplayerScreen(new TitleScreen()), client, ServerAddress.parse(server.address), server, false, null);
+		ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), client, ServerAddress.parseString(server.ip), server, false, null);
 	}
 }

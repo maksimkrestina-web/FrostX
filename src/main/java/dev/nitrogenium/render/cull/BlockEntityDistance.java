@@ -1,11 +1,10 @@
 package dev.nitrogenium.render.cull;
 
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-
 import java.lang.reflect.Method;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Allocation-free replacement for {@code BlockEntityRenderer#isInRenderDistance} when a renderer
@@ -114,8 +113,8 @@ public final class BlockEntityDistance {
 	}
 
 	/** Same comparison as {@code Vec3d#isInRange}: squared distance from the block centre, strictly less. */
-	public static boolean inRange(BlockEntity be, Vec3d camera, int renderDistance) {
-		BlockPos pos = be.getPos();
+	public static boolean inRange(BlockEntity be, Vec3 camera, int renderDistance) {
+		BlockPos pos = be.getBlockPos();
 		return inRange(pos.getX(), pos.getY(), pos.getZ(), camera.x, camera.y, camera.z, renderDistance);
 	}
 
@@ -147,7 +146,7 @@ public final class BlockEntityDistance {
 		for (Method m : c.getDeclaredMethods()) {
 			if (m.getReturnType() != boolean.class) continue;
 			Class<?>[] p = m.getParameterTypes();
-			if (p.length == 2 && p[1] == Vec3d.class && BlockEntity.class.isAssignableFrom(p[0])) return true;
+			if (p.length == 2 && p[1] == Vec3.class && BlockEntity.class.isAssignableFrom(p[0])) return true;
 		}
 		return false;
 	}

@@ -1,11 +1,11 @@
 package dev.nitrogenium.mixin.render.shader;
 
+import com.mojang.blaze3d.textures.GpuSampler;
 import dev.nitrogenium.render.post.EntityCapture;
 import dev.nitrogenium.render.post.PostProcessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.render.BlockRenderLayerGroup;
-import net.minecraft.client.render.SectionRenderState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
+import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,18 +16,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * and translucent terrain (for entity shadows), and the solid depth is saved right before
  * translucent terrain (to find water and glass for reflections).
  */
-@Mixin(SectionRenderState.class)
+@Mixin(ChunkSectionsToRender.class)
 public abstract class SectionRenderStateMixin {
-	@Inject(method = "renderSection", at = @At("HEAD"))
-	private void nitrogenium$before(BlockRenderLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
-		if (group == BlockRenderLayerGroup.TRANSLUCENT) {
+	@Inject(method = "renderGroup", at = @At("HEAD"))
+	private void nitrogenium$before(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
 			EntityCapture.end();
-			PostProcessor.beforeTranslucent(MinecraftClient.getInstance());
+			PostProcessor.beforeTranslucent(Minecraft.getInstance());
 		}
 	}
 
-	@Inject(method = "renderSection", at = @At("RETURN"))
-	private void nitrogenium$after(BlockRenderLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
-		if (group == BlockRenderLayerGroup.OPAQUE) EntityCapture.begin();
+	@Inject(method = "renderGroup", at = @At("RETURN"))
+	private void nitrogenium$after(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+		if (group == ChunkSectionLayerGroup.OPAQUE) EntityCapture.begin();
 	}
 }

@@ -1,15 +1,14 @@
 package dev.nitrogenium.governor;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
 import java.lang.management.MemoryUsage;
 import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * Early warnings before the device gets in the way: memory almost full (a crash or long freezes
@@ -37,25 +36,25 @@ public final class HealthWarnings {
 	private HealthWarnings() {
 	}
 
-	public static void onTick(MinecraftClient client) {
-		if (!NitrogeniumConfig.get().healthWarnings || client.player == null || client.inGameHud == null) return;
+	public static void onTick(Minecraft client) {
+		if (!NitrogeniumConfig.get().healthWarnings || client.player == null || client.gui == null) return;
 		if (++ticks % 100 != 0) return;
 		long now = System.currentTimeMillis();
 		int memory = memoryWarningPercent();
 		if (memory > 0 && now - lastMemory > REPEAT_MS) {
 			lastMemory = now;
-			show(client, Text.translatable("nitrogenium.warn.memory", memory));
+			show(client, Component.translatable("nitrogenium.warn.memory", memory));
 			return;
 		}
 		if (ThermalProbe.isHot() && now - lastHeat > REPEAT_MS) {
 			lastHeat = now;
-			show(client, Text.translatable("nitrogenium.warn.heat"));
+			show(client, Component.translatable("nitrogenium.warn.heat"));
 			return;
 		}
 		int battery = ThermalProbe.batteryPercent();
 		if (battery >= 0 && battery <= 15 && now - lastBattery > REPEAT_MS) {
 			lastBattery = now;
-			show(client, Text.translatable("nitrogenium.warn.battery", battery));
+			show(client, Component.translatable("nitrogenium.warn.battery", battery));
 		}
 	}
 
@@ -110,7 +109,7 @@ public final class HealthWarnings {
 		return oldPools;
 	}
 
-	private static void show(MinecraftClient client, Text text) {
-		client.inGameHud.setOverlayMessage(text.copy().formatted(Formatting.GOLD), false);
+	private static void show(Minecraft client, Component text) {
+		client.gui.setOverlayMessage(text.copy().withStyle(ChatFormatting.GOLD), false);
 	}
 }

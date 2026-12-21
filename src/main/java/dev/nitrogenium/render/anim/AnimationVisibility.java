@@ -1,17 +1,16 @@
 package dev.nitrogenium.render.anim;
 
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.util.Identifier;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.Identifier;
 
 /**
  * Animated block textures that only terrain uses (water, lava, nether portal) do not advance while no
@@ -57,7 +56,7 @@ public final class AnimationVisibility {
 	 * Render thread, start of the terrain draw list: publishes the last frame's set for the client
 	 * tick and refreshes the atlas rectangles (they change with a resource reload).
 	 */
-	public static void beginFrame(MinecraftClient client) {
+	public static void beginFrame(Minecraft client) {
 		visibleMask = unknownDrawn ? ALL : drawnMask & ALL;
 		drawnMask = 0;
 		unknownDrawn = false;
@@ -78,24 +77,24 @@ public final class AnimationVisibility {
 
 	private static final float[] SCRATCH = new float[TRACKED.length * 4];
 
-	private static void refreshRects(MinecraftClient client) {
-		SpriteAtlasTexture atlas;
+	private static void refreshRects(Minecraft client) {
+		TextureAtlas atlas;
 		try {
-			AbstractTexture t = client.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-			atlas = t instanceof SpriteAtlasTexture a ? a : null;
+			AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+			atlas = t instanceof TextureAtlas a ? a : null;
 		} catch (Throwable e) {
 			atlas = null;
 		}
 		if (atlas == null) return;
-		Sprite missing = atlas.getMissingSprite();
+		TextureAtlasSprite missing = atlas.missingSprite();
 		float[] s = SCRATCH;
 		for (int i = 0; i < TRACKED.length; i++) {
-			Sprite sp = atlas.getSprite(Identifier.of("minecraft", TRACKED[i]));
+			TextureAtlasSprite sp = atlas.getSprite(Identifier.fromNamespaceAndPath("minecraft", TRACKED[i]));
 			boolean ok = sp != null && sp != missing;
-			s[i * 4] = ok ? sp.getMinU() : Float.NaN;
-			s[i * 4 + 1] = ok ? sp.getMinV() : Float.NaN;
-			s[i * 4 + 2] = ok ? sp.getMaxU() : Float.NaN;
-			s[i * 4 + 3] = ok ? sp.getMaxV() : Float.NaN;
+			s[i * 4] = ok ? sp.getU0() : Float.NaN;
+			s[i * 4 + 1] = ok ? sp.getV0() : Float.NaN;
+			s[i * 4 + 2] = ok ? sp.getU1() : Float.NaN;
+			s[i * 4 + 3] = ok ? sp.getV1() : Float.NaN;
 		}
 		float[] cur = rects;
 		if (cur == null || !java.util.Arrays.equals(cur, s)) rects = s.clone();
@@ -105,16 +104,16 @@ public final class AnimationVisibility {
 	 * Build worker: which tracked sprites the mesh uses ({@link #COMPUTED} set), or 0 if that cannot
 	 * be told (no table yet, unusual vertex format).
 	 */
-	public static int scan(BuiltBuffer built) {
+	public static int scan(MeshData built) {
 		float[] r = rects;
 		if (r == null) return 0;
-		BuiltBuffer.DrawParameters params = built.getDrawParameters();
-		if (params.mode() != VertexFormat.DrawMode.QUADS) return 0;
+		MeshData.DrawState params = built.drawState();
+		if (params.mode() != VertexFormat.Mode.QUADS) return 0;
 		VertexFormat format = params.format();
 		if (!format.contains(VertexFormatElement.UV0) || VertexFormatElement.UV0.type() != VertexFormatElement.Type.FLOAT) return 0;
 		int stride = format.getVertexSize();
 		int quads = params.vertexCount() / 4;
-		ByteBuffer buf = built.getBuffer();
+		ByteBuffer buf = built.vertexBuffer();
 		if (quads <= 0 || buf.remaining() < quads * 4 * stride) return 0;
 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
 		int at = buf.position() + format.getOffset(VertexFormatElement.UV0);

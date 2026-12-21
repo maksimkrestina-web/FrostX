@@ -2,11 +2,11 @@ package dev.nitrogenium.mixin.render.shader;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.opengl.GlDevice;
+import com.mojang.blaze3d.shaders.ShaderSource;
 import com.mojang.blaze3d.shaders.ShaderType;
 import dev.nitrogenium.render.terrain.TerrainShader;
-import net.minecraft.client.gl.GlBackend;
-import net.minecraft.client.gl.ShaderSourceGetter;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -15,11 +15,11 @@ import org.spongepowered.asm.mixin.injection.At;
  * reads any shader source, so every loading path (startup precompile, resource reload, lazy compile
  * after the pipeline cache is cleared) goes through it.
  */
-@Mixin(GlBackend.class)
+@Mixin(GlDevice.class)
 public abstract class ShaderLoaderMixin {
-	@WrapOperation(method = "compileShader(Lnet/minecraft/client/gl/GlBackend$ShaderKey;Lnet/minecraft/client/gl/ShaderSourceGetter;)Lnet/minecraft/client/gl/CompiledShader;",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gl/ShaderSourceGetter;get(Lnet/minecraft/util/Identifier;Lcom/mojang/blaze3d/shaders/ShaderType;)Ljava/lang/String;"))
-	private String nitrogenium$patchTerrain(ShaderSourceGetter getter, Identifier id, ShaderType type, Operation<String> original) {
+	@WrapOperation(method = "compileShader(Lcom/mojang/blaze3d/opengl/GlDevice$ShaderCompilationKey;Lcom/mojang/blaze3d/shaders/ShaderSource;)Lcom/mojang/blaze3d/opengl/GlShaderModule;",
+			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/shaders/ShaderSource;get(Lnet/minecraft/resources/Identifier;Lcom/mojang/blaze3d/shaders/ShaderType;)Ljava/lang/String;"))
+	private String nitrogenium$patchTerrain(ShaderSource getter, Identifier id, ShaderType type, Operation<String> original) {
 		String source = original.call(getter, id, type);
 		if (source == null || !"minecraft".equals(id.getNamespace()) || !"core/terrain".equals(id.getPath())) return source;
 		boolean vertex = type == ShaderType.VERTEX;

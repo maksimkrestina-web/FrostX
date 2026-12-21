@@ -1,27 +1,27 @@
 package dev.nitrogenium.mixin.inv;
 
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /** Background position (sort button) and slot helpers of container screens. */
-@Mixin(HandledScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public interface HandledScreenAccessor {
-	@Accessor("x")
+	@Accessor("leftPos")
 	int nitrogenium$x();
 
-	@Accessor("y")
+	@Accessor("topPos")
 	int nitrogenium$y();
 
-	@Accessor("backgroundWidth")
+	@Accessor("imageWidth")
 	int nitrogenium$backgroundWidth();
 
-	@Invoker("getSlotAt")
+	@Invoker("getHoveredSlot")
 	Slot nitrogenium$slotAt(double x, double y);
 
-	@Invoker("onMouseClick")
-	void nitrogenium$click(Slot slot, int slotId, int button, SlotActionType actionType);
+	@Invoker("slotClicked")
+	void nitrogenium$click(Slot slot, int slotId, int button, ClickType actionType);
 }

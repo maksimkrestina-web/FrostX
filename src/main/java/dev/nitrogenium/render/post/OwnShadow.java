@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.post;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * Your own shadow in first person. Vanilla skips the camera entity in first person, so the game is
@@ -14,9 +14,9 @@ public final class OwnShadow {
 	private OwnShadow() {
 	}
 
-	public static boolean wanted(MinecraftClient client) {
+	public static boolean wanted(Minecraft client) {
 		ShaderSettings s = PostProcessor.settings();
 		return PostProcessor.active() && s.shadows && s.entityShadows && s.ownShadow
-				&& client.gameRenderer != null && !client.gameRenderer.getCamera().isThirdPerson();
+				&& client.gameRenderer != null && !client.gameRenderer.getMainCamera().isDetached();
 	}
 }

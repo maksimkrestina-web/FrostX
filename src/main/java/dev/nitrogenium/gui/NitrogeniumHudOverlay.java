@@ -1,22 +1,21 @@
 package dev.nitrogenium.gui;
 
-import net.minecraft.client.resource.language.I18n;
-
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.governor.NitrogeniumRuntime;
 import dev.nitrogenium.render.terrain.FaceCulling;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.resources.language.I18n;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
 import dev.nitrogenium.gui.hud.Temperatures;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.chunk.ChunkBuilder;
 
 import static dev.nitrogenium.gui.cryo.CryoTheme.*;
 
@@ -37,8 +36,8 @@ public final class NitrogeniumHudOverlay {
 	private static String line2 = "";
 	private static String line3 = "";
 	private static int fpsColor = EMERALD;
-	private static net.minecraft.text.Text tempText;
-	private static net.minecraft.text.OrderedText tempOrdered;
+	private static net.minecraft.network.chat.Component tempText;
+	private static net.minecraft.util.FormattedCharSequence tempOrdered;
 	private static int line1W, line2W, line3W, tempW, fpsW;
 
 	private NitrogeniumHudOverlay() {
@@ -47,23 +46,23 @@ public final class NitrogeniumHudOverlay {
 	/** Area taken at the top of the screen in the last frame (x0, x1, bottom), for other panels. */
 	public static int topX0, topX1, topBottom;
 
-	public static void render(DrawContext c, RenderTickCounter tickCounter) {
+	public static void render(GuiGraphics c, DeltaTracker tickCounter) {
 		HudLayout.newFrame();
 		dev.nitrogenium.gui.hud.HudHistory.tick();
 		topBottom = 0;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.telemetryHud) return;
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.options.hudHidden) return;
+		Minecraft client = Minecraft.getInstance();
+		if (client.options.hideGui) return;
 
 		long now = System.currentTimeMillis();
 		if (now - lastBuild >= 250L) {
 			lastBuild = now;
 			rebuild(client, cfg);
-			measure(client.textRenderer);
+			measure(client.font);
 		}
 
-		TextRenderer tr = client.textRenderer;
+		Font tr = client.font;
 		boolean bigFps = cfg.hudShowFps;
 		int headLines = (cfg.hudShowFrameLine ? 1 : 0) + (cfg.hudShowChunkLine ? 1 : 0);
 		boolean temps = cfg.hudShowTemperature && tempText != null;
@@ -104,8 +103,8 @@ public final class NitrogeniumHudOverlay {
 		h += PAD;
 		int w = contentW + PAD * 2;
 
-		int sw = c.getScaledWindowWidth();
-		int sh = c.getScaledWindowHeight();
+		int sw = c.guiWidth();
+		int sh = c.guiHeight();
 		int pw = HudLayout.scaled(w);
 		int ph = HudLayout.scaled(h);
 		int margin = 4;
@@ -128,20 +127,20 @@ public final class NitrogeniumHudOverlay {
 		c.fill(1, 0, w - 1, 1, alpha(fpsColor, 0xCC));
 
 		if (bigFps) {
-			var m = c.getMatrices();
+			var m = c.pose();
 			m.pushMatrix();
 			m.translate(PAD, headY);
 			m.scale(1.6f, 1.6f);
-			c.drawText(tr, fpsText, 0, 0, fpsColor, true);
+			c.drawString(tr, fpsText, 0, 0, fpsColor, true);
 			m.popMatrix();
 		}
 		int ty = headY + (headH - headLines * 9) / 2;
 		if (cfg.hudShowFrameLine) {
-			c.drawText(tr, line1, PAD + headTextX, ty, TEXT, false);
+			c.drawString(tr, line1, PAD + headTextX, ty, TEXT, false);
 			ty += 9;
 		}
 		if (cfg.hudShowChunkLine) {
-			c.drawText(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
+			c.drawString(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
 		}
 
 		if (graphY >= 0) {
@@ -161,25 +160,25 @@ public final class NitrogeniumHudOverlay {
 				c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
 			}
 		}
-		if (diagY >= 0) c.drawText(tr, line3, PAD, diagY, TEXT_MUTED, false);
-		if (tempY >= 0 && tempOrdered != null) c.drawText(tr, tempOrdered, PAD, tempY, TEXT, false);
+		if (diagY >= 0) c.drawString(tr, line3, PAD, diagY, TEXT_MUTED, false);
+		if (tempY >= 0 && tempOrdered != null) c.drawString(tr, tempOrdered, PAD, tempY, TEXT, false);
 		HudLayout.end(c);
 	}
 
-	private static void measure(TextRenderer tr) {
-		line1W = tr.getWidth(line1);
-		line2W = tr.getWidth(line2);
-		line3W = tr.getWidth(line3);
-		fpsW = tr.getWidth(fpsText);
-		tempOrdered = tempText != null ? tempText.asOrderedText() : null;
-		tempW = tempOrdered != null ? tr.getWidth(tempOrdered) : 0;
+	private static void measure(Font tr) {
+		line1W = tr.width(line1);
+		line2W = tr.width(line2);
+		line3W = tr.width(line3);
+		fpsW = tr.width(fpsText);
+		tempOrdered = tempText != null ? tempText.getVisualOrderText() : null;
+		tempW = tempOrdered != null ? tr.width(tempOrdered) : 0;
 	}
 
 	private static String ms(float v) {
 		return Math.round(v * 10f) / 10f + "";
 	}
 
-	private static void rebuild(MinecraftClient client, NitrogeniumConfig cfg) {
+	private static void rebuild(Minecraft client, NitrogeniumConfig cfg) {
 		PerformanceGovernor gov = PerformanceGovernor.get();
 		float fps = gov.hudFps();
 		fpsText = Integer.toString(Math.round(fps));
@@ -187,28 +186,28 @@ public final class NitrogeniumHudOverlay {
 		fpsColor = ratio >= 0.95f ? EMERALD : ratio >= 0.7f ? YELLOW : ROSE;
 
 		int scale = (int) Math.round(NitrogeniumRuntime.activeRenderScale() * 100.0);
-		line1 = I18n.translate("nitrogenium.hud.line1", Math.round(gov.hudOnePercentLowFps()),
+		line1 = I18n.get("nitrogenium.hud.line1", Math.round(gov.hudOnePercentLowFps()),
 				Math.round(gov.hudPointOnePercentLowFps()), ms(gov.hudFrameMs()), scale);
 
 		int upload = 0;
 		int build = 0;
-		WorldRenderer wr = client.worldRenderer;
-		if (wr != null && client.world != null) {
-			ChunkBuilder builder = wr.getChunkBuilder();
+		LevelRenderer wr = client.levelRenderer;
+		if (wr != null && client.level != null) {
+			SectionRenderDispatcher builder = wr.getSectionRenderDispatcher();
 			if (builder != null) {
-				upload = builder.getChunksToUpload();
-				build = builder.getScheduledTaskCount();
+				upload = builder.getToUpload();
+				build = builder.getCompileQueueSize();
 			}
 		}
-		line2 = I18n.translate("nitrogenium.hud.line2", upload, build, EnvironmentDetector.get().backend().displayName())
-				+ (gov.level() > 0 ? I18n.translate("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(),
-						I18n.translate("nitrogenium.governor.bottleneck." + gov.bottleneck())) : "");
+		line2 = I18n.get("nitrogenium.hud.line2", upload, build, EnvironmentDetector.get().backend().displayName())
+				+ (gov.level() > 0 ? I18n.get("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(),
+						I18n.get("nitrogenium.governor.bottleneck." + gov.bottleneck())) : "");
 
 		int submitted = FaceCulling.lastSubmittedQuads();
 		int culled = FaceCulling.lastCulledQuads();
 		int pct = submitted + culled > 0 ? Math.round(100f * culled / (submitted + culled)) : 0;
 		tempText = Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
-		line3 = I18n.translate("nitrogenium.hud.line3", ms(FrameProfiler.smoothed(FrameProfiler.CULL)),
+		line3 = I18n.get("nitrogenium.hud.line3", ms(FrameProfiler.smoothed(FrameProfiler.CULL)),
 				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
 				dev.nitrogenium.render.region.RegionRenderer.lastDrawCalls(),
 				dev.nitrogenium.render.cull.OcclusionCuller.lastEntitiesHidden(),

@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.terrain;
 
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.world.level.BlockAndTintGetter;
 
 /**
  * The section a worker thread is building. A BufferBuilder created during the build keeps a
@@ -9,11 +9,11 @@ import net.minecraft.world.BlockRenderView;
 public final class SectionContext {
 	private static final ThreadLocal<SectionContext> CURRENT = new ThreadLocal<>();
 
-	public final BlockRenderView world;
+	public final BlockAndTintGetter world;
 	public final int ox, oy, oz;
 	public final boolean tags, colors;
 
-	private SectionContext(BlockRenderView world, int ox, int oy, int oz, boolean tags, boolean colors) {
+	private SectionContext(BlockAndTintGetter world, int ox, int oy, int oz, boolean tags, boolean colors) {
 		this.world = world;
 		this.ox = ox;
 		this.oy = oy;
@@ -22,7 +22,7 @@ public final class SectionContext {
 		this.colors = colors;
 	}
 
-	public static void begin(BlockRenderView world, int ox, int oy, int oz) {
+	public static void begin(BlockAndTintGetter world, int ox, int oy, int oz) {
 		boolean tags = TerrainShader.tagging();
 		boolean colors = tags && BlockLightColors.enabled;
 		CURRENT.set(tags ? new SectionContext(world, ox, oy, oz, true, colors) : null);

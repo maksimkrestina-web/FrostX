@@ -1,9 +1,8 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
-
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
 
 public final class BooleanOption extends NitrogeniumOption<Boolean> {
 	public BooleanOption(String key, Supplier<Boolean> getter, Consumer<Boolean> setter, Impact impact) {
@@ -26,7 +25,7 @@ public final class BooleanOption extends NitrogeniumOption<Boolean> {
 	}
 
 	@Override
-	public Text valueText() {
-		return Text.translatable(get() ? "options.on" : "options.off");
+	public Component valueText() {
+		return Component.translatable(get() ? "options.on" : "options.off");
 	}
 }

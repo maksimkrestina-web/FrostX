@@ -1,12 +1,11 @@
 package dev.nitrogenium.render.post;
 
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.PerformanceGovernor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.texture.GlTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
@@ -17,6 +16,7 @@ import org.lwjgl.opengl.GL33;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
+import net.minecraft.client.Minecraft;
 
 /**
  * Nitrogenium's built-in shaders: a post-processing chain run with raw OpenGL between the world and
@@ -213,37 +213,37 @@ public final class PostProcessor {
 		return active() && settings().autoReduce;
 	}
 
-	private static boolean reflectionsWanted(MinecraftClient client) {
+	private static boolean reflectionsWanted(Minecraft client) {
 		ShaderSettings s = settings();
 		if (!s.reflections || s.reflectionStrength <= 0) return false;
-		var cam = client.gameRenderer.getCamera();
-		return cam.getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE;
+		var cam = client.gameRenderer.getMainCamera();
+		return cam.getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE;
 	}
 
 	/** Built-in clouds replace the vanilla ones while they are on. */
 	public static boolean cloudsActive() {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		return active() && settings().clouds && mc.world != null
-				&& mc.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD;
+		Minecraft mc = Minecraft.getInstance();
+		return active() && settings().clouds && mc.level != null
+				&& mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
 	}
 
 	/** Packs the current depth buffer into {@code target}. Caller holds saved state. */
-	private static void copyDepth(Framebuffer fb, Target target) {
-		target.ensure(fb.textureWidth, fb.textureHeight);
+	private static void copyDepth(RenderTarget fb, Target target) {
+		target.ensure(fb.width, fb.height);
 		target.bindAsOutput();
 		GL20.glUseProgram(copyProg.id);
-		bindTex(0, ((GlTexture) fb.getDepthAttachment()).getGlId());
+		bindTex(0, ((GlTexture) fb.getDepthTexture()).glId());
 		copyProg.set("DepthTex", 0);
 		draw();
 	}
 
 	/** Right before translucent terrain: the depth of the solid world, for reflections. */
-	public static void beforeTranslucent(MinecraftClient client) {
+	public static void beforeTranslucent(Minecraft client) {
 		solidValid = false;
 		if (!active() || !reflectionsWanted(client)) return;
 		if (!ensurePrograms()) return;
-		Framebuffer fb = client.getFramebuffer();
-		if (fb.getDepthAttachment() == null) return;
+		RenderTarget fb = client.getMainRenderTarget();
+		if (fb.getDepthTexture() == null) return;
 		save(1);
 		try {
 			copyDepth(fb, solidDepth);
@@ -687,7 +687,7 @@ public final class PostProcessor {
 	 * Right after {@code WorldRenderer.render}: the framebuffer holds the world (no hand yet).
 	 * Captures fog color and builds the distance/height texture.
 	 */
-	public static void afterWorld(MinecraftClient client, Matrix4f[] matrices, Vector4f fog) {
+	public static void afterWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
 		depthValid = false;
 		finalValid = false;
 		EntityCapture.end();
@@ -715,11 +715,11 @@ public final class PostProcessor {
 		if (!needsDepth(s) && !solidValid) return;
 		if (!ensurePrograms()) return;
 
-		Framebuffer fb = client.getFramebuffer();
-		if (fb.getDepthAttachment() == null) return;
+		RenderTarget fb = client.getMainRenderTarget();
+		if (fb.getDepthTexture() == null) return;
 		shadowsValid = false;
-		far = Math.max(32f, client.options.getClampedViewDistance() * 16f);
-		camY = (float) client.gameRenderer.getCamera().getCameraPos().y;
+		far = Math.max(32f, client.options.getEffectiveRenderDistance() * 16f);
+		camY = (float) client.gameRenderer.getMainCamera().position().y;
 		// shadow map and depth pass share one save/restore; both use texture unit 0 only
 		save(1);
 		try {
@@ -736,10 +736,10 @@ public final class PostProcessor {
 				copyDepth(fb, finalDepth);
 				finalValid = true;
 			}
-			depthTarget.ensure(fb.textureWidth, fb.textureHeight);
+			depthTarget.ensure(fb.width, fb.height);
 			depthTarget.bindAsOutput();
 			GL20.glUseProgram(depthProg.id);
-			bindTex(0, ((GlTexture) fb.getDepthAttachment()).getGlId());
+			bindTex(0, ((GlTexture) fb.getDepthTexture()).glId());
 			depthProg.set("DepthTex", 0);
 			depthProg.set("InvProj", invProj);
 			depthProg.set("InvViewRot", invViewRot);
@@ -754,7 +754,7 @@ public final class PostProcessor {
 	}
 
 	/** End of {@code renderWorld}: world and hand are in the main framebuffer at full size. */
-	public static void endWorld(MinecraftClient client) {
+	public static void endWorld(Minecraft client) {
 		if (!active()) {
 			depthValid = false;
 			// switched off (or replaced by a shader pack): give the GPU memory back
@@ -772,9 +772,9 @@ public final class PostProcessor {
 		long t0 = System.nanoTime();
 		ShaderSettings s = settings();
 		boolean reduced = reduced();
-		Framebuffer fb = client.getFramebuffer();
-		int w = fb.textureWidth, h = fb.textureHeight;
-		int scene = ((GlTexture) fb.getColorAttachment()).getGlId();
+		RenderTarget fb = client.getMainRenderTarget();
+		int w = fb.width, h = fb.height;
+		int scene = ((GlTexture) fb.getColorTexture()).glId();
 		save(UNITS);
 		try {
 			boolean bloom = s.bloom && s.bloomIntensity > 0 && !reduced;
@@ -806,12 +806,12 @@ public final class PostProcessor {
 				cp.set("DepthInfo", 0);
 				cp.set("UseDepth", depthValid ? 1 : 0);
 				setRay(cp);
-				var cpos = client.gameRenderer.getCamera().getCameraPos();
+				var cpos = client.gameRenderer.getMainCamera().position();
 				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
 				cp.set("Far", far);
 				cp.set("CloudBase", (float) s.cloudHeight);
 				cp.set("CloudThickness", (float) s.cloudThickness);
-				cp.set("Coverage", (float) (s.cloudCoverage + (client.world != null ? client.world.getRainGradient(1f) * 0.35f : 0f)));
+				cp.set("Coverage", (float) (s.cloudCoverage + (client.level != null ? client.level.getRainLevel(1f) * 0.35f : 0f)));
 				cp.set("Density", (float) s.cloudDensity);
 				cp.set("Time", (float) ((System.nanoTime() - START) / 1e9 * s.cloudSpeed));
 				cp.set("Steps", reduced ? Math.max(8, s.cloudSteps / 2) : s.cloudSteps);
@@ -821,7 +821,7 @@ public final class PostProcessor {
 				cp.set("SkyColor", fogColor[0], fogColor[1], fogColor[2]);
 				computeZenith();
 				cp.set("SkyZenith", zenith[0], zenith[1], zenith[2]);
-				cp.set("Rain", client.world != null ? client.world.getRainGradient(1f) : 0f);
+				cp.set("Rain", client.level != null ? client.level.getRainLevel(1f) : 0f);
 				draw();
 			}
 			// volumetric light through the shadow map (half resolution)
@@ -837,7 +837,7 @@ public final class PostProcessor {
 				vp.set("ShadowMap", 1);
 				setRay(vp);
 				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
-				var vcam = client.gameRenderer.getCamera().getCameraPos();
+				var vcam = client.gameRenderer.getMainCamera().position();
 				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
 						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
@@ -849,7 +849,7 @@ public final class PostProcessor {
 			}
 			boolean refl = solidValid && finalValid && depthValid;
 			boolean shadows = shadowsValid && depthValid;
-			boolean handMask = depthValid && fb.getDepthAttachment() != null;
+			boolean handMask = depthValid && fb.getDepthTexture() != null;
 			boolean sharpen = !reduced && s.sharpen > 0;
 			boolean aberration = !reduced && s.chromaticAberration > 0;
 			boolean outline = depthValid && s.outline > 0;
@@ -880,7 +880,7 @@ public final class PostProcessor {
 			p.set("FinalDepth", 6);
 			p.set("UseReflections", refl ? 1 : 0);
 			if (refl) {
-				var camPos = client.gameRenderer.getCamera().getCameraPos();
+				var camPos = client.gameRenderer.getMainCamera().position();
 				p.set("ReflectStrength", (float) s.reflectionStrength);
 				p.set("ReflectSteps", s.reflectionSteps);
 				p.set("ViewProj", viewProj);
@@ -891,7 +891,7 @@ public final class PostProcessor {
 			p.set("ShadowMap", 4);
 			p.set("UseShadows", shadows ? 1 : 0);
 			if (shadows) {
-				var cam = client.gameRenderer.getCamera().getCameraPos();
+				var cam = client.gameRenderer.getMainCamera().position();
 				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
@@ -910,7 +910,7 @@ public final class PostProcessor {
 			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
 			p.set("UseDepth", depthValid ? 1 : 0);
 			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
-			bindTex(9, handMask ? ((GlTexture) fb.getDepthAttachment()).getGlId() : 0);
+			bindTex(9, handMask ? ((GlTexture) fb.getDepthTexture()).glId() : 0);
 			p.set("HandDepth", 9);
 			p.set("UseHand", handMask ? 1 : 0);
 			p.set("UseSharpen", sharpen ? 1 : 0);
@@ -924,7 +924,7 @@ public final class PostProcessor {
 
 			// temporal anti-aliasing
 			int resultFbo = outTarget.fbo;
-			var camNow = client.gameRenderer.getCamera().getCameraPos();
+			var camNow = client.gameRenderer.getMainCamera().position();
 			// view direction at the screen centre, from the corner rays of this frame
 			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
 			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
@@ -943,7 +943,7 @@ public final class PostProcessor {
 				double dx = camNow.x - prevCamX, dy = camNow.y - prevCamY, dz = camNow.z - prevCamZ;
 				// teleport, respawn, ender pearl: nothing of the last frame is where it was
 				if (dx * dx + dy * dy + dz * dz > 64) hasHistory = false;
-				int worldId = client.world == null ? 0 : System.identityHashCode(client.world);
+				int worldId = client.level == null ? 0 : System.identityHashCode(client.level);
 				if (worldId != historyWorld) {
 					hasHistory = false;
 					historyWorld = worldId;
@@ -956,7 +956,7 @@ public final class PostProcessor {
 				bindTex(0, outTarget.tex);
 				bindTex(1, prev.tex);
 				bindTex(2, depthTarget.tex);
-				bindTex(3, ((GlTexture) fb.getDepthAttachment()).getGlId());
+				bindTex(3, ((GlTexture) fb.getDepthTexture()).glId());
 				bindTex(4, finalDepth.tex);
 				tp.set("Current", 0);
 				tp.set("History", 1);
@@ -1122,13 +1122,13 @@ public final class PostProcessor {
 	}
 
 	/** Daytime sky drawn in the composite pass (overworld, sun up, clear weather, camera in air). */
-	private static void setSky(GlProgram p, MinecraftClient client) {
+	private static void setSky(GlProgram p, Minecraft client) {
 		computeZenith();
 		float proc = 0f, rain = 0f, night = 0f;
-		if (client.world != null && client.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD
-				&& client.gameRenderer.getCamera().getSubmersionType() == net.minecraft.block.enums.CameraSubmersionType.NONE
+		if (client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD
+				&& client.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
 				&& fogCaptured) {
-			rain = client.world.getRainGradient(1f);
+			rain = client.level.getRainLevel(1f);
 			if (SunState.moon) {
 				// drawn night sky fades in as the moon rises; the game's stars and moon are kept on top
 				night = smooth(0.0f, 0.25f, SunState.DIR.y) * (1f - rain);
@@ -1136,22 +1136,22 @@ public final class PostProcessor {
 				proc = smooth(-0.07f, 0.05f, SunState.DIR.y) * (1f - rain);
 			}
 			var player = client.player;
-			if (player != null && (player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS)
-					|| player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.DARKNESS))) {
+			if (player != null && (player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
+					|| player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))) {
 				proc = 0f;
 				night = 0f;
 			}
 		}
 		int dimension = 3;
 		float camSky = 1f;
-		if (client.world != null) {
-			var key = client.world.getRegistryKey();
-			dimension = key == net.minecraft.world.World.OVERWORLD ? 0 : key == net.minecraft.world.World.NETHER ? 1
-					: key == net.minecraft.world.World.END ? 2 : 3;
-			var bp = net.minecraft.util.math.BlockPos.ofFloored(client.gameRenderer.getCamera().getCameraPos());
+		if (client.level != null) {
+			var key = client.level.dimension();
+			dimension = key == net.minecraft.world.level.Level.OVERWORLD ? 0 : key == net.minecraft.world.level.Level.NETHER ? 1
+					: key == net.minecraft.world.level.Level.END ? 2 : 3;
+			var bp = net.minecraft.core.BlockPos.containing(client.gameRenderer.getMainCamera().position());
 			// -1: the dimension has no sky light (Nether, End), so the shader must not treat it as a cave
-			camSky = client.world.getDimension().hasSkyLight()
-					? client.world.getLightLevel(net.minecraft.world.LightType.SKY, bp) / 15f : -1f;
+			camSky = client.level.dimensionType().hasSkyLight()
+					? client.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, bp) / 15f : -1f;
 		}
 		p.set("ProcSky", proc);
 		p.set("NightSky", night);
@@ -1219,7 +1219,7 @@ public final class PostProcessor {
 	/**
 	 * Sun (or moon at night) position on screen, color and strength. Overworld only; rain dims it.
 	 */
-	private static void updateSun(MinecraftClient client, Matrix4f proj, Matrix4f viewRot) {
+	private static void updateSun(Minecraft client, Matrix4f proj, Matrix4f viewRot) {
 		sunVisible = 0f;
 		lightStrength = SunState.strength;
 		if (lightStrength <= 0.001f) return;

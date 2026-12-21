@@ -3,14 +3,13 @@ package dev.nitrogenium.util.map;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * Waypoint list in the menu style. Top row: name and "add here". Second row: search by name and a
@@ -22,7 +21,7 @@ public final class WaypointScreen extends CryoScreen {
 	private static final long CONFIRM_MS = 3000;
 	private static boolean allDimensions;
 
-	private TextFieldWidget name, search;
+	private EditBox name, search;
 	private CryoButton toggle, rename, delete, dimensions;
 	private Waypoints.Waypoint selected;
 	private List<Waypoints.Waypoint> view = List.of();
@@ -32,7 +31,7 @@ public final class WaypointScreen extends CryoScreen {
 	private long confirmUntil;
 
 	public WaypointScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.waypoint.title"), parent);
+		super(Component.translatable("nitrogenium.waypoint.title"), parent);
 	}
 
 	private int left() {
@@ -54,43 +53,43 @@ public final class WaypointScreen extends CryoScreen {
 	@Override
 	protected void init() {
 		int x = left(), w = w();
-		name = field(x, HEADER + 8, w - 114, 20, Text.translatable("nitrogenium.waypoint.name"));
+		name = field(x, HEADER + 8, w - 114, 20, Component.translatable("nitrogenium.waypoint.name"));
 		name.setMaxLength(32);
-		name.setText(selected != null ? selected.name : Waypoints.nextName());
-		addDrawableChild(name);
-		addDrawableChild(new CryoButton(x + w - 110, HEADER + 8, 110, 20, Text.translatable("nitrogenium.waypoint.add_here"), b -> {
-			String n = name.getText().isBlank() ? Waypoints.nextName() : name.getText().trim();
-			selected = Waypoints.addHere(client, n);
-			name.setText(Waypoints.nextName());
+		name.setValue(selected != null ? selected.name : Waypoints.nextName());
+		addRenderableWidget(name);
+		addRenderableWidget(new CryoButton(x + w - 110, HEADER + 8, 110, 20, Component.translatable("nitrogenium.waypoint.add_here"), b -> {
+			String n = name.getValue().isBlank() ? Waypoints.nextName() : name.getValue().trim();
+			selected = Waypoints.addHere(minecraft, n);
+			name.setValue(Waypoints.nextName());
 			refresh(true);
 		}).primary());
-		search = field(x, HEADER + 32, w - 114, 20, Text.translatable("nitrogenium.waypoint.search"));
+		search = field(x, HEADER + 32, w - 114, 20, Component.translatable("nitrogenium.waypoint.search"));
 		search.setMaxLength(32);
-		search.setPlaceholder(Text.translatable("nitrogenium.waypoint.search").formatted(net.minecraft.util.Formatting.DARK_GRAY));
-		search.setText(lastQuery);
-		addDrawableChild(search);
-		dimensions = addDrawableChild(new CryoButton(x + w - 110, HEADER + 32, 110, 20, dimensionsLabel(), b -> {
+		search.setHint(Component.translatable("nitrogenium.waypoint.search").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+		search.setValue(lastQuery);
+		addRenderableWidget(search);
+		dimensions = addRenderableWidget(new CryoButton(x + w - 110, HEADER + 32, 110, 20, dimensionsLabel(), b -> {
 			allDimensions = !allDimensions;
 			b.setMessage(dimensionsLabel());
 			refresh(true);
 		}));
 		int bw = (w - 6) / 4;
 		int by = height - 28;
-		toggle = addDrawableChild(new CryoButton(x, by, bw, 20, Text.translatable("nitrogenium.waypoint.hide"), b -> {
+		toggle = addRenderableWidget(new CryoButton(x, by, bw, 20, Component.translatable("nitrogenium.waypoint.hide"), b -> {
 			if (selected != null) {
 				selected.visible = !selected.visible;
 				Waypoints.save();
 			}
 			updateButtons();
 		}));
-		rename = addDrawableChild(new CryoButton(x + bw + 2, by, bw, 20, Text.translatable("nitrogenium.waypoint.rename"), b -> {
-			if (selected != null && !name.getText().isBlank()) {
-				selected.name = name.getText().trim();
+		rename = addRenderableWidget(new CryoButton(x + bw + 2, by, bw, 20, Component.translatable("nitrogenium.waypoint.rename"), b -> {
+			if (selected != null && !name.getValue().isBlank()) {
+				selected.name = name.getValue().trim();
 				Waypoints.save();
 				refresh(true);
 			}
 		}));
-		delete = addDrawableChild(new CryoButton(x + 2 * (bw + 2), by, bw, 20, Text.translatable("nitrogenium.waypoint.delete"), b -> {
+		delete = addRenderableWidget(new CryoButton(x + 2 * (bw + 2), by, bw, 20, Component.translatable("nitrogenium.waypoint.delete"), b -> {
 			if (selected == null) return;
 			long now = System.currentTimeMillis();
 			if (now > confirmUntil) {
@@ -102,25 +101,25 @@ public final class WaypointScreen extends CryoScreen {
 			Waypoints.save();
 			selected = null;
 			confirmUntil = 0;
-			name.setText(Waypoints.nextName());
+			name.setValue(Waypoints.nextName());
 			refresh(true);
 		}).danger());
-		addDrawableChild(new CryoButton(x + 3 * (bw + 2), by, w - 3 * (bw + 2), 20, Text.translatable("gui.done"), b -> close()).primary());
+		addRenderableWidget(new CryoButton(x + 3 * (bw + 2), by, w - 3 * (bw + 2), 20, Component.translatable("gui.done"), b -> onClose()).primary());
 		refresh(true);
 	}
 
-	private static Text dimensionsLabel() {
-		return Text.translatable(allDimensions ? "nitrogenium.waypoint.all_dimensions" : "nitrogenium.waypoint.this_dimension");
+	private static Component dimensionsLabel() {
+		return Component.translatable(allDimensions ? "nitrogenium.waypoint.all_dimensions" : "nitrogenium.waypoint.this_dimension");
 	}
 
 	/** Rebuilds the filtered list when the query, the list or the filter changed. */
 	private void refresh(boolean force) {
-		String q = search == null ? "" : search.getText();
+		String q = search == null ? "" : search.getValue();
 		int size = Waypoints.all().size();
 		if (!force && q.equals(lastQuery) && size == lastSize) return;
 		lastQuery = q;
 		lastSize = size;
-		view = Waypoints.filter(q, Waypoints.dimension(client), allDimensions);
+		view = Waypoints.filter(q, Waypoints.dimension(minecraft), allDimensions);
 		if (selected != null && !Waypoints.all().contains(selected)) selected = null;
 		int max = Math.max(0, view.size() * ROW - (listBottom() - listTop()));
 		scroll = Math.max(0, Math.min(max, scroll));
@@ -130,9 +129,9 @@ public final class WaypointScreen extends CryoScreen {
 	private void updateButtons() {
 		boolean has = selected != null;
 		toggle.active = rename.active = delete.active = has;
-		toggle.setMessage(Text.translatable(has && !selected.visible ? "nitrogenium.waypoint.show" : "nitrogenium.waypoint.hide"));
+		toggle.setMessage(Component.translatable(has && !selected.visible ? "nitrogenium.waypoint.show" : "nitrogenium.waypoint.hide"));
 		boolean confirming = has && System.currentTimeMillis() <= confirmUntil;
-		delete.setMessage(Text.translatable(confirming ? "nitrogenium.waypoint.delete_confirm" : "nitrogenium.waypoint.delete"));
+		delete.setMessage(Component.translatable(confirming ? "nitrogenium.waypoint.delete_confirm" : "nitrogenium.waypoint.delete"));
 	}
 
 	@Override
@@ -146,19 +145,19 @@ public final class WaypointScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(DrawContext c, int mouseX, int mouseY, float delta) {
+	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
 		fieldFrame(c, name);
 		fieldFrame(c, search);
 		int x = left(), w = w();
 		int top = listTop(), bottom = listBottom();
 		if (view.isEmpty()) {
 			panel(c, x, top, w, 30);
-			Text empty = Text.translatable(Waypoints.all().isEmpty() ? "nitrogenium.waypoint.empty" : "nitrogenium.waypoint.none_found");
-			c.drawCenteredTextWithShadow(textRenderer, empty, width / 2, top + 11, CryoTheme.TEXT_DIM);
+			Component empty = Component.translatable(Waypoints.all().isEmpty() ? "nitrogenium.waypoint.empty" : "nitrogenium.waypoint.none_found");
+			c.drawCenteredString(font, empty, width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
-		var player = client.player;
-		String dim = Waypoints.dimension(client);
+		var player = minecraft.player;
+		String dim = Waypoints.dimension(minecraft);
 		c.enableScissor(x, top, x + w, bottom);
 		for (int i = 0; i < view.size(); i++) {
 			int y = top + i * ROW - (int) scroll;
@@ -173,38 +172,38 @@ public final class WaypointScreen extends CryoScreen {
 			CryoTheme.rounded(c, x + 6, y + 7, 6, 6, dot);
 			String dist;
 			if (player != null && wp.dimension.equals(dim)) {
-				double d = Math.sqrt(player.squaredDistanceTo(wp.x + 0.5, wp.y, wp.z + 0.5));
+				double d = Math.sqrt(player.distanceToSqr(wp.x + 0.5, wp.y, wp.z + 0.5));
 				dist = d < 1000 ? String.format(Locale.ROOT, "%.0f m", d) : String.format(Locale.ROOT, "%.1f km", d / 1000);
 			} else {
 				dist = wp.dimension.substring(wp.dimension.indexOf(':') + 1);
 			}
-			int dw = textRenderer.getWidth(dist);
-			c.drawText(textRenderer, dist, x + w - 6 - dw, y + 6, CryoTheme.ICE, false);
+			int dw = font.width(dist);
+			c.drawString(font, dist, x + w - 6 - dw, y + 6, CryoTheme.ICE, false);
 			String coords = wp.x + "  " + wp.y + "  " + wp.z;
-			int cw = textRenderer.getWidth(coords);
+			int cw = font.width(coords);
 			int nameMax = w - 18 - 16 - dw - cw - 8;
 			if (nameMax < 40) {
 				// narrow: the coordinates make room for the name
 				nameMax = w - 18 - 16 - dw;
 				cw = 0;
 			} else {
-				c.drawText(textRenderer, coords, x + w - 16 - dw - cw, y + 6, CryoTheme.TEXT_DIM, false);
+				c.drawString(font, coords, x + w - 16 - dw - cw, y + 6, CryoTheme.TEXT_DIM, false);
 			}
-			c.drawText(textRenderer, CryoTheme.fit(textRenderer, wp.name, nameMax), x + 18, y + 6,
+			c.drawString(font, CryoTheme.fit(font, wp.name, nameMax), x + 18, y + 6,
 					wp.visible ? CryoTheme.TEXT : CryoTheme.TEXT_MUTED, false);
 		}
 		c.disableScissor();
 	}
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		if (click.y() >= listTop() && click.y() < listBottom()) {
 			int i = (int) ((click.y() - listTop() + scroll) / ROW);
 			if (i >= 0 && i < view.size()) {
 				selected = view.get(i);
 				confirmUntil = 0;
-				name.setText(selected.name);
+				name.setValue(selected.name);
 				updateButtons();
 				return true;
 			}
@@ -220,7 +219,7 @@ public final class WaypointScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (super.mouseDragged(click, offsetX, offsetY)) return true;
 		int max = Math.max(0, view.size() * ROW - (listBottom() - listTop()));
 		scroll = Math.max(0, Math.min(max, scroll - offsetY));
@@ -228,7 +227,7 @@ public final class WaypointScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 }

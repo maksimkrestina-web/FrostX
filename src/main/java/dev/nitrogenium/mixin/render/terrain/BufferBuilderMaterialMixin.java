@@ -1,8 +1,8 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
-import net.minecraft.client.render.BufferBuilder;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,15 +19,15 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class BufferBuilderMaterialMixin {
 	@Shadow
 	@Final
-	private VertexFormat vertexFormat;
+	private VertexFormat format;
 	@Shadow
 	@Final
-	private VertexFormat.DrawMode drawMode;
+	private VertexFormat.Mode mode;
 
-	@ModifyVariable(method = "vertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	@ModifyVariable(method = "addVertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private int nitrogenium$captureEntity(int color, float x, float y, float z) {
 		if (dev.nitrogenium.render.post.EntityCapture.capturing() && (color >>> 24) == 255
-				&& drawMode == VertexFormat.DrawMode.QUADS && vertexFormat.contains(VertexFormatElement.UV1)) {
+				&& mode == VertexFormat.Mode.QUADS && format.contains(VertexFormatElement.UV1)) {
 			// the own player in first person is drawn far above the camera (see OwnShadow)
 			float ry = y > dev.nitrogenium.render.post.OwnShadow.OFFSET * 0.5f ? y - dev.nitrogenium.render.post.OwnShadow.OFFSET : y;
 			dev.nitrogenium.render.post.EntityCapture.add(x, ry, z);

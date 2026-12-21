@@ -3,18 +3,17 @@ package dev.nitrogenium.util;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.entity.Entity;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
-
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,9 +27,9 @@ import java.util.Locale;
  */
 public final class InfoHud {
 	private static final int PAD = 4;
-	private static final List<Text> lines = new ArrayList<>(4);
+	private static final List<Component> lines = new ArrayList<>(4);
 	/** Layout of {@link #lines}, made once per rebuild: no text reordering or width pass per frame. */
-	private static OrderedText[] laidOut = new OrderedText[8];
+	private static FormattedCharSequence[] laidOut = new FormattedCharSequence[8];
 	private static int laidOutCount;
 	private static int maxWidth;
 	private static long lastBuild;
@@ -39,10 +38,10 @@ public final class InfoHud {
 	private InfoHud() {
 	}
 
-	public static void render(DrawContext c, RenderTickCounter tickCounter) {
+	public static void render(GuiGraphics c, DeltaTracker tickCounter) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (!cfg.infoHud || client.options.hudHidden || client.world == null) return;
+		Minecraft client = Minecraft.getInstance();
+		if (!cfg.infoHud || client.options.hideGui || client.level == null) return;
 		Entity cam = client.getCameraEntity();
 		if (cam == null) return;
 
@@ -53,16 +52,16 @@ public final class InfoHud {
 			if (sig != lastSignature || laidOutCount == 0) {
 				lastSignature = sig;
 				rebuild(client, cam, cfg);
-				layout(client.textRenderer);
+				layout(client.font);
 			}
 		}
 
 		if (laidOutCount == 0) return;
-		TextRenderer tr = client.textRenderer;
+		Font tr = client.font;
 		int w = maxWidth + PAD * 2;
 		int h = laidOutCount * 10 + PAD * 2 - 1;
 
-		int sw = c.getScaledWindowWidth();
+		int sw = c.guiWidth();
 		int pw = HudLayout.scaled(w);
 		// automatic place: top-left, or top-right when the FPS panel sits top-left; below the FPS panel if they meet
 		boolean right = cfg.telemetryHud && cfg.hudPosition == NitrogeniumConfig.HudPosition.TOP_LEFT;
@@ -74,36 +73,36 @@ public final class InfoHud {
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int ty = PAD;
 		for (int i = 0; i < laidOutCount; i++) {
-			c.drawText(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
+			c.drawString(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
 			ty += 10;
 		}
 		HudLayout.end(c);
 	}
 
 	/** Everything the lines depend on, hashed. Same inputs, same number: no rebuild. */
-	private static long signature(MinecraftClient client, Entity cam, NitrogeniumConfig cfg) {
+	private static long signature(Minecraft client, Entity cam, NitrogeniumConfig cfg) {
 		long h = 1469598103934665603L;
-		BlockPos pos = cam.getBlockPos();
+		BlockPos pos = cam.blockPosition();
 		h = mix(h, pos.asLong());
-		h = mix(h, cam.getHorizontalFacing().ordinal());
-		World world = client.world;
+		h = mix(h, cam.getDirection().ordinal());
+		Level world = client.level;
 		if (world != null) {
-			h = mix(h, world.getRegistryKey().hashCode());
-			if (cfg.infoHudBiome) h = mix(h, world.getBiome(pos).getKey().map(Object::hashCode).orElse(0));
+			h = mix(h, world.dimension().hashCode());
+			if (cfg.infoHudBiome) h = mix(h, world.getBiome(pos).unwrapKey().map(Object::hashCode).orElse(0));
 			if (cfg.infoHudLight) {
-				h = mix(h, world.getLightLevel(net.minecraft.world.LightType.BLOCK, pos));
-				h = mix(h, world.getLightLevel(net.minecraft.world.LightType.SKY, pos));
+				h = mix(h, world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
+				h = mix(h, world.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos));
 			}
-			if (cfg.infoHudTime) h = mix(h, world.getTimeOfDay() / 17 + (world.isThundering() ? 1L << 40 : 0));
+			if (cfg.infoHudTime) h = mix(h, world.getDayTime() / 17 + (world.isThundering() ? 1L << 40 : 0));
 		}
 		if (cfg.infoHudSpeed) {
-			var v = cam.getVelocity();
+			var v = cam.getDeltaMovement();
 			h = mix(h, Math.round(Math.sqrt(v.x * v.x + v.z * v.z) * 200.0));
 		}
 		if (cfg.infoHudFps) {
-			h = mix(h, client.getCurrentFps());
-			if (!client.isInSingleplayer() && client.getNetworkHandler() != null && client.player != null) {
-				var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+			h = mix(h, client.getFps());
+			if (!client.isLocalServer() && client.getConnection() != null && client.player != null) {
+				var entry = client.getConnection().getPlayerInfo(client.player.getUUID());
 				if (entry != null) h = mix(h, entry.getLatency());
 			}
 		}
@@ -120,7 +119,7 @@ public final class InfoHud {
 			h = mix(h, cfg.lastDeathDimension.hashCode());
 			h = mix(h, ((long) cfg.lastDeathX * 31 + cfg.lastDeathY) * 31 + cfg.lastDeathZ);
 		}
-		h = mix(h, client.getLanguageManager().getLanguage().hashCode());
+		h = mix(h, client.getLanguageManager().getSelected().hashCode());
 		return h;
 	}
 
@@ -138,43 +137,43 @@ public final class InfoHud {
 		lastSignature = 0;
 	}
 
-	private static void layout(TextRenderer tr) {
+	private static void layout(Font tr) {
 		int n = lines.size();
-		if (laidOut.length < n) laidOut = new OrderedText[n];
+		if (laidOut.length < n) laidOut = new FormattedCharSequence[n];
 		int w = 0;
 		for (int i = 0; i < n; i++) {
-			OrderedText t = lines.get(i).asOrderedText();
+			FormattedCharSequence t = lines.get(i).getVisualOrderText();
 			laidOut[i] = t;
-			w = Math.max(w, tr.getWidth(t));
+			w = Math.max(w, tr.width(t));
 		}
 		for (int i = n; i < laidOutCount; i++) laidOut[i] = null;
 		laidOutCount = n;
 		maxWidth = w;
 	}
 
-	private static void rebuild(MinecraftClient client, Entity cam, NitrogeniumConfig cfg) {
+	private static void rebuild(Minecraft client, Entity cam, NitrogeniumConfig cfg) {
 		lines.clear();
-		BlockPos pos = cam.getBlockPos();
+		BlockPos pos = cam.blockPosition();
 		if (cfg.infoHudCoords) {
-			lines.add(Text.literal(String.format(Locale.ROOT, "X %d   Y %d   Z %d", pos.getX(), pos.getY(), pos.getZ())));
+			lines.add(Component.literal(String.format(Locale.ROOT, "X %d   Y %d   Z %d", pos.getX(), pos.getY(), pos.getZ())));
 		}
-		if (cfg.infoHudNether && client.world != null) {
-			var key = client.world.getRegistryKey();
-			if (key == World.OVERWORLD) {
-				lines.add(Text.translatable("nitrogenium.info.nether", Math.floorDiv(pos.getX(), 8), Math.floorDiv(pos.getZ(), 8))
-						.formatted(net.minecraft.util.Formatting.RED));
-			} else if (key == World.NETHER) {
-				lines.add(Text.translatable("nitrogenium.info.overworld", pos.getX() * 8, pos.getZ() * 8)
-						.formatted(net.minecraft.util.Formatting.GREEN));
+		if (cfg.infoHudNether && client.level != null) {
+			var key = client.level.dimension();
+			if (key == Level.OVERWORLD) {
+				lines.add(Component.translatable("nitrogenium.info.nether", Math.floorDiv(pos.getX(), 8), Math.floorDiv(pos.getZ(), 8))
+						.withStyle(net.minecraft.ChatFormatting.RED));
+			} else if (key == Level.NETHER) {
+				lines.add(Component.translatable("nitrogenium.info.overworld", pos.getX() * 8, pos.getZ() * 8)
+						.withStyle(net.minecraft.ChatFormatting.GREEN));
 			}
 		}
 		if (cfg.infoHudSpeed && cam != null) {
-			var v = cam.getVelocity();
+			var v = cam.getDeltaMovement();
 			double bps = Math.sqrt(v.x * v.x + v.z * v.z) * 20.0;
-			lines.add(Text.translatable("nitrogenium.info.speed", String.format(Locale.ROOT, "%.1f", bps)));
+			lines.add(Component.translatable("nitrogenium.info.speed", String.format(Locale.ROOT, "%.1f", bps)));
 		}
 
-		Direction facing = cam.getHorizontalFacing();
+		Direction facing = cam.getDirection();
 		String axis = switch (facing) {
 			case NORTH -> "-Z";
 			case SOUTH -> "+Z";
@@ -183,52 +182,52 @@ public final class InfoHud {
 			default -> "";
 		};
 		if (cfg.infoHudFacing) {
-			lines.add(Text.translatable("nitrogenium.info.facing",
-					Text.translatable("nitrogenium.info.dir." + facing.asString()), axis));
+			lines.add(Component.translatable("nitrogenium.info.facing",
+					Component.translatable("nitrogenium.info.dir." + facing.getSerializedName()), axis));
 		}
 
-		World world = client.world;
+		Level world = client.level;
 		if (cfg.infoHudBiome && world != null) {
-			world.getBiome(pos).getKey().ifPresent(key ->
-					lines.add(Text.translatable("nitrogenium.info.biome",
-							Text.translatable(Util.createTranslationKey("biome", key.getValue())))));
+			world.getBiome(pos).unwrapKey().ifPresent(key ->
+					lines.add(Component.translatable("nitrogenium.info.biome",
+							Component.translatable(Util.makeDescriptionId("biome", key.identifier())))));
 		}
 		if (cfg.infoHudLight && world != null) {
-			int block = world.getLightLevel(net.minecraft.world.LightType.BLOCK, pos);
-			int sky = world.getLightLevel(net.minecraft.world.LightType.SKY, pos);
+			int block = world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+			int sky = world.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
 			// mobs spawn on blocks with block light 0
-			lines.add(Text.translatable("nitrogenium.info.light", Text.literal(Integer.toString(block))
-					.formatted(block == 0 ? net.minecraft.util.Formatting.RED : net.minecraft.util.Formatting.YELLOW), sky));
+			lines.add(Component.translatable("nitrogenium.info.light", Component.literal(Integer.toString(block))
+					.withStyle(block == 0 ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.YELLOW), sky));
 		}
 		if (cfg.infoHudFps) {
-			Text fps = Text.translatable("nitrogenium.info.fps", client.getCurrentFps());
-			if (!client.isInSingleplayer() && client.getNetworkHandler() != null && client.player != null) {
-				var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
-				if (entry != null) fps = Text.translatable("nitrogenium.info.fps_ping", client.getCurrentFps(), entry.getLatency());
+			Component fps = Component.translatable("nitrogenium.info.fps", client.getFps());
+			if (!client.isLocalServer() && client.getConnection() != null && client.player != null) {
+				var entry = client.getConnection().getPlayerInfo(client.player.getUUID());
+				if (entry != null) fps = Component.translatable("nitrogenium.info.fps_ping", client.getFps(), entry.getLatency());
 			}
 			lines.add(fps);
 		}
 		if (cfg.deathCoordinates && cfg.lastDeathDimension != null && world != null
-				&& cfg.lastDeathDimension.equals(world.getRegistryKey().getValue().toString())) {
-			lines.add(Text.translatable("nitrogenium.info.death",
-					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).formatted(net.minecraft.util.Formatting.GRAY));
+				&& cfg.lastDeathDimension.equals(world.dimension().identifier().toString())) {
+			lines.add(Component.translatable("nitrogenium.info.death",
+					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).withStyle(net.minecraft.ChatFormatting.GRAY));
 		}
 		if (cfg.infoHudTemperature) {
-			Text t = dev.nitrogenium.gui.hud.Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
+			Component t = dev.nitrogenium.gui.hud.Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
 			if (t != null) lines.add(t);
 		}
 		if (cfg.infoHudTime && world != null) {
-			long time = world.getTimeOfDay();
+			long time = world.getDayTime();
 			long day = time / 24000L + 1;
 			int ticks = (int) (time % 24000L);
 			int hours = (ticks / 1000 + 6) % 24;
 			int minutes = (ticks % 1000) * 60 / 1000;
-			Text timeLine = Text.translatable("nitrogenium.info.time", day,
+			Component timeLine = Component.translatable("nitrogenium.info.time", day,
 					String.format(Locale.ROOT, "%02d:%02d", hours, minutes));
 			// beds work from 12542 to 23459 (or during a thunderstorm)
-			boolean canSleep = world.getRegistryKey() == World.OVERWORLD && (world.isThundering() || (ticks >= 12542 && ticks < 23460));
+			boolean canSleep = world.dimension() == Level.OVERWORLD && (world.isThundering() || (ticks >= 12542 && ticks < 23460));
 			if (canSleep) {
-				timeLine = timeLine.copy().append(Text.translatable("nitrogenium.info.can_sleep").formatted(net.minecraft.util.Formatting.AQUA));
+				timeLine = timeLine.copy().append(Component.translatable("nitrogenium.info.can_sleep").withStyle(net.minecraft.ChatFormatting.AQUA));
 			}
 			lines.add(timeLine);
 		}

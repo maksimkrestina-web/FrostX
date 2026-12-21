@@ -4,6 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.nitrogenium.Nitrogenium;
@@ -12,13 +13,6 @@ import dev.nitrogenium.render.terrain.FaceCulling;
 import dev.nitrogenium.render.terrain.FaceRangeHolder;
 import dev.nitrogenium.render.terrain.FaceRanges;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.DynamicUniforms;
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.render.chunk.Buffers;
-import net.minecraft.util.math.ChunkSectionPos;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -26,6 +20,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.DynamicUniforms;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.chunk.SectionBuffers;
+import net.minecraft.core.SectionPos;
 
 /**
  * Nitrogenium region renderer: the Sodium-style terrain path, built on Minecraft's own GPU API.
@@ -49,7 +48,7 @@ public final class RegionRenderer {
 	/** Arenas with draws this frame, per layer. */
 	@SuppressWarnings("unchecked")
 	private static final ArrayList<RegionArena>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>()};
-	private static final ArrayList<RenderPass.RenderObject<Object>> OBJECTS = new ArrayList<>();
+	private static final ArrayList<RenderPass.Draw<Object>> OBJECTS = new ArrayList<>();
 	private static final ArrayList<RegionArena> MAINTENANCE = new ArrayList<>();
 	/** Arenas with freed ranges that still hold old geometry (zeroed a little every frame). */
 	private static final ArrayList<RegionArena> ZERO_QUEUE = new ArrayList<>();
@@ -66,12 +65,12 @@ public final class RegionRenderer {
 
 	// per-frame collection state (render thread)
 	private static List<Object> uniformList;
-	private static DynamicUniforms.ChunkSectionsValue sectionValue;
+	private static DynamicUniforms.ChunkSectionInfo sectionValue;
 	private static int sectionValueIndex = -1;
 	private static int fadeValueFor = -1;
 	private static int fadeValueIndex;
 	private static int maxQuadEnd;
-	private static BlockRenderLayer currentLayer;
+	private static ChunkSectionLayer currentLayer;
 
 	// statistics
 	static int repacks;
@@ -88,9 +87,9 @@ public final class RegionRenderer {
 				&& NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
 	}
 
-	static int arenaIndex(BlockRenderLayer layer) {
-		if (layer == BlockRenderLayer.SOLID) return 0;
-		if (layer == BlockRenderLayer.CUTOUT) return 1;
+	static int arenaIndex(ChunkSectionLayer layer) {
+		if (layer == ChunkSectionLayer.SOLID) return 0;
+		if (layer == ChunkSectionLayer.CUTOUT) return 1;
 		return -1;
 	}
 
@@ -100,8 +99,8 @@ public final class RegionRenderer {
 	 * Worker thread, right after a section layer was meshed: store positions relative to the region
 	 * so the render thread does not have to touch every vertex during upload.
 	 */
-	public static void prepareOnWorker(BlockRenderLayer layer, BuiltBuffer built, int sectionX, int sectionY, int sectionZ) {
-		if (!enabled() || arenaIndex(layer) < 0 || built.getSortedBuffer() != null) return;
+	public static void prepareOnWorker(ChunkSectionLayer layer, MeshData built, int sectionX, int sectionY, int sectionZ) {
+		if (!enabled() || arenaIndex(layer) < 0 || built.indexBuffer() != null) return;
 		if (shift(built, (sectionX & 7) * 16, (sectionY & 3) * 16, (sectionZ & 7) * 16)) {
 			((FaceRangeHolder) (Object) built).nitrogenium$setRegionShifted(true);
 		}
@@ -111,16 +110,16 @@ public final class RegionRenderer {
 	 * Replaces {@code ChunkRenderData.upload} for opaque and cutout layers.
 	 * Returns true when the layer was stored in a region arena (vanilla upload is skipped).
 	 */
-	public static boolean upload(Map<BlockRenderLayer, Buffers> buffersByLayer, BlockRenderLayer layer,
-			BuiltBuffer built, long sectionPos) {
+	public static boolean upload(Map<ChunkSectionLayer, SectionBuffers> buffersByLayer, ChunkSectionLayer layer,
+			MeshData built, long sectionPos) {
 		FaceRangeHolder holder = (FaceRangeHolder) (Object) built;
-		int sx = ChunkSectionPos.unpackX(sectionPos), sy = ChunkSectionPos.unpackY(sectionPos), sz = ChunkSectionPos.unpackZ(sectionPos);
+		int sx = SectionPos.x(sectionPos), sy = SectionPos.y(sectionPos), sz = SectionPos.z(sectionPos);
 		int dx = (sx & 7) * 16, dy = (sy & 3) * 16, dz = (sz & 7) * 16;
 		int li = arenaIndex(layer);
-		BuiltBuffer.DrawParameters params = built.getDrawParameters();
-		boolean eligible = enabled() && li >= 0 && built.getSortedBuffer() == null
-				&& params.mode() == VertexFormat.DrawMode.QUADS && params.vertexCount() >= 4
-				&& params.format().equals(layer.getPipeline().getVertexFormat());
+		MeshData.DrawState params = built.drawState();
+		boolean eligible = enabled() && li >= 0 && built.indexBuffer() == null
+				&& params.mode() == VertexFormat.Mode.QUADS && params.vertexCount() >= 4
+				&& params.format().equals(layer.pipeline().getVertexFormat());
 		int stride = params.format().getVertexSize();
 		int rx = sx >> 3, ry = sy >> 2, rz = sz >> 3;
 		long key = Region.key(rx, ry, rz);
@@ -150,7 +149,7 @@ public final class RegionRenderer {
 				holder.nitrogenium$setRegionShifted(true);
 			}
 			int quads = params.vertexCount() / 4;
-			ByteBuffer data = built.getBuffer();
+			ByteBuffer data = built.vertexBuffer();
 			if (data.remaining() != quads * 4 * stride) {
 				shift(built, -dx, -dy, -dz);
 				holder.nitrogenium$setRegionShifted(false);
@@ -178,7 +177,7 @@ public final class RegionRenderer {
 			}
 
 			// the previous mesh of this section: freed first, its place is offered back to the new one
-			Buffers existing = buffersByLayer.get(layer);
+			SectionBuffers existing = buffersByLayer.get(layer);
 			int hint = -1;
 			if (existing != null) {
 				if (existing.getVertexBuffer() instanceof ArenaSlice old && old.arena == arena && !old.isClosed()) hint = old.offset;
@@ -196,7 +195,7 @@ public final class RegionRenderer {
 				existing.setIndexCount(quads * 6);
 				existing.setIndexType(params.indexType());
 			} else {
-				buffersByLayer.put(layer, new Buffers(slice, null, quads * 6, params.indexType()));
+				buffersByLayer.put(layer, new SectionBuffers(slice, null, quads * 6, params.indexType()));
 			}
 			return true;
 		} catch (Throwable t) {
@@ -210,13 +209,13 @@ public final class RegionRenderer {
 	}
 
 	/** Adds (dx, dy, dz) to every vertex position. */
-	private static boolean shift(BuiltBuffer built, int dx, int dy, int dz) {
-		BuiltBuffer.DrawParameters params = built.getDrawParameters();
+	private static boolean shift(MeshData built, int dx, int dy, int dz) {
+		MeshData.DrawState params = built.drawState();
 		VertexFormat format = params.format();
 		if (!format.contains(VertexFormatElement.POSITION)
 				|| VertexFormatElement.POSITION.type() != VertexFormatElement.Type.FLOAT) return false;
 		if (dx == 0 && dy == 0 && dz == 0) return true;
-		ByteBuffer buf = built.getBuffer();
+		ByteBuffer buf = built.vertexBuffer();
 		if (buf.isReadOnly()) return false;
 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
 		int stride = format.getVertexSize();
@@ -233,7 +232,7 @@ public final class RegionRenderer {
 
 	static void release(ArenaSlice slice) {
 		if (!RenderSystem.isOnRenderThread()) {
-			MinecraftClient.getInstance().execute(() -> release(slice));
+			Minecraft.getInstance().execute(() -> release(slice));
 			return;
 		}
 		RegionArena arena = slice.arena;
@@ -291,7 +290,7 @@ public final class RegionRenderer {
 	 */
 	public static void onWorldLeave() {
 		// runs a little after the disconnect; if a new world is already there, its arenas are in use
-		if (MinecraftClient.getInstance().world != null) return;
+		if (Minecraft.getInstance().level != null) return;
 		int leftover = 0;
 		for (int i = 0, n = REGION_LIST.size(); i < n; i++) {
 			Region r = REGION_LIST.get(i);
@@ -333,7 +332,7 @@ public final class RegionRenderer {
 	}
 
 	/** Start of every client frame (outside any render pass). */
-	public static void onFrameStart(MinecraftClient client) {
+	public static void onFrameStart(Minecraft client) {
 		if (!MAINTENANCE.isEmpty() || !ZERO_QUEUE.isEmpty()) {
 			try {
 				maintain();
@@ -343,7 +342,7 @@ public final class RegionRenderer {
 		}
 		if (reloadRequested) {
 			reloadRequested = false;
-			if (client.worldRenderer != null && client.world != null) client.worldRenderer.reload();
+			if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
 		}
 	}
 
@@ -363,14 +362,14 @@ public final class RegionRenderer {
 	 */
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	public static boolean tryHandle(List list, Object element) {
-		if (element instanceof DynamicUniforms.ChunkSectionsValue value) {
+		if (element instanceof DynamicUniforms.ChunkSectionInfo value) {
 			uniformList = list;
 			sectionValue = value;
 			list.add(value);
 			sectionValueIndex = list.size() - 1;
 			return true;
 		}
-		if (!(element instanceof RenderPass.RenderObject<?> ro) || !(ro.vertexBuffer() instanceof ArenaSlice slice)) {
+		if (!(element instanceof RenderPass.Draw<?> ro) || !(ro.vertexBuffer() instanceof ArenaSlice slice)) {
 			return false;
 		}
 		if (slice.isClosed() || uniformList == null || sectionValue == null) return true;
@@ -417,8 +416,8 @@ public final class RegionRenderer {
 		return true;
 	}
 
-	private static DynamicUniforms.ChunkSectionsValue regionValue(Region region, float visibility) {
-		return new DynamicUniforms.ChunkSectionsValue(sectionValue.modelView(), region.originX, region.originY,
+	private static DynamicUniforms.ChunkSectionInfo regionValue(Region region, float visibility) {
+		return new DynamicUniforms.ChunkSectionInfo(sectionValue.modelView(), region.originX, region.originY,
 				region.originZ, visibility, sectionValue.textureAtlasWidth(), sectionValue.textureAtlasHeight());
 	}
 
@@ -428,14 +427,14 @@ public final class RegionRenderer {
 	 */
 	public static void endCollect() {
 		if (maxQuadEnd > 0) {
-			RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS).getIndexBuffer(maxQuadEnd * 6);
+			RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).getBuffer(maxQuadEnd * 6);
 		}
 	}
 
 	// ------------------------------------------------------------------ drawing
 
 	public static void setCurrentLayer(Object layer) {
-		currentLayer = layer instanceof BlockRenderLayer l ? l : null;
+		currentLayer = layer instanceof ChunkSectionLayer l ? l : null;
 	}
 
 	public static boolean hasDraws() {
@@ -449,10 +448,10 @@ public final class RegionRenderer {
 		int li = currentLayer == null ? -1 : arenaIndex(currentLayer);
 		if (li < 0 || VISIBLE[li].isEmpty()) return;
 		try {
-			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-			GpuBuffer indexBuffer = seq.getIndexBuffer(maxQuadEnd * 6);
-			VertexFormat.IndexType indexType = seq.getIndexType();
-			boolean culls = currentLayer.getPipeline().isCull();
+			RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+			GpuBuffer indexBuffer = seq.getBuffer(maxQuadEnd * 6);
+			VertexFormat.IndexType indexType = seq.type();
+			boolean culls = currentLayer.pipeline().isCull();
 			OBJECTS.clear();
 			ArrayList<RegionArena> visible = VISIBLE[li];
 			for (int a = 0, na = visible.size(); a < na; a++) {
@@ -478,7 +477,7 @@ public final class RegionRenderer {
 					}
 					BiConsumer consumer = runUniform != boundUniform ? consumer(runUniform) : null;
 					boundUniform = runUniform;
-					OBJECTS.add(new RenderPass.RenderObject<>(0, arena.buffer, null, null,
+					OBJECTS.add(new RenderPass.Draw<>(0, arena.buffer, null, null,
 							runStart * 6, (runEnd - runStart) * 6, consumer));
 					if (i < dl.size) {
 						runStart = dl.visStart[i];

@@ -3,13 +3,12 @@ package dev.nitrogenium.util;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * Android: screenshots land deep in the launcher's private game folder, where the gallery never
@@ -30,9 +29,9 @@ public final class ScreenshotGallery {
 	private ScreenshotGallery() {
 	}
 
-	public static void onTick(MinecraftClient client) {
+	public static void onTick(Minecraft client) {
 		if (!NitrogeniumConfig.get().screenshotsToGallery || !EnvironmentDetector.get().android()) return;
-		boolean pressed = client.options.screenshotKey.isPressed();
+		boolean pressed = client.options.keyScreenshot.isDown();
 		long now = System.currentTimeMillis();
 		if (pressed && !wasPressed) {
 			watchFrom = now - 1000;
@@ -41,7 +40,7 @@ public final class ScreenshotGallery {
 		wasPressed = pressed;
 		if (now > watchUntil || ++ticks % 10 != 0 || scanning) return;
 		scanning = true;
-		File dir = new File(client.runDirectory, "screenshots");
+		File dir = new File(client.gameDirectory, "screenshots");
 		long from = watchFrom;
 		IoExecutor.submit(() -> {
 			try {
@@ -52,7 +51,7 @@ public final class ScreenshotGallery {
 		});
 	}
 
-	private static void copyNew(MinecraftClient client, File dir, long from) {
+	private static void copyNew(Minecraft client, File dir, long from) {
 		File[] files = dir.listFiles((d, n) -> n.endsWith(".png"));
 		if (files == null) return;
 		for (File f : files) {
@@ -61,11 +60,11 @@ public final class ScreenshotGallery {
 			if (Files.exists(dest)) continue;
 			boolean ok = copy(f.toPath());
 			client.execute(() -> {
-				if (client.inGameHud == null) return;
-				if (ok) client.inGameHud.setOverlayMessage(Text.translatable("nitrogenium.screenshot.gallery"), false);
+				if (client.gui == null) return;
+				if (ok) client.gui.setOverlayMessage(Component.translatable("nitrogenium.screenshot.gallery"), false);
 				else if (!warned) {
 					warned = true;
-					client.inGameHud.setOverlayMessage(Text.translatable("nitrogenium.screenshot.no_access"), false);
+					client.gui.setOverlayMessage(Component.translatable("nitrogenium.screenshot.no_access"), false);
 				}
 			});
 			if (!ok) {

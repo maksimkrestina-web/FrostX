@@ -1,12 +1,12 @@
 package dev.nitrogenium.mixin.cull;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.LeavesBlock;
-import net.minecraft.client.render.block.BlockModelRenderer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,20 +24,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * to vanilla. {@code require = 0}: if this hook cannot be applied, {@link LeavesBlockMixin} still
  * culls every leaf-against-leaf face as before. Runs on the meshing threads.
  */
-@Mixin(BlockModelRenderer.class)
+@Mixin(ModelBlockRenderer.class)
 public abstract class LeavesBlockDepthMixin {
 	@Unique
-	private static final ThreadLocal<BlockPos.Mutable> NITROGENIUM$BEYOND = ThreadLocal.withInitial(BlockPos.Mutable::new);
+	private static final ThreadLocal<BlockPos.MutableBlockPos> NITROGENIUM$BEYOND = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
-	@Inject(method = "shouldDrawFace", at = @At("HEAD"), cancellable = true, require = 0)
-	private static void nitrogenium$depthCulling(BlockRenderView world, BlockState state, boolean cull, Direction side, BlockPos pos,
+	@Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true, require = 0)
+	private static void nitrogenium$depthCulling(BlockAndTintGetter world, BlockState state, boolean cull, Direction side, BlockPos pos,
 			CallbackInfoReturnable<Boolean> cir) {
 		if (!cull || !(state.getBlock() instanceof LeavesBlock)) return;
 		// fast (opaque) leaves are culled by vanilla already; the option off means vanilla's fancy look
 		if (!LeavesBlockAccess.cutout() || !NitrogeniumConfig.get().leavesCulling) return;
 		BlockState next = world.getBlockState(pos);
 		if (!(next.getBlock() instanceof LeavesBlock)) return;
-		BlockState beyond = world.getBlockState(NITROGENIUM$BEYOND.get().set(pos, side));
-		cir.setReturnValue(!(beyond.getBlock() instanceof LeavesBlock || beyond.isOpaqueFullCube()));
+		BlockState beyond = world.getBlockState(NITROGENIUM$BEYOND.get().setWithOffset(pos, side));
+		cir.setReturnValue(!(beyond.getBlock() instanceof LeavesBlock || beyond.isSolidRender()));
 	}
 }

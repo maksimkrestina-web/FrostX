@@ -1,7 +1,7 @@
 package dev.nitrogenium.gui.hud;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Shared placement and style for Nitrogenium's HUD panels: player-chosen position (set in the
@@ -51,10 +51,10 @@ public final class HudLayout {
 	 * Places a panel of unscaled size w×h. {@code defX}/{@code defY} is its automatic screen
 	 * position for the scaled size. Returns {x, y} on screen and pushes the transform.
 	 */
-	public static int[] begin(DrawContext c, Panel panel, int defX, int defY, int w, int h) {
+	public static int[] begin(GuiGraphics c, Panel panel, int defX, int defY, int w, int h) {
 		float s = scale();
-		int sw = c.getScaledWindowWidth();
-		int sh = c.getScaledWindowHeight();
+		int sw = c.guiWidth();
+		int sh = c.guiHeight();
 		int pw = Math.round(w * s);
 		int ph = Math.round(h * s);
 		double[] pos = NitrogeniumConfig.get().hudPositions[panel.ordinal()];
@@ -72,15 +72,15 @@ public final class HudLayout {
 		r[2] = pw;
 		r[3] = ph;
 		SEEN[panel.ordinal()] = frame;
-		var m = c.getMatrices();
+		var m = c.pose();
 		m.pushMatrix();
 		m.translate(x, y);
 		m.scale(s, s);
 		return r; // x, y, width, height: shared per panel, read-only for callers (no array per frame)
 	}
 
-	public static void end(DrawContext c) {
-		c.getMatrices().popMatrix();
+	public static void end(GuiGraphics c) {
+		c.pose().popMatrix();
 	}
 
 	public static boolean isCustom(Panel panel) {

@@ -30,26 +30,26 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		// Russian UI, so the screenshots show the Russian text
 		context.runOnClient(client -> {
-			client.options.language = "ru_ru";
-			client.getLanguageManager().setLanguage("ru_ru");
+			client.options.languageCode = "ru_ru";
+			client.getLanguageManager().setSelected("ru_ru");
 		});
-		context.runOnClient(client -> client.reloadResources());
+		context.runOnClient(client -> client.reloadResourcePacks());
 		context.waitTicks(40);
 		// the driver workaround must turn anisotropic filtering off with a value the option accepts
 		context.runOnClient(client -> {
-			var anisotropy = client.options.getMaxAnisotropy();
+			var anisotropy = client.options.maxAnisotropyBit();
 			int off = dev.nitrogenium.NitrogeniumClient.lowestAccepted(anisotropy, -1);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] anisotropic filtering off value: {}", off);
-			if (off < 0 || anisotropy.getCallbacks().validate(off).isEmpty()) {
+			if (off < 0 || anisotropy.values().validateValue(off).isEmpty()) {
 				throw new AssertionError("No accepted 'off' value for anisotropic filtering");
 			}
 		});
 		context.runOnClient(client -> {
-			client.options.getViewDistance().setValue(10);
-			client.options.getChunkFade().setValue(0.0);
+			client.options.renderDistance().set(10);
+			client.options.chunkSectionFadeInTime().set(0.0);
 			// the loading screen's background blur takes seconds per frame on a software GPU, and the
 			// game test runs client and server in lock-step, so world generation crawls without this
-			client.options.getMenuBackgroundBlurriness().setValue(0);
+			client.options.menuBackgroundBlurriness().set(0);
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();
 			cfg.telemetryHud = true;
 			cfg.hudPosition = NitrogeniumConfig.HudPosition.TOP_RIGHT;
@@ -93,7 +93,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion mode {}, iris {}, shaders active {}", companion,
 					dev.nitrogenium.compat.Compat.IRIS, context.computeOnClient(client -> dev.nitrogenium.compat.Compat.shadersActive()));
 			if (companion) {
-				context.runOnClient(client -> client.options.hudHidden = true);
+				context.runOnClient(client -> client.options.hideGui = true);
 				context.waitTicks(40);
 				context.takeScreenshot("nitrogenium-iris-world");
 				float irisMs = measureFrameMs(context);
@@ -103,7 +103,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
-				client.options.hudHidden = true;
+				client.options.hideGui = true;
 			});
 			context.waitTicks(20);
 			Path regions = context.takeScreenshot("nitrogenium-terrain-regions");
@@ -176,12 +176,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
 				int before = cfg.maxParticles;
 				cfg.maxParticles = 500;
-				net.minecraft.client.particle.ParticleManager pm = client.particleManager;
+				net.minecraft.client.particle.ParticleEngine pm = client.particleEngine;
 				int existing = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
-				net.minecraft.client.network.ClientPlayerEntity p = client.player;
+				net.minecraft.client.player.LocalPlayer p = client.player;
 				int created = 0;
 				for (int i = 0; i < 3000; i++) {
-					if (pm.addParticle(net.minecraft.particle.ParticleTypes.FLAME,
+					if (pm.createParticle(net.minecraft.core.particles.ParticleTypes.FLAME,
 							p.getX(), p.getY() + 1.5, p.getZ(), 0.0, 0.0, 0.0) != null) created++;
 				}
 				int counted = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
@@ -191,7 +191,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(1);
 			int afterTick = context.computeOnClient(client ->
-					((dev.nitrogenium.render.cull.ParticleCounter) client.particleManager).nitrogenium$liveParticles());
+					((dev.nitrogenium.render.cull.ParticleCounter) client.particleEngine).nitrogenium$liveParticles());
 			context.waitTicks(5);
 			context.runOnClient(client -> {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -205,7 +205,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			}
 			// chunk fade-in: fading sections get their own uniform block inside the region path
 			context.runOnClient(client -> {
-				client.options.getChunkFade().setValue(1.0);
+				client.options.chunkSectionFadeInTime().set(1.0);
 				RegionRenderer.requestReload();
 			});
 			context.waitTicks(10);
@@ -215,7 +215,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			double fadeDiff = imageDiff(regions, faded);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] chunk fade with regions: image difference after fade-in {}%",
 					String.format(java.util.Locale.ROOT, "%.4f", fadeDiff * 100));
-			context.runOnClient(client -> client.options.getChunkFade().setValue(0.0));
+			context.runOnClient(client -> client.options.chunkSectionFadeInTime().set(0.0));
 			context.waitTicks(5);
 			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
 			// leaves culling: mesh size with and without inner leaf faces
@@ -324,18 +324,18 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] zoom: held {}x, after scroll {}x, released {}x", zoomFactor, zoomScrolled, zoomOff);
 			if (zoomFactor < 3.5 || zoomScrolled <= zoomFactor || zoomOff > 1.01) throw new AssertionError("Zoom misbehaves");
 
-			float yawBefore = context.computeOnClient(client -> client.player.getYaw());
+			float yawBefore = context.computeOnClient(client -> client.player.getYRot());
 			context.getInput().holdKey(Utilities.freelookKey());
 			context.waitTicks(5);
 			context.getInput().moveCursor(400, 0);
 			context.waitTicks(5);
-			boolean third = context.computeOnClient(client -> !client.options.getPerspective().isFirstPerson());
-			float yawDuring = context.computeOnClient(client -> client.player.getYaw());
+			boolean third = context.computeOnClient(client -> !client.options.getCameraType().isFirstPerson());
+			float yawDuring = context.computeOnClient(client -> client.player.getYRot());
 			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
 			context.takeScreenshot("nitrogenium-freelook");
 			context.getInput().releaseKey(Utilities.freelookKey());
 			context.waitTicks(5);
-			boolean firstAgain = context.computeOnClient(client -> client.options.getPerspective().isFirstPerson());
+			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
 					third, yawBefore, yawDuring, camYaw, firstAgain);
 			if (!third || Math.abs(yawDuring - yawBefore) > 0.01f || !firstAgain) {
@@ -345,7 +345,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// 2) HUD and options screen.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = true;
-				client.options.hudHidden = false;
+				client.options.hideGui = false;
 			});
 			context.waitTicks(10);
 			context.takeScreenshot("nitrogenium-hud");
@@ -360,24 +360,24 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			// chat history screen, effect/durability panels and the mob spawn overlay.
 			// a chest screen (the test player is in creative, where the inventory is the creative screen)
 			context.setScreen(() -> {
-				var inv = net.minecraft.client.MinecraftClient.getInstance().player.getInventory();
-				return new net.minecraft.client.gui.screen.ingame.GenericContainerScreen(
-						net.minecraft.screen.GenericContainerScreenHandler.createGeneric9x3(99, inv), inv,
-						net.minecraft.text.Text.literal("Test chest"));
+				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
+				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(
+						net.minecraft.world.inventory.ChestMenu.threeRows(99, inv), inv,
+						net.minecraft.network.chat.Component.literal("Test chest"));
 			});
 			context.waitTicks(10);
-			boolean sortButton = context.computeOnClient(client -> client.currentScreen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.currentScreen).stream()
+			boolean sortButton = context.computeOnClient(client -> client.screen != null
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
-					(net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen));
+					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-inventory");
-			context.runOnClient(client -> client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("Base at 120 64 -340, ask " + client.getSession().getUsername())));
-			context.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen("", false));
+			context.runOnClient(client -> client.gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
+			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
-			boolean chatButton = context.computeOnClient(client -> client.currentScreen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.currentScreen).stream()
+			boolean chatButton = context.computeOnClient(client -> client.screen != null
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
 			context.waitTicks(5);
@@ -387,11 +387,11 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				NitrogeniumConfig.get().effectsHud = true;
 				NitrogeniumConfig.get().durabilityHud = true;
 				NitrogeniumConfig.get().lightOverlay = true;
-				client.player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-						net.minecraft.entity.effect.StatusEffects.SPEED, 2400, 1));
-				client.player.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-						net.minecraft.entity.effect.StatusEffects.POISON, 300, 0));
-				client.player.setPitch(60f);
+				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+						net.minecraft.world.effect.MobEffects.SPEED, 2400, 1));
+				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+						net.minecraft.world.effect.MobEffects.POISON, 300, 0));
+				client.player.setXRot(60f);
 			});
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().minimap = true;
@@ -415,14 +415,14 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().lightOverlay = false;
 				NitrogeniumConfig.get().durabilityHud = false;
-				client.player.clearStatusEffects();
+				client.player.removeAllEffects();
 			});
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] utilities: sort button {}, chat copy button {}", sortButton, chatButton);
 			if (!companion && (!sortButton || !chatButton)) throw new AssertionError("Utility buttons missing");
 
 			// 2-hud) Interface customization: hide lines, scale, opacity, custom positions, editor.
 			String temps = context.computeOnClient(client -> {
-				net.minecraft.text.Text t = dev.nitrogenium.gui.hud.Temperatures.line(true);
+				net.minecraft.network.chat.Component t = dev.nitrogenium.gui.hud.Temperatures.line(true);
 				return t == null ? "null" : t.getString();
 			});
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] temperature line: {} (sensors {})", temps,
@@ -443,7 +443,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("nitrogenium-hud-custom");
 			int[] telRect = context.computeOnClient(client -> dev.nitrogenium.gui.hud.HudLayout.rect(dev.nitrogenium.gui.hud.HudLayout.Panel.TELEMETRY));
-			int[] scr = context.computeOnClient(client -> new int[]{client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight()});
+			int[] scr = context.computeOnClient(client -> new int[]{client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()});
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] custom layout: telemetry rect {} screen {}x{}",
 					java.util.Arrays.toString(telRect), scr[0], scr[1]);
 			if (telRect == null || telRect[0] + telRect[2] < scr[0] - 2 || telRect[1] + telRect[3] < scr[1] - 2) {
@@ -473,7 +473,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
 			world.getServer().runCommand("setblock 4 -44 0 glowstone");
 			world.getServer().runCommand("setblock 4 -43 0 lava");
-			context.runOnClient(client -> client.options.hudHidden = true);
+			context.runOnClient(client -> client.options.hideGui = true);
 			context.waitTicks(40);
 			waitForTerrain(context, "shaders");
 			Path plain = context.takeScreenshot("nitrogenium-shader-off");
@@ -679,7 +679,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				sh.shadows = true;
 				sh.entityShadows = true;
 				sh.ownShadow = true;
-				client.options.hudHidden = true;
+				client.options.hideGui = true;
 			});
 			context.waitTicks(30);
 			Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
@@ -727,7 +727,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("nitrogenium-shader-taa-off");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.taa = true;
-				client.options.hudHidden = false;
+				client.options.hideGui = false;
 			});
 
 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
@@ -738,7 +738,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
-			context.runOnClient(client -> client.options.hudHidden = true);
+			context.runOnClient(client -> client.options.hideGui = true);
 			String[] times = {"6000", "12250"};
 			String[] timeNames = {"noon", "sunset"};
 			for (int ti = 0; ti < times.length; ti++) {
@@ -766,7 +766,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					NitrogeniumConfig.get().shaders.apply(preset);
 					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
 					NitrogeniumConfig.get().shaders.autoReduce = false;
-					client.options.hudHidden = false;
+					client.options.hideGui = false;
 				});
 				context.waitTicks(30);
 				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
@@ -775,13 +775,13 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hudHidden = false;
+				client.options.hideGui = false;
 			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tick freeze");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hudHidden = false;
+				client.options.hideGui = false;
 			});
 			context.waitTicks(4);
 			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
@@ -790,7 +790,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
-			context.runOnClient(client -> client.options.hudHidden = true);
+			context.runOnClient(client -> client.options.hideGui = true);
 			context.waitTicks(40);
 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
 			Path wallOn = context.takeScreenshot("nitrogenium-entity-culling-wall");
@@ -818,7 +818,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2b) Full bright at night, info panel.
 			world.getServer().runCommand("time set 18000");
-			context.runOnClient(client -> client.options.hudHidden = true);
+			context.runOnClient(client -> client.options.hideGui = true);
 			context.waitTicks(20);
 			Path night = context.takeScreenshot("nitrogenium-night");
 			context.runOnClient(client -> NitrogeniumConfig.get().fullbright = true);
@@ -833,7 +833,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				NitrogeniumConfig.get().infoHud = true;
 				NitrogeniumConfig.get().lookAtHud = true;
 				NitrogeniumConfig.get().durabilityHud = true;
-				client.options.hudHidden = false;
+				client.options.hideGui = false;
 			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
@@ -866,15 +866,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		}
 		for (int second = 0; second <= 90; second += 5) {
 			String state = context.computeOnClient(client -> {
-				var builder = client.worldRenderer.getChunkBuilder();
-				return "upload=" + builder.getChunksToUpload() + " scheduled=" + builder.getScheduledTaskCount()
-						+ " complete=" + client.worldRenderer.isTerrainRenderComplete()
-						+ " built=" + client.worldRenderer.getCompletedChunkCount()
+				var builder = client.levelRenderer.getSectionRenderDispatcher();
+				return "upload=" + builder.getToUpload() + " scheduled=" + builder.getCompileQueueSize()
+						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
+						+ " built=" + client.levelRenderer.countRenderedSections()
 						+ " budget=" + NitrogeniumConfig.get().budgetedChunkUploads;
 			});
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} t={}s {}", label, second, state);
-			if (second >= 5 && context.computeOnClient(client -> client.worldRenderer.isTerrainRenderComplete()
-					&& client.worldRenderer.getCompletedChunkCount() > 50)) return;
+			if (second >= 5 && context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()
+					&& client.levelRenderer.countRenderedSections() > 50)) return;
 			if (second == 40) {
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] still loading after 40 s, disabling upload budget");
 				context.runOnClient(client -> NitrogeniumConfig.get().budgetedChunkUploads = false);
@@ -891,14 +891,14 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	}
 
 	/** {entity occluded, chest occluded} for the culling test scene. */
-	private static boolean[] occlusionState(net.minecraft.client.MinecraftClient client) {
+	private static boolean[] occlusionState(net.minecraft.client.Minecraft client) {
 		boolean entity = false;
-		for (net.minecraft.entity.Entity e : client.world.getEntities()) {
-			if (e instanceof net.minecraft.entity.decoration.ArmorStandEntity) {
+		for (net.minecraft.world.entity.Entity e : client.level.entitiesForRendering()) {
+			if (e instanceof net.minecraft.world.entity.decoration.ArmorStand) {
 				entity = ((dev.nitrogenium.render.cull.Cullable) e).nitrogenium$isOccluded();
 			}
 		}
-		net.minecraft.block.entity.BlockEntity be = client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(-20, -60, 31));
+		net.minecraft.world.level.block.entity.BlockEntity be = client.level.getBlockEntity(new net.minecraft.core.BlockPos(-20, -60, 31));
 		boolean chest = be != null && ((dev.nitrogenium.render.cull.Cullable) be).nitrogenium$isOccluded();
 		return new boolean[]{entity, chest};
 	}

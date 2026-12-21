@@ -1,13 +1,13 @@
 package dev.nitrogenium.util.map;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.gui.hud.HudLayout;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /**
  * Anti-aliased art for the maps, rasterised at the screen's real pixel density (GUI scale × HUD
@@ -21,14 +21,14 @@ import net.minecraft.util.Identifier;
  * Everything is rebuilt only when the size, density or HUD opacity changes.
  */
 final class MapArt {
-	static final Identifier FRAME = Identifier.of(Nitrogenium.MOD_ID, "minimap_frame");
-	static final Identifier SPRITES = Identifier.of(Nitrogenium.MOD_ID, "map_sprites");
+	static final Identifier FRAME = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap_frame");
+	static final Identifier SPRITES = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "map_sprites");
 
 	// sprite cells, in GUI pixels: {x, size}
 	static final int[] ARROW = {0, 13}, DOT = {13, 4}, DOT_SHADOW = {17, 7}, PIN = {24, 8}, PIN_SHADOW = {32, 10}, BADGE = {42, 9};
 	private static final int ATLAS_W = 51, ATLAS_H = 13;
 
-	private static NativeImageBackedTexture frameTex, spriteTex;
+	private static DynamicTexture frameTex, spriteTex;
 	private static int frameBox = -1, frameS, frameBg, frameW, frameH;
 	private static int spriteS = -1;
 	private static boolean failed;
@@ -37,27 +37,27 @@ final class MapArt {
 	}
 
 	/** Physical pixels per GUI pixel for HUD drawing (1..4). */
-	static int density(MinecraftClient client, boolean hud) {
-		double gui = client.getWindow().getScaleFactor();
+	static int density(Minecraft client, boolean hud) {
+		double gui = client.getWindow().getGuiScale();
 		double k = gui * (hud ? HudLayout.scale() : 1.0);
 		return (int) Math.max(1, Math.min(4, Math.ceil(k - 0.01)));
 	}
 
 	// ---------------------------------------------------------------- sprites
 
-	static boolean sprites(MinecraftClient client, int s) {
+	static boolean sprites(Minecraft client, int s) {
 		if (failed) return false;
 		if (spriteTex != null && s == spriteS) return true;
 		try {
 			int w = ATLAS_W * s, h = ATLAS_H * s;
-			NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "nitrogenium map sprites", w, h, false);
-			NativeImage img = tex.getImage();
+			DynamicTexture tex = new DynamicTexture(() -> "nitrogenium map sprites", w, h, false);
+			NativeImage img = tex.getPixels();
 			if (img == null) return false;
 			for (int y = 0; y < h; y++) {
-				for (int x = 0; x < w; x++) img.setColorArgb(x, y, spritePixel((x + 0.5f) / s, (y + 0.5f) / s, 1f / s));
+				for (int x = 0; x < w; x++) img.setPixel(x, y, spritePixel((x + 0.5f) / s, (y + 0.5f) / s, 1f / s));
 			}
 			tex.upload();
-			client.getTextureManager().registerTexture(SPRITES, tex);
+			client.getTextureManager().register(SPRITES, tex);
 			spriteTex = tex;
 			spriteS = s;
 			return true;
@@ -69,14 +69,14 @@ final class MapArt {
 	}
 
 	/** Draws a sprite cell with its top-left at (x, y) GUI pixels, tinted by {@code color}. */
-	static void sprite(DrawContext c, int[] cell, int x, int y, int color) {
+	static void sprite(GuiGraphics c, int[] cell, int x, int y, int color) {
 		int s = spriteS;
-		c.drawTexture(RenderPipelines.GUI_TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
+		c.blit(RenderPipelines.GUI_TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
 				cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
 	}
 
 	/** Same, centred on (x, y). */
-	static void spriteCentered(DrawContext c, int[] cell, int x, int y, int color) {
+	static void spriteCentered(GuiGraphics c, int[] cell, int x, int y, int color) {
 		sprite(c, cell, x - cell[1] / 2, y - cell[1] / 2, color);
 	}
 
@@ -147,14 +147,14 @@ final class MapArt {
 	 * Frame for a minimap of {@code size} GUI px with {@code pad} around it. Left half of the
 	 * texture: layer under the map; right half: layer over it.
 	 */
-	static boolean frame(MinecraftClient client, int size, int pad, int s, int bg) {
+	static boolean frame(Minecraft client, int size, int pad, int s, int bg) {
 		if (failed) return false;
 		int box = size + 2 * pad;
 		if (frameTex != null && box == frameBox && s == frameS && bg == frameBg) return true;
 		try {
 			int b = box * s;
-			NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "nitrogenium minimap frame", b * 2, b, false);
-			NativeImage img = tex.getImage();
+			DynamicTexture tex = new DynamicTexture(() -> "nitrogenium minimap frame", b * 2, b, false);
+			NativeImage img = tex.getPixels();
 			if (img == null) return false;
 			float c = (pad + size / 2f) * s, r = size / 2f * s, one = s;
 			for (int y = 0; y < b; y++) {
@@ -167,7 +167,7 @@ final class MapArt {
 					float sh = 1f - smooth(r - 2f * one, r + 4.5f * one, ds);
 					int under = alpha(0xFF000000, 0.5f * sh);
 					under = over(under, alpha(bg, aa(r + 0.6f * one - d)));
-					img.setColorArgb(x, y, under);
+					img.setPixel(x, y, under);
 					// over: inner vignette, inner highlight, glass rim with a light top, dark hairline outside
 					int top = 0;
 					if (d < r) {
@@ -179,11 +179,11 @@ final class MapArt {
 					int rim = 0xFF000000 | MapPainter.mix(0xE0F7FF, 0x2C7FB8, t);
 					top = over(top, alpha(rim, band(d, r - 1.2f * one, r + 0.9f * one)));
 					top = over(top, alpha(0xFF02060C, 0.7f * band(d, r + 0.9f * one, r + 1.8f * one)));
-					img.setColorArgb(b + x, y, top);
+					img.setPixel(b + x, y, top);
 				}
 			}
 			tex.upload();
-			client.getTextureManager().registerTexture(FRAME, tex);
+			client.getTextureManager().register(FRAME, tex);
 			frameTex = tex;
 			frameBox = box;
 			frameS = s;
@@ -198,9 +198,9 @@ final class MapArt {
 		}
 	}
 
-	static void drawFrame(DrawContext c, boolean overLayer) {
+	static void drawFrame(GuiGraphics c, boolean overLayer) {
 		int box = frameBox, b = box * frameS;
-		c.drawTexture(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
+		c.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
 	}
 
 	// ---------------------------------------------------------------- helpers

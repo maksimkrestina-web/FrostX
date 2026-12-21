@@ -1,12 +1,11 @@
 package dev.nitrogenium.util.map;
 
 import dev.nitrogenium.core.detect.EnvironmentDetector;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.world.World;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.Level;
 
 /**
  * Shared terrain cache of the minimap and the full map, one {@link TileStore} per dimension.
@@ -46,14 +45,14 @@ public final class MapTiles {
 	}
 
 	/** Store of the dimension the player is in, or null outside a world. */
-	static TileStore current(MinecraftClient client) {
-		if (client.world == null) return null;
+	static TileStore current(Minecraft client) {
+		if (client.level == null) return null;
 		return store(Waypoints.dimension(client));
 	}
 
 	/** A chunk was (re)loaded: its tile is sampled again on the next pass. */
-	public static void onChunkLoad(ClientWorld world, int cx, int cz) {
-		TileStore s = STORES.get(world.getRegistryKey().getValue().toString());
+	public static void onChunkLoad(ClientLevel world, int cx, int cz) {
+		TileStore s = STORES.get(world.dimension().identifier().toString());
 		if (s != null) s.markDirty(cx, cz);
 	}
 
@@ -66,14 +65,14 @@ public final class MapTiles {
 	 * Samples what needs sampling within {@code radius} chunks of the player, for at most
 	 * {@code budgetNanos}. Client thread.
 	 */
-	static void update(MinecraftClient client, int radius, long budgetNanos) {
-		ClientWorld world = client.world;
+	static void update(Minecraft client, int radius, long budgetNanos) {
+		ClientLevel world = client.level;
 		if (world == null || client.player == null) return;
 		TileStore store = current(client);
 		long start = System.nanoTime();
 		long now = System.currentTimeMillis();
 		int pcx = client.player.getBlockX() >> 4, pcz = client.player.getBlockZ() >> 4;
-		boolean nether = world.getRegistryKey() == World.NETHER;
+		boolean nether = world.dimension() == Level.NETHER;
 		int playerY = client.player.getBlockY();
 		for (int r = 0; r <= radius; r++) {
 			// ring r: the square's border, nearest chunks first
@@ -86,7 +85,7 @@ public final class MapTiles {
 						case 2 -> { cx = pcx - r; cz = pcz + i; if (i == -r || i == r) continue; }
 						default -> { cx = pcx + r; cz = pcz + i; if (i == -r || i == r || r == 0) continue; }
 					}
-					if (!world.getChunkManager().isChunkLoaded(cx, cz)) continue;
+					if (!world.getChunkSource().hasChunk(cx, cz)) continue;
 					TileStore.Tile t = store.get(cx, cz);
 					if (t != null && !needsSample(t, r, now, nether, playerY)) continue;
 					sample(store, world, cx, cz, nether, playerY, now);
@@ -104,7 +103,7 @@ public final class MapTiles {
 		return nether && ring <= 4 && Math.abs(t.sampledY - playerY) > 6;
 	}
 
-	private static void sample(TileStore store, ClientWorld world, int cx, int cz, boolean nether, int playerY, long now) {
+	private static void sample(TileStore store, ClientLevel world, int cx, int cz, boolean nether, int playerY, long now) {
 		TileStore.Tile t = store.getOrCreate(cx, cz);
 		boolean changed = t.version == 0;
 		int bx = cx << 4, bz = cz << 4;

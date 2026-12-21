@@ -3,15 +3,15 @@ package dev.nitrogenium.gui.hud;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
 
 import static dev.nitrogenium.gui.cryo.CryoTheme.*;
 
@@ -56,7 +56,7 @@ public final class HudEditorScreen extends Screen {
 	private boolean altDown;
 
 	public HudEditorScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.editor.title"));
+		super(Component.translatable("nitrogenium.editor.title"));
 		this.parent = parent;
 	}
 
@@ -68,16 +68,16 @@ public final class HudEditorScreen extends Screen {
 		int y = height - bh - 4;
 		int bw = Math.max(60, Math.min(110, (width - 24) / 3));
 		int x = width / 2 - (bw * 3 + 8) / 2;
-		addDrawableChild(new CryoButton(x, y, bw, bh, Text.translatable("nitrogenium.editor.reset"), b -> resetAll()).danger());
-		gridButton = addDrawableChild(new CryoButton(x + bw + 4, y, bw, bh, gridLabel(), b -> {
+		addRenderableWidget(new CryoButton(x, y, bw, bh, Component.translatable("nitrogenium.editor.reset"), b -> resetAll()).danger());
+		gridButton = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, bh, gridLabel(), b -> {
 			grid = !grid;
 			b.setMessage(gridLabel());
 		}));
-		addDrawableChild(new CryoButton(x + 2 * (bw + 4), y, bw, bh, Text.translatable("gui.done"), b -> close()).primary());
+		addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, bw, bh, Component.translatable("gui.done"), b -> onClose()).primary());
 	}
 
-	private static Text gridLabel() {
-		return Text.translatable(grid ? "nitrogenium.editor.grid_on" : "nitrogenium.editor.grid_off");
+	private static Component gridLabel() {
+		return Component.translatable(grid ? "nitrogenium.editor.grid_on" : "nitrogenium.editor.grid_off");
 	}
 
 	private static void resetAll() {
@@ -94,12 +94,12 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
 		// no blur or darkening: the real HUD and world stay visible while arranging
 	}
 
 	@Override
-	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
+	public void render(GuiGraphics c, int mouseX, int mouseY, float delta) {
 		dt = frameDelta(lastNanos);
 		if (dragging != null && glide) {
 			shownX = approach(shownX, targetX, 28f, dt);
@@ -128,13 +128,13 @@ public final class HudEditorScreen extends Screen {
 			int col = active ? ICE : over ? 0xFFE0F2FE : 0x99E0F2FE;
 			outline(c, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, col);
 			if (over || active) {
-				String name = I18n.translate("nitrogenium.editor.panel." + p.name().toLowerCase(Locale.ROOT));
+				String name = I18n.get("nitrogenium.editor.panel." + p.name().toLowerCase(Locale.ROOT));
 				if (HudLayout.isCustom(p)) name += "  " + r[0] + ", " + r[1];
-				int tw = textRenderer.getWidth(name) + 6;
+				int tw = font.width(name) + 6;
 				int ty = r[1] + r[3] + 3 + 11 < stripY ? r[1] + r[3] + 3 : r[1] - 13;
 				int tx = Math.max(1, Math.min(width - tw - 1, r[0]));
 				tag(c, tx, ty, tw, 11, 0xD80B1017, alpha(col, 0x99));
-				c.drawText(textRenderer, name, tx + 3, ty + 2, col, false);
+				c.drawString(font, name, tx + 3, ty + 2, col, false);
 			}
 		}
 
@@ -143,11 +143,11 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	/** Hint and the three live graphs above the buttons. */
-	private void drawStrip(DrawContext c, boolean any) {
+	private void drawStrip(GuiGraphics c, boolean any) {
 		int x0 = 6, w = width - 12, h = 28;
 		glass(c, x0, stripY, w, h, 0xC80B1017, BORDER_SOFT);
-		Text hint = Text.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none");
-		c.drawText(textRenderer, fit(textRenderer, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
+		Component hint = Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none");
+		c.drawString(font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
 		int gy = stripY + 14;
 		int gh = 11;
 		int gw = (w - 8 - 2 * 6) / 3;
@@ -156,11 +156,11 @@ public final class HudEditorScreen extends Screen {
 		float temp = HudHistory.latest(HudHistory.TEMP_C);
 		float gc = HudHistory.latest(HudHistory.GC_MS);
 		graph(c, gx, gy, gw, gh, HudHistory.FRAME_MS, 50f, EMERALD,
-				I18n.translate("nitrogenium.editor.graph.frame", fmt(frame, "%.1f")));
+				I18n.get("nitrogenium.editor.graph.frame", fmt(frame, "%.1f")));
 		graph(c, gx + gw + 6, gy, gw, gh, HudHistory.TEMP_C, 100f, AMBER,
-				Float.isNaN(temp) ? I18n.translate("nitrogenium.editor.graph.temp_none") : I18n.translate("nitrogenium.editor.graph.temp", fmt(temp, "%.0f")));
+				Float.isNaN(temp) ? I18n.get("nitrogenium.editor.graph.temp_none") : I18n.get("nitrogenium.editor.graph.temp", fmt(temp, "%.0f")));
 		graph(c, gx + 2 * (gw + 6), gy, gw, gh, HudHistory.GC_MS, 100f, VIOLET,
-				I18n.translate("nitrogenium.editor.graph.gc", fmt(gc, "%.0f")));
+				I18n.get("nitrogenium.editor.graph.gc", fmt(gc, "%.0f")));
 	}
 
 	private static String fmt(float v, String pattern) {
@@ -168,10 +168,10 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	/** Compact bar graph of a history series with its label and live value on the left. */
-	private void graph(DrawContext c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
+	private void graph(GuiGraphics c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
 		rounded(c, x, y, w, h, 0x60000000);
-		int labelW = Math.min(w / 2, textRenderer.getWidth(label) + 4);
-		c.drawText(textRenderer, fit(textRenderer, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
+		int labelW = Math.min(w / 2, font.width(label) + 4);
+		c.drawString(font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
 		int bx0 = x + labelW;
 		int bars = Math.min(HudHistory.count(), w - labelW - 2);
 		for (int i = 0; i < bars; i++) {
@@ -192,7 +192,7 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		HudLayout.Panel p = panelAt(click.x(), click.y());
 		if (p == null) {
@@ -219,7 +219,7 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (dragging == null) return super.mouseDragged(click, offsetX, offsetY);
 		int[] r = HudLayout.rect(dragging);
 		if (r == null) return true;
@@ -274,7 +274,7 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseReleased(Click click) {
+	public boolean mouseReleased(MouseButtonEvent click) {
 		if (dragging != null && glide) store(dragging, Math.round(targetX), Math.round(targetY));
 		dragging = null;
 		glide = false;
@@ -283,24 +283,24 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyReleased(KeyInput input) {
-		int key = input.getKeycode();
+	public boolean keyReleased(KeyEvent input) {
+		int key = input.input();
 		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) altDown = false;
 		return super.keyReleased(input);
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		int key = input.getKeycode();
+	public boolean keyPressed(KeyEvent input) {
+		int key = input.input();
 		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) {
 			altDown = true;
 			return true;
 		}
-		if (input.isTab()) {
+		if (input.isCycleFocus()) {
 			HudLayout.Panel[] all = HudLayout.Panel.values();
-			int start = selected == null ? (input.hasShift() ? 0 : all.length - 1) : selected.ordinal();
+			int start = selected == null ? (input.hasShiftDown() ? 0 : all.length - 1) : selected.ordinal();
 			for (int i = 1; i <= all.length; i++) {
-				HudLayout.Panel p = all[Math.floorMod(start + (input.hasShift() ? -i : i), all.length)];
+				HudLayout.Panel p = all[Math.floorMod(start + (input.hasShiftDown() ? -i : i), all.length)];
 				if (HudLayout.rect(p) != null) {
 					selected = p;
 					break;
@@ -315,7 +315,7 @@ public final class HudEditorScreen extends Screen {
 		}
 		if (selected != null && HudLayout.rect(selected) != null) {
 			int[] r = HudLayout.rect(selected);
-			int step = input.hasShift() ? HudSnap.GRID : 1;
+			int step = input.hasShiftDown() ? HudSnap.GRID : 1;
 			int dx = input.isLeft() ? -step : input.isRight() ? step : 0;
 			int dy = input.isUp() ? -step : input.isDown() ? step : 0;
 			if (dx != 0 || dy != 0) {
@@ -333,10 +333,10 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		HudLayout.editing = false;
 		NitrogeniumConfig.save();
-		if (client != null) client.setScreen(parent);
+		if (minecraft != null) minecraft.setScreen(parent);
 	}
 
 	@Override
@@ -345,7 +345,7 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 }

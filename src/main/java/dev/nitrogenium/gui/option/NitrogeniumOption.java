@@ -1,10 +1,9 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * Base class for options stored in {@code config/nitrogenium.json}.
@@ -40,31 +39,31 @@ public abstract class NitrogeniumOption<T> implements OptionControl {
 	}
 
 	@Override
-	public MutableText label() {
-		return Text.translatable("nitrogenium.option." + key);
+	public MutableComponent label() {
+		return Component.translatable("nitrogenium.option." + key);
 	}
 
-	private Supplier<Text> status;
+	private Supplier<Component> status;
 
 	/** Adds a live status line under the description (e.g. "active" / "after restart"). */
-	public NitrogeniumOption<T> withStatus(Supplier<Text> status) {
+	public NitrogeniumOption<T> withStatus(Supplier<Component> status) {
 		this.status = status;
 		return this;
 	}
 
 	@Override
-	public Text description() {
-		MutableText t = Text.translatable("nitrogenium.option." + key + ".desc");
+	public Component description() {
+		MutableComponent t = Component.translatable("nitrogenium.option." + key + ".desc");
 		if (status != null) {
-			Text st = status.get();
+			Component st = status.get();
 			if (st != null && !st.getString().isEmpty()) t.append("\n").append(st);
 		}
 		return t;
 	}
 
 	@Override
-	public Text recommendation() {
-		return Text.translatable("nitrogenium.option." + key + ".rec");
+	public Component recommendation() {
+		return Component.translatable("nitrogenium.option." + key + ".rec");
 	}
 
 	@Override

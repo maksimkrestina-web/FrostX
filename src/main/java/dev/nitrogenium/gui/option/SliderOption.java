@@ -1,20 +1,19 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.Text;
-
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
 
 /** Numeric slider with snapping. Integer config fields use {@link #ofInt}. */
 public final class SliderOption extends NitrogeniumOption<Double> {
 	private final double min;
 	private final double max;
 	private final double step;
-	private final DoubleFunction<Text> format;
+	private final DoubleFunction<Component> format;
 	private double previewValue = Double.NaN;
 
-	public SliderOption(String key, double min, double max, double step, DoubleFunction<Text> format,
+	public SliderOption(String key, double min, double max, double step, DoubleFunction<Component> format,
 			Supplier<Double> getter, Consumer<Double> setter, Impact impact) {
 		super(key, getter, setter, impact);
 		this.min = min;
@@ -23,7 +22,7 @@ public final class SliderOption extends NitrogeniumOption<Double> {
 		this.format = format;
 	}
 
-	public static SliderOption ofInt(String key, int min, int max, int step, DoubleFunction<Text> format,
+	public static SliderOption ofInt(String key, int min, int max, int step, DoubleFunction<Component> format,
 			Supplier<Integer> getter, Consumer<Integer> setter, Impact impact) {
 		return new SliderOption(key, min, max, step, format,
 				() -> (double) getter.get(), v -> setter.accept((int) Math.round(v)), impact);
@@ -68,7 +67,7 @@ public final class SliderOption extends NitrogeniumOption<Double> {
 	}
 
 	@Override
-	public Text valueText() {
+	public Component valueText() {
 		return format.apply(current());
 	}
 }

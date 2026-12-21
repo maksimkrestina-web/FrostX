@@ -1,8 +1,8 @@
 package dev.nitrogenium.render.entity;
 
-import net.minecraft.client.MinecraftClient;
 import dev.nitrogenium.mixin.render.entity.FrustumInvoker;
-import net.minecraft.util.math.Box;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.AABB;
 import org.joml.FrustumIntersection;
 
 /**
@@ -46,14 +46,14 @@ public final class EntityFrustum {
 		Thread t = renderThread;
 		Thread current = Thread.currentThread();
 		if (t != null) return t == current;
-		if (MinecraftClient.getInstance().isOnThread()) {
+		if (Minecraft.getInstance().isSameThread()) {
 			renderThread = current;
 			return true;
 		}
 		return false;
 	}
 
-	public static boolean visible(FrustumInvoker frustum, Box box, double m) {
+	public static boolean visible(FrustumInvoker frustum, AABB box, double m) {
 		int r = frustum.nitrogenium$intersectAab(box.minX - m, box.minY - m, box.minZ - m,
 				box.maxX + m, box.maxY + m, box.maxZ + m);
 		return r == FrustumIntersection.INSIDE || r == FrustumIntersection.INTERSECT;

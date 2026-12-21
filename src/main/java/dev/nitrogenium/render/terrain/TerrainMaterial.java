@@ -1,12 +1,12 @@
 package dev.nitrogenium.render.terrain;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.LeavesBlock;
-import net.minecraft.block.PlantBlock;
-import net.minecraft.block.TallPlantBlock;
-import net.minecraft.block.VineBlock;
-import net.minecraft.block.enums.DoubleBlockHalf;
-import net.minecraft.state.property.Properties;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.VegetationBlock;
+import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /**
  * Material tags for the built-in terrain shader, carried in the vertex color alpha (which terrain
@@ -31,9 +31,9 @@ public final class TerrainMaterial {
 	public static int classify(BlockState state) {
 		var b = state.getBlock();
 		if (b instanceof LeavesBlock || b instanceof VineBlock) return LEAVES;
-		if (b instanceof PlantBlock) {
-			if (b instanceof TallPlantBlock && state.contains(Properties.DOUBLE_BLOCK_HALF)
-					&& state.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+		if (b instanceof VegetationBlock) {
+			if (b instanceof DoublePlantBlock && state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+					&& state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
 				return PLANT + 10;
 			}
 			return PLANT;

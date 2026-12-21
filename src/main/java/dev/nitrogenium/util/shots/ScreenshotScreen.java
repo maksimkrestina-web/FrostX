@@ -6,12 +6,12 @@ import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.util.IoExecutor;
 import dev.nitrogenium.util.ScreenshotGallery;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
@@ -47,11 +47,11 @@ public final class ScreenshotScreen extends CryoScreen {
 	private final long[] lastNanos = new long[1];
 
 	public ScreenshotScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.shots.title"), parent);
+		super(Component.translatable("nitrogenium.shots.title"), parent);
 	}
 
 	private Path folder() {
-		return new File(client.runDirectory, "screenshots").toPath();
+		return new File(minecraft.gameDirectory, "screenshots").toPath();
 	}
 
 	@Override
@@ -61,21 +61,21 @@ public final class ScreenshotScreen extends CryoScreen {
 		int y = height - 26;
 		int x = width / 2 - (bw * 4 + 12) / 2;
 		boolean android = EnvironmentDetector.get().android();
-		copy = addDrawableChild(new CryoButton(x, y, bw, 20, Text.translatable(android ? "nitrogenium.shots.to_gallery" : "nitrogenium.shots.open_folder"), b -> {
+		copy = addRenderableWidget(new CryoButton(x, y, bw, 20, Component.translatable(android ? "nitrogenium.shots.to_gallery" : "nitrogenium.shots.open_folder"), b -> {
 			if (android) {
 				if (selected == null) return;
 				Path p = selected.path();
 				IoExecutor.submit(() -> {
 					boolean ok = ScreenshotGallery.copy(p);
-					client.execute(() -> status(ok ? "nitrogenium.screenshot.gallery" : "nitrogenium.screenshot.no_access"));
+					minecraft.execute(() -> status(ok ? "nitrogenium.screenshot.gallery" : "nitrogenium.screenshot.no_access"));
 				});
 			} else {
-				Util.getOperatingSystem().open(folder());
+				Util.getPlatform().openPath(folder());
 			}
 		}));
-		open = addDrawableChild(new CryoButton(x + bw + 4, y, bw, 20, Text.translatable("nitrogenium.shots.refresh"), b -> list()));
-		delete = addDrawableChild(new CryoButton(x + 2 * (bw + 4), y, bw, 20, Text.translatable("nitrogenium.waypoint.delete"), b -> deleteSelected()).danger());
-		addDrawableChild(new CryoButton(x + 3 * (bw + 4), y, bw, 20, Text.translatable("gui.done"), b -> close()).primary());
+		open = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, 20, Component.translatable("nitrogenium.shots.refresh"), b -> list()));
+		delete = addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, bw, 20, Component.translatable("nitrogenium.waypoint.delete"), b -> deleteSelected()).danger());
+		addRenderableWidget(new CryoButton(x + 3 * (bw + 4), y, bw, 20, Component.translatable("gui.done"), b -> onClose()).primary());
 		updateButtons();
 	}
 
@@ -89,7 +89,7 @@ public final class ScreenshotScreen extends CryoScreen {
 				for (File f : files) found.add(new Shot(f.toPath(), f.lastModified(), f.length()));
 			}
 			found.sort(Comparator.comparingLong(Shot::modified).reversed());
-			client.execute(() -> {
+			minecraft.execute(() -> {
 				shots = found;
 				if (selected != null && !found.contains(selected)) selected = null;
 				updateButtons();
@@ -108,7 +108,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		Shot s = selected;
 		selected = null;
 		confirmUntil = 0;
-		ThumbnailCache.forget(client, s.path(), s.modified());
+		ThumbnailCache.forget(minecraft, s.path(), s.modified());
 		List<Shot> current = shots;
 		if (current != null) {
 			List<Shot> next = new ArrayList<>(current);
@@ -119,7 +119,7 @@ public final class ScreenshotScreen extends CryoScreen {
 			try {
 				Files.deleteIfExists(s.path());
 			} catch (Exception e) {
-				client.execute(() -> {
+				minecraft.execute(() -> {
 					status("nitrogenium.shots.delete_failed");
 					list();
 				});
@@ -129,7 +129,7 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	private void status(String key) {
-		if (client.inGameHud != null) client.inGameHud.setOverlayMessage(Text.translatable(key), false);
+		if (minecraft.gui != null) minecraft.gui.setOverlayMessage(Component.translatable(key), false);
 	}
 
 	private void updateButtons() {
@@ -138,7 +138,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		copy.active = has || !EnvironmentDetector.get().android();
 		delete.active = has;
 		boolean confirming = has && System.currentTimeMillis() <= confirmUntil;
-		delete.setMessage(Text.translatable(confirming ? "nitrogenium.waypoint.delete_confirm" : "nitrogenium.waypoint.delete"));
+		delete.setMessage(Component.translatable(confirming ? "nitrogenium.waypoint.delete_confirm" : "nitrogenium.waypoint.delete"));
 	}
 
 	@Override
@@ -184,14 +184,14 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(DrawContext c, int mouseX, int mouseY, float delta) {
+	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
 		CryoTheme.frameDelta(lastNanos);
-		ThumbnailCache.pump(client, 3);
+		ThumbnailCache.pump(minecraft, 3);
 		List<Shot> list = shots;
 		int top = top(), bottom = bottom();
 		if (list == null || list.isEmpty()) {
 			panel(c, 12, top, width - 24, 30);
-			c.drawCenteredTextWithShadow(textRenderer, Text.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
+			c.drawCenteredString(font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
 					width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
@@ -210,12 +210,12 @@ public final class ScreenshotScreen extends CryoScreen {
 				// fit inside the cell, keeping the aspect ratio
 				float k = Math.min((cell - 2) / (float) t.width(), (ch - 2) / (float) t.height());
 				int dw = Math.max(1, Math.round(t.width() * k)), dh = Math.max(1, Math.round(t.height() * k));
-				c.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
+				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
 						t.width(), t.height(), t.width(), t.height());
 			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
-				c.drawCenteredTextWithShadow(textRenderer, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				c.drawCenteredString(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			} else {
-				c.drawCenteredTextWithShadow(textRenderer, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				c.drawCenteredString(font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			}
 			CryoTheme.outline(c, x, y, cell, ch, sel ? CryoTheme.BORDER_HI : hover ? CryoTheme.alpha(CryoTheme.BORDER_HI, 0x90) : CryoTheme.BORDER);
 		}
@@ -223,12 +223,12 @@ public final class ScreenshotScreen extends CryoScreen {
 		if (selected != null) {
 			String info = selected.path().getFileName() + "  ·  " + DATE.format(Instant.ofEpochMilli(selected.modified()))
 					+ "  ·  " + String.format(Locale.ROOT, "%.1f MB", selected.size() / 1048576.0);
-			c.drawCenteredTextWithShadow(textRenderer, CryoTheme.fit(textRenderer, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
+			c.drawCenteredString(font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
 		}
 	}
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		List<Shot> list = shots;
 		if (list == null || click.y() < top() || click.y() >= bottom()) return false;
@@ -255,15 +255,15 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (super.mouseDragged(click, offsetX, offsetY)) return true;
 		scrollBy(-offsetY);
 		return true;
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		if (input.getKeycode() == GLFW.GLFW_KEY_DELETE) {
+	public boolean keyPressed(KeyEvent input) {
+		if (input.input() == GLFW.GLFW_KEY_DELETE) {
 			deleteSelected();
 			return true;
 		}

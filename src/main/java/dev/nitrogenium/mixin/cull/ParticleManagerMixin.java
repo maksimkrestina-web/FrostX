@@ -2,10 +2,10 @@ package dev.nitrogenium.mixin.cull;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleManager;
-import net.minecraft.client.particle.ParticleRenderer;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.particle.ParticleEffect;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.client.particle.ParticleGroup;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.core.particles.ParticleOptions;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,21 +32,21 @@ import java.util.Queue;
  * instead of stopping dead whenever the cap is hit and bursting again when room frees up. Particles
  * added as objects (block breaking, mods) only meet the hard cap.
  */
-@Mixin(ParticleManager.class)
+@Mixin(ParticleEngine.class)
 public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cull.ParticleCounter {
 	@Shadow
 	@Final
-	private Map<ParticleTextureSheet, ParticleRenderer<?>> particles;
+	private Map<ParticleRenderType, ParticleGroup<?>> particles;
 	@Shadow
 	@Final
-	private Queue<Particle> newParticles;
+	private Queue<Particle> particlesToAdd;
 
 	@Unique
 	private int nitrogenium$count;
 
-	@Inject(method = "addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;",
+	@Inject(method = "createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;",
 			at = @At("HEAD"), cancellable = true)
-	private void nitrogenium$particleCap(ParticleEffect effect, double x, double y, double z, double vx, double vy, double vz,
+	private void nitrogenium$particleCap(ParticleOptions effect, double x, double y, double z, double vx, double vy, double vz,
 			CallbackInfoReturnable<Particle> cir) {
 		// checked before the particle object is even created
 		if (nitrogenium$full() || nitrogenium$thin(effect) || !nitrogenium$softAccept()) cir.setReturnValue(null);
@@ -83,22 +83,22 @@ public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cul
 	 * redstone dust, block breaking) always stay.
 	 */
 	@Unique
-	private boolean nitrogenium$thin(ParticleEffect effect) {
+	private boolean nitrogenium$thin(ParticleOptions effect) {
 		if (!NitrogeniumConfig.get().thinParticles) return false;
 		var t = effect.getType();
-		boolean decorative = t == net.minecraft.particle.ParticleTypes.SMOKE || t == net.minecraft.particle.ParticleTypes.LARGE_SMOKE
-				|| t == net.minecraft.particle.ParticleTypes.CAMPFIRE_COSY_SMOKE || t == net.minecraft.particle.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE
-				|| t == net.minecraft.particle.ParticleTypes.POOF || t == net.minecraft.particle.ParticleTypes.CLOUD
-				|| t == net.minecraft.particle.ParticleTypes.EXPLOSION || t == net.minecraft.particle.ParticleTypes.SPLASH
-				|| t == net.minecraft.particle.ParticleTypes.BUBBLE || t == net.minecraft.particle.ParticleTypes.FALLING_WATER
-				|| t == net.minecraft.particle.ParticleTypes.DRIPPING_WATER || t == net.minecraft.particle.ParticleTypes.WHITE_ASH
-				|| t == net.minecraft.particle.ParticleTypes.ASH || t == net.minecraft.particle.ParticleTypes.SPORE_BLOSSOM_AIR
-				|| t == net.minecraft.particle.ParticleTypes.FALLING_SPORE_BLOSSOM;
+		boolean decorative = t == net.minecraft.core.particles.ParticleTypes.SMOKE || t == net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE
+				|| t == net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE || t == net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE
+				|| t == net.minecraft.core.particles.ParticleTypes.POOF || t == net.minecraft.core.particles.ParticleTypes.CLOUD
+				|| t == net.minecraft.core.particles.ParticleTypes.EXPLOSION || t == net.minecraft.core.particles.ParticleTypes.SPLASH
+				|| t == net.minecraft.core.particles.ParticleTypes.BUBBLE || t == net.minecraft.core.particles.ParticleTypes.FALLING_WATER
+				|| t == net.minecraft.core.particles.ParticleTypes.DRIPPING_WATER || t == net.minecraft.core.particles.ParticleTypes.WHITE_ASH
+				|| t == net.minecraft.core.particles.ParticleTypes.ASH || t == net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR
+				|| t == net.minecraft.core.particles.ParticleTypes.FALLING_SPORE_BLOSSOM;
 		return decorative && (++nitrogenium$thinCounter % 3) != 0;
 	}
 
 	/** Particles added as objects (block breaking, mods) count against the same cap. */
-	@Inject(method = "addParticle(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "add(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$particleObjectCap(Particle particle, CallbackInfo ci) {
 		if (nitrogenium$full()) {
 			ci.cancel();
@@ -110,8 +110,8 @@ public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cul
 	/** Re-count once per tick: renderers dropped dead particles and received the queued ones. */
 	@Inject(method = "tick", at = @At("RETURN"))
 	private void nitrogenium$recount(CallbackInfo ci) {
-		int total = newParticles.size();
-		for (ParticleRenderer<?> r : particles.values()) total += r.size();
+		int total = particlesToAdd.size();
+		for (ParticleGroup<?> r : particles.values()) total += r.size();
 		nitrogenium$count = total;
 	}
 

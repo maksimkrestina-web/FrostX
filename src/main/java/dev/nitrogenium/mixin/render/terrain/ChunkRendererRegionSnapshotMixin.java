@@ -1,9 +1,6 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import dev.nitrogenium.render.terrain.SnapshotPool;
-import net.minecraft.client.render.chunk.ChunkRendererRegion;
-import net.minecraft.client.render.chunk.RenderedChunk;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -13,26 +10,29 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.client.renderer.chunk.RenderSectionRegion;
+import net.minecraft.client.renderer.chunk.SectionCopy;
+import net.minecraft.world.level.Level;
 
 /** A region holds one reference to each pooled snapshot it reads, until its section build returns. */
-@Mixin(ChunkRendererRegion.class)
+@Mixin(RenderSectionRegion.class)
 public abstract class ChunkRendererRegionSnapshotMixin implements SnapshotPool.RegionSnapshots {
 	@Shadow
 	@Final
-	private RenderedChunk[] renderedChunks;
+	private SectionCopy[] sections;
 
 	@Unique
 	private final AtomicBoolean nitrogenium$counted = new AtomicBoolean();
 
 	@Inject(method = "<init>", at = @At("RETURN"))
-	private void nitrogenium$retainSnapshots(World world, int x, int y, int z, RenderedChunk[] chunks, CallbackInfo ci) {
-		SnapshotPool.retain(renderedChunks);
+	private void nitrogenium$retainSnapshots(Level world, int x, int y, int z, SectionCopy[] chunks, CallbackInfo ci) {
+		SnapshotPool.retain(sections);
 		nitrogenium$counted.set(true);
 	}
 
 	@Override
 	public Object[] nitrogenium$snapshots() {
-		return renderedChunks;
+		return sections;
 	}
 
 	@Override

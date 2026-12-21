@@ -1,13 +1,10 @@
 package dev.nitrogenium.render.region;
 
+import com.mojang.blaze3d.opengl.GlBuffer;
+import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.nitrogenium.Nitrogenium;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlGpuBuffer;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.GlTexture;
-import net.minecraft.client.texture.SpriteAtlasTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -19,6 +16,9 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 import java.nio.ByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 
 /**
  * Sun shadow map drawn straight from the region arenas (solid and cutout layers) with raw GL:
@@ -203,7 +203,7 @@ public final class ShadowRenderer {
 	 * Renders the shadow map if due. {@code lightDir} points towards the sun (world space).
 	 * Returns true if a usable map exists.
 	 */
-	public static boolean render(MinecraftClient client, Vector3f lightDir, int resolution, float distance, int interval, boolean leaves,
+	public static boolean render(Minecraft client, Vector3f lightDir, int resolution, float distance, int interval, boolean leaves,
 			float[] entityVerts, int entityCount) {
 		if (failure != null) return false;
 		if (!RegionRenderer.enabled()) {
@@ -215,7 +215,7 @@ public final class ShadowRenderer {
 			if (program == 0) init();
 			ensureSize(resolution);
 
-			var cam = client.gameRenderer.getCamera().getCameraPos();
+			var cam = client.gameRenderer.getMainCamera().position();
 			originX = (int) Math.floor(cam.x);
 			originY = (int) Math.floor(cam.y);
 			originZ = (int) Math.floor(cam.z);
@@ -268,7 +268,7 @@ public final class ShadowRenderer {
 			if (sampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, sampler);
 			GL20.glUniform1i(locAtlas, 0);
 
-			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
+			RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 			int maxQuads = entityCount / 4;
 			for (int ri = 0, rn = RegionRenderer.regionListSize(); ri < rn; ri++) {
 				Region r = RegionRenderer.regionAt(ri);
@@ -286,13 +286,13 @@ public final class ShadowRenderer {
 				lastEntityQuads = 0;
 				return true;
 			}
-			var indexBuffer = seq.getIndexBuffer(maxQuads * 6);
-			boolean intIndices = seq.getIndexType() == VertexFormat.IndexType.INT;
+			var indexBuffer = seq.getBuffer(maxQuads * 6);
+			boolean intIndices = seq.type() == VertexFormat.IndexType.INT;
 			int indexType = intIndices ? GL11.GL_UNSIGNED_INT : GL11.GL_UNSIGNED_SHORT;
 			int indexSize = intIndices ? 4 : 2;
 
 			GL30.glBindVertexArray(vao);
-			GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlGpuBuffer) indexBuffer).id);
+			GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlBuffer) indexBuffer).handle);
 			GL20.glEnableVertexAttribArray(0);
 
 			float reach = distance + 128f;
@@ -315,7 +315,7 @@ public final class ShadowRenderer {
 						GL20.glUniform1i(locAlpha, alpha);
 						boundAlpha = alpha;
 					}
-					GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlGpuBuffer) a.buffer).id);
+					GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlBuffer) a.buffer).handle);
 					GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, a.positionOffset);
 					int uv = a.uvOffset >= 0 ? 1 : 0;
 					if (uv == 1) GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, a.uvOffset);
@@ -350,7 +350,7 @@ public final class ShadowRenderer {
 			lastEntityQuads = 0;
 			if (entityVerts != null && entityCount >= 4) {
 				GL30.glBindVertexArray(entityVao);
-				GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlGpuBuffer) indexBuffer).id);
+				GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ((GlBuffer) indexBuffer).handle);
 				GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, entityVbo);
 				java.nio.FloatBuffer fbuf = entityStaging(entityCount * 3);
 				fbuf.put(entityVerts, 0, entityCount * 3).flip();
@@ -394,10 +394,10 @@ public final class ShadowRenderer {
 		return b;
 	}
 
-	private static int atlasTexture(MinecraftClient client) {
+	private static int atlasTexture(Minecraft client) {
 		try {
-			AbstractTexture tex = client.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-			return tex != null && tex.getGlTexture() instanceof GlTexture gl ? gl.getGlId() : 0;
+			AbstractTexture tex = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+			return tex != null && tex.getTexture() instanceof GlTexture gl ? gl.glId() : 0;
 		} catch (Throwable t) {
 			return 0;
 		}

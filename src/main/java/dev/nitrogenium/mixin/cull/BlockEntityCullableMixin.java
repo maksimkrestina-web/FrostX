@@ -1,7 +1,7 @@
 package dev.nitrogenium.mixin.cull;
 
 import dev.nitrogenium.render.cull.Cullable;
-import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 

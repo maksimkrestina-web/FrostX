@@ -1,10 +1,10 @@
 package dev.nitrogenium.governor;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.particle.ParticlesMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.server.level.ParticleStatus;
 
 /**
  * Adaptive frame-time governor.
@@ -59,9 +59,9 @@ public final class PerformanceGovernor {
 
 	// baseline of the user's own values while the governor has lowered them
 	private boolean hasBaseline;
-	private ParticlesMode baseParticles;
+	private ParticleStatus baseParticles;
 	private double baseEntityDistance;
-	private ParticlesMode setParticles;
+	private ParticleStatus setParticles;
 	private double setEntityDistance;
 
 	private PerformanceGovernor() {
@@ -72,7 +72,7 @@ public final class PerformanceGovernor {
 	}
 
 	/** Called from the start of {@code MinecraftClient#render(boolean)}. */
-	public void onFrame(MinecraftClient client) {
+	public void onFrame(Minecraft client) {
 		long now = System.nanoTime();
 		frames.onFrameStart(now);
 		if (lastFrameNanos != 0L) {
@@ -121,7 +121,7 @@ public final class PerformanceGovernor {
 			return;
 		}
 		// Menus, pause and loading have unrepresentative frame times: hold the current levels.
-		if (client.world == null || client.currentScreen != null || windowFrames < 3) {
+		if (client.level == null || client.screen != null || windowFrames < 3) {
 			policy.hold();
 			return;
 		}
@@ -140,12 +140,12 @@ public final class PerformanceGovernor {
 	 * Target frame time. A lower FPS cap (options or vsync) wins, otherwise the governor would keep
 	 * degrading quality chasing a frame rate the game is not allowed to reach.
 	 */
-	private static float targetFrameMs(MinecraftClient client, NitrogeniumConfig cfg) {
+	private static float targetFrameMs(Minecraft client, NitrogeniumConfig cfg) {
 		int fps = cfg.targetFps;
-		GameOptions o = client.options;
-		int cap = o.getMaxFps().getValue();
+		Options o = client.options;
+		int cap = o.framerateLimit().get();
 		if (cap > 0 && cap < 260) fps = Math.min(fps, cap);
-		if (o.getEnableVsync().getValue()) {
+		if (o.enableVsync().get()) {
 			int refresh = client.getWindow().getRefreshRate();
 			if (refresh > 0) fps = Math.min(fps, refresh);
 		}
@@ -153,34 +153,34 @@ public final class PerformanceGovernor {
 	}
 
 	/** Puts the policy's CPU and GPU steps into effect. */
-	private void apply(MinecraftClient client, NitrogeniumConfig cfg) {
+	private void apply(Minecraft client, NitrogeniumConfig cfg) {
 		int cpu = policy.cpu, gpu = policy.gpu;
 		appliedCpu = cpu;
 		appliedGpu = gpu;
-		GameOptions o = client.options;
+		Options o = client.options;
 
 		if (cpu == 0) {
 			restoreBaselineInternal(o);
 		} else {
-			SimpleOption<ParticlesMode> particles = o.getParticles();
-			SimpleOption<Double> entityDistance = o.getEntityDistanceScaling();
+			OptionInstance<ParticleStatus> particles = o.particles();
+			OptionInstance<Double> entityDistance = o.entityDistanceScaling();
 			if (!hasBaseline) {
-				baseParticles = particles.getValue();
-				baseEntityDistance = entityDistance.getValue();
+				baseParticles = particles.get();
+				baseEntityDistance = entityDistance.get();
 				hasBaseline = true;
 			} else {
 				// The user changed a value while we were active: adopt it as the new baseline.
-				if (particles.getValue() != setParticles) baseParticles = particles.getValue();
-				if (Math.abs(entityDistance.getValue() - setEntityDistance) > 1.0E-6) baseEntityDistance = entityDistance.getValue();
+				if (particles.get() != setParticles) baseParticles = particles.get();
+				if (Math.abs(entityDistance.get() - setEntityDistance) > 1.0E-6) baseEntityDistance = entityDistance.get();
 			}
-			ParticlesMode wanted = baseParticles;
-			if (cpu >= 3) wanted = ParticlesMode.MINIMAL;
-			else if (rank(baseParticles) < rank(ParticlesMode.DECREASED)) wanted = ParticlesMode.DECREASED;
+			ParticleStatus wanted = baseParticles;
+			if (cpu >= 3) wanted = ParticleStatus.MINIMAL;
+			else if (rank(baseParticles) < rank(ParticleStatus.DECREASED)) wanted = ParticleStatus.DECREASED;
 			double wantedEntity = Math.max(0.5, Math.min(baseEntityDistance, baseEntityDistance * (1.0 - 0.125 * cpu)));
-			particles.setValue(wanted);
-			entityDistance.setValue(wantedEntity);
-			setParticles = particles.getValue();
-			setEntityDistance = entityDistance.getValue();
+			particles.set(wanted);
+			entityDistance.set(wantedEntity);
+			setParticles = particles.get();
+			setEntityDistance = entityDistance.get();
 		}
 
 		// GPU step 1 only switches the shaders' heavy effects off (see PostProcessor); steps 2..4 lower
@@ -194,7 +194,7 @@ public final class PerformanceGovernor {
 	}
 
 	/** Puts the user's own values back (options screen opened, governor disabled, game closing). */
-	public void restoreBaseline(MinecraftClient client) {
+	public void restoreBaseline(Minecraft client) {
 		if (policy.level() != 0 || hasBaseline) {
 			policy.reset();
 			appliedCpu = 0;
@@ -204,12 +204,12 @@ public final class PerformanceGovernor {
 		}
 	}
 
-	private void restoreBaselineInternal(GameOptions o) {
+	private void restoreBaselineInternal(Options o) {
 		if (!hasBaseline) return;
 		// Only restore values the user did not change in the meantime.
-		if (o.getParticles().getValue() == setParticles) o.getParticles().setValue(baseParticles);
-		if (Math.abs(o.getEntityDistanceScaling().getValue() - setEntityDistance) < 1.0E-6) {
-			o.getEntityDistanceScaling().setValue(baseEntityDistance);
+		if (o.particles().get() == setParticles) o.particles().set(baseParticles);
+		if (Math.abs(o.entityDistanceScaling().get() - setEntityDistance) < 1.0E-6) {
+			o.entityDistanceScaling().set(baseEntityDistance);
 		}
 		hasBaseline = false;
 	}
@@ -222,37 +222,37 @@ public final class PerformanceGovernor {
 	 * those the governor set and the user has not changed since. Render thread only (the governor
 	 * state is not shared); a write from another thread is left alone.
 	 */
-	public void beforeOptionsWrite(GameOptions o) {
+	public void beforeOptionsWrite(Options o) {
 		writeSwappedParticles = false;
 		writeSwappedEntity = false;
 		if (!hasBaseline || !onRenderThread()) return;
-		if (o.getParticles().getValue() == setParticles && baseParticles != setParticles) {
-			o.getParticles().setValue(baseParticles);
+		if (o.particles().get() == setParticles && baseParticles != setParticles) {
+			o.particles().set(baseParticles);
 			writeSwappedParticles = true;
 		}
-		double entity = o.getEntityDistanceScaling().getValue();
+		double entity = o.entityDistanceScaling().get();
 		if (Math.abs(entity - setEntityDistance) < 1.0E-6 && Math.abs(baseEntityDistance - setEntityDistance) > 1.0E-6) {
-			o.getEntityDistanceScaling().setValue(baseEntityDistance);
+			o.entityDistanceScaling().set(baseEntityDistance);
 			writeSwappedEntity = true;
 		}
 	}
 
 	/** End of {@code GameOptions.write()}: the governor's values again. */
-	public void afterOptionsWrite(GameOptions o) {
-		if (writeSwappedParticles) o.getParticles().setValue(setParticles);
-		if (writeSwappedEntity) o.getEntityDistanceScaling().setValue(setEntityDistance);
+	public void afterOptionsWrite(Options o) {
+		if (writeSwappedParticles) o.particles().set(setParticles);
+		if (writeSwappedEntity) o.entityDistanceScaling().set(setEntityDistance);
 		writeSwappedParticles = false;
 		writeSwappedEntity = false;
 	}
 
 	private static boolean onRenderThread() {
-		MinecraftClient client = MinecraftClient.getInstance();
-		return client != null && client.isOnThread();
+		Minecraft client = Minecraft.getInstance();
+		return client != null && client.isSameThread();
 	}
 
-	private static int rank(ParticlesMode mode) {
-		if (mode == ParticlesMode.ALL) return 0;
-		if (mode == ParticlesMode.DECREASED) return 1;
+	private static int rank(ParticleStatus mode) {
+		if (mode == ParticleStatus.ALL) return 0;
+		if (mode == ParticleStatus.DECREASED) return 1;
 		return 2;
 	}
 

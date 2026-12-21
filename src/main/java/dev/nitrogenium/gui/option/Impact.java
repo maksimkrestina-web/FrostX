@@ -1,24 +1,23 @@
 package dev.nitrogenium.gui.option;
 
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
 import java.util.Locale;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /** What an option costs or saves: FPS impact, which component it relieves, battery/thermal impact. */
 public record Impact(Level fps, Target target, Level battery) {
 	public enum Level {
-		NONE(Formatting.GRAY), LOW(Formatting.GREEN), MEDIUM(Formatting.YELLOW), HIGH(Formatting.GOLD);
+		NONE(ChatFormatting.GRAY), LOW(ChatFormatting.GREEN), MEDIUM(ChatFormatting.YELLOW), HIGH(ChatFormatting.GOLD);
 
-		private final Formatting color;
+		private final ChatFormatting color;
 
-		Level(Formatting color) {
+		Level(ChatFormatting color) {
 			this.color = color;
 		}
 
-		Text text() {
-			return Text.translatable("nitrogenium.impact.level." + name().toLowerCase(Locale.ROOT)).formatted(color);
+		Component text() {
+			return Component.translatable("nitrogenium.impact.level." + name().toLowerCase(Locale.ROOT)).withStyle(color);
 		}
 	}
 
@@ -28,15 +27,15 @@ public record Impact(Level fps, Target target, Level battery) {
 		return new Impact(fps, target, battery);
 	}
 
-	MutableText lines() {
-		MutableText t = Text.empty();
-		t.append(Text.translatable("nitrogenium.impact.fps", fps.text()).formatted(Formatting.GRAY));
+	MutableComponent lines() {
+		MutableComponent t = Component.empty();
+		t.append(Component.translatable("nitrogenium.impact.fps", fps.text()).withStyle(ChatFormatting.GRAY));
 		t.append("\n");
-		t.append(Text.translatable("nitrogenium.impact.target",
-				Text.translatable("nitrogenium.impact.target." + target.name().toLowerCase(Locale.ROOT)).formatted(Formatting.AQUA))
-				.formatted(Formatting.GRAY));
+		t.append(Component.translatable("nitrogenium.impact.target",
+				Component.translatable("nitrogenium.impact.target." + target.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.AQUA))
+				.withStyle(ChatFormatting.GRAY));
 		t.append("\n");
-		t.append(Text.translatable("nitrogenium.impact.battery", battery.text()).formatted(Formatting.GRAY));
+		t.append(Component.translatable("nitrogenium.impact.battery", battery.text()).withStyle(ChatFormatting.GRAY));
 		return t;
 	}
 }

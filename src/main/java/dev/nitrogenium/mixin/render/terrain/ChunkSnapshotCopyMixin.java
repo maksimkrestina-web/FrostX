@@ -1,24 +1,24 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import dev.nitrogenium.render.terrain.SnapshotPool;
-import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
-import net.minecraft.client.render.chunk.RenderedChunk;
-import net.minecraft.world.World;
+import net.minecraft.client.renderer.chunk.RenderRegionCache;
+import net.minecraft.client.renderer.chunk.SectionCopy;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Marks the section copies made while a region builder creates a snapshot (render thread). */
-@Mixin(ChunkRendererRegionBuilder.class)
+@Mixin(RenderRegionCache.class)
 public abstract class ChunkSnapshotCopyMixin {
-	@Inject(method = "getRenderedChunk", at = @At("HEAD"))
-	private void nitrogenium$beginSnapshot(World world, int x, int y, int z, CallbackInfoReturnable<RenderedChunk> cir) {
+	@Inject(method = "getSectionDataCopy", at = @At("HEAD"))
+	private void nitrogenium$beginSnapshot(Level world, int x, int y, int z, CallbackInfoReturnable<SectionCopy> cir) {
 		SnapshotPool.beginSnapshot();
 	}
 
-	@Inject(method = "getRenderedChunk", at = @At("RETURN"))
-	private void nitrogenium$endSnapshot(World world, int x, int y, int z, CallbackInfoReturnable<RenderedChunk> cir) {
+	@Inject(method = "getSectionDataCopy", at = @At("RETURN"))
+	private void nitrogenium$endSnapshot(Level world, int x, int y, int z, CallbackInfoReturnable<SectionCopy> cir) {
 		SnapshotPool.endSnapshot(cir.getReturnValue());
 	}
 }

@@ -2,10 +2,10 @@ package dev.nitrogenium.mixin.world;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.util.collection.PaletteStorage;
-import net.minecraft.world.chunk.Palette;
-import net.minecraft.world.chunk.PaletteResizeListener;
-import net.minecraft.world.chunk.PalettedContainer;
+import net.minecraft.util.BitStorage;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.world.level.chunk.PaletteResize;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,10 +22,10 @@ public abstract class PalettedContainerMixin {
 	@Unique
 	private static final ThreadLocal<int[][]> nitrogenium$buffers = ThreadLocal.withInitial(() -> new int[2][]);
 
-	@WrapOperation(method = "serialize", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/world/chunk/PalettedContainer;repack(Lnet/minecraft/util/collection/PaletteStorage;Lnet/minecraft/world/chunk/Palette;Lnet/minecraft/world/chunk/Palette;)[I"))
+	@WrapOperation(method = "pack", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/chunk/PalettedContainer;reencodeContents(Lnet/minecraft/util/BitStorage;Lnet/minecraft/world/level/chunk/Palette;Lnet/minecraft/world/level/chunk/Palette;)[I"))
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	private int[] nitrogenium$repackPooled(PaletteStorage storage, Palette from, Palette to, Operation<int[]> original) {
+	private int[] nitrogenium$repackPooled(BitStorage storage, Palette from, Palette to, Operation<int[]> original) {
 		int size = storage.getSize();
 		int[][] slots = nitrogenium$buffers.get();
 		int[] values;
@@ -36,15 +36,15 @@ public abstract class PalettedContainerMixin {
 			slots[1] = slots[0];
 			slots[0] = values;
 		}
-		storage.writePaletteIndices(values);
-		PaletteResizeListener listener = PaletteResizeListener.throwing();
+		storage.unpack(values);
+		PaletteResize listener = PaletteResize.noResizeExpected();
 		int lastFrom = -1;
 		int lastTo = -1;
 		for (int i = 0; i < values.length; i++) {
 			int v = values[i];
 			if (v != lastFrom) {
 				lastFrom = v;
-				lastTo = to.index(from.get(v), listener);
+				lastTo = to.idFor(from.valueFor(v), listener);
 			}
 			values[i] = lastTo;
 		}

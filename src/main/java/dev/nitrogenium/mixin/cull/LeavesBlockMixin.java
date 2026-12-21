@@ -2,7 +2,7 @@ package dev.nitrogenium.mixin.cull;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.block.LeavesBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(LeavesBlock.class)
 public abstract class LeavesBlockMixin {
-	@ModifyExpressionValue(method = "isSideInvisible", at = @At(value = "FIELD",
-			target = "Lnet/minecraft/block/LeavesBlock;cutoutLeaves:Z", opcode = org.objectweb.asm.Opcodes.GETSTATIC))
+	@ModifyExpressionValue(method = "skipRendering", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/world/level/block/LeavesBlock;cutoutLeaves:Z", opcode = org.objectweb.asm.Opcodes.GETSTATIC))
 	private boolean nitrogenium$cullInnerLeaves(boolean cutout) {
 		return cutout && !NitrogeniumConfig.get().leavesCulling;
 	}

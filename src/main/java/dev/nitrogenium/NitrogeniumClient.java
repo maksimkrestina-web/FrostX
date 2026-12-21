@@ -1,5 +1,6 @@
 package dev.nitrogenium;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.Preset;
 import dev.nitrogenium.core.detect.DriverProfile;
@@ -16,17 +17,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public final class NitrogeniumClient implements ClientModInitializer {
-	private static KeyBinding openOptionsKey;
-	private static KeyBinding toggleHudKey;
+	private static KeyMapping openOptionsKey;
+	private static KeyMapping toggleHudKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -35,11 +35,11 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		ThermalProbe.start();
 		dev.nitrogenium.governor.AllocationMonitor.start();
 
-		KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(Nitrogenium.MOD_ID, "main"));
-		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-				"key.nitrogenium.open_options", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
-		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-				"key.nitrogenium.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
+		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
+		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+				"key.nitrogenium.open_options", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+				"key.nitrogenium.toggle_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
 		dev.nitrogenium.util.Utilities.registerKeys(category);
 		dev.nitrogenium.util.inv.InventoryTweaks.register();
 		dev.nitrogenium.util.chat.ChatCopy.register();
@@ -48,14 +48,14 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
-		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
-		HudElementRegistry.addLast(Identifier.of(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			PerformanceGovernor.get().restoreBaseline(client);
-			client.options.write();
+			client.options.save();
 			NitrogeniumConfig.save();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(NitrogeniumClient::onEndTick);
@@ -71,33 +71,33 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	}
 
 	/** Render thread, GL context current, first resource load finished. */
-	private static void onClientStarted(MinecraftClient client) {
+	private static void onClientStarted(Minecraft client) {
 		EnvironmentInfo env = EnvironmentDetector.probeGl();
 		dev.nitrogenium.core.jvm.JvmTuner.applyAsync(env);
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		GameOptions options = client.options;
+		Options options = client.options;
 		boolean reloadTextures = false;
 
 		if (NitrogeniumConfig.wasCreatedFresh() && env.android()) {
 			Preset preset = choosePreset(env);
-			int mipmapsBefore = options.getMipmapLevels().getValue();
+			int mipmapsBefore = options.mipmapLevels().get();
 			preset.apply(cfg, options);
-			reloadTextures = mipmapsBefore != options.getMipmapLevels().getValue();
+			reloadTextures = mipmapsBefore != options.mipmapLevels().get();
 			Nitrogenium.LOGGER.info("[Nitrogenium] First launch on {}: applied preset {}", env.launcher().displayName(), preset);
 		}
 
 		if (cfg.autoDriverWorkarounds && env.android()) {
 			DriverProfile driver = env.driver();
-			int mipmaps = options.getMipmapLevels().getValue();
+			int mipmaps = options.mipmapLevels().get();
 			if (mipmaps > driver.maxMipmapLevels()) {
-				options.getMipmapLevels().setValue(driver.maxMipmapLevels());
+				options.mipmapLevels().set(driver.maxMipmapLevels());
 				reloadTextures = true;
 			}
 			if (driver.disableAnisotropy()) {
-				SimpleOption<Integer> anisotropy = options.getMaxAnisotropy();
-				int off = lowestAccepted(anisotropy, anisotropy.getValue());
-				if (anisotropy.getValue() != off) {
-					anisotropy.setValue(off);
+				OptionInstance<Integer> anisotropy = options.maxAnisotropyBit();
+				int off = lowestAccepted(anisotropy, anisotropy.get());
+				if (anisotropy.get() != off) {
+					anisotropy.set(off);
 					reloadTextures = true;
 				}
 			}
@@ -105,10 +105,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 		if (reloadTextures) {
 			MinecraftClientInvoker invoker = (MinecraftClientInvoker) client;
-			invoker.nitrogenium$setMipmapLevels(options.getMipmapLevels().getValue());
+			invoker.nitrogenium$setMipmapLevels(options.mipmapLevels().get());
 			invoker.nitrogenium$reloadResourcesConcurrently();
 		}
-		options.write();
+		options.save();
 		NitrogeniumConfig.save();
 	}
 
@@ -118,9 +118,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	 * the comparison would trigger a full resource reload on every launch. If neither is accepted the
 	 * current value is returned, which leaves the option untouched.
 	 */
-	public static int lowestAccepted(SimpleOption<Integer> option, int fallback) {
+	public static int lowestAccepted(OptionInstance<Integer> option, int fallback) {
 		for (int candidate = 0; candidate <= 1; candidate++) {
-			if (option.getCallbacks().validate(candidate).isPresent()) return candidate;
+			if (option.values().validateValue(candidate).isPresent()) return candidate;
 		}
 		return fallback;
 	}
@@ -135,7 +135,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
 	private static void onWorldLeave() {
-		MinecraftClient client = MinecraftClient.getInstance();
+		Minecraft client = Minecraft.getInstance();
 		dev.nitrogenium.util.HudExtras.reset();
 		dev.nitrogenium.util.InfoHud.reset();
 		dev.nitrogenium.util.Zoom.reset();
@@ -149,7 +149,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 	}
 
-	private static void onEndTick(MinecraftClient client) {
+	private static void onEndTick(Minecraft client) {
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.util.MemoryGuard.onTick(client);
@@ -161,12 +161,12 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.onTick(client);
 		dev.nitrogenium.util.map.WaypointKeys.onTick(client);
 		dev.nitrogenium.governor.HealthWarnings.onTick(client);
-		while (openOptionsKey.wasPressed()) {
-			if (client.currentScreen == null) {
+		while (openOptionsKey.consumeClick()) {
+			if (client.screen == null) {
 				client.setScreen(new NitrogeniumOptionsScreen(null));
 			}
 		}
-		while (toggleHudKey.wasPressed()) {
+		while (toggleHudKey.consumeClick()) {
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();
 			cfg.telemetryHud = !cfg.telemetryHud;
 			NitrogeniumConfig.save();

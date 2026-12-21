@@ -1,9 +1,9 @@
 package dev.nitrogenium.util;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Free look: while active the camera orbits the player in third person and the mouse (or touch
@@ -21,16 +21,16 @@ public final class FreeLook {
 	private static boolean returning;
 	private static float yaw;
 	private static float pitch;
-	private static Perspective previous = Perspective.FIRST_PERSON;
+	private static CameraType previous = CameraType.FIRST_PERSON;
 	/** The perspective free look switched to, or null if it did not switch. */
-	private static Perspective switchedTo;
+	private static CameraType switchedTo;
 	private static long lastNanos;
 
 	private FreeLook() {
 	}
 
 	/** Per frame, render thread. */
-	static void update(MinecraftClient client, boolean want) {
+	static void update(Minecraft client, boolean want) {
 		Entity cam = client.getCameraEntity();
 		long now = System.nanoTime();
 		float dt = lastNanos == 0 ? 0f : Math.min(0.1f, (now - lastNanos) / 1e9f);
@@ -41,13 +41,13 @@ public final class FreeLook {
 		}
 		if (want && !active) {
 			if (!returning) {
-				yaw = cam.getYaw();
-				pitch = cam.getPitch();
-				previous = client.options.getPerspective();
+				yaw = cam.getYRot();
+				pitch = cam.getXRot();
+				previous = client.options.getCameraType();
 				switchedTo = null;
 				if (previous.isFirstPerson()) {
-					switchedTo = Perspective.THIRD_PERSON_BACK;
-					client.options.setPerspective(switchedTo);
+					switchedTo = CameraType.THIRD_PERSON_BACK;
+					client.options.setCameraType(switchedTo);
 				}
 			}
 			active = true;
@@ -58,8 +58,8 @@ public final class FreeLook {
 		}
 		if (returning) {
 			float k = 1f - (float) Math.exp(-RETURN_SPEED * dt);
-			float dy = MathHelper.wrapDegrees(cam.getYaw() - yaw);
-			float dp = cam.getPitch() - pitch;
+			float dy = Mth.wrapDegrees(cam.getYRot() - yaw);
+			float dp = cam.getXRot() - pitch;
 			yaw += dy * k;
 			pitch += dp * k;
 			if (Math.abs(dy) < 0.5f && Math.abs(dp) < 0.5f) end(client);
@@ -67,15 +67,15 @@ public final class FreeLook {
 	}
 
 	/** Ends free look at once and restores the perspective if the player did not change it. */
-	private static void end(MinecraftClient client) {
+	private static void end(Minecraft client) {
 		active = false;
 		returning = false;
-		if (switchedTo != null && client.options.getPerspective() == switchedTo) client.options.setPerspective(previous);
+		if (switchedTo != null && client.options.getCameraType() == switchedTo) client.options.setCameraType(previous);
 		switchedTo = null;
 	}
 
 	/** Leaving the world: no free look state carried over. */
-	public static void reset(MinecraftClient client) {
+	public static void reset(Minecraft client) {
 		if (active || returning) end(client);
 		lastNanos = 0;
 	}

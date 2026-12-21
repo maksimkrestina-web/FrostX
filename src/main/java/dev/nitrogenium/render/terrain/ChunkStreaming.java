@@ -2,11 +2,11 @@ package dev.nitrogenium.render.terrain;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.PerformanceGovernor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
 import org.joml.Vector3fc;
 
 import java.util.Queue;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 
 /**
  * Zero-stutter chunk streaming on top of the vanilla section pipeline.
@@ -77,18 +77,18 @@ public final class ChunkStreaming {
 	}
 
 	/** Render thread, once per frame. */
-	public static void updateCamera(MinecraftClient client) {
+	public static void updateCamera(Minecraft client) {
 		if (client.gameRenderer == null) return;
-		Camera camera = client.gameRenderer.getCamera();
-		if (camera == null || !camera.isReady()) {
+		Camera camera = client.gameRenderer.getMainCamera();
+		if (camera == null || !camera.isInitialized()) {
 			lookValid = false;
 			return;
 		}
-		Vector3fc f = camera.getHorizontalPlane();
+		Vector3fc f = camera.forwardVector();
 		lookX = f.x();
 		lookY = f.y();
 		lookZ = f.z();
-		double x = camera.getCameraPos().x, y = camera.getCameraPos().y, z = camera.getCameraPos().z;
+		double x = camera.position().x, y = camera.position().y, z = camera.position().z;
 		camX = x;
 		camY = y;
 		camZ = z;
@@ -152,8 +152,8 @@ public final class ChunkStreaming {
 		lastUploadsThisFrame = uploadsThisFrame;
 		// Only spread uploads while actually playing. On loading screens and menus the game waits
 		// for terrain, so everything is uploaded at once there (otherwise slow devices load longer).
-		MinecraftClient client = MinecraftClient.getInstance();
-		enabled = NitrogeniumConfig.get().budgetedChunkUploads && client.world != null && client.currentScreen == null;
+		Minecraft client = Minecraft.getInstance();
+		enabled = NitrogeniumConfig.get().budgetedChunkUploads && client.level != null && client.screen == null;
 		long now = System.nanoTime();
 		long interval = lastFrameStart == 0 ? 0 : now - lastFrameStart;
 		lastFrameStart = now;

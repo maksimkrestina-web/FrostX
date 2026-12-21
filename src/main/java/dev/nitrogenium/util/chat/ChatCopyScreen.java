@@ -3,20 +3,19 @@ package dev.nitrogenium.util.chat;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 /** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom. */
 public final class ChatCopyScreen extends CryoScreen {
 	private static final int LINE = 10, PAD = 4, GAP = 3;
 	private final List<ChatCopy.Entry> entries = ChatCopy.snapshot();
-	private final List<List<OrderedText>> wrapped = new ArrayList<>();
+	private final List<List<FormattedCharSequence>> wrapped = new ArrayList<>();
 	private final List<Integer> tops = new ArrayList<>();
 	private int contentH;
 	private double scroll;
@@ -26,7 +25,7 @@ public final class ChatCopyScreen extends CryoScreen {
 	private boolean moved;
 
 	public ChatCopyScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.chat.copy_title"), parent);
+		super(Component.translatable("nitrogenium.chat.copy_title"), parent);
 	}
 
 	private int left() {
@@ -52,14 +51,14 @@ public final class ChatCopyScreen extends CryoScreen {
 		int w = right() - left() - 2 * PAD - 10;
 		int y = 0;
 		for (ChatCopy.Entry e : entries) {
-			List<OrderedText> lines = textRenderer.wrapLines(e.text(), w - 34 - (e.repeats() > 1 ? 24 : 0));
+			List<FormattedCharSequence> lines = font.split(e.text(), w - 34 - (e.repeats() > 1 ? 24 : 0));
 			wrapped.add(lines);
 			tops.add(y);
 			y += lines.size() * LINE + 2 * PAD + GAP;
 		}
 		contentH = y;
 		scroll = Math.max(0, contentH - (bottom() - top()));
-		addDrawableChild(new CryoButton(width / 2 - 60, height - 26, 120, 20, Text.translatable("gui.done"), b -> close()).primary());
+		addRenderableWidget(new CryoButton(width / 2 - 60, height - 26, 120, 20, Component.translatable("gui.done"), b -> onClose()).primary());
 	}
 
 	private int entryAt(double y) {
@@ -72,12 +71,12 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(DrawContext c, int mouseX, int mouseY, float delta) {
-		c.drawText(textRenderer, Text.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
+	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
+		c.drawString(font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
 		int top = top(), bottom = bottom();
 		if (entries.isEmpty()) {
 			panel(c, left(), top, right() - left(), 30);
-			c.drawCenteredTextWithShadow(textRenderer, Text.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			c.drawCenteredString(font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		c.enableScissor(left(), top, right(), bottom);
@@ -91,22 +90,22 @@ public final class ChatCopyScreen extends CryoScreen {
 			int fill = flash ? CryoTheme.alpha(CryoTheme.EMERALD, 0x40) : i == hover ? CryoTheme.PANEL_RAISED : CryoTheme.PANEL;
 			CryoTheme.glass(c, left(), y, right() - left() - 6, h, fill, border);
 			ChatCopy.Entry entry = entries.get(i);
-			c.drawText(textRenderer, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			c.drawString(font, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
 			if (entry.repeats() > 1) {
 				String rep = "×" + entry.repeats();
 				// right edge of the card's first line (the "copied" note uses the same place and wins while shown)
 				if (!(i == copied && System.currentTimeMillis() - copiedAt < 1500)) {
-					c.drawText(textRenderer, rep, right() - 12 - textRenderer.getWidth(rep), y + PAD, CryoTheme.AMBER, false);
+					c.drawString(font, rep, right() - 12 - font.width(rep), y + PAD, CryoTheme.AMBER, false);
 				}
 			}
 			int ly = y + PAD;
-			for (OrderedText line : wrapped.get(i)) {
-				c.drawText(textRenderer, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
+			for (FormattedCharSequence line : wrapped.get(i)) {
+				c.drawString(font, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
 				ly += LINE;
 			}
 			if (flash) {
-				Text t = Text.translatable("nitrogenium.chat.copied");
-				c.drawText(textRenderer, t, right() - 12 - textRenderer.getWidth(t), y + PAD, CryoTheme.EMERALD, false);
+				Component t = Component.translatable("nitrogenium.chat.copied");
+				c.drawString(font, t, right() - 12 - font.width(t), y + PAD, CryoTheme.EMERALD, false);
 			}
 		}
 		// scrollbar
@@ -120,7 +119,7 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		pressY = click.y();
 		moved = false;
@@ -128,18 +127,18 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (Math.abs(click.y() - pressY) > 4) moved = true;
 		scrollBy(-offsetY);
 		return true;
 	}
 
 	@Override
-	public boolean mouseReleased(Click click) {
+	public boolean mouseReleased(MouseButtonEvent click) {
 		if (!moved && click.y() >= top() && click.y() < bottom()) {
 			int i = entryAt(click.y());
-			if (i >= 0 && client != null) {
-				client.keyboard.setClipboard(entries.get(i).plain());
+			if (i >= 0 && minecraft != null) {
+				minecraft.keyboardHandler.setClipboard(entries.get(i).plain());
 				copied = i;
 				copiedAt = System.currentTimeMillis();
 			}

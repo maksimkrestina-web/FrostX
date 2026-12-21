@@ -1,39 +1,39 @@
 package dev.nitrogenium.util;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 /** Auto-walk: one key keeps walking forward until it, the forward or the back key is pressed again. */
 public final class AutoWalk {
-	private static KeyBinding key;
+	private static KeyMapping key;
 	private static boolean on;
 
 	private AutoWalk() {
 	}
 
-	public static void register(KeyBinding.Category category) {
-		key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.nitrogenium.auto_walk", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+	public static void register(KeyMapping.Category category) {
+		key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.auto_walk", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 	}
 
-	public static void onTick(MinecraftClient client) {
+	public static void onTick(Minecraft client) {
 		if (key == null) return;
-		while (key.wasPressed()) {
+		while (key.consumeClick()) {
 			on = !on;
-			if (!on) client.options.forwardKey.setPressed(false);
-			if (client.inGameHud != null) {
-				client.inGameHud.setOverlayMessage(Text.translatable(on ? "nitrogenium.auto_walk.on" : "nitrogenium.auto_walk.off"), false);
+			if (!on) client.options.keyUp.setDown(false);
+			if (client.gui != null) {
+				client.gui.setOverlayMessage(Component.translatable(on ? "nitrogenium.auto_walk.on" : "nitrogenium.auto_walk.off"), false);
 			}
 		}
 		if (!on) return;
-		if (client.player == null || client.options.backKey.isPressed()) {
+		if (client.player == null || client.options.keyDown.isDown()) {
 			on = false;
-			client.options.forwardKey.setPressed(false);
+			client.options.keyUp.setDown(false);
 			return;
 		}
-		if (client.currentScreen == null) client.options.forwardKey.setPressed(true);
+		if (client.screen == null) client.options.keyUp.setDown(true);
 	}
 }

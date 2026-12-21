@@ -1,27 +1,27 @@
 package dev.nitrogenium.util.map;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.passive.PassiveEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * Full-screen map of everything explored this session (the shared {@link MapTiles} cache, so
@@ -36,14 +36,14 @@ import java.util.Map;
  * </ul>
  */
 public final class FullMapScreen extends CryoScreen {
-	private static final Identifier ID = Identifier.of(Nitrogenium.MOD_ID, "fullmap");
+	private static final Identifier ID = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "fullmap");
 	private static final float MIN_ZOOM = 0.25f, MAX_ZOOM = 12f;
 	private static final long SAMPLE_BUDGET_NANOS = 3_000_000L;
 	private static final int TILES_PER_FRAME = 400;
 	private static final long UPLOAD_INTERVAL_NANOS = 166_000_000L;
 	private static float rememberedZoom = 2f;
 
-	private NativeImageBackedTexture texture;
+	private DynamicTexture texture;
 	private int n;                    // texture side in blocks
 	private int originX, originZ;     // world block at texture pixel (0, 0)
 	private final Map<Long, Integer> composed = new HashMap<>();
@@ -62,7 +62,7 @@ public final class FullMapScreen extends CryoScreen {
 	private double hoverX = Double.NaN, hoverZ;
 
 	public FullMapScreen(Screen parent) {
-		super(Text.translatable("nitrogenium.map.title"), parent);
+		super(Component.translatable("nitrogenium.map.title"), parent);
 	}
 
 	private int top() {
@@ -71,8 +71,8 @@ public final class FullMapScreen extends CryoScreen {
 
 	@Override
 	protected void init() {
-		if (client.player == null || client.world == null) {
-			close();
+		if (minecraft.player == null || minecraft.level == null) {
+			onClose();
 			return;
 		}
 		if (texture == null && !failed) {
@@ -83,14 +83,14 @@ public final class FullMapScreen extends CryoScreen {
 				android = false;
 			}
 			n = android ? 512 : 1024;
-			camX = client.player.getX();
-			camZ = client.player.getZ();
+			camX = minecraft.player.getX();
+			camZ = minecraft.player.getZ();
 			recentre();
 			try {
-				texture = new NativeImageBackedTexture(() -> "nitrogenium full map", n, n, false);
-				NativeImage img = texture.getImage();
+				texture = new DynamicTexture(() -> "nitrogenium full map", n, n, false);
+				NativeImage img = texture.getPixels();
 				if (img != null) img.fillRect(0, 0, n, n, 0);
-				client.getTextureManager().registerTexture(ID, texture);
+				minecraft.getTextureManager().register(ID, texture);
 			} catch (Throwable t) {
 				failed = true;
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Full map unavailable", t);
@@ -99,14 +99,14 @@ public final class FullMapScreen extends CryoScreen {
 		int bw = 22, y = 1;
 		int x = width - 4;
 		x -= 70;
-		addDrawableChild(new CryoButton(x, y, 70, 20, Text.translatable("nitrogenium.waypoint.title"),
-				b -> client.setScreen(new WaypointScreen(this))));
+		addRenderableWidget(new CryoButton(x, y, 70, 20, Component.translatable("nitrogenium.waypoint.title"),
+				b -> minecraft.setScreen(new WaypointScreen(this))));
 		x -= 58;
-		addDrawableChild(new CryoButton(x, y, 56, 20, Text.translatable("nitrogenium.map.center"), b -> centering = true).primary());
+		addRenderableWidget(new CryoButton(x, y, 56, 20, Component.translatable("nitrogenium.map.center"), b -> centering = true).primary());
 		x -= bw + 2;
-		addDrawableChild(new CryoButton(x, y, bw, 20, Text.literal("+"), b -> zoomAround(1.5f, width / 2.0, midY())));
+		addRenderableWidget(new CryoButton(x, y, bw, 20, Component.literal("+"), b -> zoomAround(1.5f, width / 2.0, midY())));
 		x -= bw + 2;
-		addDrawableChild(new CryoButton(x, y, bw, 20, Text.literal("\u2212"), b -> zoomAround(1 / 1.5f, width / 2.0, midY())));
+		addRenderableWidget(new CryoButton(x, y, bw, 20, Component.literal("\u2212"), b -> zoomAround(1 / 1.5f, width / 2.0, midY())));
 	}
 
 	/** Puts the texture window around the camera (aligned to chunks); every tile is copied again. */
@@ -114,7 +114,7 @@ public final class FullMapScreen extends CryoScreen {
 		originX = (((int) Math.floor(camX) - n / 2) >> 4) << 4;
 		originZ = (((int) Math.floor(camZ) - n / 2) >> 4) << 4;
 		composed.clear();
-		NativeImage img = texture != null ? texture.getImage() : null;
+		NativeImage img = texture != null ? texture.getPixels() : null;
 		if (img != null) img.fillRect(0, 0, n, n, 0);
 		pendingUpload = true;
 	}
@@ -164,11 +164,11 @@ public final class FullMapScreen extends CryoScreen {
 		} else {
 			anchorSX = Double.NaN;
 		}
-		if (centering && client.player != null) {
+		if (centering && minecraft.player != null) {
 			float k = 1f - (float) Math.exp(-10f * dt);
-			camX += (client.player.getX() - camX) * k;
-			camZ += (client.player.getZ() - camZ) * k;
-			if (Math.abs(client.player.getX() - camX) < 0.05 && Math.abs(client.player.getZ() - camZ) < 0.05) centering = false;
+			camX += (minecraft.player.getX() - camX) * k;
+			camZ += (minecraft.player.getZ() - camZ) * k;
+			if (Math.abs(minecraft.player.getX() - camX) < 0.05 && Math.abs(minecraft.player.getZ() - camZ) < 0.05) centering = false;
 		}
 		if (!dragging && (velX != 0 || velZ != 0)) {
 			camX += velX * dt;
@@ -181,12 +181,12 @@ public final class FullMapScreen extends CryoScreen {
 	}
 
 	private void paint() {
-		if (failed || texture == null || client.world == null) return;
-		NativeImage img = texture.getImage();
+		if (failed || texture == null || minecraft.level == null) return;
+		NativeImage img = texture.getPixels();
 		if (img == null) return;
-		int view = client.options.getClampedViewDistance();
-		MapTiles.update(client, view, SAMPLE_BUDGET_NANOS);
-		TileStore store = MapTiles.current(client);
+		int view = minecraft.options.getEffectiveRenderDistance();
+		MapTiles.update(minecraft, view, SAMPLE_BUDGET_NANOS);
+		TileStore store = MapTiles.current(minecraft);
 		if (store == null) return;
 		// re-centre the texture window when the view gets near its edge
 		double margin = n / 4.0;
@@ -220,7 +220,7 @@ public final class FullMapScreen extends CryoScreen {
 				System.arraycopy(argb, 0, tilePixels, 0, 256);
 				int px = (cx << 4) - originX, pz = (cz << 4) - originZ;
 				for (int z = 0; z < 16; z++) {
-					for (int x = 0; x < 16; x++) img.setColorArgb(px + x, pz + z, tilePixels[z * 16 + x]);
+					for (int x = 0; x < 16; x++) img.setPixel(px + x, pz + z, tilePixels[z * 16 + x]);
 				}
 				composed.put(key, stamp);
 				pendingUpload = true;
@@ -233,7 +233,7 @@ public final class FullMapScreen extends CryoScreen {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	protected void drawContent(DrawContext c, int mouseX, int mouseY, float delta) {
+	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
 		float dt = CryoTheme.frameDelta(lastNanos);
 		animate(dt);
 		paint();
@@ -253,47 +253,47 @@ public final class FullMapScreen extends CryoScreen {
 				c.fill(0, sy, width, sy + 1, 0x0FFFFFFF);
 			}
 		}
-		var m = c.getMatrices();
+		var m = c.pose();
 		if (texture != null && !failed) {
 			// sub-pixel placement and scale: smooth while zooming and gliding
 			m.pushMatrix();
 			m.translate(toScreenX(originX), toScreenY(originZ));
 			m.scale(zoom, zoom);
-			c.drawTexture(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
+			c.blit(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
 			m.popMatrix();
 		}
-		int s = MapArt.density(client, false);
-		boolean art = MapArt.sprites(client, s);
-		var player = client.player;
-		if (art && player != null && client.world != null) {
-			for (Entity e : client.world.getEntities()) {
+		int s = MapArt.density(minecraft, false);
+		boolean art = MapArt.sprites(minecraft, s);
+		var player = minecraft.player;
+		if (art && player != null && minecraft.level != null) {
+			for (Entity e : minecraft.level.entitiesForRendering()) {
 				if (e == player) continue;
 				int col;
-				if (e instanceof PlayerEntity) col = 0xFFFFFFFF;
-				else if (e instanceof HostileEntity) col = 0xFFFF5C7A;
-				else if (e instanceof PassiveEntity) col = 0xFF9BE15D;
+				if (e instanceof Player) col = 0xFFFFFFFF;
+				else if (e instanceof Monster) col = 0xFFFF5C7A;
+				else if (e instanceof AgeableMob) col = 0xFF9BE15D;
 				else continue;
 				int ex = Math.round(toScreenX(e.getX())), ey = Math.round(toScreenY(e.getZ()));
 				if (ex < -4 || ey < top - 4 || ex > width + 4 || ey > height + 4) continue;
 				MapArt.spriteCentered(c, MapArt.DOT_SHADOW, ex, ey, 0xFFFFFFFF);
 				MapArt.spriteCentered(c, MapArt.DOT, ex, ey, col);
 			}
-			String dim = Waypoints.dimension(client);
+			String dim = Waypoints.dimension(minecraft);
 			for (Waypoints.Waypoint w : Waypoints.all()) {
 				if (!w.visible || !dim.equals(w.dimension)) continue;
 				int wx = Math.round(toScreenX(w.x + 0.5)), wy = Math.round(toScreenY(w.z + 0.5));
 				if (wx < -40 || wy < top - 12 || wx > width + 40 || wy > height + 12) continue;
 				MapArt.spriteCentered(c, MapArt.PIN_SHADOW, wx, wy, 0xFFFFFFFF);
 				MapArt.spriteCentered(c, MapArt.PIN, wx, wy, w.color | 0xFF000000);
-				int tw = textRenderer.getWidth(w.name);
+				int tw = font.width(w.name);
 				int lx = wx - tw / 2 - 4, ly = wy + 6;
 				CryoTheme.tag(c, lx, ly, tw + 8, 11, 0xD80A0F16);
-				c.drawText(textRenderer, w.name, lx + 4, ly + 2, CryoTheme.TEXT, false);
+				c.drawString(font, w.name, lx + 4, ly + 2, CryoTheme.TEXT, false);
 			}
 			m.pushMatrix();
 			m.translate(toScreenX(player.getX()), toScreenY(player.getZ()));
 			m.scale(1.3f, 1.3f);
-			m.rotate((float) Math.toRadians(player.getYaw() + 180f));
+			m.rotate((float) Math.toRadians(player.getYRot() + 180f));
 			MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
 			m.popMatrix();
 		}
@@ -302,7 +302,7 @@ public final class FullMapScreen extends CryoScreen {
 		int nx = 14, ny = top + 14;
 		if (art) {
 			MapArt.spriteCentered(c, MapArt.BADGE, nx, ny, 0xFFE11D48);
-			c.drawText(textRenderer, "N", nx - 2, ny - 3, 0xFFFFFFFF, false);
+			c.drawString(font, "N", nx - 2, ny - 3, 0xFFFFFFFF, false);
 		}
 		if (mouseY >= top) {
 			hoverX = toWorldX(mouseX);
@@ -311,61 +311,61 @@ public final class FullMapScreen extends CryoScreen {
 		String info = "";
 		if (!Double.isNaN(hoverX)) {
 			int bx = (int) Math.floor(hoverX), bz = (int) Math.floor(hoverZ);
-			TileStore store = MapTiles.current(client);
+			TileStore store = MapTiles.current(minecraft);
 			int h = store != null ? store.heightAt(bx, bz) : MapPainter.NONE;
 			info = "X " + bx + (h != MapPainter.NONE ? "   Y " + h : "") + "   Z " + bz;
 		}
-		Text hint = Text.translatable("nitrogenium.map.hint");
-		int iw = textRenderer.getWidth(info);
+		Component hint = Component.translatable("nitrogenium.map.hint");
+		int iw = font.width(info);
 		int py = height - 16;
 		if (!info.isEmpty()) {
 			CryoTheme.tag(c, 6, py, iw + 12, 12, 0xE00A0F16);
-			c.drawText(textRenderer, info, 12, py + 2, CryoTheme.TEXT, false);
+			c.drawString(font, info, 12, py + 2, CryoTheme.TEXT, false);
 		}
-		String hs = CryoTheme.fit(textRenderer, hint.getString(), Math.max(0, width - iw - 48));
-		int hw = textRenderer.getWidth(hs);
+		String hs = CryoTheme.fit(font, hint.getString(), Math.max(0, width - iw - 48));
+		int hw = font.width(hs);
 		if (hw > 0) {
 			CryoTheme.tag(c, width - hw - 18, py, hw + 12, 12, 0xC00A0F16);
-			c.drawText(textRenderer, hs, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
+			c.drawString(font, hs, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
 		}
-		TileStore store = MapTiles.current(client);
+		TileStore store = MapTiles.current(minecraft);
 		if (store != null && store.size() == 0) {
-			Text loading = Text.translatable("nitrogenium.map.waiting");
-			int lw = textRenderer.getWidth(loading);
+			Component loading = Component.translatable("nitrogenium.map.waiting");
+			int lw = font.width(loading);
 			CryoTheme.tag(c, (width - lw) / 2 - 6, top + 6, lw + 12, 12, 0xE00A0F16);
-			c.drawText(textRenderer, loading, (width - lw) / 2, top + 8, CryoTheme.ICE, false);
+			c.drawString(font, loading, (width - lw) / 2, top + 8, CryoTheme.ICE, false);
 		}
 	}
 
 	// ---------------------------------------------------------------- input
 
 	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		if (click.y() < top()) return false;
 		dragging = true;
 		centering = false;
 		velX = velZ = 0;
 		lastDragNanos = System.nanoTime();
-		if (doubled && client.world != null) {
+		if (doubled && minecraft.level != null) {
 			int bx = (int) Math.floor(toWorldX(click.x())), bz = (int) Math.floor(toWorldZ(click.y()));
-			Waypoints.Waypoint w = Waypoints.addAt(client, Waypoints.nextName(), bx, groundY(bx, bz), bz);
-			if (w != null && client.inGameHud != null) {
-				client.inGameHud.setOverlayMessage(Text.translatable("nitrogenium.waypoint.added", w.name), false);
+			Waypoints.Waypoint w = Waypoints.addAt(minecraft, Waypoints.nextName(), bx, groundY(bx, bz), bz);
+			if (w != null && minecraft.gui != null) {
+				minecraft.gui.setOverlayMessage(Component.translatable("nitrogenium.waypoint.added", w.name), false);
 			}
 		}
 		return true;
 	}
 
 	private int groundY(int bx, int bz) {
-		TileStore store = MapTiles.current(client);
+		TileStore store = MapTiles.current(minecraft);
 		int h = store != null ? store.heightAt(bx, bz) : MapPainter.NONE;
 		if (h != MapPainter.NONE) return h + 1;
-		return client.player != null ? client.player.getBlockY() : 64;
+		return minecraft.player != null ? minecraft.player.getBlockY() : 64;
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (super.mouseDragged(click, offsetX, offsetY)) return true;
 		if (!dragging) return false;
 		double dx = -offsetX / zoom, dz = -offsetY / zoom;
@@ -381,7 +381,7 @@ public final class FullMapScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseReleased(Click click) {
+	public boolean mouseReleased(MouseButtonEvent click) {
 		if (dragging && System.nanoTime() - lastDragNanos > 80_000_000L) velX = velZ = 0; // held still: no fling
 		dragging = false;
 		return super.mouseReleased(click);
@@ -394,8 +394,8 @@ public final class FullMapScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		int key = input.getKeycode();
+	public boolean keyPressed(KeyEvent input) {
+		int key = input.input();
 		double step = 48 / zoom;
 		if (input.isLeft() || key == GLFW.GLFW_KEY_A) camX -= step;
 		else if (input.isRight() || key == GLFW.GLFW_KEY_D) camX += step;
@@ -413,14 +413,14 @@ public final class FullMapScreen extends CryoScreen {
 	public void removed() {
 		super.removed();
 		if (texture != null) {
-			client.getTextureManager().destroyTexture(ID);
+			minecraft.getTextureManager().release(ID);
 			texture = null;
 		}
 		composed.clear();
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 }

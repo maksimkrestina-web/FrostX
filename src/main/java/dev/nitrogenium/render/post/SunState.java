@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.post;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Vector3f;
 
 /**
@@ -17,12 +17,12 @@ public final class SunState {
 	private SunState() {
 	}
 
-	public static void update(MinecraftClient client) {
+	public static void update(Minecraft client) {
 		strength = 0f;
 		moon = false;
-		var world = client.world;
-		if (world == null || world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
-		long time = world.getTimeOfDay();
+		var world = client.level;
+		if (world == null || world.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+		long time = world.getDayTime();
 		double f = ((time / 24000.0) - 0.25) % 1.0;
 		if (f < 0) f += 1.0;
 		double d = 0.5 - Math.cos(f * Math.PI) / 2.0;
@@ -36,7 +36,7 @@ public final class SunState {
 			moon = true;
 		}
 		s *= smooth(-0.04f, 0.12f, dy);
-		s *= 1f - world.getRainGradient(1f) * 0.85f;
+		s *= 1f - world.getRainLevel(1f) * 0.85f;
 		DIR.set(dx, dy, 0.08f).normalize();
 		strength = Math.max(0f, s);
 	}

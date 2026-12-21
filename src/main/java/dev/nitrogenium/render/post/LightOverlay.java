@@ -1,19 +1,11 @@
 package dev.nitrogenium.render.post;
 
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.texture.GlTexture;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.EntityType;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.LightType;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
@@ -22,6 +14,14 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Light overlay: a cross on every block top where hostile mobs can spawn (block light 0 since
@@ -106,7 +106,7 @@ public final class LightOverlay {
 	 */
 	public static void markSectionDirty(long sectionPos) {
 		if (CACHE.isEmpty()) return;
-		int sx = ChunkSectionPos.unpackX(sectionPos), sy = ChunkSectionPos.unpackY(sectionPos), sz = ChunkSectionPos.unpackZ(sectionPos);
+		int sx = SectionPos.x(sectionPos), sy = SectionPos.y(sectionPos), sz = SectionPos.z(sectionPos);
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dy = -1; dy <= 1; dy++) {
 				for (int dz = -1; dz <= 1; dz++) {
@@ -136,10 +136,10 @@ public final class LightOverlay {
 
 	// ---------------------------------------------------------------- scan (client tick)
 
-	public static void onTick(MinecraftClient client) {
+	public static void onTick(Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		boolean spawn = cfg.lightOverlay, chunks = cfg.chunkBorders;
-		if ((!spawn && !chunks) || client.world == null || client.player == null) {
+		if ((!spawn && !chunks) || client.level == null || client.player == null) {
 			redVerts = yellowVerts = iceVerts = violetVerts = 0;
 			if (!CACHE.isEmpty()) clearCache();
 			lastOriginX = Integer.MIN_VALUE; // turned on again later: rebuild at once
@@ -147,13 +147,13 @@ public final class LightOverlay {
 		}
 		tickClock++;
 		if (++ticks % 10 != 0) return;
-		ClientWorld world = client.world;
+		ClientLevel world = client.level;
 		int worldId = System.identityHashCode(world);
 		if (worldId != cacheWorld) {
 			clearCache();
 			cacheWorld = worldId;
 		}
-		BlockPos center = client.player.getBlockPos();
+		BlockPos center = client.player.blockPosition();
 		int ox = center.getX(), oy = center.getY(), oz = center.getZ();
 		boolean moved = ox != lastOriginX || oy != lastOriginY || oz != lastOriginZ;
 		originX = ox;
@@ -203,7 +203,7 @@ public final class LightOverlay {
 	 * Brings the cached spots of every section in the scan window up to date, nearest sections first,
 	 * within {@link #CELL_BUDGET}. Sets {@link #spotsChanged} when any section was (re)scanned.
 	 */
-	private static void updateSpawnCache(ClientWorld world) {
+	private static void updateSpawnCache(ClientLevel world) {
 		int minSx = (originX - RADIUS) >> 4, maxSx = (originX + RADIUS) >> 4;
 		int minSz = (originZ - RADIUS) >> 4, maxSz = (originZ + RADIUS) >> 4;
 		int minY = originY - DOWN, maxY = originY + UP;
@@ -246,7 +246,7 @@ public final class LightOverlay {
 			}
 		}
 
-		BlockPos.Mutable pos = new BlockPos.Mutable(), below = new BlockPos.Mutable();
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(), below = new BlockPos.MutableBlockPos();
 		int budget = CELL_BUDGET;
 		for (int i = 0; i < n && budget > 0; i++) {
 			long k = ORDER_KEYS[i];
@@ -289,8 +289,8 @@ public final class LightOverlay {
 	}
 
 	/** One 16 x 16 block layer of a section: spots where a mob could spawn (cell empty, ground solid, dark). */
-	private static void scanLayer(ClientWorld world, SectionSpots sec, int x0, int y, int z0, int ly,
-			BlockPos.Mutable pos, BlockPos.Mutable below) {
+	private static void scanLayer(ClientLevel world, SectionSpots sec, int x0, int y, int z0, int ly,
+			BlockPos.MutableBlockPos pos, BlockPos.MutableBlockPos below) {
 		for (int lx = 0; lx < 16; lx++) {
 			for (int lz = 0; lz < 16; lz++) {
 				pos.set(x0 + lx, y, z0 + lz);
@@ -298,10 +298,10 @@ public final class LightOverlay {
 				if (!at.getCollisionShape(world, pos).isEmpty() || !at.getFluidState().isEmpty()) continue;
 				below.set(pos.getX(), y - 1, pos.getZ());
 				BlockState ground = world.getBlockState(below);
-				if (!ground.isSideSolidFullSquare(world, below, Direction.UP)) continue;
-				if (!ground.allowsSpawning(world, below, EntityType.ZOMBIE)) continue;
-				if (world.getLightLevel(LightType.BLOCK, pos) > 0) continue;
-				boolean yellow = world.getLightLevel(LightType.SKY, pos) > 0;
+				if (!ground.isFaceSturdy(world, below, Direction.UP)) continue;
+				if (!ground.isValidSpawn(world, below, EntityType.ZOMBIE)) continue;
+				if (world.getBrightness(LightLayer.BLOCK, pos) > 0) continue;
+				boolean yellow = world.getBrightness(LightLayer.SKY, pos) > 0;
 				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
 			}
 		}
@@ -389,10 +389,10 @@ public final class LightOverlay {
 	// ---------------------------------------------------------------- draw (render thread)
 
 	/** Right after the world is drawn. */
-	public static void render(MinecraftClient client, Matrix4f[] matrices) {
+	public static void render(Minecraft client, Matrix4f[] matrices) {
 		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
-		Framebuffer fb = client.getFramebuffer();
-		if (fb.getColorAttachment() == null || fb.getDepthAttachment() == null) return;
+		RenderTarget fb = client.getMainRenderTarget();
+		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
 		Matrix4f proj = null, viewRot = null;
 		for (Matrix4f m : matrices) {
 			if (m == null) continue;
@@ -402,17 +402,17 @@ public final class LightOverlay {
 		if (proj == null) return;
 		Matrix4f vp = VIEW_PROJ.set(proj);
 		if (viewRot != null) vp.mul(viewRot);
-		var cam = client.gameRenderer.getCamera().getCameraPos();
+		var cam = client.gameRenderer.getMainCamera().position();
 		PostProcessor.save(1);
 		try {
 			if (program == null) init();
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getColorAttachment()).getGlId(), 0);
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getDepthAttachment()).getGlId(), 0);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getColorTexture()).glId(), 0);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getDepthTexture()).glId(), 0);
 			if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				throw new IllegalStateException("light overlay framebuffer incomplete");
 			}
-			GL11.glViewport(0, 0, fb.textureWidth, fb.textureHeight);
+			GL11.glViewport(0, 0, fb.width, fb.height);
 			PostProcessor.markCapsChanged();
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
