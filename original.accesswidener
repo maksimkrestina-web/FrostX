@@ -1,0 +1,44 @@
+accessWidener v2 named
+
+# Read vanilla option metadata to draw them as CryoGlass controls
+accessible class net/minecraft/client/option/SimpleOption$Callbacks
+accessible class net/minecraft/client/option/SimpleOption$SliderCallbacks
+accessible class net/minecraft/client/option/SimpleOption$CyclingCallbacks
+accessible class net/minecraft/client/option/SimpleOption$TypeChangeableCallbacks
+accessible class net/minecraft/client/gui/widget/CyclingButtonWidget$Values
+accessible method net/minecraft/client/option/SimpleOption getCallbacks ()Lnet/minecraft/client/option/SimpleOption$Callbacks;
+accessible field net/minecraft/client/option/SimpleOption text Lnet/minecraft/text/Text;
+accessible field net/minecraft/client/option/SimpleOption textGetter Ljava/util/function/Function;
+
+# Telemetry HUD: chunk upload/build queue sizes
+accessible method net/minecraft/client/render/WorldRenderer getChunkBuilder ()Lnet/minecraft/client/render/chunk/ChunkBuilder;
+accessible method net/minecraft/client/render/chunk/ChunkBuilder getChunksToUpload ()I
+accessible method net/minecraft/client/render/chunk/ChunkBuilder getScheduledTaskCount ()I
+
+# Built-in shadows draw the region arenas with raw GL
+accessible field net/minecraft/client/gl/GlGpuBuffer id I
+
+# Built-in shaders: read Blaze3D's own GL state cache instead of querying the driver (glGet stalls GL translators)
+accessible class com/mojang/blaze3d/opengl/GlStateManager$CapabilityTracker
+accessible field com/mojang/blaze3d/opengl/GlStateManager$CapabilityTracker state Z
+accessible class com/mojang/blaze3d/opengl/GlStateManager$BlendFuncState
+accessible field com/mojang/blaze3d/opengl/GlStateManager BLEND Lcom/mojang/blaze3d/opengl/GlStateManager$BlendFuncState;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$DepthTestState
+accessible field com/mojang/blaze3d/opengl/GlStateManager DEPTH Lcom/mojang/blaze3d/opengl/GlStateManager$DepthTestState;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$CullFaceState
+accessible field com/mojang/blaze3d/opengl/GlStateManager CULL Lcom/mojang/blaze3d/opengl/GlStateManager$CullFaceState;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$PolygonOffsetState
+accessible field com/mojang/blaze3d/opengl/GlStateManager POLY_OFFSET Lcom/mojang/blaze3d/opengl/GlStateManager$PolygonOffsetState;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$ScissorTestState
+accessible field com/mojang/blaze3d/opengl/GlStateManager SCISSOR Lcom/mojang/blaze3d/opengl/GlStateManager$ScissorTestState;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$ColorMask
+accessible field com/mojang/blaze3d/opengl/GlStateManager COLOR_MASK Lcom/mojang/blaze3d/opengl/GlStateManager$ColorMask;
+accessible class com/mojang/blaze3d/opengl/GlStateManager$Texture2DState
+accessible field com/mojang/blaze3d/opengl/GlStateManager TEXTURES [Lcom/mojang/blaze3d/opengl/GlStateManager$Texture2DState;
+accessible field com/mojang/blaze3d/opengl/GlStateManager activeTexture I
+accessible field com/mojang/blaze3d/opengl/GlStateManager readFbo I
+accessible field com/mojang/blaze3d/opengl/GlStateManager writeFbo I
+
+# Experimental pooled chunk snapshots: track the per-frame section copies
+accessible class net/minecraft/client/render/chunk/RenderedChunk
+accessible field net/minecraft/client/option/SimpleOption defaultValue Ljava/lang/Object;
