@@ -5,7 +5,7 @@ import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -71,12 +71,12 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		c.drawString(font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
+	protected void drawContent(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
+		c.text(font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
 		int top = top(), bottom = bottom();
 		if (entries.isEmpty()) {
 			panel(c, left(), top, right() - left(), 30);
-			c.drawCenteredString(font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			c.centeredText(font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		c.enableScissor(left(), top, right(), bottom);
@@ -90,22 +90,22 @@ public final class ChatCopyScreen extends CryoScreen {
 			int fill = flash ? CryoTheme.alpha(CryoTheme.EMERALD, 0x40) : i == hover ? CryoTheme.PANEL_RAISED : CryoTheme.PANEL;
 			CryoTheme.glass(c, left(), y, right() - left() - 6, h, fill, border);
 			ChatCopy.Entry entry = entries.get(i);
-			c.drawString(font, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			c.text(font, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
 			if (entry.repeats() > 1) {
 				String rep = "×" + entry.repeats();
 				// right edge of the card's first line (the "copied" note uses the same place and wins while shown)
 				if (!(i == copied && System.currentTimeMillis() - copiedAt < 1500)) {
-					c.drawString(font, rep, right() - 12 - font.width(rep), y + PAD, CryoTheme.AMBER, false);
+					c.text(font, rep, right() - 12 - font.width(rep), y + PAD, CryoTheme.AMBER, false);
 				}
 			}
 			int ly = y + PAD;
 			for (FormattedCharSequence line : wrapped.get(i)) {
-				c.drawString(font, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
+				c.text(font, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
 				ly += LINE;
 			}
 			if (flash) {
 				Component t = Component.translatable("nitrogenium.chat.copied");
-				c.drawString(font, t, right() - 12 - font.width(t), y + PAD, CryoTheme.EMERALD, false);
+				c.text(font, t, right() - 12 - font.width(t), y + PAD, CryoTheme.EMERALD, false);
 			}
 		}
 		// scrollbar

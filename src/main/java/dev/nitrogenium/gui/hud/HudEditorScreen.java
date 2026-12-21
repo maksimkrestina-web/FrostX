@@ -6,7 +6,7 @@ import dev.nitrogenium.gui.cryo.CryoTheme;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -94,12 +94,12 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+	public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
 		// no blur or darkening: the real HUD and world stay visible while arranging
 	}
 
 	@Override
-	public void render(GuiGraphics c, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
 		dt = frameDelta(lastNanos);
 		if (dragging != null && glide) {
 			shownX = approach(shownX, targetX, 28f, dt);
@@ -134,20 +134,20 @@ public final class HudEditorScreen extends Screen {
 				int ty = r[1] + r[3] + 3 + 11 < stripY ? r[1] + r[3] + 3 : r[1] - 13;
 				int tx = Math.max(1, Math.min(width - tw - 1, r[0]));
 				tag(c, tx, ty, tw, 11, 0xD80B1017, alpha(col, 0x99));
-				c.drawString(font, name, tx + 3, ty + 2, col, false);
+				c.text(font, name, tx + 3, ty + 2, col, false);
 			}
 		}
 
 		drawStrip(c, any);
-		super.render(c, mouseX, mouseY, delta);
+		super.extractRenderState(c, mouseX, mouseY, delta);
 	}
 
 	/** Hint and the three live graphs above the buttons. */
-	private void drawStrip(GuiGraphics c, boolean any) {
+	private void drawStrip(GuiGraphicsExtractor c, boolean any) {
 		int x0 = 6, w = width - 12, h = 28;
 		glass(c, x0, stripY, w, h, 0xC80B1017, BORDER_SOFT);
 		Component hint = Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none");
-		c.drawString(font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
+		c.text(font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
 		int gy = stripY + 14;
 		int gh = 11;
 		int gw = (w - 8 - 2 * 6) / 3;
@@ -168,10 +168,10 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	/** Compact bar graph of a history series with its label and live value on the left. */
-	private void graph(GuiGraphics c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
+	private void graph(GuiGraphicsExtractor c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
 		rounded(c, x, y, w, h, 0x60000000);
 		int labelW = Math.min(w / 2, font.width(label) + 4);
-		c.drawString(font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
+		c.text(font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
 		int bx0 = x + labelW;
 		int bars = Math.min(HudHistory.count(), w - labelW - 2);
 		for (int i = 0; i < bars; i++) {

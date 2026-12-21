@@ -1,9 +1,9 @@
 package dev.nitrogenium.gui.cryo;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Procedural 9x9 icons. Each row is drawn as a few horizontal runs with {@link GuiGraphics#fill},
+ * Procedural 9x9 icons. Each row is drawn as a few horizontal runs with {@link GuiGraphicsExtractor#fill},
  * so icons stay crisp at any GUI scale and cost a handful of quads.
  */
 public enum Icons {
@@ -255,7 +255,7 @@ public enum Icons {
 		}
 	}
 
-	public void draw(GuiGraphics c, int x, int y, int color) {
+	public void draw(GuiGraphicsExtractor c, int x, int y, int color) {
 		for (int row = 0; row < SIZE; row++) {
 			int[] r = runs[row];
 			for (int i = 0; i < r.length; i += 2) {

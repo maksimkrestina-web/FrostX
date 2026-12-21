@@ -8,7 +8,7 @@ import dev.nitrogenium.render.terrain.FaceCulling;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.resources.language.I18n;
@@ -46,7 +46,7 @@ public final class NitrogeniumHudOverlay {
 	/** Area taken at the top of the screen in the last frame (x0, x1, bottom), for other panels. */
 	public static int topX0, topX1, topBottom;
 
-	public static void render(GuiGraphics c, DeltaTracker tickCounter) {
+	public static void render(GuiGraphicsExtractor c, DeltaTracker tickCounter) {
 		HudLayout.newFrame();
 		dev.nitrogenium.gui.hud.HudHistory.tick();
 		topBottom = 0;
@@ -131,16 +131,16 @@ public final class NitrogeniumHudOverlay {
 			m.pushMatrix();
 			m.translate(PAD, headY);
 			m.scale(1.6f, 1.6f);
-			c.drawString(tr, fpsText, 0, 0, fpsColor, true);
+			c.text(tr, fpsText, 0, 0, fpsColor, true);
 			m.popMatrix();
 		}
 		int ty = headY + (headH - headLines * 9) / 2;
 		if (cfg.hudShowFrameLine) {
-			c.drawString(tr, line1, PAD + headTextX, ty, TEXT, false);
+			c.text(tr, line1, PAD + headTextX, ty, TEXT, false);
 			ty += 9;
 		}
 		if (cfg.hudShowChunkLine) {
-			c.drawString(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
+			c.text(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
 		}
 
 		if (graphY >= 0) {
@@ -160,8 +160,8 @@ public final class NitrogeniumHudOverlay {
 				c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
 			}
 		}
-		if (diagY >= 0) c.drawString(tr, line3, PAD, diagY, TEXT_MUTED, false);
-		if (tempY >= 0 && tempOrdered != null) c.drawString(tr, tempOrdered, PAD, tempY, TEXT, false);
+		if (diagY >= 0) c.text(tr, line3, PAD, diagY, TEXT_MUTED, false);
+		if (tempY >= 0 && tempOrdered != null) c.text(tr, tempOrdered, PAD, tempY, TEXT, false);
 		HudLayout.end(c);
 	}
 

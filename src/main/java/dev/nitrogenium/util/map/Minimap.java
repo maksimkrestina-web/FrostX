@@ -7,7 +7,7 @@ import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -89,7 +89,7 @@ public final class Minimap {
 
 	// ---------------------------------------------------------------- HUD
 
-	public static void render(GuiGraphics c, Minecraft client) {
+	public static void render(GuiGraphicsExtractor c, Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.waypoints) Waypoints.renderMarkers(c, client);
 		if (!cfg.minimap || failed || texture == null || composedStore == null || client.player == null) return;
@@ -192,17 +192,17 @@ public final class Minimap {
 		int pillX = (box - pillW) / 2, pillY = box - 2;
 		CryoTheme.tag(c, pillX, pillY, pillW, 12, HudLayout.bg(0xE60A0F16));
 		c.fill(pillX + 3, pillY, pillX + pillW - 3, pillY + 1, 0x33FFFFFF);
-		c.drawString(tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
+		c.text(tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
 		HudLayout.end(c);
 	}
 
-	private static void compass(GuiGraphics c, Font tr, float cx, float cy, float radius, float dx, float dz,
+	private static void compass(GuiGraphicsExtractor c, Font tr, float cx, float cy, float radius, float dx, float dz,
 			float cos, float sin, String s, int badge, int text) {
 		float r = radius + 0.5f;
 		int x = Math.round(cx + (dx * cos - dz * sin) * r), y = Math.round(cy + (dx * sin + dz * cos) * r);
 		MapArt.spriteCentered(c, MapArt.BADGE, x, y, badge);
 		int w = tr.width(s);
-		c.drawString(tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
+		c.text(tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
 	}
 
 	/** Leaving the world: the next one is composed from scratch (the tile cache is cleared too). */

@@ -1,6 +1,6 @@
 package dev.nitrogenium.gui.cryo;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -25,26 +25,26 @@ public abstract class CryoScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		super.renderBackground(c, mouseX, mouseY, delta);
+	public void extractBackground(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
+		super.extractBackground(c, mouseX, mouseY, delta);
 		c.fill(0, 0, width, height, CryoTheme.OBSIDIAN);
 		drawHeader(c);
 		drawContent(c, mouseX, mouseY, delta);
 	}
 
 	/** The screen's own drawing, under its widgets (buttons and fields are drawn on top). */
-	protected abstract void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta);
+	protected abstract void drawContent(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta);
 
-	private void drawHeader(GuiGraphics c) {
+	private void drawHeader(GuiGraphicsExtractor c) {
 		c.fill(0, 0, width, HEADER, CryoTheme.PANEL);
 		c.fill(0, HEADER - 1, width, HEADER, CryoTheme.BORDER);
 		c.fill(0, 0, width, 1, CryoTheme.alpha(CryoTheme.ICE, 0x99));
 		Icons.SNOWFLAKE.draw(c, 8, 7, CryoTheme.ICE);
-		c.drawString(font, CryoTheme.fit(font, title.getString(), width - 29), 21, 8, CryoTheme.TEXT, true);
+		c.text(font, CryoTheme.fit(font, title.getString(), width - 29), 21, 8, CryoTheme.TEXT, true);
 	}
 
 	/** Glass panel in the menu style. */
-	protected void panel(GuiGraphics c, int x, int y, int w, int h) {
+	protected void panel(GuiGraphicsExtractor c, int x, int y, int w, int h) {
 		CryoTheme.glass(c, x, y, w, h, CryoTheme.PANEL, CryoTheme.BORDER);
 	}
 
@@ -55,7 +55,7 @@ public abstract class CryoScreen extends Screen {
 		return f;
 	}
 
-	protected void fieldFrame(GuiGraphics c, EditBox f) {
+	protected void fieldFrame(GuiGraphicsExtractor c, EditBox f) {
 		int x = f.getX() - 4, y = f.getY() - 6, w = f.getWidth() + 8, h = 20;
 		CryoTheme.glass(c, x, y, w, h, CryoTheme.SLATE_DARK, f.isFocused() ? CryoTheme.BORDER_HI : CryoTheme.BORDER);
 	}

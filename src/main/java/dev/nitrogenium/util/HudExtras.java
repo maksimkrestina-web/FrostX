@@ -8,7 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +31,7 @@ public final class HudExtras {
 	private HudExtras() {
 	}
 
-	public static void render(GuiGraphics c, DeltaTracker tickCounter) {
+	public static void render(GuiGraphicsExtractor c, DeltaTracker tickCounter) {
 		Minecraft client = Minecraft.getInstance();
 		if (client.options.hideGui || client.level == null || client.player == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -46,7 +46,7 @@ public final class HudExtras {
 	 * Saturation (hidden in vanilla) right of the hotbar, and what the held food would add:
 	 * "+4 / +2.4" (hunger points / saturation).
 	 */
-	private static void renderFood(GuiGraphics c, Minecraft client) {
+	private static void renderFood(GuiGraphicsExtractor c, Minecraft client) {
 		if (client.gameMode == null || !client.gameMode.canHurtPlayer()) return;
 		Font tr = client.font;
 		var hunger = client.player.getFoodData();
@@ -57,7 +57,7 @@ public final class HudExtras {
 			satValue = saturation;
 			satText = Component.literal(String.format(Locale.ROOT, "\u2726 %.1f", saturation)).withStyle(ChatFormatting.GOLD);
 		}
-		c.drawString(tr, satText, x, y, 0xFFFFFFFF, true);
+		c.text(tr, satText, x, y, 0xFFFFFFFF, true);
 		ItemStack held = client.player.getMainHandItem();
 		var food = held.get(net.minecraft.core.component.DataComponents.FOOD);
 		if (food == null) food = client.player.getOffhandItem().get(net.minecraft.core.component.DataComponents.FOOD);
@@ -68,7 +68,7 @@ public final class HudExtras {
 				gainText = Component.literal(String.format(Locale.ROOT, "+%d / +%.1f", gainNutrition, gainSaturation))
 						.withStyle(ChatFormatting.GREEN);
 			}
-			c.drawString(tr, gainText, x, y + 10, 0xFFFFFFFF, true);
+			c.text(tr, gainText, x, y + 10, 0xFFFFFFFF, true);
 		}
 	}
 
@@ -90,7 +90,7 @@ public final class HudExtras {
 	private static final java.util.ArrayList<Integer> EFFECT_TIME_W = new java.util.ArrayList<>();
 
 	/** Status effects with their remaining time (vanilla shows only icons). */
-	private static void renderEffects(GuiGraphics c, Minecraft client) {
+	private static void renderEffects(GuiGraphicsExtractor c, Minecraft client) {
 		Font tr = client.font;
 		java.util.Collection<net.minecraft.world.effect.MobEffectInstance> effects = client.player.getActiveEffects();
 		if (effects.isEmpty() && !HudLayout.editing) return;
@@ -133,7 +133,7 @@ public final class HudExtras {
 		effectsWidth = w;
 	}
 
-	private static void drawEffects(GuiGraphics c, Font tr, java.util.ArrayList<Component> names, java.util.ArrayList<Component> times, int w) {
+	private static void drawEffects(GuiGraphicsExtractor c, Font tr, java.util.ArrayList<Component> names, java.util.ArrayList<Component> times, int w) {
 		if (names.isEmpty() && !HudLayout.editing) return;
 		int rows = Math.max(1, names.size());
 		int h = rows * 11 + 4;
@@ -143,12 +143,12 @@ public final class HudExtras {
 		HudLayout.begin(c, HudLayout.Panel.EFFECTS, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
 		if (names.isEmpty()) {
-			c.drawString(tr, Component.translatable("nitrogenium.editor.sample_effects"), 4, 3, 0xFFB0BEC5, true);
+			c.text(tr, Component.translatable("nitrogenium.editor.sample_effects"), 4, 3, 0xFFB0BEC5, true);
 		}
 		for (int i = 0; i < names.size(); i++) {
 			int y = 3 + i * 11;
-			c.drawString(tr, names.get(i), 4, y, effectColors[i], true);
-			c.drawString(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
+			c.text(tr, names.get(i), 4, y, effectColors[i], true);
+			c.text(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
 		}
 		HudLayout.end(c);
 	}
@@ -178,7 +178,7 @@ public final class HudExtras {
 	private static FormattedCharSequence lookTitle, lookDetail;
 	private static int lookTitleW, lookDetailW;
 
-	private static void renderLookAt(GuiGraphics c, Minecraft client) {
+	private static void renderLookAt(GuiGraphicsExtractor c, Minecraft client) {
 		HitResult hit = client.hitResult;
 		ItemStack icon = ItemStack.EMPTY;
 		Font tr = client.font;
@@ -226,14 +226,14 @@ public final class HudExtras {
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int tx = 5;
 		if (hasIcon) {
-			c.renderItem(icon, 3, (h - 16) / 2);
+			c.item(icon, 3, (h - 16) / 2);
 			tx += 20;
 		}
 		if (detail == null) {
-			c.drawString(tr, lookTitle, tx, (h - 8) / 2, 0xFFFFFFFF, true);
+			c.text(tr, lookTitle, tx, (h - 8) / 2, 0xFFFFFFFF, true);
 		} else {
-			c.drawString(tr, lookTitle, tx, 3, 0xFFFFFFFF, true);
-			c.drawString(tr, detail, tx, 12, 0xFFFFFFFF, true);
+			c.text(tr, lookTitle, tx, 3, 0xFFFFFFFF, true);
+			c.text(tr, detail, tx, 12, 0xFFFFFFFF, true);
 		}
 		HudLayout.end(c);
 	}
@@ -287,7 +287,7 @@ public final class HudExtras {
 		return DURABILITY_TEXT[row];
 	}
 
-	private static void renderDurability(GuiGraphics c, Minecraft client) {
+	private static void renderDurability(GuiGraphicsExtractor c, Minecraft client) {
 		Font tr = client.font;
 		int rows = 0;
 		for (EquipmentSlot slot : SLOTS) {
@@ -308,7 +308,7 @@ public final class HudExtras {
 		HudLayout.begin(c, HudLayout.Panel.DURABILITY, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
 		if (rows == 0) {
-			c.drawString(tr, Component.translatable("nitrogenium.editor.sample_durability"), 4, 6, 0xFFB0BEC5, true);
+			c.text(tr, Component.translatable("nitrogenium.editor.sample_durability"), 4, 6, 0xFFB0BEC5, true);
 		}
 		int y = 2;
 		for (EquipmentSlot slot : SLOTS) {
@@ -318,19 +318,19 @@ public final class HudExtras {
 			int left = max - stack.getDamageValue();
 			float f = max > 0 ? (float) left / max : 1f;
 			int color = f > 0.5f ? 0xFF7CE38B : f > 0.2f ? 0xFFF2C14E : 0xFFFF5A5A;
-			c.renderItem(stack, 2, y);
-			c.drawString(tr, number(Math.min(6, slot.ordinal()), left), 21, y + 4, color, true);
+			c.item(stack, 2, y);
+			c.text(tr, number(Math.min(6, slot.ordinal()), left), 21, y + 4, color, true);
 			y += rowH;
 		}
 		if (countRow) {
 			if (ranged) {
 				if (ammoIcon.isEmpty()) ammoIcon = new ItemStack(net.minecraft.world.item.Items.ARROW);
-				c.renderItem(ammoIcon, 2, y);
+				c.item(ammoIcon, 2, y);
 			} else {
-				c.renderItem(held, 2, y);
+				c.item(held, 2, y);
 			}
 			int total = heldTotal(client, held);
-			c.drawString(tr, number(7, total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
+			c.text(tr, number(7, total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
 		}
 		HudLayout.end(c);
 	}

@@ -15,7 +15,7 @@ import dev.nitrogenium.mixin.client.MinecraftClientInvoker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -36,9 +36,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.governor.AllocationMonitor.start();
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
-		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		openOptionsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.nitrogenium.open_options", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
-		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		toggleHudKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.nitrogenium.toggle_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
 		dev.nitrogenium.util.Utilities.registerKeys(category);
 		dev.nitrogenium.util.inv.InventoryTweaks.register();

@@ -5,7 +5,7 @@ import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -145,7 +145,7 @@ public final class WaypointScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
+	protected void drawContent(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
 		fieldFrame(c, name);
 		fieldFrame(c, search);
 		int x = left(), w = w();
@@ -153,7 +153,7 @@ public final class WaypointScreen extends CryoScreen {
 		if (view.isEmpty()) {
 			panel(c, x, top, w, 30);
 			Component empty = Component.translatable(Waypoints.all().isEmpty() ? "nitrogenium.waypoint.empty" : "nitrogenium.waypoint.none_found");
-			c.drawCenteredString(font, empty, width / 2, top + 11, CryoTheme.TEXT_DIM);
+			c.centeredText(font, empty, width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		var player = minecraft.player;
@@ -178,7 +178,7 @@ public final class WaypointScreen extends CryoScreen {
 				dist = wp.dimension.substring(wp.dimension.indexOf(':') + 1);
 			}
 			int dw = font.width(dist);
-			c.drawString(font, dist, x + w - 6 - dw, y + 6, CryoTheme.ICE, false);
+			c.text(font, dist, x + w - 6 - dw, y + 6, CryoTheme.ICE, false);
 			String coords = wp.x + "  " + wp.y + "  " + wp.z;
 			int cw = font.width(coords);
 			int nameMax = w - 18 - 16 - dw - cw - 8;
@@ -187,9 +187,9 @@ public final class WaypointScreen extends CryoScreen {
 				nameMax = w - 18 - 16 - dw;
 				cw = 0;
 			} else {
-				c.drawString(font, coords, x + w - 16 - dw - cw, y + 6, CryoTheme.TEXT_DIM, false);
+				c.text(font, coords, x + w - 16 - dw - cw, y + 6, CryoTheme.TEXT_DIM, false);
 			}
-			c.drawString(font, CryoTheme.fit(font, wp.name, nameMax), x + 18, y + 6,
+			c.text(font, CryoTheme.fit(font, wp.name, nameMax), x + 18, y + 6,
 					wp.visible ? CryoTheme.TEXT : CryoTheme.TEXT_MUTED, false);
 		}
 		c.disableScissor();

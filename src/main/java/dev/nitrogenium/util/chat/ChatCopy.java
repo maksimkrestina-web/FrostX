@@ -61,7 +61,7 @@ public final class ChatCopy {
 
 	private static void afterInit(Minecraft client, Screen screen, int width, int height) {
 		if (!(screen instanceof ChatScreen) || !NitrogeniumConfig.get().chatCopy) return;
-		Screens.getButtons(screen).add(new CryoButton(width - 24, 4, 20, 20, Component.literal("\u29c9"),
+		Screens.getWidgets(screen).add(new CryoButton(width - 24, 4, 20, 20, Component.literal("\u29c9"),
 				btn -> client.setScreen(new ChatCopyScreen(screen))).tooltip(Component.translatable("nitrogenium.chat.copy_open")));
 	}
 }

@@ -6,7 +6,7 @@ import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -38,7 +38,7 @@ public final class InfoHud {
 	private InfoHud() {
 	}
 
-	public static void render(GuiGraphics c, DeltaTracker tickCounter) {
+	public static void render(GuiGraphicsExtractor c, DeltaTracker tickCounter) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		Minecraft client = Minecraft.getInstance();
 		if (!cfg.infoHud || client.options.hideGui || client.level == null) return;
@@ -73,7 +73,7 @@ public final class InfoHud {
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int ty = PAD;
 		for (int i = 0; i < laidOutCount; i++) {
-			c.drawString(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
+			c.text(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
 			ty += 10;
 		}
 		HudLayout.end(c);

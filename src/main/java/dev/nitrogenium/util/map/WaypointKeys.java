@@ -2,7 +2,7 @@ package dev.nitrogenium.util.map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
@@ -20,15 +20,15 @@ public final class WaypointKeys {
 	}
 
 	public static void register(KeyMapping.Category category) {
-		addKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.waypoint_add", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, category));
-		listKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.waypoint_list", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
-		mapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.minimap", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		fullMapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.full_map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
+		addKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.waypoint_add", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, category));
+		listKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.waypoint_list", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+		mapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.minimap", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		fullMapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nitrogenium.full_map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (!(screen instanceof PauseScreen) || client.level == null) return;
-			Screens.getButtons(screen).add(new CryoButton(4, 4, 90, 20, Component.translatable("nitrogenium.waypoint.title"),
+			Screens.getWidgets(screen).add(new CryoButton(4, 4, 90, 20, Component.translatable("nitrogenium.waypoint.title"),
 					b -> client.setScreen(new WaypointScreen(screen))));
-			Screens.getButtons(screen).add(new CryoButton(4, 26, 90, 20, Component.translatable("nitrogenium.map.title"),
+			Screens.getWidgets(screen).add(new CryoButton(4, 26, 90, 20, Component.translatable("nitrogenium.map.title"),
 					b -> client.setScreen(new FullMapScreen(screen))));
 		});
 	}

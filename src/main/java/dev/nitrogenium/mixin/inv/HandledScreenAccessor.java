@@ -1,7 +1,7 @@
 package dev.nitrogenium.mixin.inv;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -23,5 +23,5 @@ public interface HandledScreenAccessor {
 	Slot nitrogenium$slotAt(double x, double y);
 
 	@Invoker("slotClicked")
-	void nitrogenium$click(Slot slot, int slotId, int button, ClickType actionType);
+	void nitrogenium$click(Slot slot, int slotId, int button, ContainerInput actionType);
 }

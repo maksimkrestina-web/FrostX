@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -50,11 +50,11 @@ public final class InventoryTweaks {
 		HandledScreenAccessor a = (HandledScreenAccessor) hs;
 		int x = a.nitrogenium$x() + a.nitrogenium$backgroundWidth() - 15;
 		int y = a.nitrogenium$y() + 3;
-		Screens.getButtons(screen).add(new CryoButton(x, y, 12, 12, Component.literal("\u21c5"), b -> sort(client, hs))
+		Screens.getWidgets(screen).add(new CryoButton(x, y, 12, 12, Component.literal("\u21c5"), b -> sort(client, hs))
 				.tooltip(Component.translatable("nitrogenium.inv.sort")));
 		if (sortable(handler)) {
 			// put everything from the inventory that the chest already holds into it
-			Screens.getButtons(screen).add(new CryoButton(x - 14, y, 12, 12, Component.literal("\u21e3"), b -> deposit(client, hs))
+			Screens.getWidgets(screen).add(new CryoButton(x - 14, y, 12, 12, Component.literal("\u21e3"), b -> deposit(client, hs))
 					.tooltip(Component.translatable("nitrogenium.inv.deposit")));
 		}
 	}
@@ -79,7 +79,7 @@ public final class InventoryTweaks {
 					break;
 				}
 			}
-			if (present) QUEUE.add(new Pending(handler.containerId, s.index, ClickType.QUICK_MOVE, -1, null));
+			if (present) QUEUE.add(new Pending(handler.containerId, s.index, ContainerInput.QUICK_MOVE, -1, null));
 		}
 	}
 
@@ -150,7 +150,7 @@ public final class InventoryTweaks {
 		for (int r = 0; r < order.length; r++) rank[order[r]] = r;
 		for (SortPlanner.Click c : new SortPlanner(kind, count, max, rank).plan()) {
 			Slot slot = region.get(c.index());
-			QUEUE.add(new Pending(handler.containerId, slot.index, ClickType.PICKUP, c.expectedCount(), region));
+			QUEUE.add(new Pending(handler.containerId, slot.index, ContainerInput.PICKUP, c.expectedCount(), region));
 		}
 	}
 
@@ -164,7 +164,7 @@ public final class InventoryTweaks {
 	static final int CLICKS_PER_TICK = 6;
 
 	/** A planned click; {@code expectedCount} −1 = no check (deposit). */
-	private record Pending(int syncId, int slotId, ClickType action, int expectedCount, List<Slot> region) {
+	private record Pending(int syncId, int slotId, ContainerInput action, int expectedCount, List<Slot> region) {
 	}
 
 	private static final java.util.ArrayDeque<Pending> QUEUE = new java.util.ArrayDeque<>();
@@ -215,7 +215,7 @@ public final class InventoryTweaks {
 		if (handler.getCarried().isEmpty() || region == null) return;
 		for (Slot s : region) {
 			if (!s.hasItem()) {
-				client.gameMode.handleInventoryMouseClick(handler.containerId, s.index, 0, ClickType.PICKUP, client.player);
+				client.gameMode.handleInventoryMouseClick(handler.containerId, s.index, 0, ContainerInput.PICKUP, client.player);
 				return;
 			}
 		}
@@ -255,7 +255,7 @@ public final class InventoryTweaks {
 		for (int i = 0; i < 9 && found < 0; i++) if (i != sel && matches(inv.getItem(i), used)) found = i;
 		if (found < 0) return;
 		int slotId = found < 9 ? 36 + found : found; // PlayerScreenHandler: main 9..35, hotbar 36..44
-		client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, slotId, sel, ClickType.SWAP, player);
+		client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, slotId, sel, ContainerInput.SWAP, player);
 	}
 
 	private static boolean matches(ItemStack candidate, ItemStack used) {

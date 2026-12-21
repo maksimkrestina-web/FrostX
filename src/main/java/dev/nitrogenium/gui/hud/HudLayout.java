@@ -1,7 +1,7 @@
 package dev.nitrogenium.gui.hud;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Shared placement and style for Nitrogenium's HUD panels: player-chosen position (set in the
@@ -51,7 +51,7 @@ public final class HudLayout {
 	 * Places a panel of unscaled size w×h. {@code defX}/{@code defY} is its automatic screen
 	 * position for the scaled size. Returns {x, y} on screen and pushes the transform.
 	 */
-	public static int[] begin(GuiGraphics c, Panel panel, int defX, int defY, int w, int h) {
+	public static int[] begin(GuiGraphicsExtractor c, Panel panel, int defX, int defY, int w, int h) {
 		float s = scale();
 		int sw = c.guiWidth();
 		int sh = c.guiHeight();
@@ -79,7 +79,7 @@ public final class HudLayout {
 		return r; // x, y, width, height: shared per panel, read-only for callers (no array per frame)
 	}
 
-	public static void end(GuiGraphics c) {
+	public static void end(GuiGraphicsExtractor c) {
 		c.pose().popMatrix();
 	}
 

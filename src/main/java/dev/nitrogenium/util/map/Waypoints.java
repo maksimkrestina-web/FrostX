@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -274,7 +274,7 @@ public final class Waypoints {
 	}
 
 	/** HUD: a diamond, the name and the distance over every visible waypoint in front of the camera. */
-	public static void renderMarkers(GuiGraphics c, Minecraft client) {
+	public static void renderMarkers(GuiGraphicsExtractor c, Minecraft client) {
 		if (!haveMatrices || LIST.isEmpty() || client.player == null) return;
 		String dim = dimension(client);
 		Font tr = client.font;
@@ -311,7 +311,7 @@ public final class Waypoints {
 			int bx = sx - lw / 2 - 4, by = sy - 18;
 			dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
 					dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
-			c.drawString(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
+			c.text(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 		}
 	}
 }

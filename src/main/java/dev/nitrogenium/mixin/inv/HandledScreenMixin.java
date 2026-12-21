@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -50,7 +50,7 @@ public abstract class HandledScreenMixin {
 		if (!menu.getCarried().isEmpty()) return;
 		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
 		if (slot == null || !slot.hasItem() || !nitrogenium$dragged.add(slot.index)) return;
-		((HandledScreenAccessor) this).nitrogenium$click(slot, slot.index, 0, ClickType.QUICK_MOVE);
+		((HandledScreenAccessor) this).nitrogenium$click(slot, slot.index, 0, ContainerInput.QUICK_MOVE);
 		cir.setReturnValue(true);
 	}
 }

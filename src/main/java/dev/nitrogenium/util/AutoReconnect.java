@@ -79,8 +79,8 @@ public final class AutoReconnect {
 			b.active = false;
 		}).danger();
 		cancel.active = ticksLeft >= 0;
-		Screens.getButtons(screen).add(button);
-		Screens.getButtons(screen).add(cancel);
+		Screens.getWidgets(screen).add(button);
+		Screens.getWidgets(screen).add(cancel);
 	}
 
 	/** True when the server's reason says a retry will not help. */

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -69,14 +69,14 @@ final class MapArt {
 	}
 
 	/** Draws a sprite cell with its top-left at (x, y) GUI pixels, tinted by {@code color}. */
-	static void sprite(GuiGraphics c, int[] cell, int x, int y, int color) {
+	static void sprite(GuiGraphicsExtractor c, int[] cell, int x, int y, int color) {
 		int s = spriteS;
 		c.blit(RenderPipelines.GUI_TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
 				cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
 	}
 
 	/** Same, centred on (x, y). */
-	static void spriteCentered(GuiGraphics c, int[] cell, int x, int y, int color) {
+	static void spriteCentered(GuiGraphicsExtractor c, int[] cell, int x, int y, int color) {
 		sprite(c, cell, x - cell[1] / 2, y - cell[1] / 2, color);
 	}
 
@@ -198,7 +198,7 @@ final class MapArt {
 		}
 	}
 
-	static void drawFrame(GuiGraphics c, boolean overLayer) {
+	static void drawFrame(GuiGraphicsExtractor c, boolean overLayer) {
 		int box = frameBox, b = box * frameS;
 		c.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
 	}

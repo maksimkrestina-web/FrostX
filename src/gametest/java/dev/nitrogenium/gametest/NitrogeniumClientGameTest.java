@@ -367,7 +367,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(10);
 			boolean sortButton = context.computeOnClient(client -> client.screen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.screen).stream()
 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
@@ -377,7 +377,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.screen != null
-					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.screen).stream()
 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
 			context.waitTicks(5);

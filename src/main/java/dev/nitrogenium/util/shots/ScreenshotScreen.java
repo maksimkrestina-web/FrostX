@@ -6,7 +6,7 @@ import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.util.IoExecutor;
 import dev.nitrogenium.util.ScreenshotGallery;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -184,14 +184,14 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	@Override
-	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
+	protected void drawContent(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
 		CryoTheme.frameDelta(lastNanos);
 		ThumbnailCache.pump(minecraft, 3);
 		List<Shot> list = shots;
 		int top = top(), bottom = bottom();
 		if (list == null || list.isEmpty()) {
 			panel(c, 12, top, width - 24, 30);
-			c.drawCenteredString(font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
+			c.centeredText(font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
 					width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
@@ -213,9 +213,9 @@ public final class ScreenshotScreen extends CryoScreen {
 				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
 						t.width(), t.height(), t.width(), t.height());
 			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
-				c.drawCenteredString(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				c.centeredText(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			} else {
-				c.drawCenteredString(font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				c.centeredText(font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			}
 			CryoTheme.outline(c, x, y, cell, ch, sel ? CryoTheme.BORDER_HI : hover ? CryoTheme.alpha(CryoTheme.BORDER_HI, 0x90) : CryoTheme.BORDER);
 		}
@@ -223,7 +223,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		if (selected != null) {
 			String info = selected.path().getFileName() + "  ·  " + DATE.format(Instant.ofEpochMilli(selected.modified()))
 					+ "  ·  " + String.format(Locale.ROOT, "%.1f MB", selected.size() / 1048576.0);
-			c.drawCenteredString(font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
+			c.centeredText(font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
 		}
 	}
 

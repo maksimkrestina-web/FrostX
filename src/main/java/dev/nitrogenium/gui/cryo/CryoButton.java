@@ -2,7 +2,7 @@ package dev.nitrogenium.gui.cryo;
 
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -41,7 +41,7 @@ public final class CryoButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics c, int mouseX, int mouseY, float delta) {
+	protected void extractWidgetRenderState(GuiGraphicsExtractor c, int mouseX, int mouseY, float delta) {
 		long now = System.nanoTime();
 		float dt = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1e9f);
 		lastFrame = now;
@@ -61,7 +61,7 @@ public final class CryoButton extends AbstractWidget {
 		int color = !active ? CryoTheme.TEXT_MUTED : primary ? 0xFFFFFFFF
 				: CryoTheme.lerpColor(CryoTheme.TEXT_DIM, danger ? CryoTheme.ROSE : CryoTheme.TEXT, hover);
 		String s = tr.plainSubstrByWidth(getMessage().getString(), Math.max(0, w - 6));
-		c.drawString(tr, s, x + (w - tr.width(s)) / 2, y + (h - 8) / 2, color, false);
+		c.text(tr, s, x + (w - tr.width(s)) / 2, y + (h - 8) / 2, color, false);
 	}
 
 	@Override

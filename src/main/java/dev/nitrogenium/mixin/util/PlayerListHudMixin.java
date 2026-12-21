@@ -2,7 +2,7 @@ package dev.nitrogenium.mixin.util;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,13 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PlayerTabOverlay.class)
 public abstract class PlayerListHudMixin {
 	@Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true, require = 0)
-	private void nitrogenium$pingNumber(GuiGraphics context, int width, int x, int y, PlayerInfo entry, CallbackInfo ci) {
+	private void nitrogenium$pingNumber(GuiGraphicsExtractor context, int width, int x, int y, PlayerInfo entry, CallbackInfo ci) {
 		if (!NitrogeniumConfig.get().pingNumbers) return;
 		int ms = entry.getLatency();
 		String text = ms < 0 ? "?" : Integer.toString(ms);
 		int color = ms < 0 ? 0xFFAAAAAA : ms < 80 ? 0xFF55FF55 : ms < 150 ? 0xFFFFFF55 : ms < 300 ? 0xFFFFAA00 : 0xFFFF5555;
 		var tr = Minecraft.getInstance().font;
-		context.drawString(tr, text, x + width - tr.width(text) - 1, y, color, true);
+		context.text(tr, text, x + width - tr.width(text) - 1, y, color, true);
 		ci.cancel();
 	}
 }
