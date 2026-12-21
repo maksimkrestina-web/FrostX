@@ -25,6 +25,20 @@ public interface OptionControl {
 	/** True if the option's subsystem ships in a later Nitrogenium module. */
 	boolean pending();
 
+	/** Whether the option has a default it can go back to (sections and buttons do not). */
+	default boolean resettable() {
+		return false;
+	}
+
+	/** True when the current value equals the default (or there is no default). */
+	default boolean isDefault() {
+		return true;
+	}
+
+	/** Puts the default value back. */
+	default void resetToDefault() {
+	}
+
 	// TOGGLE
 	default boolean isOn() {
 		return false;

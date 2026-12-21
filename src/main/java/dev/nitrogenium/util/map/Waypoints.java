@@ -223,8 +223,11 @@ public final class Waypoints {
 			}
 			String label = w.label;
 			int lw = w.labelWidth;
-			// diamond marker with a glow, then a glass label in the menu style
-			dev.nitrogenium.gui.cryo.CryoTheme.glow(c, sx, sy, 5, w.color);
+			// diamond marker with a dark 1px rim (readable on snow and in caves alike), then a glass label
+			for (int i = 0; i <= 4; i++) {
+				c.fill(sx - i, sy - 4 + i, sx + i + 1, sy - 3 + i, 0xB0000000);
+				c.fill(sx - i, sy + 4 - i, sx + i + 1, sy + 5 - i, 0xB0000000);
+			}
 			for (int i = 0; i <= 3; i++) {
 				c.fill(sx - i, sy - 3 + i, sx + i + 1, sy - 2 + i, w.color);
 				c.fill(sx - i, sy + 3 - i, sx + i + 1, sy + 4 - i, w.color);

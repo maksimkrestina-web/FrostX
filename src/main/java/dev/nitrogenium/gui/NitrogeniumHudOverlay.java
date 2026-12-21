@@ -49,6 +49,7 @@ public final class NitrogeniumHudOverlay {
 
 	public static void render(DrawContext c, RenderTickCounter tickCounter) {
 		HudLayout.newFrame();
+		dev.nitrogenium.gui.hud.HudHistory.tick();
 		topBottom = 0;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.telemetryHud) return;
@@ -200,7 +201,8 @@ public final class NitrogeniumHudOverlay {
 			}
 		}
 		line2 = I18n.translate("nitrogenium.hud.line2", upload, build, EnvironmentDetector.get().backend().displayName())
-				+ (gov.level() > 0 ? I18n.translate("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(), gov.bottleneck()) : "");
+				+ (gov.level() > 0 ? I18n.translate("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(),
+						I18n.translate("nitrogenium.governor.bottleneck." + gov.bottleneck())) : "");
 
 		int submitted = FaceCulling.lastSubmittedQuads();
 		int culled = FaceCulling.lastCulledQuads();

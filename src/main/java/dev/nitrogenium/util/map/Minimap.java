@@ -188,7 +188,7 @@ public final class Minimap {
 		}
 		int pillW = coordsW + 12;
 		int pillX = (box - pillW) / 2, pillY = box - 2;
-		CryoTheme.pill(c, pillX, pillY, pillW, 12, HudLayout.bg(0xE60A0F16));
+		CryoTheme.tag(c, pillX, pillY, pillW, 12, HudLayout.bg(0xE60A0F16));
 		c.fill(pillX + 3, pillY, pillX + pillW - 3, pillY + 1, 0x33FFFFFF);
 		c.drawText(tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
 		HudLayout.end(c);

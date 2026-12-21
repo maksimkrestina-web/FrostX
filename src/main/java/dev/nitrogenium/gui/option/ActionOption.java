@@ -13,6 +13,11 @@ public final class ActionOption extends NitrogeniumOption<Boolean> {
 	}
 
 	@Override
+	public boolean resettable() {
+		return false;
+	}
+
+	@Override
 	public Kind kind() {
 		return Kind.ACTION;
 	}

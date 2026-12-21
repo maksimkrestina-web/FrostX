@@ -208,7 +208,7 @@ public final class FullMapScreen extends CryoScreen {
 				MapArt.spriteCentered(c, MapArt.PIN, wx, wy, w.color | 0xFF000000);
 				int tw = textRenderer.getWidth(w.name);
 				int lx = wx - tw / 2 - 4, ly = wy + 6;
-				CryoTheme.pill(c, lx, ly, tw + 8, 11, 0xD80A0F16);
+				CryoTheme.tag(c, lx, ly, tw + 8, 11, 0xD80A0F16);
 				c.drawText(textRenderer, w.name, lx + 4, ly + 2, CryoTheme.TEXT, false);
 			}
 			// player arrow
@@ -243,15 +243,15 @@ public final class FullMapScreen extends CryoScreen {
 		int iw = textRenderer.getWidth(info), hw = textRenderer.getWidth(hint);
 		int py = height - 16;
 		if (!info.isEmpty()) {
-			CryoTheme.pill(c, 6, py, iw + 12, 12, 0xE00A0F16);
+			CryoTheme.tag(c, 6, py, iw + 12, 12, 0xE00A0F16);
 			c.drawText(textRenderer, info, 12, py + 2, CryoTheme.TEXT, false);
 		}
-		CryoTheme.pill(c, width - hw - 18, py, hw + 12, 12, 0xC00A0F16);
+		CryoTheme.tag(c, width - hw - 18, py, hw + 12, 12, 0xC00A0F16);
 		c.drawText(textRenderer, hint, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
 		if (!firstPassDone) {
 			Text loading = Text.translatable("nitrogenium.map.loading", Math.round(row * 100f / Math.max(1, n)));
 			int lw = textRenderer.getWidth(loading);
-			CryoTheme.pill(c, (width - lw) / 2 - 6, top + 6, lw + 12, 12, 0xE00A0F16);
+			CryoTheme.tag(c, (width - lw) / 2 - 6, top + 6, lw + 12, 12, 0xE00A0F16);
 			c.drawText(textRenderer, loading, (width - lw) / 2, top + 8, CryoTheme.ICE, false);
 		}
 	}

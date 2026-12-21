@@ -40,8 +40,9 @@ public final class OptionPages {
 	private OptionPages() {
 	}
 
+	/** The config the option getters and setters use: the live one, or the defaults while a default is read. */
 	private static NitrogeniumConfig cfg() {
-		return NitrogeniumConfig.get();
+		return dev.nitrogenium.gui.option.ConfigView.get();
 	}
 
 	/** Empty in normal mode; in companion mode says Sodium draws the world. */
@@ -222,7 +223,8 @@ public final class OptionPages {
 							touched();
 						}, FREE),
 				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
-				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
+				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Text.translatable("nitrogenium.value.every_frame")
+								: Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
 						() -> sh().shadowInterval, v -> {
 							sh().shadowInterval = v;
 							touched();

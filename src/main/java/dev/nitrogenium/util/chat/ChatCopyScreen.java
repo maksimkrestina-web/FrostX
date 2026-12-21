@@ -106,7 +106,7 @@ public final class ChatCopyScreen extends CryoScreen {
 		if (contentH > viewH) {
 			int barH = Math.max(12, viewH * viewH / contentH);
 			int barY = top + (int) ((viewH - barH) * (scroll / (contentH - viewH)));
-			CryoTheme.pill(c, right() - 3, barY, 3, barH, CryoTheme.alpha(CryoTheme.ICE, 0x90));
+			CryoTheme.rounded(c, right() - 3, barY, 3, barH, CryoTheme.alpha(CryoTheme.ICE, 0x90));
 		}
 		c.disableScissor();
 	}

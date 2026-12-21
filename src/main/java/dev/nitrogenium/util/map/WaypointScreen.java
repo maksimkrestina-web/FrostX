@@ -116,7 +116,7 @@ public final class WaypointScreen extends CryoScreen {
 			int border = i == selected ? CryoTheme.BORDER_HI : hover ? CryoTheme.alpha(CryoTheme.BORDER_HI, 0x90) : CryoTheme.BORDER;
 			CryoTheme.glass(c, x, y, w, ROW - 2, i == selected ? CryoTheme.alpha(CryoTheme.CYAN, 0x38) : CryoTheme.PANEL, border);
 			int dot = wp.visible ? wp.color : CryoTheme.SLATE;
-			CryoTheme.glow(c, x + 9, y + 10, 4, dot);
+			CryoTheme.rounded(c, x + 5, y + 6, 8, 8, 0xC0000000);
 			CryoTheme.rounded(c, x + 6, y + 7, 6, 6, dot);
 			c.drawText(textRenderer, wp.name, x + 18, y + 6, wp.visible ? CryoTheme.TEXT : CryoTheme.TEXT_MUTED, false);
 			String dist;
