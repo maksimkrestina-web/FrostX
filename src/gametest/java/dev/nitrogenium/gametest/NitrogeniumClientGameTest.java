@@ -871,16 +871,21 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		cmds.add("fill 339 -61 315 339 -61 337 sand");
 		cmds.add("fill 311 -61 315 339 -61 315 sand");
 		cmds.add("fill 311 -61 337 339 -61 337 sand");
-		for (int k = 0; k < 10; k++) {
-			cmds.add("fill " + (344 + k * 3) + " " + (-60 + k) + " 296 400 " + (-60 + k) + " 380 grass_block");
+		// stepped mountain behind the lake, two blocks up every two blocks
+		for (int k = 0; k < 12; k++) {
+			cmds.add("fill 270 " + (-60 + 2 * k) + " " + (345 + 2 * k) + " 380 " + (-59 + 2 * k) + " 420 grass_block");
 		}
-		for (int k = 0; k < 6; k++) {
-			cmds.add("fill 270 " + (-60 + k) + " " + (350 + k * 3) + " 345 " + (-60 + k) + " 420 grass_block");
+		java.util.List<String> treeList = new java.util.ArrayList<>(java.util.List.of("oak 308 -60 324", "birch 306 -60 332",
+				"fancy_oak 343 -60 330", "oak 342 -60 312", "birch 344 -60 320", "birch 304 -60 310", "oak 326 -60 342"));
+		String[] kinds = {"spruce", "pine", "spruce", "birch", "oak", "spruce", "fancy_oak", "pine"};
+		for (int i = 0; i < 26; i++) {
+			int z = 349 + (i * 7) % 66;
+			int x = 274 + (i * 41) % 104;
+			int k = (z - 345) / 2;
+			if (k > 11) k = 11;
+			treeList.add(kinds[i % kinds.length] + " " + x + " " + (-58 + 2 * k) + " " + z);
 		}
-		String[] trees = {"oak 308 -60 322", "birch 305 -60 330", "fancy_oak 300 -60 340", "oak 342 -60 312", "birch 343 -60 328",
-				"fancy_oak 352 -57 320", "oak 358 -55 334", "birch 364 -53 312", "oak 370 -51 326", "fancy_oak 377 -50 342",
-				"oak 320 -60 346", "birch 330 -59 355", "fancy_oak 312 -58 362", "oak 296 -57 372", "birch 304 -60 312",
-				"spruce 386 -48 318", "spruce 392 -46 334", "oak 326 -57 366"};
+		String[] trees = treeList.toArray(new String[0]);
 		for (String t : trees) {
 			String[] a = t.split(" ");
 			cmds.add("place feature minecraft:" + a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
@@ -915,19 +920,19 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		var N = dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL;
 		var W = dev.nitrogenium.render.post.ShaderSettings.Look.WARM;
 		var C = dev.nitrogenium.render.post.ShaderSettings.Look.CINEMATIC;
-		String wide = "318 -55 302 -20 6";
+		String wide = "318 -55 300 0 4";
 		Shot[] shots = {
 				new Shot("vanilla-noon", "6000", wide, OFF, N),
 				new Shot("medium-noon", "6000", wide, M, N),
 				new Shot("high-noon", "6000", wide, H, N),
 				new Shot("ultra-noon", "6000", wide, U, N),
-				new Shot("ultra-morning", "23400", "330 -54 300 20 4", U, W),
-				new Shot("ultra-afternoon", "9500", "296 -55 304 -45 8", U, N),
-				new Shot("ultra-lake", "7000", "325 -57 322 10 28", U, N),
-				new Shot("ultra-sunset", "12300", "318 -55 302 -60 4", U, C),
-				new Shot("ultra-dusk-cottage", "13200", "312 -58 312 120 10", U, W),
-				new Shot("ultra-night", "18000", "312 -58 312 120 10", U, N),
-				new Shot("ultra-hill-view", "8000", "384 -46 330 100 18", U, N),
+				new Shot("ultra-morning", "23300", "298 -56 326 -90 2", U, W),
+				new Shot("ultra-lake", "7000", "330 -58 312 25 10", U, N),
+				new Shot("ultra-sunset", "12300", "346 -57 326 90 2", U, C),
+				new Shot("ultra-dusk-cottage", "13300", "309 -58 306 30 8", U, W),
+				new Shot("ultra-night", "18000", "309 -58 306 30 8", U, N),
+				new Shot("ultra-mountain-view", "8500", "322 -34 398 170 22", U, N),
+				new Shot("high-mountain-view", "8500", "322 -34 398 170 22", H, N),
 		};
 		for (Shot shot : shots) {
 			srv.runCommand("time set " + shot.time());
@@ -942,6 +947,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			context.takeScreenshot("nitrogenium-beauty-" + shot.name());
 		}
+		srv.runCommand("kill @e[type=minecraft:horse]");
+		srv.runCommand("kill @e[type=minecraft:sheep]");
 		context.runOnClient(client -> client.options.hudHidden = false);
 	}
 
