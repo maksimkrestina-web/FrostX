@@ -148,12 +148,14 @@ jobs:
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties
       - name: Install Mesa / Xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils libegl1 libegl-mesa0 >/dev/null
       - name: Run client game test
         id: gt
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          # Minecraft 26.3+ opens its window with SDL; under Xvfb only EGL finds a usable GL config
+          SDL_VIDEO_X11_FORCE_EGL: '1'
           LP_NUM_THREADS: '2'
         run: |
           if [ -f no-compat ]; then echo "Iris variant skipped: no Sodium/Iris for this version"; exit 0; fi
