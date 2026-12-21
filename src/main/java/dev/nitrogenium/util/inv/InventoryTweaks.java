@@ -206,7 +206,7 @@ public final class InventoryTweaks {
 				return;
 			}
 			QUEUE.pollFirst();
-			client.gameMode.handleInventoryMouseClick(p.syncId(), p.slotId(), 0, p.action(), player);
+			client.gameMode.handleContainerInput(p.syncId(), p.slotId(), 0, p.action(), player);
 		}
 	}
 
@@ -215,7 +215,7 @@ public final class InventoryTweaks {
 		if (handler.getCarried().isEmpty() || region == null) return;
 		for (Slot s : region) {
 			if (!s.hasItem()) {
-				client.gameMode.handleInventoryMouseClick(handler.containerId, s.index, 0, ContainerInput.PICKUP, client.player);
+				client.gameMode.handleContainerInput(handler.containerId, s.index, 0, ContainerInput.PICKUP, client.player);
 				return;
 			}
 		}
@@ -255,7 +255,7 @@ public final class InventoryTweaks {
 		for (int i = 0; i < 9 && found < 0; i++) if (i != sel && matches(inv.getItem(i), used)) found = i;
 		if (found < 0) return;
 		int slotId = found < 9 ? 36 + found : found; // PlayerScreenHandler: main 9..35, hotbar 36..44
-		client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, slotId, sel, ContainerInput.SWAP, player);
+		client.gameMode.handleContainerInput(player.inventoryMenu.containerId, slotId, sel, ContainerInput.SWAP, player);
 	}
 
 	private static boolean matches(ItemStack candidate, ItemStack used) {

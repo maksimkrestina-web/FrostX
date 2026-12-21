@@ -40,7 +40,7 @@ public final class Reminders {
 					Component.literal(coords).withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
 							.withStyle(s -> s.withClickEvent(new ClickEvent.CopyToClipboard(coords))),
 					Component.translatableWithFallback("nitrogenium.dimension." + dim.substring(dim.indexOf(':') + 1).replace('/', '.'), dim));
-			client.gui.getChat().addMessage(msg.withStyle(ChatFormatting.GRAY));
+			client.gui.getChat().addClientSystemMessage(msg.withStyle(ChatFormatting.GRAY));
 		}
 		wasDead = dead;
 

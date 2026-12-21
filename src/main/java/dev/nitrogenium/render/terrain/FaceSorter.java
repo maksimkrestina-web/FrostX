@@ -44,7 +44,7 @@ public final class FaceSorter {
 
 	public static void sortIfEligible(ChunkSectionLayer layer, MeshData built) {
 		if (!NitrogeniumConfig.get().directionalFaceCulling) return;
-		if (layer.sortOnUpload() || !layer.pipeline().isCull()) return;
+		if (layer.translucent() || !layer.pipeline().isCull()) return;
 		MeshData.DrawState params = built.drawState();
 		if (params.mode() != VertexFormat.Mode.QUADS) return;
 		VertexFormat format = params.format();

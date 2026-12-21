@@ -89,10 +89,12 @@ public final class GlStateCache {
 	}
 
 	static void colorMask(boolean[] out) {
-		out[0] = GlStateManager.COLOR_MASK.red;
-		out[1] = GlStateManager.COLOR_MASK.green;
-		out[2] = GlStateManager.COLOR_MASK.blue;
-		out[3] = GlStateManager.COLOR_MASK.alpha;
+		// 26.1: the cached color mask is one int, red/green/blue/alpha in bits 0..3
+		int m = GlStateManager.COLOR_MASK;
+		out[0] = (m & 1) != 0;
+		out[1] = (m & 2) != 0;
+		out[2] = (m & 4) != 0;
+		out[3] = (m & 8) != 0;
 	}
 
 	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */

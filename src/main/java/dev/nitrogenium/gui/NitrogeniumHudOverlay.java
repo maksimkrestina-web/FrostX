@@ -195,7 +195,7 @@ public final class NitrogeniumHudOverlay {
 		if (wr != null && client.level != null) {
 			SectionRenderDispatcher builder = wr.getSectionRenderDispatcher();
 			if (builder != null) {
-				upload = builder.getToUpload();
+				// 26.1 has no upload queue count (sections go straight into the uber buffer)
 				build = builder.getCompileQueueSize();
 			}
 		}

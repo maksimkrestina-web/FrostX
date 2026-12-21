@@ -93,7 +93,7 @@ public final class InfoHud {
 				h = mix(h, world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
 				h = mix(h, world.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos));
 			}
-			if (cfg.infoHudTime) h = mix(h, world.getDayTime() / 17 + (world.isThundering() ? 1L << 40 : 0));
+			if (cfg.infoHudTime) h = mix(h, world.getOverworldClockTime() / 17 + (world.isThundering() ? 1L << 40 : 0));
 		}
 		if (cfg.infoHudSpeed) {
 			var v = cam.getDeltaMovement();
@@ -217,7 +217,7 @@ public final class InfoHud {
 			if (t != null) lines.add(t);
 		}
 		if (cfg.infoHudTime && world != null) {
-			long time = world.getDayTime();
+			long time = world.getOverworldClockTime();
 			long day = time / 24000L + 1;
 			int ticks = (int) (time % 24000L);
 			int hours = (ticks / 1000 + 6) % 24;

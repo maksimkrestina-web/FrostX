@@ -55,7 +55,7 @@ public final class ContainerTooltip {
 		if (language.equals(lastLanguage) && (container == lastContainer || container.equals(lastContainer))) return lastLines;
 		Map<Item, Integer> totals = new LinkedHashMap<>();
 		Map<Item, ItemStack> first = new LinkedHashMap<>();
-		for (ItemStack s : container.nonEmptyItems()) {
+		for (ItemStack s : (Iterable<ItemStack>) container.nonEmptyItemCopyStream()::iterator) {
 			totals.merge(s.getItem(), s.getCount(), Integer::sum);
 			first.putIfAbsent(s.getItem(), s);
 		}
