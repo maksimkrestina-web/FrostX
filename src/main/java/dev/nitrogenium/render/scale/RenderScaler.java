@@ -60,7 +60,7 @@ public final class RenderScaler {
 		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
 			if (target == null) {
-				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
+				target = new TextureTarget("Nitrogenium scaled world", w, h, true, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
 			} else if (target.width != w || target.height != h) {
 				target.resize(w, h);
 			}
