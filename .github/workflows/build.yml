@@ -75,7 +75,9 @@ jobs:
             echo "---- tail ----"
             tail -n 80 "$GITHUB_WORKSPACE/build.log"
           } > result.txt
-          git add result.txt
+          # full compiler output (all errors with their "symbol:" lines) for porting work
+          grep -vE "^\s+at " "$GITHUB_WORKSPACE/build.log" | gzip -c > build.log.gz
+          git add result.txt build.log.gz
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "CI result $GITHUB_RUN_NUMBER"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
 
@@ -141,17 +143,22 @@ jobs:
           if [ ! -s .github/compat-mods.txt ]; then echo "No compat mods for this version"; touch no-compat; exit 0; fi
           while read -r name url; do
             [ -z "$name" ] || [ "${name:0:1}" = "#" ] && continue
-            curl -sSfL -o "build/run/clientGameTest/mods/$name" "$url"
+            if ! curl -sSfL -o "build/run/clientGameTest/mods/$name" "$url"; then
+              echo "Could not download $name ($url): Iris variant skipped"; touch no-compat; exit 0
+            fi
           done < .github/compat-mods.txt
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties
       - name: Install Mesa / Xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils libegl1 libegl-mesa0 >/dev/null
       - name: Run client game test
         id: gt
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          # Minecraft 26.3+ opens its window with SDL; under Xvfb only EGL finds a usable GL config
+          SDL_VIDEO_X11_FORCE_EGL: '1'
+          SDL_VIDEO_FORCE_EGL: '1'
           LP_NUM_THREADS: '2'
         run: |
           if [ -f no-compat ]; then echo "Iris variant skipped: no Sodium/Iris for this version"; exit 0; fi
