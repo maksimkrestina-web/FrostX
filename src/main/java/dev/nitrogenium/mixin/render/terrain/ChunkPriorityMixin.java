@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class ChunkPriorityMixin {
 	@WrapOperation(method = "poll",
 			at = @At(value = "INVOKE",
-					target = "Lnet/minecraft/core/BlockPos;getSquaredDistance(Lnet/minecraft/core/Position;)D"))
+					target = "Lnet/minecraft/core/BlockPos;distToCenterSqr(Lnet/minecraft/core/Position;)D"))
 	private double nitrogenium$cameraPriority(BlockPos origin, Position camera, Operation<Double> original) {
 		if (!NitrogeniumConfig.get().cameraPriorityRebuilds) {
 			return original.call(origin, camera);

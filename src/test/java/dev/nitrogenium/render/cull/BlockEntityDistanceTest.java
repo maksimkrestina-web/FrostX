@@ -1,12 +1,12 @@
 package dev.nitrogenium.render.cull;
 
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.state.CameraRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.CameraRenderState;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,7 +21,7 @@ class BlockEntityDistanceTest {
 		for (int distance : new int[]{16, 64, 256}) {
 			for (double[] c : cameras) {
 				for (int[] b : blocks) {
-					boolean vanilla = new Vec3d(b[0] + 0.5, b[1] + 0.5, b[2] + 0.5).isInRange(new Vec3d(c[0], c[1], c[2]), distance);
+					boolean vanilla = new Vec3(b[0] + 0.5, b[1] + 0.5, b[2] + 0.5).closerThan(new Vec3(c[0], c[1], c[2]), distance);
 					assertEquals(vanilla, BlockEntityDistance.inRange(b[0], b[1], b[2], c[0], c[1], c[2], distance));
 				}
 			}
@@ -43,13 +43,13 @@ class BlockEntityDistanceTest {
 		}
 
 		@Override
-		public void render(BlockEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera) {
+		public void render(BlockEntityRenderState state, PoseStack matrices, SubmitNodeCollector queue, CameraRenderState camera) {
 		}
 	}
 
 	static class OwnCheckRenderer extends DefaultRenderer {
 		@Override
-		public boolean isInRenderDistance(BlockEntity be, Vec3d pos) {
+		public boolean shouldRender(BlockEntity be, Vec3 pos) {
 			return true;
 		}
 	}
@@ -59,15 +59,15 @@ class BlockEntityDistanceTest {
 
 	interface FarRenderer extends BlockEntityRenderer<BlockEntity, BlockEntityRenderState> {
 		@Override
-		default boolean isInRenderDistance(BlockEntity be, Vec3d pos) {
+		default boolean shouldRender(BlockEntity be, Vec3 pos) {
 			return true;
 		}
 	}
 
 	static class ViaInterface extends DefaultRenderer implements FarRenderer {
 		@Override
-		public boolean isInRenderDistance(BlockEntity be, Vec3d pos) {
-			return FarRenderer.super.isInRenderDistance(be, pos);
+		public boolean shouldRender(BlockEntity be, Vec3 pos) {
+			return FarRenderer.super.shouldRender(be, pos);
 		}
 	}
 }

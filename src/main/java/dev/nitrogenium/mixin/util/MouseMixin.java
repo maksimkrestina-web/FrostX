@@ -26,7 +26,7 @@ public abstract class MouseMixin {
 	private Minecraft minecraft;
 
 	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/player/LocalPlayer;changeLookDirection(DD)V"), require = 0)
+			target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"), require = 0)
 	private void nitrogenium$look(LocalPlayer player, double dx, double dy, Operation<Void> original) {
 		double s = Zoom.sensitivityScale();
 		if (FreeLook.isActive()) {

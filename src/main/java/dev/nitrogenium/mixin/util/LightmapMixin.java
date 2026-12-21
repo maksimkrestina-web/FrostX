@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(LightTexture.class)
 public abstract class LightmapMixin {
 	@WrapOperation(method = "updateLightTexture", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/player/LocalPlayer;hasStatusEffect(Lnet/minecraft/core/Holder;)Z"))
+			target = "Lnet/minecraft/client/player/LocalPlayer;hasEffect(Lnet/minecraft/core/Holder;)Z"))
 	private boolean nitrogenium$nightVision(LocalPlayer player, Holder<MobEffect> effect, Operation<Boolean> original) {
 		if (effect == MobEffects.NIGHT_VISION && NitrogeniumConfig.get().fullbright) return true;
 		return original.call(player, effect);
