@@ -3,9 +3,9 @@ package dev.nitrogenium.mixin.render.terrain;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.frontend.FrontendRenderPass;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import dev.nitrogenium.render.region.RegionRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,7 +34,7 @@ public abstract class SectionRenderStateMixin {
 	}
 
 	@WrapOperation(method = "renderGroup", at = @At(value = "INVOKE",
-			target = "Lcom/mojang/blaze3d/systems/RenderPass;drawMultipleIndexed(Ljava/util/Collection;Lcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;Ljava/util/Collection;Ljava/lang/Object;)V"))
+			target = "Lcom/mojang/renderpearl/frontend/FrontendRenderPass;drawMultipleIndexed(Ljava/util/Collection;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/vertex/VertexFormat$IndexType;Ljava/util/Collection;Ljava/lang/Object;)V"))
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private void nitrogenium$drawWithRegions(RenderPass pass, Collection objects, GpuBuffer indexBuffer,
 			VertexFormat.IndexType indexType, Collection uniformNames, Object userData, Operation<Void> original) {

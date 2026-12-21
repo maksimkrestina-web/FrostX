@@ -1,7 +1,7 @@
 package dev.nitrogenium.render.scale;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import dev.nitrogenium.Nitrogenium;
@@ -60,7 +60,7 @@ public final class RenderScaler {
 		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
 			// same color format as the real main target (26.2 no longer uses plain RGBA8 there)
-			com.mojang.blaze3d.GpuFormat format = main.getColorTexture().getFormat();
+			com.mojang.renderpearl.api.GpuFormat format = main.getColorTexture().getFormat();
 			if (target != null && target.getColorTexture().getFormat() != format) {
 				target.destroyBuffers();
 				target = null;

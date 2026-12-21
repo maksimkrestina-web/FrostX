@@ -1,6 +1,6 @@
 package dev.nitrogenium.mixin.render.shader;
 
-import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import dev.nitrogenium.render.post.EntityCapture;
 import dev.nitrogenium.render.post.PostProcessor;
 import net.minecraft.client.Minecraft;

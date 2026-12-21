@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.region;
 
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.frontend.FrontendRenderPass;
 import com.mojang.blaze3d.vertex.MeshData;
 import java.util.Collection;
 import java.util.List;

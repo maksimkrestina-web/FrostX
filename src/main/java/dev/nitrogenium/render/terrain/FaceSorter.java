@@ -2,7 +2,7 @@ package dev.nitrogenium.render.terrain;
 
 import dev.nitrogenium.compat.VertexLayout;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

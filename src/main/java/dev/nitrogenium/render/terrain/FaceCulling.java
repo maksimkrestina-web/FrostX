@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.terrain;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 
 /** Minecraft 26.1+ stub: face culling splits the per-section draw list, which vanilla replaced. */
 public final class FaceCulling {
