@@ -4,7 +4,6 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
@@ -31,24 +30,24 @@ public abstract class HandledScreenMixin {
 	private final IntOpenHashSet nitrogenium$dragged = new IntOpenHashSet();
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"))
-	private void nitrogenium$dragStart(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+	private void nitrogenium$dragStart(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
 		nitrogenium$dragged.clear();
 		// the slot under the press is handled by vanilla's own click
-		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
+		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(mouseX, mouseY);
 		if (slot != null) nitrogenium$dragged.add(slot.index);
 	}
 
 	@Inject(method = "mouseReleased", at = @At("HEAD"))
-	private void nitrogenium$dragEnd(MouseButtonEvent click, CallbackInfoReturnable<Boolean> cir) {
+	private void nitrogenium$dragEnd(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
 		nitrogenium$dragged.clear();
 	}
 
 	@Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
-	private void nitrogenium$dragMove(MouseButtonEvent click, double offsetX, double offsetY, CallbackInfoReturnable<Boolean> cir) {
-		if (click.button() != 0 || !NitrogeniumConfig.get().dragMove) return;
+	private void nitrogenium$dragMove(double mouseX, double mouseY, int button, double offsetX, double offsetY, CallbackInfoReturnable<Boolean> cir) {
+		if (button != 0 || !NitrogeniumConfig.get().dragMove) return;
 		if ((Object) this instanceof CreativeModeInventoryScreen) return;
 		if (!menu.getCarried().isEmpty()) return;
-		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
+		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(mouseX, mouseY);
 		if (slot == null || !slot.hasItem() || !nitrogenium$dragged.add(slot.index)) return;
 		((HandledScreenAccessor) this).nitrogenium$click(slot, slot.index, 0, ClickType.QUICK_MOVE);
 		cir.setReturnValue(true);

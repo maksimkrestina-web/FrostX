@@ -19,7 +19,7 @@ public final class WaypointKeys {
 	private WaypointKeys() {
 	}
 
-	public static void register(KeyMapping.Category category) {
+	public static void register(String category) {
 		addKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.waypoint_add", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, category));
 		listKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.waypoint_list", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
 		mapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.minimap", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));

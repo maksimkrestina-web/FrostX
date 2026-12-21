@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.nitrogenium.compat.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -119,22 +119,34 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-		if (super.mouseClicked(click, doubled)) return true;
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
+	}
+
+	private boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (super.mouseClicked(click.x(), click.y(), click.button())) return true;
 		pressY = click.y();
 		moved = false;
 		return true;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double offsetX, double offsetY) {
+		return mouseDragged(new MouseButtonEvent(mouseX, mouseY, button), offsetX, offsetY);
+	}
+
+	private boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
 		if (Math.abs(click.y() - pressY) > 4) moved = true;
 		scrollBy(-offsetY);
 		return true;
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent click) {
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		return mouseReleased(new MouseButtonEvent(mouseX, mouseY, button));
+	}
+
+	private boolean mouseReleased(MouseButtonEvent click) {
 		if (!moved && click.y() >= top() && click.y() < bottom()) {
 			int i = entryAt(click.y());
 			if (i >= 0 && minecraft != null) {
@@ -143,7 +155,7 @@ public final class ChatCopyScreen extends CryoScreen {
 				copiedAt = System.currentTimeMillis();
 			}
 		}
-		return super.mouseReleased(click);
+		return super.mouseReleased(click.x(), click.y(), click.button());
 	}
 
 	@Override

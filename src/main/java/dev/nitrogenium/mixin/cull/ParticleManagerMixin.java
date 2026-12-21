@@ -3,7 +3,6 @@ package dev.nitrogenium.mixin.cull;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
-import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.core.particles.ParticleOptions;
 import org.spongepowered.asm.mixin.Final;
@@ -36,7 +35,7 @@ import java.util.Queue;
 public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cull.ParticleCounter {
 	@Shadow
 	@Final
-	private Map<ParticleRenderType, ParticleGroup<?>> particles;
+	private Map<ParticleRenderType, Queue<Particle>> particles;
 	@Shadow
 	@Final
 	private Queue<Particle> particlesToAdd;
@@ -111,7 +110,7 @@ public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cul
 	@Inject(method = "tick", at = @At("RETURN"))
 	private void nitrogenium$recount(CallbackInfo ci) {
 		int total = particlesToAdd.size();
-		for (ParticleGroup<?> r : particles.values()) total += r.size();
+		for (Queue<Particle> r : particles.values()) total += r.size();
 		nitrogenium$count = total;
 	}
 

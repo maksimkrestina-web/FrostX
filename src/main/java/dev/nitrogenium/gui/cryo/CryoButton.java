@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.nitrogenium.compat.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -65,7 +65,7 @@ public final class CryoButton extends AbstractWidget {
 	}
 
 	@Override
-	public void onClick(MouseButtonEvent click, boolean doubled) {
+	public void onClick(double mouseX, double mouseY) {
 		action.accept(this);
 	}
 

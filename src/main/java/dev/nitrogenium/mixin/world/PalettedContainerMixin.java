@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.util.BitStorage;
 import net.minecraft.world.level.chunk.Palette;
-import net.minecraft.world.level.chunk.PaletteResize;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -37,14 +36,13 @@ public abstract class PalettedContainerMixin {
 			slots[0] = values;
 		}
 		storage.unpack(values);
-		PaletteResize listener = PaletteResize.noResizeExpected();
 		int lastFrom = -1;
 		int lastTo = -1;
 		for (int i = 0; i < values.length; i++) {
 			int v = values[i];
 			if (v != lastFrom) {
 				lastFrom = v;
-				lastTo = to.idFor(from.valueFor(v), listener);
+				lastTo = to.idFor(from.valueFor(v));
 			}
 			values[i] = lastTo;
 		}

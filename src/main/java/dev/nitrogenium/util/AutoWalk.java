@@ -15,7 +15,7 @@ public final class AutoWalk {
 	private AutoWalk() {
 	}
 
-	public static void register(KeyMapping.Category category) {
+	public static void register(String category) {
 		key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.nitrogenium.auto_walk", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 	}
 

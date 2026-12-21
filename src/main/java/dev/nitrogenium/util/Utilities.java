@@ -24,7 +24,7 @@ public final class Utilities {
 	private Utilities() {
 	}
 
-	public static void registerKeys(KeyMapping.Category category) {
+	public static void registerKeys(String category) {
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 				// Z: C is vanilla's "save hotbar activator" (creative). Players who already bound zoom keep their key.
 				"key.nitrogenium.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
