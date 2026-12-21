@@ -1,14 +1,10 @@
-net.minecraft.client.renderer.GameRenderer renderLevel
-net.minecraft.client.renderer.LevelRenderer render
-net.minecraft.client.renderer.WeatherEffectRenderer @decl
-net.minecraft.client.renderer.CloudRenderer @decl
-net.minecraft.client.renderer.chunk.SectionRenderState @decl
-net.minecraft.client.renderer.state.level.CameraRenderState @decl
-com.mojang.renderpearl.backend.opengl.GlDevice @decl
-com.mojang.renderpearl.api.pipeline.ShaderSource @decl
-com.mojang.renderpearl.frontend.shaders.GlslCompiler @decl
-com.mojang.renderpearl.api.device.GpuSurface @decl
-net.minecraft.client.Camera extractRenderState
-com.mojang.renderpearl.backend.opengl.GlDevice compileShader
-com.mojang.renderpearl.backend.opengl.GlDevice compilePipeline
-com.mojang.renderpearl.frontend.shaders.GlslCompiler compile
+com.mojang.renderpearl.api.pipeline.ShaderSource$CachedIncludeSource @decl
+com.mojang.renderpearl.frontend.shaders.GlslCompiler compileToSpv
+com.mojang.renderpearl.frontend.shaders.GlslCompiler processInclude
+com.mojang.renderpearl.frontend.shaders.GlslCompiler lambda$createIncludeResolver$0
+assets/minecraft/shaders/core/terrain.fsh @res .
+assets/minecraft/shaders/include/terrainglobals.glsl @res (#include|uniform|layout|^\s*(float|vec|ivec|int|mat))
+assets/minecraft/shaders/include/chunksection.glsl @res (#include|uniform|layout|^\s*(float|vec|ivec|int|mat))
+assets/minecraft/shaders/include/fog.glsl @res (#include)
+assets/minecraft/shaders/include/projection.glsl @res (#include)
+assets/minecraft/shaders/include/sample_lightmap.glsl @res (#include)
