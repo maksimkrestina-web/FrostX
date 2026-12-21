@@ -38,7 +38,13 @@ jobs:
           for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | grep -E "[-/]${mc//./\\.}([-/+]|\.jar)"); do
             if unzip -l "$j" 2>/dev/null | grep -qE 'net/minecraft/client/(MinecraftClient|Minecraft)\.class'; then jar="$j"; break; fi
           done
+          if [ -z "$jar" ]; then
+            for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" "$HOME/.gradle/caches" -name 'minecraft-*.jar' 2>/dev/null | grep -F "$mc"); do
+              if unzip -l "$j" 2>/dev/null | grep -qE 'net/minecraft/client/(MinecraftClient|Minecraft)\.class'; then jar="$j"; break; fi
+            done
+          fi
           echo "jar: $jar" > inspect-output.txt
+          [ -z "$jar" ] && find .gradle "$HOME/.gradle/caches" -name 'minecraft*.jar' 2>/dev/null | head -20 >> inspect-output.txt
           python3 - "$jar" >> inspect-output.txt <<'PY'
           import subprocess, sys, re
           jar = sys.argv[1]
