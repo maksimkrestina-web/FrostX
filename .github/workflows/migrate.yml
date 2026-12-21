@@ -29,7 +29,25 @@ jobs:
           ./gradlew migrateMappings --mappings "net.minecraft:mappings:$mc" --input src/gametest/java --output remappedGametest --stacktrace 2>&1 | tee -a migrate.log || true
           ./gradlew migrateClassTweakerMappings --mappings "net.minecraft:mappings:$mc" --stacktrace 2>&1 | tee -a migrate.log || true
           ls -la
+      - name: Yarn -> Mojang member table
+        continue-on-error: true
+        shell: bash
+        run: |
+          yarn_tiny=$(find "$HOME/.gradle/caches" .gradle -name 'mappings.tiny' -path '*yarn*' 2>/dev/null | head -1)
+          sed -i 's#mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"#mappings loom.officialMojangMappings()#' build.gradle
+          ./gradlew compileJava -q > /dev/null 2>&1 || true
+          moj_tiny=""
+          for f in $(find "$HOME/.gradle/caches" .gradle -name '*.tiny' 2>/dev/null); do
+            if head -1 "$f" | grep -q intermediary && ! echo "$f" | grep -q yarn && [ "$(wc -l < "$f")" -gt 100000 ]; then moj_tiny="$f"; break; fi
+          done
+          echo "yarn: $yarn_tiny  moj: $moj_tiny"
+          find "$HOME/.gradle/caches" .gradle -name '*.tiny' 2>/dev/null | head -20
+          head -1 "$yarn_tiny"; head -1 "$moj_tiny"
+          python3 .github/scripts/maptable.py "$yarn_tiny" "$moj_tiny" > maptable.txt
+          wc -l maptable.txt
+          git checkout build.gradle
       - name: Publish
+        if: always()
         shell: bash
         run: |
           branch="migrate-results/${GITHUB_REF_NAME#migrate/}"
@@ -40,6 +58,7 @@ jobs:
           find "$GITHUB_WORKSPACE" -maxdepth 3 -newer "$GITHUB_WORKSPACE/gradle.properties" -name '*.accesswidener' -exec cp {} . \; 2>/dev/null
           cp "$GITHUB_WORKSPACE"/src/main/resources/*.accesswidener ./original.accesswidener 2>/dev/null
           cp "$GITHUB_WORKSPACE"/migrate.log .
+          gzip -c "$GITHUB_WORKSPACE"/maptable.txt > maptable.txt.gz 2>/dev/null
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m migrate
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
