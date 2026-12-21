@@ -66,7 +66,26 @@ public final class MaterialTagger {
 				ny = b.get(n + 1) / 127f;
 				nz = b.get(n + 2) / 127f;
 			} else {
-				nx = ny = nz = 0f;
+				// no normal attribute: the face's own normal from its corners, with the same winding
+				// FaceSorter relies on. Without it a face centre lies exactly on the block border and
+				// +X/+Y/+Z faces were tagged with the block in FRONT of them (grass under a flower
+				// swayed like the flower, the side of a leaf-covered block got the leaves' tag)
+				int p0 = v0 + posOff;
+				float ax = b.getFloat(p0 + stride) - b.getFloat(p0), ay = b.getFloat(p0 + stride + 4) - b.getFloat(p0 + 4),
+						az = b.getFloat(p0 + stride + 8) - b.getFloat(p0 + 8);
+				float bx2 = b.getFloat(p0 + 2 * stride) - b.getFloat(p0), by2 = b.getFloat(p0 + 2 * stride + 4) - b.getFloat(p0 + 4),
+						bz2 = b.getFloat(p0 + 2 * stride + 8) - b.getFloat(p0 + 8);
+				nx = ay * bz2 - az * by2;
+				ny = az * bx2 - ax * bz2;
+				nz = ax * by2 - ay * bx2;
+				float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+				if (len > 1e-6f) {
+					nx /= len;
+					ny /= len;
+					nz /= len;
+				} else {
+					nx = ny = nz = 0f;
+				}
 			}
 			// the centre of a face, nudged against its normal, lies inside the block that owns it
 			int bx = ctx.ox + (int) Math.floor(cx - nx * 0.02f);

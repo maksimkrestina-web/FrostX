@@ -270,7 +270,8 @@ public final class ShadowRenderer {
 
 			RenderSystem.ShapeIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 			int maxQuads = entityCount / 4;
-			for (Region r : RegionRenderer.regions()) {
+			for (int ri = 0, rn = RegionRenderer.regionListSize(); ri < rn; ri++) {
+				Region r = RegionRenderer.regionAt(ri);
 				for (RegionArena a : r.arenas) {
 					// highest quad actually drawn (live slices are sorted by offset), not the arena's capacity:
 					// the shared index buffer only has to reach that far
@@ -296,29 +297,39 @@ public final class ShadowRenderer {
 
 			float reach = distance + 128f;
 			int draws = 0;
-			for (Region r : RegionRenderer.regions()) {
-				// regions overlapping the shadow box (horizontally) around the camera
-				float rx0 = r.originX - originX, rz0 = r.originZ - originZ;
-				float rx1 = rx0 + Region.SIZE_X * 16, rz1 = rz0 + Region.SIZE_Z * 16;
-				if (rx1 < center.x - reach || rx0 > center.x + reach || rz1 < center.z - reach || rz0 > center.z + reach) continue;
-				GL20.glUniform3f(locOffset, r.originX - originX, r.originY - originY, r.originZ - originZ);
-				for (int li = 0; li < r.arenas.length; li++) {
+			// layer by layer: the alpha-test switch and the UV attribute change twice per frame, not per region
+			for (int li = 0; li < RegionRenderer.ARENA_LAYERS; li++) {
+				boolean alphaLayer = li == 1 && leaves && atlas != 0;
+				int boundAlpha = -1, boundUv = -1;
+				for (int ri = 0, rn = RegionRenderer.regionListSize(); ri < rn; ri++) {
+					Region r = RegionRenderer.regionAt(ri);
 					RegionArena a = r.arenas[li];
 					if (a == null || a.buffer == null || a.live.isEmpty() || a.buffer.isClosed()) continue;
-					boolean alpha = li == 1 && leaves && a.uvOffset >= 0 && atlas != 0;
-					GL20.glUniform1i(locAlpha, alpha ? 1 : 0);
+					// regions overlapping the shadow box (horizontally) around the camera
+					float rx0 = r.originX - originX, rz0 = r.originZ - originZ;
+					float rx1 = rx0 + Region.SIZE_X * 16, rz1 = rz0 + Region.SIZE_Z * 16;
+					if (rx1 < center.x - reach || rx0 > center.x + reach || rz1 < center.z - reach || rz0 > center.z + reach) continue;
+					GL20.glUniform3f(locOffset, r.originX - originX, r.originY - originY, r.originZ - originZ);
+					int alpha = alphaLayer && a.uvOffset >= 0 ? 1 : 0;
+					if (alpha != boundAlpha) {
+						GL20.glUniform1i(locAlpha, alpha);
+						boundAlpha = alpha;
+					}
 					GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlGpuBuffer) a.buffer).id);
 					GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, a.positionOffset);
-					if (a.uvOffset >= 0) {
-						GL20.glEnableVertexAttribArray(1);
-						GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, a.uvOffset);
-					} else {
-						GL20.glDisableVertexAttribArray(1);
+					int uv = a.uvOffset >= 0 ? 1 : 0;
+					if (uv == 1) GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, a.uvOffset);
+					if (uv != boundUv) {
+						if (uv == 1) GL20.glEnableVertexAttribArray(1);
+						else GL20.glDisableVertexAttribArray(1);
+						boundUv = uv;
 					}
-					// merge neighbouring slices into one draw
+					// every live section is drawn: runs continue across other sections and across freed
+					// space that holds zeros (a zeroed quad draws nothing); only stale holes split a run
 					int runStart = -1, runEnd = -1;
-					for (ArenaSlice s : a.live) {
-						if (s.offset == runEnd) {
+					for (int si = 0, sn = a.live.size(); si < sn; si++) {
+						ArenaSlice s = a.live.get(si);
+						if (runStart >= 0 && (s.offset == runEnd || a.gapIsClean(runEnd, s.offset))) {
 							runEnd = s.offset + s.quads;
 							continue;
 						}

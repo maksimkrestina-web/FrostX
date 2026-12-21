@@ -136,6 +136,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Minimap.reset();
 		dev.nitrogenium.render.post.LightOverlay.reset();
 		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
+		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 	}
 
 	private static void onEndTick(MinecraftClient client) {

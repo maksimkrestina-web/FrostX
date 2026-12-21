@@ -8,7 +8,9 @@ final class Region {
 	final int rx, ry, rz;
 	final int originX, originY, originZ;
 	final RegionArena[] arenas = new RegionArena[RegionRenderer.ARENA_LAYERS];
-	final DrawList[] draws = new DrawList[RegionRenderer.ARENA_LAYERS];
+
+	/** Set when the world was left: the region's buffers are freed and late section closes only update bookkeeping. */
+	boolean dead;
 
 	/** Frame in which {@link #uniformIndex} was assigned. */
 	int uniformFrame = -1;
@@ -22,7 +24,6 @@ final class Region {
 		this.originX = rx * SIZE_X * 16;
 		this.originY = ry * SIZE_Y * 16;
 		this.originZ = rz * SIZE_Z * 16;
-		for (int i = 0; i < draws.length; i++) draws[i] = new DrawList();
 	}
 
 	static long key(int rx, int ry, int rz) {
@@ -34,7 +35,10 @@ final class Region {
 		return true;
 	}
 
-	/** Visible section ranges of one layer for the current frame (quads, arena-relative). */
+	/**
+	 * Visible section ranges of one arena for the current frame (quads, arena-relative). Kept per arena,
+	 * not per region layer: the ranges are offsets into that arena's buffer and nothing else.
+	 */
 	static final class DrawList {
 		int frame = -1;
 		int size;

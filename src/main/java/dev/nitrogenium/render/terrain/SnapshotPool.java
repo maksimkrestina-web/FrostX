@@ -38,6 +38,13 @@ public final class SnapshotPool {
 
 	private static final int MAX_LENGTH = 4096;
 	private static final int PER_LENGTH = 96;
+	/**
+	 * Holders for a snapshot's array list, reused like the arrays: one chunk column copies about 25 to
+	 * 50 containers, so a holder of {@link #HOLDER_LENGTH} fits all but the tallest worlds (those get an
+	 * exact array). Unused slots are null; {@link #drop} skips them.
+	 */
+	private static final int HOLDER_LENGTH = 64;
+	private static final ArrayBlockingQueue<long[][]> HOLDERS = new ArrayBlockingQueue<>(256);
 	@SuppressWarnings("unchecked")
 	private static final ArrayBlockingQueue<long[]>[] POOL = new ArrayBlockingQueue[MAX_LENGTH + 1];
 
@@ -84,7 +91,8 @@ public final class SnapshotPool {
 			pendingCount = 0; // cached snapshot or nothing copied
 			return;
 		}
-		long[][] arrays = new long[pendingCount][];
+		long[][] arrays = pendingCount <= HOLDER_LENGTH ? HOLDERS.poll() : null;
+		if (arrays == null) arrays = new long[Math.max(pendingCount, pendingCount <= HOLDER_LENGTH ? HOLDER_LENGTH : 0)][];
 		System.arraycopy(pending, 0, arrays, 0, pendingCount);
 		java.util.Arrays.fill(pending, 0, pendingCount, null);
 		pendingCount = 0;
@@ -125,6 +133,10 @@ public final class SnapshotPool {
 		s.nitrogenium$setArrays(null);
 		if (arrays == null) return;
 		for (long[] a : arrays) give(a);
+		if (arrays.length == HOLDER_LENGTH) {
+			java.util.Arrays.fill(arrays, null);
+			HOLDERS.offer(arrays); // full: let the GC have it
+		}
 	}
 
 	/**
@@ -136,6 +148,7 @@ public final class SnapshotPool {
 		for (ArrayBlockingQueue<long[]> q : POOL) {
 			if (q != null) q.clear();
 		}
+		HOLDERS.clear();
 	}
 
 	private static long[] take(int length) {

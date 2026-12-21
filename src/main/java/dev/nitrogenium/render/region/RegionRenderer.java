@@ -44,10 +44,19 @@ public final class RegionRenderer {
 	static final int ARENA_LAYERS = 2;
 
 	private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
+	/** The same regions as a list: indexed loops (shadow pass, statistics) allocate no iterator. */
+	private static final ArrayList<Region> REGION_LIST = new ArrayList<>();
+	/** Arenas with draws this frame, per layer. */
 	@SuppressWarnings("unchecked")
-	private static final ArrayList<Region>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>()};
+	private static final ArrayList<RegionArena>[] VISIBLE = new ArrayList[]{new ArrayList<>(), new ArrayList<>()};
 	private static final ArrayList<RenderPass.RenderObject<Object>> OBJECTS = new ArrayList<>();
 	private static final ArrayList<RegionArena> MAINTENANCE = new ArrayList<>();
+	/** Arenas with freed ranges that still hold old geometry (zeroed a little every frame). */
+	private static final ArrayList<RegionArena> ZERO_QUEUE = new ArrayList<>();
+	/** Bytes of freed arena space overwritten with zeros per frame at most. */
+	private static final long ZERO_BYTES_PER_FRAME = 1L << 20;
+	/** Source of zeros for those writes (64 KB, written in chunks of that size). */
+	private static java.nio.ByteBuffer zeros;
 	@SuppressWarnings("unchecked")
 	private static BiConsumer<Object, RenderPass.UniformUploader>[] consumers = new BiConsumer[256];
 
@@ -112,6 +121,21 @@ public final class RegionRenderer {
 		boolean eligible = enabled() && li >= 0 && built.getSortedBuffer() == null
 				&& params.mode() == VertexFormat.DrawMode.QUADS && params.vertexCount() >= 4
 				&& params.format().equals(layer.getPipeline().getVertexFormat());
+		int stride = params.format().getVertexSize();
+		int rx = sx >> 3, ry = sy >> 2, rz = sz >> 3;
+		long key = Region.key(rx, ry, rz);
+		Region region = eligible ? REGIONS.get(key) : null;
+		if (eligible && region != null && region.arenas[li] != null && region.arenas[li].quadBytes != stride * 4) {
+			RegionArena other = region.arenas[li];
+			if (other.live.isEmpty()) {
+				// an emptied arena of another vertex size: free it now instead of leaking its buffer
+				other.close();
+				region.arenas[li] = null;
+			} else {
+				// sections of another vertex size still live here: this one takes vanilla's path
+				eligible = false;
+			}
+		}
 		if (!eligible) {
 			if (holder.nitrogenium$isRegionShifted()) {
 				// built for the region path but uploaded through vanilla: back to section-relative positions
@@ -127,28 +151,19 @@ public final class RegionRenderer {
 			}
 			int quads = params.vertexCount() / 4;
 			ByteBuffer data = built.getBuffer();
-			int stride = params.format().getVertexSize();
 			if (data.remaining() != quads * 4 * stride) {
 				shift(built, -dx, -dy, -dz);
 				holder.nitrogenium$setRegionShifted(false);
 				return false;
 			}
 
-			Buffers existing = buffersByLayer.get(layer);
-			if (existing != null) {
-				existing.getVertexBuffer().close();
-				if (existing.getIndexBuffer() != null) existing.getIndexBuffer().close();
-			}
-
-			int rx = sx >> 3, ry = sy >> 2, rz = sz >> 3;
-			long key = Region.key(rx, ry, rz);
-			Region region = REGIONS.get(key);
 			if (region == null) {
 				region = new Region(key, rx, ry, rz);
 				REGIONS.put(key, region);
+				REGION_LIST.add(region);
 			}
 			RegionArena arena = region.arenas[li];
-			if (arena == null || arena.quadBytes != stride * 4) {
+			if (arena == null) {
 				arena = new RegionArena(region, li, stride);
 				try {
 					var fmt = params.format();
@@ -161,8 +176,17 @@ public final class RegionRenderer {
 				}
 				region.arenas[li] = arena;
 			}
+
+			// the previous mesh of this section: freed first, its place is offered back to the new one
+			Buffers existing = buffersByLayer.get(layer);
+			int hint = -1;
+			if (existing != null) {
+				if (existing.getVertexBuffer() instanceof ArenaSlice old && old.arena == arena && !old.isClosed()) hint = old.offset;
+				existing.getVertexBuffer().close();
+				if (existing.getIndexBuffer() != null) existing.getIndexBuffer().close();
+			}
 			int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
-			ArenaSlice slice = arena.allocate(sectionPos, local, quads, holder.nitrogenium$getFaceRanges());
+			ArenaSlice slice = arena.allocate(sectionPos, local, quads, holder.nitrogenium$getFaceRanges(), hint);
 			arena.write(slice, data);
 
 			if (existing != null) {
@@ -211,25 +235,82 @@ public final class RegionRenderer {
 			MinecraftClient.getInstance().execute(() -> release(slice));
 			return;
 		}
-		slice.arena.free(slice);
-		if (!slice.arena.pendingMaintenance) {
-			slice.arena.pendingMaintenance = true;
-			MAINTENANCE.add(slice.arena);
+		RegionArena arena = slice.arena;
+		arena.free(slice);
+		// an arena of a world that was left: its buffer is already gone, nothing to queue
+		if (arena.region.dead) return;
+		if (!arena.pendingMaintenance) {
+			arena.pendingMaintenance = true;
+			MAINTENANCE.add(arena);
+		}
+		if (arena.hasStale() && !arena.pendingZero) {
+			arena.pendingZero = true;
+			ZERO_QUEUE.add(arena);
 		}
 	}
 
-	/** Releases emptied arenas and shrinks mostly empty ones (a few per frame). */
+	/**
+	 * Once per frame: release emptied arenas and shrink mostly empty ones (a few per frame), and
+	 * overwrite up to {@link #ZERO_BYTES_PER_FRAME} of freed space with zeros so draws can run across
+	 * it. Holes are not compacted away: once zeroed they cost nothing (a model of streaming and
+	 * rebuilds showed the same draw count with and without compaction, at 50x the GPU copies with it).
+	 */
 	private static void maintain() {
 		for (int n = 0; n < 8 && !MAINTENANCE.isEmpty(); n++) {
 			RegionArena arena = MAINTENANCE.remove(MAINTENANCE.size() - 1);
 			arena.pendingMaintenance = false;
 			Region region = arena.region;
-			if (region.arenas[arena.layerIndex] != arena) continue;
+			if (region.dead || region.arenas[arena.layerIndex] != arena) continue;
 			if (arena.maintain()) {
 				region.arenas[arena.layerIndex] = null;
-				if (region.isEmpty()) REGIONS.remove(region.key);
+				if (region.isEmpty() && REGIONS.get(region.key) == region) {
+					REGIONS.remove(region.key);
+					REGION_LIST.remove(region);
+				}
 			}
 		}
+		if (!ZERO_QUEUE.isEmpty()) {
+			if (zeros == null) zeros = java.nio.ByteBuffer.allocateDirect(64 * 1024);
+			long budget = ZERO_BYTES_PER_FRAME;
+			while (budget > 0 && !ZERO_QUEUE.isEmpty()) {
+				RegionArena arena = ZERO_QUEUE.get(ZERO_QUEUE.size() - 1);
+				if (!arena.region.dead && arena.buffer != null) budget -= arena.zeroStale(zeros, budget);
+				if (arena.region.dead || arena.buffer == null || !arena.hasStale()) {
+					arena.pendingZero = false;
+					ZERO_QUEUE.remove(ZERO_QUEUE.size() - 1);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Client thread, after a disconnect: every arena buffer is freed now. Normally the game has closed
+	 * every section by then and the arenas are gone already; anything left (a section the game never
+	 * closed) would otherwise keep its GPU memory until the next world.
+	 */
+	public static void onWorldLeave() {
+		// runs a little after the disconnect; if a new world is already there, its arenas are in use
+		if (MinecraftClient.getInstance().world != null) return;
+		int leftover = 0;
+		for (int i = 0, n = REGION_LIST.size(); i < n; i++) {
+			Region r = REGION_LIST.get(i);
+			r.dead = true;
+			for (RegionArena a : r.arenas) {
+				if (a == null) continue;
+				leftover += a.live.size();
+				a.close();
+			}
+		}
+		if (leftover > 0) {
+			Nitrogenium.LOGGER.debug("[Nitrogenium] Freed {} region arenas' buffers on leaving the world ({} sections still open)",
+					REGION_LIST.size(), leftover);
+		}
+		REGIONS.clear();
+		REGION_LIST.clear();
+		MAINTENANCE.clear();
+		ZERO_QUEUE.clear();
+		VISIBLE[0].clear();
+		VISIBLE[1].clear();
 	}
 
 	// ------------------------------------------------------------------ draw list collection
@@ -252,7 +333,7 @@ public final class RegionRenderer {
 
 	/** Start of every client frame (outside any render pass). */
 	public static void onFrameStart(MinecraftClient client) {
-		if (!MAINTENANCE.isEmpty()) {
+		if (!MAINTENANCE.isEmpty() || !ZERO_QUEUE.isEmpty()) {
 			try {
 				maintain();
 			} catch (Throwable t) {
@@ -294,6 +375,7 @@ public final class RegionRenderer {
 		if (slice.isClosed() || uniformList == null || sectionValue == null) return true;
 		Region region = slice.arena.region;
 		int li = slice.arena.layerIndex;
+		if (region.dead) return true;
 
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
@@ -322,11 +404,11 @@ public final class RegionRenderer {
 			uniform = region.uniformIndex;
 		}
 
-		Region.DrawList dl = region.draws[li];
+		Region.DrawList dl = slice.arena.draws;
 		if (dl.frame != frame) {
 			dl.frame = frame;
 			dl.size = 0;
-			VISIBLE[li].add(region);
+			VISIBLE[li].add(slice.arena);
 		}
 		dl.add(slice.offset, slice.offset + slice.quads, slice.offset + vs, slice.offset + ve, uniform);
 		maxQuadEnd = Math.max(maxQuadEnd, slice.offset + slice.quads);
@@ -371,19 +453,23 @@ public final class RegionRenderer {
 			VertexFormat.IndexType indexType = seq.getIndexType();
 			boolean culls = currentLayer.getPipeline().isCull();
 			OBJECTS.clear();
-			for (Region region : VISIBLE[li]) {
-				RegionArena arena = region.arenas[li];
-				Region.DrawList dl = region.draws[li];
-				if (arena == null || arena.buffer == null || dl.size == 0) continue;
+			ArrayList<RegionArena> visible = VISIBLE[li];
+			for (int a = 0, na = visible.size(); a < na; a++) {
+				RegionArena arena = visible.get(a);
+				Region.DrawList dl = arena.draws;
+				if (arena.buffer == null || arena.region.dead || dl.size == 0) continue;
 				dl.sort();
 				int boundUniform = -1;
 				int runStart = dl.visStart[0], runEnd = dl.visEnd[0], runSliceEnd = dl.sliceEnd[0], runUniform = dl.uniform[0];
 				for (int i = 1; i <= dl.size; i++) {
 					if (i < dl.size) {
-						boolean adjacent = dl.sliceStart[i] == runSliceEnd && dl.uniform[i] == runUniform
+						// neighbours in the buffer, or separated only by freed space that holds zeros
+						boolean contiguous = dl.sliceStart[i] == runSliceEnd || arena.gapIsEmpty(runSliceEnd, dl.sliceStart[i]);
+						boolean mergeable = contiguous && dl.uniform[i] == runUniform
 								&& (culls || (runEnd == runSliceEnd && dl.visStart[i] == dl.sliceStart[i]));
-						if (adjacent) {
-							// the skipped faces in between face away from the camera: the GPU drops them
+						if (mergeable) {
+							// the skipped faces in between face away from the camera: the GPU drops them;
+							// zeroed quads in a hole draw nothing
 							runEnd = dl.visEnd[i];
 							runSliceEnd = dl.sliceEnd[i];
 							continue;
@@ -440,9 +526,13 @@ public final class RegionRenderer {
 		return lastSectionsBatched;
 	}
 
-	/** Regions for the shadow pass (render thread only). */
-	static Iterable<Region> regions() {
-		return REGIONS.values();
+	/** Regions for the shadow pass (render thread only): {@code regionAt(0 .. regionCount() - 1)}. */
+	static Region regionAt(int i) {
+		return REGION_LIST.get(i);
+	}
+
+	static int regionListSize() {
+		return REGION_LIST.size();
 	}
 
 	public static int regionCount() {
@@ -455,7 +545,7 @@ public final class RegionRenderer {
 
 	public static long arenaBytes() {
 		long b = 0;
-		for (Region r : REGIONS.values()) {
+		for (Region r : REGION_LIST) {
 			for (RegionArena a : r.arenas) if (a != null) b += a.bytes();
 		}
 		return b;
@@ -463,7 +553,7 @@ public final class RegionRenderer {
 
 	public static long usedBytes() {
 		long b = 0;
-		for (Region r : REGIONS.values()) {
+		for (Region r : REGION_LIST) {
 			for (RegionArena a : r.arenas) if (a != null) b += (long) a.used * a.quadBytes;
 		}
 		return b;
