@@ -10,22 +10,6 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// Minecraft 26.1+: the 1.21.x region renderer is replaced by stubs until it is rewritten for the uber buffer
-sourceSets {
-	main {
-		java {
-			srcDir 'src/compat26/java'
-			exclude 'dev/nitrogenium/render/region/**'
-			exclude 'dev/nitrogenium/render/terrain/FaceCulling.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/ChunkRenderDataMixin.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/SectionRenderStateMixin.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/WorldRendererMixin.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/GpuBufferFaceRangesMixin.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/BuiltChunkUrgentUploadMixin.java'
-			exclude 'dev/nitrogenium/mixin/render/terrain/ChunkUploadBudgetMixin.java'
-		}
-	}
-}
 
 loom {
 	accessWidenerPath = file('src/main/resources/nitrogenium.accesswidener')
