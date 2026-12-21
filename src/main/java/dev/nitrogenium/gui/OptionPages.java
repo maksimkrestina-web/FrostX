@@ -419,6 +419,7 @@ public final class OptionPages {
 					new BooleanOption("chat_mentions", () -> cfg().chatMentions, v -> cfg().chatMentions = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),

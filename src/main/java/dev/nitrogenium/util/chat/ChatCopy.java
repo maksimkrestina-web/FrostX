@@ -19,14 +19,16 @@ import java.util.List;
 /**
  * Copying chat messages. Vanilla chat text cannot be selected, and on a phone there is no way to
  * get a coordinate or a link out of it. Received messages are kept (last 200) and a button in the
- * chat screen opens a list where a tap copies the message.
+ * chat screen opens a list where a tap copies the message. A message repeated right after itself
+ * (server spam, the same broadcast every few seconds) is kept once with a repeat count, so it
+ * does not push everything else out of the 200.
  */
 public final class ChatCopy {
 	static final int MAX = 200;
 	private static final ArrayDeque<Entry> HISTORY = new ArrayDeque<>();
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-	record Entry(String time, Text text, String plain) {
+	record Entry(String time, Text text, String plain, int repeats) {
 	}
 
 	private ChatCopy() {
@@ -42,7 +44,15 @@ public final class ChatCopy {
 
 	private static synchronized void add(Text message) {
 		if (message == null) return;
-		HISTORY.addLast(new Entry(LocalTime.now().format(TIME), message, message.getString()));
+		String plain = message.getString();
+		String time = LocalTime.now().format(TIME);
+		Entry last = HISTORY.peekLast();
+		if (last != null && last.plain().equals(plain)) {
+			HISTORY.removeLast();
+			HISTORY.addLast(new Entry(time, message, plain, last.repeats() + 1));
+			return;
+		}
+		HISTORY.addLast(new Entry(time, message, plain, 1));
 		while (HISTORY.size() > MAX) HISTORY.removeFirst();
 	}
 

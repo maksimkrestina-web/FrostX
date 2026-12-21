@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Hide rain and snow: skips drawing the precipitation sheets (sounds and sky darkening stay). */
 @Mixin(WeatherRendering.class)
 public abstract class WeatherRenderingMixin {
-	@Inject(method = "renderPrecipitation", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "renderPrecipitation", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$hideWeather(VertexConsumerProvider vertexConsumers, Vec3d cameraPos,
 			WeatherRenderState state, CallbackInfo ci) {
 		if (NitrogeniumConfig.get().hideWeather) ci.cancel();

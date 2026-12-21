@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Ping in milliseconds (coloured green to red) in place of the five signal bars. */
 @Mixin(PlayerListHud.class)
 public abstract class PlayerListHudMixin {
-	@Inject(method = "renderLatencyIcon", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "renderLatencyIcon", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$pingNumber(DrawContext context, int width, int x, int y, PlayerListEntry entry, CallbackInfo ci) {
 		if (!NitrogeniumConfig.get().pingNumbers) return;
 		int ms = entry.getLatency();

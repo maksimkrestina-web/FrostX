@@ -10,33 +10,47 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
 
 /**
  * Round HUD minimap: one block per pixel over a 128-block circle, north up or turning with the
- * player. Terrain comes from {@link MapPainter}; the frame, arrow, dots and markers are smooth
- * anti-aliased art from {@link MapArt}. The full map is {@link FullMapScreen}.
+ * player. Terrain comes from the shared tile cache ({@link MapTiles}); the frame, arrow, dots and
+ * markers are smooth anti-aliased art from {@link MapArt}. The full map is {@link FullMapScreen}.
  * <p>
- * The texture is rebuilt in 4 ticks (32 rows per tick) around the player; between passes the map
- * stays still and the arrow moves off-centre by the distance walked, so the circle never wobbles.
+ * Each tick the cache samples what is new or old around the player within a small time budget,
+ * and the texture is recomposed from cached tiles only when the player moved to another block or a
+ * tile changed. Between recompositions the arrow moves off-centre by the distance walked, so the
+ * circle never wobbles.
  */
 public final class Minimap {
-	private static final int SIZE = 128, ROWS_PER_TICK = 32, PAD = 7;
+	private static final int SIZE = 128, PAD = 7;
+	/** Chunks around the player the minimap keeps fresh (its 64-block radius plus one). */
+	private static final int RADIUS_CHUNKS = 5;
+	private static final long SAMPLE_BUDGET_NANOS = 1_500_000L;
 	private static final Identifier ID = Identifier.of(Nitrogenium.MOD_ID, "minimap");
 	private static NativeImageBackedTexture texture;
 	private static boolean failed;
-	private static final MapPainter PAINTER = new MapPainter(SIZE, SIZE);
-	private static int row;
-	private static int passX, passZ;   // centre of the pass being built
+	private static final int[] PIXELS = new int[SIZE * SIZE];
+	private static final boolean[] MASK = new boolean[SIZE * SIZE];
 	private static int shownX, shownZ; // centre of the finished image on screen
+	private static int composedRevision = -1;
+	private static TileStore composedStore;
 
-	// coordinates pill text, rebuilt only when the block position changes
+	static {
+		float half = SIZE / 2f, r2 = (half + 1f) * (half + 1f);
+		for (int row = 0; row < SIZE; row++) {
+			for (int col = 0; col < SIZE; col++) {
+				float dx = col + 0.5f - half, dz = row + 0.5f - half;
+				MASK[row * SIZE + col] = dx * dx + dz * dz <= r2;
+			}
+		}
+	}
+
+	// coordinates text, rebuilt only when the block position changes
 	private static int coordsX = Integer.MIN_VALUE, coordsY, coordsZ, coordsW;
 	private static String coordsText = "";
 
@@ -54,31 +68,19 @@ public final class Minimap {
 			}
 			NativeImage img = texture.getImage();
 			if (img == null) return;
-			if (row == 0) {
-				passX = client.player.getBlockX();
-				passZ = client.player.getBlockZ();
-			}
-			ClientWorld world = client.world;
-			boolean nether = world.getRegistryKey() == World.NETHER;
-			int playerY = client.player.getBlockY();
-			float half = SIZE / 2f, r2 = (half + 1f) * (half + 1f);
-			for (int r = 0; r < ROWS_PER_TICK && row < SIZE; r++, row++) {
-				int wz = passZ - SIZE / 2 + row;
-				for (int col = 0; col < SIZE; col++) {
-					float dx = col + 0.5f - half, dz = row + 0.5f - half;
-					if (dx * dx + dz * dz > r2) {
-						img.setColorArgb(col, row, 0);
-						continue;
-					}
-					img.setColorArgb(col, row, PAINTER.paint(world, passX - SIZE / 2 + col, wz, col, row, nether, playerY));
-				}
-			}
-			if (row >= SIZE) {
-				row = 0;
-				shownX = passX;
-				shownZ = passZ;
+			MapTiles.update(client, RADIUS_CHUNKS, SAMPLE_BUDGET_NANOS);
+			TileStore store = MapTiles.current(client);
+			int px = client.player.getBlockX(), pz = client.player.getBlockZ();
+			if (store == null || (store == composedStore && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
+			store.compose(PIXELS, px - SIZE / 2, pz - SIZE / 2, SIZE, SIZE);
+			for (int row = 0, i = 0; row < SIZE; row++) {
+				for (int col = 0; col < SIZE; col++, i++) img.setColorArgb(col, row, MASK[i] ? PIXELS[i] : 0);
 			}
 			texture.upload();
+			shownX = px;
+			shownZ = pz;
+			composedRevision = store.revision;
+			composedStore = store;
 		} catch (Throwable t) {
 			failed = true;
 			Nitrogenium.LOGGER.error("[Nitrogenium] Minimap disabled", t);
@@ -90,7 +92,7 @@ public final class Minimap {
 	public static void render(DrawContext c, MinecraftClient client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.waypoints) Waypoints.renderMarkers(c, client);
-		if (!cfg.minimap || failed || texture == null || client.player == null) return;
+		if (!cfg.minimap || failed || texture == null || composedStore == null || client.player == null) return;
 		TextRenderer tr = client.textRenderer;
 		int size = cfg.minimapSize;
 		int box = size + 2 * PAD;
@@ -177,7 +179,7 @@ public final class Minimap {
 		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
 		m.popMatrix();
 
-		// coordinates pill
+		// coordinates under the map
 		var p = client.player.getBlockPos();
 		if (p.getX() != coordsX || p.getY() != coordsY || p.getZ() != coordsZ) {
 			coordsX = p.getX();
@@ -203,8 +205,22 @@ public final class Minimap {
 		c.drawText(tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
 	}
 
-	/** Leaving the world: the next one starts with a fresh pass. */
+	/** Leaving the world: the next one is composed from scratch (the tile cache is cleared too). */
 	public static void reset() {
-		row = 0;
+		composedRevision = -1;
+		composedStore = null;
+		shownX = shownZ = Integer.MIN_VALUE;
+	}
+
+	/**
+	 * Resource reload (F3+T) or a lost texture: the texture object is created again on the next
+	 * tick instead of drawing a destroyed one.
+	 */
+	public static void dropTexture(MinecraftClient client) {
+		if (texture != null) {
+			client.getTextureManager().destroyTexture(ID);
+			texture = null;
+		}
+		reset();
 	}
 }

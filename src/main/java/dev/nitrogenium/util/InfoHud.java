@@ -19,7 +19,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Compact info panel: coordinates, facing, biome and in-game time, without opening F3. */
+/**
+ * Compact info panel: coordinates, facing, biome and in-game time, without opening F3.
+ * <p>
+ * Ten times per second the panel's inputs (position, facing, biome, light, FPS, ping, the in-game
+ * minute, temperatures, settings) are folded into one number; the texts are rebuilt and laid out
+ * only when that number changes. Standing still, nothing is allocated at all.
+ */
 public final class InfoHud {
 	private static final int PAD = 4;
 	private static final List<Text> lines = new ArrayList<>(4);
@@ -28,6 +34,7 @@ public final class InfoHud {
 	private static int laidOutCount;
 	private static int maxWidth;
 	private static long lastBuild;
+	private static long lastSignature;
 
 	private InfoHud() {
 	}
@@ -42,8 +49,12 @@ public final class InfoHud {
 		long now = System.currentTimeMillis();
 		if (now - lastBuild >= 100L) {
 			lastBuild = now;
-			rebuild(client, cam, cfg);
-			layout(client.textRenderer);
+			long sig = signature(client, cam, cfg);
+			if (sig != lastSignature || laidOutCount == 0) {
+				lastSignature = sig;
+				rebuild(client, cam, cfg);
+				layout(client.textRenderer);
+			}
 		}
 
 		if (laidOutCount == 0) return;
@@ -67,6 +78,64 @@ public final class InfoHud {
 			ty += 10;
 		}
 		HudLayout.end(c);
+	}
+
+	/** Everything the lines depend on, hashed. Same inputs, same number: no rebuild. */
+	private static long signature(MinecraftClient client, Entity cam, NitrogeniumConfig cfg) {
+		long h = 1469598103934665603L;
+		BlockPos pos = cam.getBlockPos();
+		h = mix(h, pos.asLong());
+		h = mix(h, cam.getHorizontalFacing().ordinal());
+		World world = client.world;
+		if (world != null) {
+			h = mix(h, world.getRegistryKey().hashCode());
+			if (cfg.infoHudBiome) h = mix(h, world.getBiome(pos).getKey().map(Object::hashCode).orElse(0));
+			if (cfg.infoHudLight) {
+				h = mix(h, world.getLightLevel(net.minecraft.world.LightType.BLOCK, pos));
+				h = mix(h, world.getLightLevel(net.minecraft.world.LightType.SKY, pos));
+			}
+			if (cfg.infoHudTime) h = mix(h, world.getTimeOfDay() / 17 + (world.isThundering() ? 1L << 40 : 0));
+		}
+		if (cfg.infoHudSpeed) {
+			var v = cam.getVelocity();
+			h = mix(h, Math.round(Math.sqrt(v.x * v.x + v.z * v.z) * 200.0));
+		}
+		if (cfg.infoHudFps) {
+			h = mix(h, client.getCurrentFps());
+			if (!client.isInSingleplayer() && client.getNetworkHandler() != null && client.player != null) {
+				var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+				if (entry != null) h = mix(h, entry.getLatency());
+			}
+		}
+		if (cfg.infoHudTemperature) {
+			h = mix(h, Math.round(dev.nitrogenium.governor.ThermalProbe.cpuTemperature()));
+			h = mix(h, Math.round(dev.nitrogenium.governor.ThermalProbe.gpuTemperature()));
+			h = mix(h, Math.round(dev.nitrogenium.governor.ThermalProbe.deviceTemperature()));
+			h = mix(h, dev.nitrogenium.gui.hud.HudLayout.editing ? 1 : 0);
+		}
+		h = mix(h, (cfg.infoHudCoords ? 1 : 0) | (cfg.infoHudNether ? 2 : 0) | (cfg.infoHudSpeed ? 4 : 0) | (cfg.infoHudFacing ? 8 : 0)
+				| (cfg.infoHudBiome ? 16 : 0) | (cfg.infoHudLight ? 32 : 0) | (cfg.infoHudFps ? 64 : 0) | (cfg.deathCoordinates ? 128 : 0)
+				| (cfg.infoHudTemperature ? 256 : 0) | (cfg.infoHudTime ? 512 : 0));
+		if (cfg.deathCoordinates && cfg.lastDeathDimension != null) {
+			h = mix(h, cfg.lastDeathDimension.hashCode());
+			h = mix(h, ((long) cfg.lastDeathX * 31 + cfg.lastDeathY) * 31 + cfg.lastDeathZ);
+		}
+		h = mix(h, client.getLanguageManager().getLanguage().hashCode());
+		return h;
+	}
+
+	private static long mix(long h, long v) {
+		h ^= v;
+		h *= 1099511628211L;
+		return h ^ (h >>> 29);
+	}
+
+	/** Leaving the world: lines are made again for the next one. */
+	public static void reset() {
+		lines.clear();
+		java.util.Arrays.fill(laidOut, null);
+		laidOutCount = 0;
+		lastSignature = 0;
 	}
 
 	private static void layout(TextRenderer tr) {

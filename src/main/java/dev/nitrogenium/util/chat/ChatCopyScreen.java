@@ -52,7 +52,7 @@ public final class ChatCopyScreen extends CryoScreen {
 		int w = right() - left() - 2 * PAD - 10;
 		int y = 0;
 		for (ChatCopy.Entry e : entries) {
-			List<OrderedText> lines = textRenderer.wrapLines(e.text(), w - 34);
+			List<OrderedText> lines = textRenderer.wrapLines(e.text(), w - 34 - (e.repeats() > 1 ? 24 : 0));
 			wrapped.add(lines);
 			tops.add(y);
 			y += lines.size() * LINE + 2 * PAD + GAP;
@@ -90,7 +90,15 @@ public final class ChatCopyScreen extends CryoScreen {
 			int border = flash ? CryoTheme.EMERALD : i == hover ? CryoTheme.BORDER_HI : CryoTheme.BORDER;
 			int fill = flash ? CryoTheme.alpha(CryoTheme.EMERALD, 0x40) : i == hover ? CryoTheme.PANEL_RAISED : CryoTheme.PANEL;
 			CryoTheme.glass(c, left(), y, right() - left() - 6, h, fill, border);
-			c.drawText(textRenderer, entries.get(i).time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			ChatCopy.Entry entry = entries.get(i);
+			c.drawText(textRenderer, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			if (entry.repeats() > 1) {
+				String rep = "×" + entry.repeats();
+				// right edge of the card's first line (the "copied" note uses the same place and wins while shown)
+				if (!(i == copied && System.currentTimeMillis() - copiedAt < 1500)) {
+					c.drawText(textRenderer, rep, right() - 12 - textRenderer.getWidth(rep), y + PAD, CryoTheme.AMBER, false);
+				}
+			}
 			int ly = y + PAD;
 			for (OrderedText line : wrapped.get(i)) {
 				c.drawText(textRenderer, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);

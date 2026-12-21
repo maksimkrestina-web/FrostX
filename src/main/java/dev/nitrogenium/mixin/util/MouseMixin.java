@@ -14,7 +14,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Slower look while zoomed, camera-only look during free look, wheel adjusts the zoom. */
+/**
+ * Slower look while zoomed, camera-only look during free look, wheel adjusts the zoom. Optional
+ * (require = 0): if another zoom or free-look mod already changed these calls, the game still
+ * starts and only these two features stay off.
+ */
 @Mixin(Mouse.class)
 public abstract class MouseMixin {
 	@Shadow
@@ -22,7 +26,7 @@ public abstract class MouseMixin {
 	private MinecraftClient client;
 
 	@WrapOperation(method = "updateMouse", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/network/ClientPlayerEntity;changeLookDirection(DD)V"))
+			target = "Lnet/minecraft/client/network/ClientPlayerEntity;changeLookDirection(DD)V"), require = 0)
 	private void nitrogenium$look(ClientPlayerEntity player, double dx, double dy, Operation<Void> original) {
 		double s = Zoom.sensitivityScale();
 		if (FreeLook.isActive()) {
@@ -32,7 +36,7 @@ public abstract class MouseMixin {
 		}
 	}
 
-	@Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$zoomScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
 		if (client.currentScreen == null && client.player != null && Zoom.onScroll(vertical)) {
 			ci.cancel();

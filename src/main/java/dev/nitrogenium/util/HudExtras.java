@@ -85,16 +85,36 @@ public final class HudExtras {
 
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
+	// effect rows are rebuilt four times per second (timers show whole seconds) or when the set changes
+	private static long effectsBuilt;
+	private static int effectsCount = -1, effectsWidth = 40;
+	private static final java.util.ArrayList<Integer> EFFECT_TIME_W = new java.util.ArrayList<>();
+
 	/** Status effects with their remaining time (vanilla shows only icons). */
 	private static void renderEffects(DrawContext c, MinecraftClient client) {
 		TextRenderer tr = client.textRenderer;
 		java.util.Collection<net.minecraft.entity.effect.StatusEffectInstance> effects = client.player.getStatusEffects();
 		if (effects.isEmpty() && !HudLayout.editing) return;
+		long now = System.currentTimeMillis();
+		java.util.ArrayList<Text> names = EFFECT_NAMES;
+		java.util.ArrayList<Text> times = EFFECT_TIMES;
+		if (effects.size() != effectsCount || now - effectsBuilt >= 250L) {
+			effectsBuilt = now;
+			effectsCount = effects.size();
+			buildEffects(client, tr, effects);
+		}
+		int w = effectsWidth;
+		drawEffects(c, tr, names, times, w);
+	}
+
+	private static void buildEffects(MinecraftClient client, TextRenderer tr,
+			java.util.Collection<net.minecraft.entity.effect.StatusEffectInstance> effects) {
 		float tickRate = client.world.getTickManager().getTickRate();
 		java.util.ArrayList<Text> names = EFFECT_NAMES;
 		java.util.ArrayList<Text> times = EFFECT_TIMES;
 		names.clear();
 		times.clear();
+		EFFECT_TIME_W.clear();
 		int w = 40;
 		for (net.minecraft.entity.effect.StatusEffectInstance e : effects) {
 			if (!e.shouldShowIcon()) continue;
@@ -107,12 +127,15 @@ public final class HudExtras {
 			effectColors[idx] = type.isBeneficial() ? 0xFF7CE38B : 0xFFFF7A7A;
 			names.add(name);
 			times.add(time);
-			w = Math.max(w, tr.getWidth(name) + tr.getWidth(time) + 16);
+			int tw = tr.getWidth(time);
+			EFFECT_TIME_W.add(tw);
+			w = Math.max(w, tr.getWidth(name) + tw + 16);
 		}
-		if (names.isEmpty() && !HudLayout.editing) {
-			times.clear();
-			return;
-		}
+		effectsWidth = w;
+	}
+
+	private static void drawEffects(DrawContext c, TextRenderer tr, java.util.ArrayList<Text> names, java.util.ArrayList<Text> times, int w) {
+		if (names.isEmpty() && !HudLayout.editing) return;
 		int rows = Math.max(1, names.size());
 		int h = rows * 11 + 4;
 		int ph = HudLayout.scaled(h);
@@ -126,12 +149,9 @@ public final class HudExtras {
 		for (int i = 0; i < names.size(); i++) {
 			int y = 3 + i * 11;
 			c.drawText(tr, names.get(i), 4, y, effectColors[i], true);
-			Text t = times.get(i);
-			c.drawText(tr, t, w - 4 - tr.getWidth(t), y, 0xFFE0F2FE, true);
+			c.drawText(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
 		}
 		HudLayout.end(c);
-		names.clear(); // no Text kept alive between frames
-		times.clear();
 	}
 
 	/** How many of the held item the inventory holds in total; arrows for a bow or crossbow. */
@@ -246,6 +266,26 @@ public final class HudExtras {
 		gainText = null;
 		EFFECT_NAMES.clear();
 		EFFECT_TIMES.clear();
+		EFFECT_TIME_W.clear();
+		effectsCount = -1;
+		java.util.Arrays.fill(DURABILITY_TEXT, null);
+		java.util.Arrays.fill(DURABILITY_VALUE, Integer.MIN_VALUE);
+	}
+
+	// durability numbers: a string per row, made only when the number changes
+	private static final String[] DURABILITY_TEXT = new String[8];
+	private static final int[] DURABILITY_VALUE = new int[8];
+
+	static {
+		java.util.Arrays.fill(DURABILITY_VALUE, Integer.MIN_VALUE);
+	}
+
+	private static String number(int row, int value) {
+		if (DURABILITY_VALUE[row] != value || DURABILITY_TEXT[row] == null) {
+			DURABILITY_VALUE[row] = value;
+			DURABILITY_TEXT[row] = Integer.toString(value);
+		}
+		return DURABILITY_TEXT[row];
 	}
 
 	private static void renderDurability(DrawContext c, MinecraftClient client) {
@@ -280,7 +320,7 @@ public final class HudExtras {
 			float f = max > 0 ? (float) left / max : 1f;
 			int color = f > 0.5f ? 0xFF7CE38B : f > 0.2f ? 0xFFF2C14E : 0xFFFF5A5A;
 			c.drawItem(stack, 2, y);
-			c.drawText(tr, Integer.toString(left), 21, y + 4, color, true);
+			c.drawText(tr, number(Math.min(6, slot.ordinal()), left), 21, y + 4, color, true);
 			y += rowH;
 		}
 		if (countRow) {
@@ -291,7 +331,7 @@ public final class HudExtras {
 				c.drawItem(held, 2, y);
 			}
 			int total = heldTotal(client, held);
-			c.drawText(tr, Integer.toString(total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
+			c.drawText(tr, number(7, total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
 		}
 		HudLayout.end(c);
 	}
