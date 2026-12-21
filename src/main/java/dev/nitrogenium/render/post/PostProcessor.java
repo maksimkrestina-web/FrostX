@@ -36,7 +36,7 @@ public final class PostProcessor {
 
 	private static boolean initialized;
 	private static String failure;
-	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg;
+	private static GlProgram depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg, sharpenProg;
 	private static int vao;
 
 	private static final Target depthTarget = new Target(false);
@@ -50,6 +50,15 @@ public final class PostProcessor {
 	private static boolean hasHistory;
 	private static final float[] prevViewProj = new float[16];
 	private static double prevCamX, prevCamY, prevCamZ;
+	/** View direction of the previous TAA frame (world space, unit), for the sharp-turn reset. */
+	private static float prevFwdX, prevFwdY, prevFwdZ;
+	private static boolean prevFwdValid;
+	/** Identity of the world the history belongs to (0 = none); a new world or dimension starts fresh. */
+	private static int historyWorld;
+	/** History is dropped when the view turns more than about 45 degrees between two frames. */
+	private static final float TAA_TURN_RESET_COS = 0.7f;
+	/** Sub-pixel jitter of the frame the history was last written in (pixels). */
+	private static float prevJitterX, prevJitterY;
 	private static final Target vlightTarget = new Target(true, true);
 	private static final long START = System.nanoTime();
 	private static final Target finalDepth = new Target(false);
@@ -104,6 +113,7 @@ public final class PostProcessor {
 			}
 			w = width;
 			h = height;
+			touchedUnits |= 1 << activeUnit; // bound on whatever unit is active
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
 			if (single) {
 				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R8, w, h, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
@@ -371,6 +381,7 @@ public final class PostProcessor {
 			cloudProg = GlProgram.create("clouds", vs, GlProgram.withDefines(GlProgram.source("clouds.fsh"), qd));
 			vlightProg = GlProgram.create("vlight", vs, GlProgram.withDefines(GlProgram.source("vlight.fsh"), qd));
 			taaProg = GlProgram.create("taa", vs, GlProgram.withDefines(GlProgram.source("taa.fsh"), qd));
+			sharpenProg = GlProgram.create("sharpen", vs, GlProgram.withDefines(GlProgram.source("sharpen.fsh"), qd));
 			if (vao == 0) vao = GL30.glGenVertexArrays();
 			if (mainFbo == 0) mainFbo = GL30.glGenFramebuffers();
 			builtQuality = q;
@@ -385,11 +396,11 @@ public final class PostProcessor {
 
 	/** Deletes every program (variants included); the next use builds them again. */
 	private static void releasePrograms() {
-		GlProgram[] all = {depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg};
+		GlProgram[] all = {depthProg, prefilterProg, downProg, upProg, compositeProg, raysProg, copyProg, cloudProg, vlightProg, taaProg, sharpenProg};
 		for (GlProgram p : all) {
 			if (p != null) p.delete();
 		}
-		depthProg = prefilterProg = downProg = upProg = compositeProg = raysProg = copyProg = cloudProg = vlightProg = taaProg = null;
+		depthProg = prefilterProg = downProg = upProg = compositeProg = raysProg = copyProg = cloudProg = vlightProg = taaProg = sharpenProg = null;
 		clearCompositeVariants();
 		compositeSource = null;
 		builtQuality = -1;
@@ -411,6 +422,7 @@ public final class PostProcessor {
 		}
 		releaseBloom();
 		hasHistory = false;
+		prevFwdValid = false;
 		if (vao != 0) GL30.glDeleteVertexArrays(vao);
 		if (mainFbo != 0) GL30.glDeleteFramebuffers(mainFbo);
 		vao = 0;
@@ -462,6 +474,20 @@ public final class PostProcessor {
 
 	private static final Saved SAVED = new Saved();
 	private static boolean samplersSupported = true;
+	/** Texture units whose binding changed since {@link #save}: only these are bound back. Bit 0 is always restored. */
+	private static int touchedUnits;
+	/** Unit that glActiveTexture last selected (tracked, never queried). */
+	private static int activeUnit;
+	/**
+	 * Something other than {@link #baseline()} changed enable caps, depth or colour masks since the last
+	 * baseline (shadow pass, light overlay): restore then sets every cap instead of only the differences.
+	 */
+	private static boolean capsChanged;
+
+	/** For raw-GL passes outside this class that enable caps or change masks (light overlay). */
+	static void markCapsChanged() {
+		capsChanged = true;
+	}
 
 	/**
 	 * Saves the GL state the passes touch, then sets {@link #baseline()}. Only texture units
@@ -474,6 +500,7 @@ public final class PostProcessor {
 		Saved s = SAVED;
 		s.units = units;
 		s.fromCache = false;
+		touchedUnits = 0;
 		if (GlStateCache.usable()) {
 			try {
 				saveFromCache(s, units);
@@ -552,6 +579,7 @@ public final class PostProcessor {
 			GL33.glBindSampler(0, 0);
 		}
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
+		activeUnit = 0;
 		GL11.glDisable(GL11.GL_BLEND);
 		GL11.glDisable(GL11.GL_DEPTH_TEST);
 		GL11.glDisable(GL11.GL_CULL_FACE);
@@ -560,27 +588,54 @@ public final class PostProcessor {
 		GL11.glDepthMask(false);
 		GL11.glColorMask(true, true, true, true);
 		GL30.glBindVertexArray(vao);
+		capsChanged = false;
 	}
 
+	/**
+	 * Puts back what the passes changed, and only that: texture units that were bound (not all saved
+	 * ones), and of the caps and masks only those whose saved value differs from what
+	 * {@link #baseline()} set, unless something else touched them ({@link #capsChanged}). Depth
+	 * function and polygon offset are always restored (the shadow pass and the light overlay set them).
+	 */
 	static void restore() {
 		Saved s = SAVED;
+		int mask = touchedUnits | 1;
 		for (int i = s.units - 1; i >= 0; i--) {
-			GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
-			if (samplersSupported && !s.fromCache) GL33.glBindSampler(i, s.samplers[i]);
+			boolean tex = (mask & (1 << i)) != 0;
+			// baseline() unbound the sampler of every saved unit that had one
+			boolean smp = samplersSupported && !s.fromCache && s.samplers[i] != 0;
+			if (tex) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, s.textures[i]);
+			}
+			if (smp) GL33.glBindSampler(i, s.samplers[i]);
 		}
 		GL13.glActiveTexture(s.activeTex);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, s.drawFbo);
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.readFbo);
-		toggle(GL11.GL_BLEND, s.blend);
-		toggle(GL11.GL_DEPTH_TEST, s.depthTest);
-		toggle(GL11.GL_CULL_FACE, s.cull);
-		toggle(GL11.GL_SCISSOR_TEST, s.scissor);
-		GL11.glDepthMask(s.depthMask);
-		toggle(GL11.GL_POLYGON_OFFSET_FILL, s.polyOffset);
+		if (capsChanged) {
+			toggle(GL11.GL_BLEND, s.blend);
+			toggle(GL11.GL_DEPTH_TEST, s.depthTest);
+			toggle(GL11.GL_CULL_FACE, s.cull);
+			toggle(GL11.GL_SCISSOR_TEST, s.scissor);
+			toggle(GL11.GL_POLYGON_OFFSET_FILL, s.polyOffset);
+			GL11.glDepthMask(s.depthMask);
+			GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
+			capsChanged = false;
+		} else {
+			// baseline() disabled these and cleared the depth mask; the colour mask it left all on
+			if (s.blend) GL11.glEnable(GL11.GL_BLEND);
+			if (s.depthTest) GL11.glEnable(GL11.GL_DEPTH_TEST);
+			if (s.cull) GL11.glEnable(GL11.GL_CULL_FACE);
+			if (s.scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+			if (s.polyOffset) GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+			if (s.depthMask) GL11.glDepthMask(true);
+			if (!s.colorMask[0] || !s.colorMask[1] || !s.colorMask[2] || !s.colorMask[3]) {
+				GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
+			}
+		}
 		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
 		GL11.glDepthFunc(s.depthFunc);
-		GL11.glColorMask(s.colorMask[0], s.colorMask[1], s.colorMask[2], s.colorMask[3]);
 		if (s.fromCache) {
 			// GL now matches GlStateManager again; Blaze3D re-applies viewport, VAO, buffers, samplers
 			// and clear values for every render pass, and binds its program again after this:
@@ -604,8 +659,10 @@ public final class PostProcessor {
 		else GL11.glDisable(cap);
 	}
 
-	private static void bindTex(int unit, int tex) {
+	static void bindTex(int unit, int tex) {
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
+		activeUnit = unit;
+		touchedUnits |= 1 << unit;
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
 	}
 
@@ -661,6 +718,9 @@ public final class PostProcessor {
 		save(1);
 		try {
 			if (s.shadows && lightStrength > 0.01f) {
+				// the shadow pass enables depth test and polygon offset and masks colour; if it throws,
+				// baseline() below never runs and restore() must set every cap
+				capsChanged = true;
 				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
 						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves,
 						s.entityShadows ? EntityCapture.data() : null, s.entityShadows ? EntityCapture.vertexCount() : 0);
@@ -859,13 +919,31 @@ public final class PostProcessor {
 			// temporal anti-aliasing
 			int resultFbo = outTarget.fbo;
 			var camNow = client.gameRenderer.getCamera().getCameraPos();
+			// view direction at the screen centre, from the corner rays of this frame
+			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
+			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
+			float fwdZ = rayBase[2] + 0.5f * (rayDx[2] + rayDy[2]);
+			float fwdLen = (float) Math.sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
+			if (fwdLen > 1e-6f) {
+				fwdX /= fwdLen;
+				fwdY /= fwdLen;
+				fwdZ /= fwdLen;
+			}
 			if (Taa.active() && depthValid && finalValid) {
 				Target cur = history[historyIndex ^ 1], prev = history[historyIndex];
 				if (cur.w != w || cur.h != h || prev.w != w || prev.h != h) hasHistory = false;
 				cur.ensure(w, h);
 				prev.ensure(w, h);
 				double dx = camNow.x - prevCamX, dy = camNow.y - prevCamY, dz = camNow.z - prevCamZ;
+				// teleport, respawn, ender pearl: nothing of the last frame is where it was
 				if (dx * dx + dy * dy + dz * dz > 64) hasHistory = false;
+				int worldId = client.world == null ? 0 : System.identityHashCode(client.world);
+				if (worldId != historyWorld) {
+					hasHistory = false;
+					historyWorld = worldId;
+				}
+				// a flick of the mouse: reprojection would only find the screen border and smear it
+				if (prevFwdValid && fwdX * prevFwdX + fwdY * prevFwdY + fwdZ * prevFwdZ < TAA_TURN_RESET_COS) hasHistory = false;
 				cur.bindAsOutput();
 				GlProgram tp = taaProg;
 				GL20.glUseProgram(tp.id);
@@ -885,11 +963,29 @@ public final class PostProcessor {
 				tp.set("CamDelta", (float) dx, (float) dy, (float) dz);
 				tp.set("Far", far);
 				tp.set("HasHistory", hasHistory ? 1 : 0);
-				tp.set("Sharpness", (float) s.taaSharpness);
+				// the history is the resolved image: undo the jitter difference of the two frames' matrices
+				float jx = Taa.jitterX(), jy = Taa.jitterY();
+				tp.set("JitterDelta", hasHistory ? (jx - prevJitterX) / w : 0f, hasHistory ? (jy - prevJitterY) / h : 0f);
 				draw();
-				resultFbo = cur.fbo;
+				prevJitterX = jx;
+				prevJitterY = jy;
 				historyIndex ^= 1;
 				hasHistory = true;
+				if (s.taaSharpness > 0.001 && sharpenProg != null) {
+					// sharpened on the way into the game's framebuffer only, never into the history
+					GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, mainFbo);
+					GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, scene, 0);
+					GL11.glViewport(0, 0, w, h);
+					discardColor();
+					GL20.glUseProgram(sharpenProg.id);
+					bindTex(0, cur.tex);
+					sharpenProg.set("Src", 0);
+					sharpenProg.set("Sharpness", (float) s.taaSharpness);
+					draw();
+					resultFbo = 0;
+				} else {
+					resultFbo = cur.fbo;
+				}
 			} else {
 				hasHistory = false;
 			}
@@ -897,12 +993,18 @@ public final class PostProcessor {
 			prevCamX = camNow.x;
 			prevCamY = camNow.y;
 			prevCamZ = camNow.z;
+			prevFwdValid = fwdLen > 1e-6f;
+			prevFwdX = fwdX;
+			prevFwdY = fwdY;
+			prevFwdZ = fwdZ;
 
-			// copy back into the main color texture
-			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, resultFbo);
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainFbo);
-			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, scene, 0);
-			GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+			// copy back into the main color texture (already done by the TAA sharpening pass: resultFbo 0)
+			if (resultFbo != 0) {
+				GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, resultFbo);
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainFbo);
+				GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, scene, 0);
+				GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+			}
 		} catch (Throwable t) {
 			fail("composite", t);
 		} finally {

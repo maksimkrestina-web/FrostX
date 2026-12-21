@@ -37,6 +37,15 @@ public final class ShadowRenderer {
 	private static final Matrix4f VIEW = new Matrix4f();
 	private static final Vector4f C4 = new Vector4f();
 	private static final Vector3f origin = new Vector3f();
+	/**
+	 * Light direction the map is drawn with. It follows the sun in steps of {@link #TURN_STEP_COS}
+	 * (0.25 degrees, a bit more than one step per second of game time) instead of every frame: a map
+	 * that turns a tiny bit every frame makes every shadow edge crawl, the texel grid snapping below
+	 * only holds still while the direction does. Jumps ({@code /time set}, sleeping) apply at once.
+	 */
+	private static final Vector3f STABLE_DIR = new Vector3f(0, 1, 0);
+	private static boolean stableDirSet;
+	private static final float TURN_STEP_COS = (float) Math.cos(Math.toRadians(0.25));
 	private static int originX, originY, originZ;
 	private static boolean valid;
 	private static int frameCounter;
@@ -212,7 +221,12 @@ public final class ShadowRenderer {
 			originZ = (int) Math.floor(cam.z);
 			Vector3f center = CENTER.set((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
 
-			Vector3f dir = DIR.set(lightDir).normalize();
+			Vector3f want = DIR.set(lightDir).normalize();
+			if (!stableDirSet || want.dot(STABLE_DIR) < TURN_STEP_COS) {
+				STABLE_DIR.set(want);
+				stableDirSet = true;
+			}
+			Vector3f dir = STABLE_DIR;
 			Vector3f up = Math.abs(dir.y) > 0.99f ? UP.set(1, 0, 0) : UP.set(0, 0, 1);
 			Matrix4f view = VIEW.identity().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
 			// Snap the centre to whole shadow texels so the map does not shimmer while moving. The grid

@@ -29,6 +29,8 @@ public abstract class ChunkRenderDataMixin {
 	@Inject(method = "upload(Lnet/minecraft/client/render/BlockRenderLayer;Lnet/minecraft/client/render/BuiltBuffer;J)V",
 			at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$regionUpload(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {
+		// a rebuilt section: blocks or light changed there, the light overlay rescans it (cheap no-op when off)
+		dev.nitrogenium.render.post.LightOverlay.markSectionDirty(sectionPos);
 		if (RegionRenderer.upload(buffersByLayer, layer, built, sectionPos)) ci.cancel();
 	}
 

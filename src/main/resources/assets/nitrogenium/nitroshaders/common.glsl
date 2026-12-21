@@ -49,7 +49,8 @@
 // tone
 #define ART_SHOULDER       0.6                   // NATURAL tonemap: linear up to here, soft roll-off above
 #define ART_HUE_KEEP       0.6                   // 0 = per-channel roll-off (hue shifts), 1 = luminance roll-off (keeps hue)
-#define ART_HIGHLIGHT_BLEACH 0.55                // brightest highlights fade to warm white instead of saturated yellow/red
+#define ART_HIGHLIGHT_BLEACH 0.55                // over-bright highlights (sun, halo, glow) fade to white instead of saturated yellow/red
+#define ART_TOE_KEEP       0.8                   // film curves (ACES, Filmic, Reinhard, AgX) keep at least this share of shadow light
 #define ART_BLOOM_SAT_WEIGHT 0.45                // 0 = bloom by luminance (saturated colours glow less), 1 = by brightest channel
 // ================================================================
 
@@ -73,6 +74,12 @@ vec3 viewDirAt(vec2 at) {
     return safeNormalize(rayAt(at), vec3(0.0, 0.0, -1.0));
 }
 
+// texel of a target at a normalized screen position; size passed in, so a pass that reads one
+// target several times asks for textureSize once (some GL translators emulate it with a uniform)
+vec4 fetchAt(sampler2D t, vec2 at, ivec2 size) {
+    return texelFetch(t, clamp(ivec2(at * vec2(size)), ivec2(0), size - 1), 0);
+}
+
 float unpack16(vec2 v) {
     return (v.x * 255.0 * 256.0 + v.y * 255.0) / 65535.0;
 }
@@ -83,6 +90,19 @@ float unpack24(vec4 v) {
 
 float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+float maxc(vec3 c) {
+    return max(c.r, max(c.g, c.b));
+}
+
+// YCoCg: luma and two chroma axes; neighbourhood boxes in this space hug real colours tighter than RGB
+vec3 toYCoCg(vec3 c) {
+    return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
+}
+
+vec3 fromYCoCg(vec3 c) {
+    return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
 // display <-> linear light (the game's 2.2 curve; one place, so no pass applies it twice)
@@ -113,6 +133,12 @@ float ign(vec2 p) {
 // triangular-PDF dither of +-1 LSB for an 8-bit target: removes banding without a visible noise floor
 float dither8(vec2 p, float t) {
     return (hash12(p + t * 97.0) + hash12(p.yx + t * 61.0 + 17.13) - 1.0) / 255.0;
+}
+
+// +-0.5 LSB, fixed per pixel: for intermediate 8-bit targets (bloom, rays, clouds). Static, so it
+// does not shimmer without TAA; the composite's own dither still decorrelates the final image
+float ditherStatic(vec2 p) {
+    return (ign(p + vec2(31.0, 17.0)) - 0.5) / 255.0;
 }
 
 // Henyey-Greenstein phase without the 1/4pi; d * sqrt(d) instead of pow(d, 1.5), never 0

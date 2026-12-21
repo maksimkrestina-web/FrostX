@@ -96,14 +96,16 @@ uniform float CamSkyLight; // 0..1 sky light at the camera's block, -1 = dimensi
 in vec2 uv;
 out vec4 fragColor;
 
+// target sizes, read once per pixel in main() instead of in every helper call
+ivec2 gSceneSize;
+ivec2 gDepthSize;
+
 vec3 scene(ivec2 p) {
-    ivec2 sz = textureSize(Scene, 0);
-    return texelFetch(Scene, clamp(p, ivec2(0), sz - 1), 0).rgb;
+    return texelFetch(Scene, clamp(p, ivec2(0), gSceneSize - 1), 0).rgb;
 }
 
 vec2 depthAt(vec2 at) {
-    ivec2 ds = textureSize(DepthInfo, 0);
-    vec4 d = texelFetch(DepthInfo, clamp(ivec2(at * vec2(ds)), ivec2(0), ds - 1), 0);
+    vec4 d = fetchAt(DepthInfo, at, gDepthSize);
     return vec2(unpack16(d.rg), unpack16(d.ba));
 }
 
@@ -113,9 +115,8 @@ float viewDistance(vec2 at, float d) {
     return length(vp.xyz / (abs(vp.w) > 1e-8 ? vp.w : 1e-8));
 }
 
-float rawDepth(sampler2D t, vec2 at) {
-    ivec2 ts = textureSize(t, 0);
-    return unpack24(texelFetch(t, clamp(ivec2(at * vec2(ts)), ivec2(0), ts - 1), 0));
+float rawDepth(sampler2D t, vec2 at, ivec2 ts) {
+    return unpack24(fetchAt(t, at, ts));
 }
 
 vec2 projectUv(vec4 cs) {
@@ -155,27 +156,45 @@ vec3 agx(vec3 x) {
     v = outset * clamp(v, 0.0, 1.0);
     return pow(clamp(v, 0.0, 1.0), vec3(2.2));
 }
-float shoulder(float x) {
+// Rational shoulder: identity up to ART_SHOULDER, then o / (1 + o / r), C1 at the joint, reaching
+// exactly 1.0 at the white point (the menu's "white point" now works for NATURAL too; the default 1.6
+// gives the same curve as the old exponential shoulder within 0.5 %). r comes from the white point.
+float shoulderRange(float white) {
+    float a = 1.0 - ART_SHOULDER;
+    float o = max(white, 1.0) - ART_SHOULDER;
+    return o - a > 1e-3 ? a * o / (o - a) : 1e4; // white point 1: plain identity, clipped later
+}
+float shoulder(float x, float r) {
     float over = max(x - ART_SHOULDER, 0.0);
-    return min(x, ART_SHOULDER) + (1.0 - ART_SHOULDER) * (1.0 - exp(-over / (1.0 - ART_SHOULDER)));
+    return min(x, ART_SHOULDER) + over / (1.0 + over / r);
 }
 vec3 natural(vec3 x) {
     // identity up to ART_SHOULDER (sRGB ~0.8), then a C1 soft shoulder: keeps the picture's own contrast
-    // (the input is the game's display-referred image, so a filmic toe would only crush it).
-    // The shoulder is a blend of per-channel and luminance (hue-keeping) roll-off; anything still
-    // outside 0..1 is pulled towards its own grey instead of clipped, and the brightest highlights
-    // bleach to white: a sunset or the sun fades into warm white, never into acid yellow or red
+    // (the input is the game's display-referred image, so a filmic toe would only crush it: shadows
+    // pass through untouched). The shoulder is a blend of per-channel and luminance (hue-keeping)
+    // roll-off; anything still outside 0..1 is pulled towards its own grey instead of clipped.
+    // Only light that was brighter than white to begin with (the sun, its halo, bloom, glow) bleaches
+    // towards white: bright but ordinary colours (a yellow flower, gold, a sunset sky) keep their hue
     x = max(x, vec3(0.0));
-    vec3 pc = vec3(shoulder(x.r), shoulder(x.g), shoulder(x.b));
+    float r = shoulderRange(WhitePoint);
+    vec3 pc = vec3(shoulder(x.r, r), shoulder(x.g, r), shoulder(x.b, r));
     float l = luma(x);
-    float lc = shoulder(l);
+    float lc = shoulder(l, r);
     vec3 hp = x * (lc / max(l, 1e-5));
     vec3 c = mix(pc, hp, ART_HUE_KEEP);
     float lo = luma(c);
-    float m = max(c.r, max(c.g, c.b));
+    float m = maxc(c);
     if (m > 1.0) c = mix(c, vec3(lo), clamp((m - 1.0) / max(m - lo, 1e-4), 0.0, 1.0));
-    c = mix(c, vec3(lo), smoothstep(0.82, 1.0, lo) * ART_HIGHLIGHT_BLEACH);
+    float over = smoothstep(1.0, max(WhitePoint, 1.05) + 0.5, maxc(x));
+    c = mix(c, vec3(clamp(lo, 0.0, 1.0)), over * ART_HIGHLIGHT_BLEACH);
     return clamp(c, 0.0, 1.0);
+}
+// smooth maximum (polynomial) with a blend width relative to the value: no kink where the two curves
+// cross, and no offset near black (a fixed width would lift pure black)
+vec3 smoothMax(vec3 a, vec3 b) {
+    vec3 k = max(0.3 * b, vec3(1e-6));
+    vec3 h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+    return mix(b, a, h) + k * h * (1.0 - h);
 }
 vec3 curve(vec3 x) {
     if (TonemapMode == 1) return aces(x);
@@ -346,8 +365,11 @@ float shadowLit(vec3 sp, float radius, vec2 frag) {
 }
 
 void main() {
-    ivec2 sceneSize = textureSize(Scene, 0);
+    gSceneSize = textureSize(Scene, 0);
+    gDepthSize = textureSize(DepthInfo, 0);
+    ivec2 sceneSize = gSceneSize;
     ivec2 px = ivec2(uv * vec2(sceneSize));
+    vec4 centre = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0);
     vec2 texel = 1.0 / vec2(sceneSize);
     vec3 dir0 = viewDirAt(uv); // this pixel's view direction, used by sky, water, shadows and fog
     vec3 c;
@@ -360,7 +382,7 @@ void main() {
         c.g = scene(px).g;
         c.b = scene(px - o).b;
     } else {
-        c = scene(px);
+        c = centre.rgb;
     }
 
     // contrast-adaptive sharpening (4 neighbours)
@@ -377,7 +399,7 @@ void main() {
     // terrain tag written by the terrain shader into alpha: 128 + face * 16 + sky light (0..15);
     // face 0..5 = +X -X +Y -Y +Z -Z, 6 = foliage; 255 = not terrain (entities, water, hand).
     // Untagged pixels take the sky light at the camera instead
-    float sceneA = floor(texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0 + 0.5);
+    float sceneA = floor(centre.a * 255.0 + 0.5);
     bool tagged = sceneA > 127.5 && sceneA < 239.5;
     int faceId = tagged ? int(sceneA - 128.0) / 16 : -1;
     float skyLight = tagged ? mod(sceneA - 128.0, 16.0) / 15.0 : CamSkyLight;
@@ -434,16 +456,18 @@ void main() {
         }
 
         if (UseReflections == 1 && !sky && !hand) {
-            float dFinal = rawDepth(FinalDepth, uv);
-            float dSolid = rawDepth(SolidDepth, uv);
+            ivec2 finalSize = textureSize(FinalDepth, 0);
+            ivec2 solidSize = textureSize(SolidDepth, 0);
+            float dFinal = rawDepth(FinalDepth, uv, finalSize);
+            float dSolid = rawDepth(SolidDepth, uv, solidSize);
             if (dFinal < dSolid - 1e-6) {
                 // a translucent surface (water, glass, ice) lies in front of the solid world here
                 vec3 dir = dir0;
                 float surf = viewDistance(uv, dFinal);
                 vec3 P = dir * surf;
                 vec2 ox = vec2(texel.x, 0.0), oy = vec2(0.0, texel.y);
-                vec3 Px = viewDirAt(uv + ox) * viewDistance(uv + ox, rawDepth(FinalDepth, uv + ox));
-                vec3 Py = viewDirAt(uv + oy) * viewDistance(uv + oy, rawDepth(FinalDepth, uv + oy));
+                vec3 Px = viewDirAt(uv + ox) * viewDistance(uv + ox, rawDepth(FinalDepth, uv + ox, finalSize));
+                vec3 Py = viewDirAt(uv + oy) * viewDistance(uv + oy, rawDepth(FinalDepth, uv + oy, finalSize));
                 vec3 N = safeNormalize(cross(Px - P, Py - P), -dir);
                 if (dot(N, dir) > 0.0) N = -N;
                 bool isFlat = N.y > 0.8;
@@ -490,7 +514,7 @@ void main() {
                         if (cs.w <= 0.0) break;
                         vec2 q = cs.xy / cs.w * 0.5 + 0.5;
                         if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) break;
-                        float sd = rawDepth(SolidDepth, q);
+                        float sd = rawDepth(SolidDepth, q, solidSize);
                         if (sd < 0.99999) {
                             float sceneDist = viewDistance(q, sd);
                             float qd = length(Q);
@@ -501,7 +525,7 @@ void main() {
                                     float mid = (lo + hi) * 0.5;
                                     vec3 M = P + R * mid;
                                     vec2 mq = projectUv(ViewProj * vec4(M, 1.0));
-                                    if (length(M) > viewDistance(mq, rawDepth(SolidDepth, mq))) hi = mid; else lo = mid;
+                                    if (length(M) > viewDistance(mq, rawDepth(SolidDepth, mq, solidSize))) hi = mid; else lo = mid;
                                 }
                                 vec2 hq = clamp(projectUv(ViewProj * vec4(P + R * hi, 1.0)), 0.0, 1.0);
                                 hitCol = scene(ivec2(hq * vec2(sceneSize)));
@@ -563,7 +587,10 @@ void main() {
                     if (all(greaterThan(sp.xy, vec2(0.0))) && all(lessThan(sp, vec3(1.0)))) {
                         // minimum blur grows with distance: far texels cover few screen pixels and alias
                         float radius = mix(0.6, 1.6, ShadowSoftness) * ShadowTexel * (1.0 + horiz / max(ShadowDistance, 1.0));
-                        sp.z -= 0.0001;
+                        // depth bias in blocks, not in depth units: the same on every shadow distance
+                        // (the depth range of the shadow box grows with it, a fixed 0.0001 did not)
+                        float zPerBlock = 0.5 * length(vec3(ShadowMat[0][2], ShadowMat[1][2], ShadowMat[2][2]));
+                        sp.z -= zPerBlock * (0.04 + 0.06 * slope);
                         shade = (1.0 - shadowLit(sp, radius, gl_FragCoord.xy)) * fade;
                     }
                 }
@@ -590,13 +617,18 @@ void main() {
 
         if (UseFog == 1 && FogDensity > 0.0 && !hand) {
             float f;
+            float dens = FogDensity * mix(1.0, ART_FOG_RAIN, Rain);
             if (sky) {
-                f = FogSky * (1.0 - max(ProcSky, NightSky) * 0.7);
+                // the sky meets the farthest terrain at the horizon: there it takes the same fog as the
+                // render distance edge (no bright seam between land and sky), above it only FogSky
+                float fFar = 1.0 - exp(-dens * 7.5);
+                float upSky = FogSky * (1.0 - max(ProcSky, NightSky) * 0.7);
+                f = mix(max(fFar, upSky), upSky, smoothstep(0.0, 0.18, dir0.y));
             } else {
                 float start = FogStart * Far;
                 float x = max(dist - start, 0.0) / max(Far - start, 1.0);
-                float dens = FogDensity * mix(1.0, ART_FOG_RAIN, Rain);
-                f = 1.0 - exp(-dens * 6.0 * x * x - dens * 1.5 * x);
+                // the linear term eases in, so the fog has no visible starting line
+                f = 1.0 - exp(-dens * 6.0 * x * x - dens * 1.5 * x * smoothstep(0.0, 0.2, x));
                 if (FogHeight > 0.0) {
                     float worldY = CameraY + (d.y - 0.5) * 2.0 * Far;
                     float h = exp(-max(worldY - 62.0, 0.0) * 0.04 * FogHeight);
@@ -653,8 +685,15 @@ void main() {
         lin += toLinear(texture(Bloom, uv).rgb) * BloomIntensity;
     }
     lin *= exp2(Exposure) * WhiteBalance;
-    if (TonemapMode != 0) {
-        lin = TonemapMode == 5 ? natural(lin) : curve(lin) / max(curve(vec3(max(WhitePoint, 1.0))), vec3(1e-4));
+    if (TonemapMode == 5) {
+        lin = natural(lin);
+    } else if (TonemapMode != 0) {
+        // film curves keep their mid-tone and highlight character, but their toe may not push the
+        // shadows below ART_TOE_KEEP of the input (ACES alone turned 10 % grey into 8 %)
+        vec3 tm = curve(lin) / max(curve(vec3(max(WhitePoint, 1.0))), vec3(1e-4));
+        // the floor only applies in the shadows (linear < ~0.25): the curves' highlight roll-off is theirs
+        vec3 floorLin = lin * ART_TOE_KEEP * (1.0 - smoothstep(vec3(0.08), vec3(0.25), lin));
+        lin = smoothMax(tm, floorLin);
     }
     c = toDisplay(lin);
 
