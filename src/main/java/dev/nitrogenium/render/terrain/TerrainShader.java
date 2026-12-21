@@ -275,13 +275,25 @@ public final class TerrainShader {
 			        float blk = nitroLight.x;
 			        vec3 N = normalize(nitroNormal);
 			        float ndl = dot(N, nitroL);
+			        bool nitroPlant = nitroTag > 229.5 && nitroTag < 254.5;
 			        // foliage and plants have no single face direction: light them softly
-			        if (nitroTag > 229.5 && nitroTag < 254.5) ndl = ndl * 0.3 + 0.45;
+			        if (nitroPlant) ndl = ndl * 0.3 + 0.45;
 			        float direct = clamp(ndl * 1.5, 0.0, 1.0);
+			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
+			        // the mesher bakes vanilla's fixed face shade into the colour (top 1.0, bottom 0.5,
+			        // north/south 0.8, east/west 0.6): east stays dark even with the sun in the east, and
+			        // stacked on the sun term it made blocks look flat and dirty. Under the open sky it is
+			        // taken out and replaced by the sun direction plus a soft sky fill from above
+			        if (!nitroPlant) {
+			            vec3 an = abs(N);
+			            float vShade = an.y >= an.x && an.y >= an.z ? (N.y > 0.0 ? 1.0 : 0.5) : (an.z >= an.x ? 0.8 : 0.6);
+			            color.rgb *= mix(1.0, 1.0 / vShade, w);
+			        }
+			        // sky fill: full from above, less on walls, least from below
+			        float skyFill = nitroPlant ? 0.9 : 0.62 + 0.38 * (N.y * 0.5 + 0.5);
 			        // faces in the sun get warm direct light, the rest only the cooler, dimmer sky fill
 			        vec3 ambient = nitroMoon ? vec3(0.66, 0.72, 0.95) : mix(vec3(0.72, 0.68, 0.8), vec3(0.68, 0.77, 1.0), smoothstep(0.0, 0.4, nitroL.y));
-			        vec3 lit = mix(ambient, nitroSunCol * 1.24, direct);
-			        float w = sky * sky * nitroS.w * NITRO_SUNLIGHT;
+			        vec3 lit = mix(ambient * skyFill, nitroSunCol * 1.24, direct);
 			        vec3 tint = mix(vec3(1.0), lit, w);
 			        float warm = clamp(blk * (1.0 - sky * nitroS.w * 0.8), 0.0, 1.0) * NITRO_TORCH;
 			        float blk4 = blk * blk * blk * blk;
@@ -327,9 +339,17 @@ public final class TerrainShader {
 	private static final String FSH_END = """
 
 			#ifdef NITRO_SKYALPHA
-			    // sky light for the post chain (shadows only where the sky reaches); opaque texels only
+			    // for the post chain, opaque texels only: alpha = 128 + face * 16 + sky light (0..15).
+			    // face 0..5 = +X -X +Y -Y +Z -Z (the exact block face, so shadows need no normals rebuilt
+			    // from depth), 6 = foliage and plants (no single face). 255 stays "not terrain"
 			    if (fragColor.a >= 0.999 && abs(nitroTag - 252.0) > 0.5) {
-			        fragColor.a = (239.0 + floor(nitroLight.y * 15.0 + 0.5)) / 255.0;
+			        vec3 an = abs(nitroNormal);
+			        float face;
+			        if (nitroTag > 229.5 && nitroTag < 254.5) face = 6.0;
+			        else if (an.x >= an.y && an.x >= an.z) face = nitroNormal.x >= 0.0 ? 0.0 : 1.0;
+			        else if (an.y >= an.z) face = nitroNormal.y >= 0.0 ? 2.0 : 3.0;
+			        else face = nitroNormal.z >= 0.0 ? 4.0 : 5.0;
+			        fragColor.a = (128.0 + face * 16.0 + floor(clamp(nitroLight.y, 0.0, 1.0) * 15.0 + 0.5)) / 255.0;
 			    }
 			#endif
 			""";

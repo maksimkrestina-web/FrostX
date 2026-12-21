@@ -291,20 +291,57 @@ float shadowTap(vec2 st, float z, ivec2 size) {
     return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
 }
 
-// lit fraction 0..1. Taps by quality: 1 (low), 4 (medium/high), 5 (ultra); radius in shadow-map uv
-float shadowLit(vec3 sp, float radius) {
+// Soft shadows. Low: one bilinear tap; medium: 4 bilinear taps. High/ultra: contact-hardening
+// (PCSS-style): a blocker search finds how far the occluder is, and the penumbra widens with that
+// distance, so shadows are crisp where an object meets the ground and soft further away, as in the
+// popular shader packs. The taps are a Poisson disc turned per pixel by interleaved gradient noise;
+// the temporal AA blends the rotation noise into a smooth gradient. Radius in shadow-map uv
+const vec2 POISSON[12] = vec2[](
+    vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
+    vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893),
+    vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+
+float shadowLit(vec3 sp, float radius, vec2 frag) {
     ivec2 size = textureSize(ShadowMap, 0);
 #if NITRO_QUALITY <= 0
     return shadowTap(sp.xy, sp.z, size);
-#else
+#elif NITRO_QUALITY == 1
     float r = radius * 0.7;
     float lit = shadowTap(sp.xy + vec2(-r, -r), sp.z, size) + shadowTap(sp.xy + vec2(r, -r), sp.z, size)
               + shadowTap(sp.xy + vec2(-r, r), sp.z, size) + shadowTap(sp.xy + vec2(r, r), sp.z, size);
-#if NITRO_QUALITY >= 3
-    return (lit + shadowTap(sp.xy, sp.z, size)) * 0.2;
-#else
     return lit * 0.25;
+#else
+    float a = ign(frag) * 6.2831853;
+    mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+    ivec2 m = size - 1;
+    // shadow map scale: uv per block and blocks per unit of depth (orthographic light matrix)
+    float uvPerBlock = 0.5 * length(vec3(ShadowMat[0][0], ShadowMat[1][0], ShadowMat[2][0]));
+    float blocksPerZ = 2.0 / max(length(vec3(ShadowMat[0][2], ShadowMat[1][2], ShadowMat[2][2])), 1e-6);
+    // blocker search over the widest penumbra allowed
+    float maxR = 14.0 / float(size.x) + radius;
+    float blockers = 0.0, sum = 0.0;
+    for (int i = 0; i < 6; i++) {
+        vec2 st = sp.xy + rot * POISSON[i * 2] * maxR;
+        float dz = texelFetch(ShadowMap, clamp(ivec2(st * vec2(size)), ivec2(0), m), 0).r;
+        if (dz < sp.z) {
+            blockers += dz;
+            sum += 1.0;
+        }
+    }
+    if (sum < 0.5) return 1.0;
+    float gap = max(sp.z - blockers / sum, 0.0) * blocksPerZ; // blocks between occluder and receiver
+    float pen = gap * mix(0.012, 0.05, ShadowSoftness) * uvPerBlock;
+    float r = clamp(radius + pen, radius, maxR);
+#if NITRO_QUALITY >= 3
+    const int TAPS = 12;
+#else
+    const int TAPS = 8;
 #endif
+    float lit = 0.0;
+    for (int i = 0; i < TAPS; i++) {
+        lit += shadowTap(sp.xy + rot * POISSON[i] * r, sp.z, size);
+    }
+    return lit / float(TAPS);
 #endif
 }
 
@@ -337,10 +374,13 @@ void main() {
         c = clamp((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0, 1.0);
     }
 
-    // sky light written by the terrain shader into alpha (239..254 = level 0..15); 255 = not terrain
-    float sceneA = texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0;
-    // (entities, water and untagged terrain take the sky light at the camera instead)
-    float skyLight = (sceneA > 238.5 && sceneA < 254.5) ? (sceneA - 239.0) / 15.0 : CamSkyLight;
+    // terrain tag written by the terrain shader into alpha: 128 + face * 16 + sky light (0..15);
+    // face 0..5 = +X -X +Y -Y +Z -Z, 6 = foliage; 255 = not terrain (entities, water, hand).
+    // Untagged pixels take the sky light at the camera instead
+    float sceneA = floor(texelFetch(Scene, clamp(px, ivec2(0), sceneSize - 1), 0).a * 255.0 + 0.5);
+    bool tagged = sceneA > 127.5 && sceneA < 239.5;
+    int faceId = tagged ? int(sceneA - 128.0) / 16 : -1;
+    float skyLight = tagged ? mod(sceneA - 128.0, 16.0) / 15.0 : CamSkyLight;
     if (CamSkyLight < 0.0) skyLight = 1.0; // no sky light in this dimension: nothing is a "cave"
 
     // depth effects
@@ -483,15 +523,26 @@ void main() {
             if (skyW > 0.0) {
                 vec3 p0 = dir0 * dist;
                 vec3 rel = CamRel + p0;
-                // face normal from neighbouring depth; on each axis the neighbour on the same surface
-                // (smaller depth step) is used, so silhouettes and block edges get no false normal
-                vec2 ox = vec2(texel.x, 0.0), oy = vec2(0.0, texel.y);
-                float dL = depthAt(uv - ox).x, dR = depthAt(uv + ox).x;
-                float dD = depthAt(uv - oy).x, dU = depthAt(uv + oy).x;
-                vec3 ex = abs(dR - d.x) < abs(d.x - dL) ? viewDirAt(uv + ox) * dR * Far - p0 : p0 - viewDirAt(uv - ox) * dL * Far;
-                vec3 ey = abs(dU - d.x) < abs(d.x - dD) ? viewDirAt(uv + oy) * dU * Far - p0 : p0 - viewDirAt(uv - oy) * dD * Far;
-                vec3 nrm = safeNormalize(cross(ex, ey), -dir0);
-                if (dot(nrm, dir0) > 0.0) nrm = -nrm;
+                vec3 nrm;
+                if (faceId >= 0 && faceId < 6) {
+                    // exact block face from the terrain shader: no noise, so no acne stripes on flat ground
+                    nrm = faceId == 0 ? vec3(1.0, 0.0, 0.0) : faceId == 1 ? vec3(-1.0, 0.0, 0.0)
+                        : faceId == 2 ? vec3(0.0, 1.0, 0.0) : faceId == 3 ? vec3(0.0, -1.0, 0.0)
+                        : faceId == 4 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0);
+                } else if (faceId == 6) {
+                    // leaves and plants: lit like a surface facing the light (soft, no self-shadow acne)
+                    nrm = LightDir;
+                } else {
+                    // entities: face normal from neighbouring depth; on each axis the neighbour on the
+                    // same surface (smaller depth step) is used, so silhouettes get no false normal
+                    vec2 ox = vec2(texel.x, 0.0), oy = vec2(0.0, texel.y);
+                    float dL = depthAt(uv - ox).x, dR = depthAt(uv + ox).x;
+                    float dD = depthAt(uv - oy).x, dU = depthAt(uv + oy).x;
+                    vec3 ex = abs(dR - d.x) < abs(d.x - dL) ? viewDirAt(uv + ox) * dR * Far - p0 : p0 - viewDirAt(uv - ox) * dL * Far;
+                    vec3 ey = abs(dU - d.x) < abs(d.x - dD) ? viewDirAt(uv + oy) * dU * Far - p0 : p0 - viewDirAt(uv - oy) * dD * Far;
+                    nrm = safeNormalize(cross(ex, ey), -dir0);
+                    if (dot(nrm, dir0) > 0.0) nrm = -nrm;
+                }
                 float facing = dot(nrm, LightDir);
                 float horiz = length(p0.xz);
                 float fade = 1.0 - smoothstep(ShadowDistance * 0.75, ShadowDistance * 0.95, horiz);
@@ -505,20 +556,25 @@ void main() {
                     // plus a little for the 16-bit distance reconstruction far away
                     float texW = 2.0 * ShadowDistance * ShadowTexel;
                     float slope = clamp(1.0 - facing, 0.0, 1.0);
-                    rel += nrm * (texW * (0.8 + 1.6 * slope) + dist * 0.0015) + LightDir * texW * 0.5;
+                    bool exact = faceId >= 0;
+                    rel += nrm * (texW * (exact ? 0.6 + 1.2 * slope : 0.8 + 1.6 * slope) + dist * (exact ? 0.0004 : 0.0015))
+                         + LightDir * texW * 0.5;
                     vec3 sp = (ShadowMat * vec4(rel, 1.0)).xyz * 0.5 + 0.5;
                     if (all(greaterThan(sp.xy, vec2(0.0))) && all(lessThan(sp, vec3(1.0)))) {
-                        // penumbra widens with distance: far texels cover few screen pixels and alias
-                        float radius = mix(0.5, 2.5, ShadowSoftness) * ShadowTexel * (1.0 + horiz / max(ShadowDistance, 1.0));
-                        sp.z -= 0.0002;
-                        shade = (1.0 - shadowLit(sp, radius)) * fade;
+                        // minimum blur grows with distance: far texels cover few screen pixels and alias
+                        float radius = mix(0.6, 1.6, ShadowSoftness) * ShadowTexel * (1.0 + horiz / max(ShadowDistance, 1.0));
+                        sp.z -= 0.0001;
+                        shade = (1.0 - shadowLit(sp, radius, gl_FragCoord.xy)) * fade;
                     }
                 }
                 shade = mix(shade, 1.0, away);
                 // light parts get a touch of warm sun, shaded parts the cool sky colour
                 // deeper and cooler than before, so cast shadows read clearly against sunlit ground
-                vec3 shadeCol = mix(vec3(1.0), vec3(0.4, 0.48, 0.66), ShadowStrength);
-                vec3 sunCol = mix(vec3(1.0), SunColor * 1.1, ShadowStrength * 0.35 * clamp(facing * 2.0, 0.0, 1.0));
+                // shade takes the sky's colour (blue at noon, lavender at dusk) instead of a fixed grey-blue
+                vec3 skyHue = clamp(SkyZenith / max(luma(SkyZenith), 0.05) * 0.5, 0.0, 1.0);
+                vec3 ambientTint = mix(vec3(0.42, 0.5, 0.68), skyHue, 0.45 * DaySun);
+                vec3 shadeCol = mix(vec3(1.0), ambientTint, ShadowStrength);
+                vec3 sunCol = mix(vec3(1.0), SunColor * 1.15, ShadowStrength * 0.5 * clamp(facing * 2.0, 0.0, 1.0));
                 // faces turned away are already darkened by the terrain shader's face lighting
                 shadeCol = mix(shadeCol, mix(vec3(1.0), shadeCol, 0.2), away);
                 c *= mix(vec3(1.0), mix(sunCol, shadeCol, shade), skyW);
