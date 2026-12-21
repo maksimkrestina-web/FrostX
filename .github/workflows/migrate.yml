@@ -1,0 +1,45 @@
+# Developer tool: migrates the sources from Yarn to Mojang's official mappings with Loom.
+# Push a branch named migrate/<anything>; the remapped tree is pushed to migrate-results/<anything>.
+name: Migrate mappings
+
+on:
+  push:
+    branches: [ 'migrate/**' ]
+
+permissions:
+  contents: write
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Migrate
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          set -o pipefail
+          mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          ./gradlew migrateMappings --mappings "net.minecraft:mappings:$mc" --stacktrace 2>&1 | tee migrate.log
+          ./gradlew migrateMappings --mappings "net.minecraft:mappings:$mc" --input src/gametest/java --output remappedGametest --stacktrace 2>&1 | tee -a migrate.log || true
+          ./gradlew migrateClassTweakerMappings --mappings "net.minecraft:mappings:$mc" --stacktrace 2>&1 | tee -a migrate.log || true
+          ls -la
+      - name: Publish
+        shell: bash
+        run: |
+          branch="migrate-results/${GITHUB_REF_NAME#migrate/}"
+          mkdir -p /tmp/out && cd /tmp/out
+          git init -q -b "$branch"
+          cp -r "$GITHUB_WORKSPACE"/remappedSrc ./main 2>/dev/null
+          cp -r "$GITHUB_WORKSPACE"/remappedGametest ./gametest 2>/dev/null
+          find "$GITHUB_WORKSPACE" -maxdepth 3 -newer "$GITHUB_WORKSPACE/gradle.properties" -name '*.accesswidener' -exec cp {} . \; 2>/dev/null
+          cp "$GITHUB_WORKSPACE"/src/main/resources/*.accesswidener ./original.accesswidener 2>/dev/null
+          cp "$GITHUB_WORKSPACE"/migrate.log .
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m migrate
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
