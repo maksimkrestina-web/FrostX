@@ -209,7 +209,11 @@ public final class TerrainShader {
 			    if (nitroT > 229.5 && nitroT < 254.5) vertexColor.a = 1.0;
 			    vec4 nitroLm = NITRO_SAMPLE_LIGHTMAP(Sampler2, UV2);
 			    nitroSkyLight = max(nitroLm.r, max(nitroLm.g, nitroLm.b));
+			#ifdef NITRO_DERIVED_NORMAL
+			    nitroNormal = vec3(0.0, 1.0, 0.0);
+			#else
 			    nitroNormal = Normal;
+			#endif
 			    nitroLight = clamp(vec2(nitroUV2) / 240.0, 0.0, 1.0);
 			    if (nitroCode > 0) {
 			        float hue = float(nitroCode >> 3) * 22.5;
@@ -235,6 +239,12 @@ public final class TerrainShader {
 			in vec3 nitroWorld;
 			in float nitroSkyLight;
 			in vec3 nitroNormal;
+			// 26.1+ terrain vertices carry no normal: rebuild the face normal from screen-space derivatives
+			#ifdef NITRO_DERIVED_NORMAL
+			#define NITRO_N normalize(cross(dFdx(nitroRel), dFdy(nitroRel)))
+			#else
+			#define NITRO_N normalize(nitroNormal)
+			#endif
 			in vec2 nitroLight;
 			in vec3 nitroBlockTint;
 
@@ -264,6 +274,7 @@ public final class TerrainShader {
 
 	private static final String FSH_AFTER_COLOR = """
 
+			    vec3 nitroN = NITRO_N;
 			    bool nitroMoon;
 			    vec4 nitroS = nitroSun(nitroMoon);
 			    vec3 nitroL = nitroS.xyz;
@@ -272,7 +283,7 @@ public final class TerrainShader {
 			    if (abs(nitroTag - 252.0) > 0.5) {
 			        float sky = nitroLight.y;
 			        float blk = nitroLight.x;
-			        vec3 N = normalize(nitroNormal);
+			        vec3 N = nitroN;
 			        float ndl = dot(N, nitroL);
 			        bool nitroPlant = nitroTag > 229.5 && nitroTag < 254.5;
 			        // foliage and plants have no single face direction: light them softly
@@ -342,12 +353,12 @@ public final class TerrainShader {
 			    // face 0..5 = +X -X +Y -Y +Z -Z (the exact block face, so shadows need no normals rebuilt
 			    // from depth), 6 = foliage and plants (no single face). 255 stays "not terrain"
 			    if (fragColor.a >= 0.999 && abs(nitroTag - 252.0) > 0.5) {
-			        vec3 an = abs(nitroNormal);
+			        vec3 an = abs(nitroN);
 			        float face;
 			        if (nitroTag > 229.5 && nitroTag < 254.5) face = 6.0;
-			        else if (an.x >= an.y && an.x >= an.z) face = nitroNormal.x >= 0.0 ? 0.0 : 1.0;
-			        else if (an.y >= an.z) face = nitroNormal.y >= 0.0 ? 2.0 : 3.0;
-			        else face = nitroNormal.z >= 0.0 ? 4.0 : 5.0;
+			        else if (an.x >= an.y && an.x >= an.z) face = nitroN.x >= 0.0 ? 0.0 : 1.0;
+			        else if (an.y >= an.z) face = nitroN.y >= 0.0 ? 2.0 : 3.0;
+			        else face = nitroN.z >= 0.0 ? 4.0 : 5.0;
 			        fragColor.a = (128.0 + face * 16.0 + floor(clamp(nitroLight.y, 0.0, 1.0) * 15.0 + 0.5)) / 255.0;
 			    }
 			#endif
@@ -394,6 +405,10 @@ public final class TerrainShader {
 	 */
 	public static Patched patchPair(String vertexSrc, String fragmentSrc, String defs) {
 		if (vertexSrc == null || fragmentSrc == null) return null;
+		if (!vertexSrc.contains("in vec3 Normal;")) {
+			// Minecraft 26.1+: the terrain vertex format has no normal
+			defs = defs + "#define NITRO_DERIVED_NORMAL\n";
+		}
 		String v = patchVertex(vertexSrc, defs);
 		String f = v == null ? null : patchFragment(fragmentSrc, defs);
 		return f == null ? null : new Patched(v, f);
