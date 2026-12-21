@@ -416,9 +416,12 @@ public final class TerrainShader {
 	private static String patchFragment(String src, String defs) {
 		int main = src.lastIndexOf("void main()");
 		if (main < 0 || !src.contains("TextureMat")) return null;
-		int colorEnd = src.indexOf("* vertexColor;", main);
-		if (colorEnd < 0) return null;
-		colorEnd += "* vertexColor;".length();
+		// 1.21.10: "texture(Sampler0, texCoord0) * vertexColor * ColorModulator;"
+		int colorAt = src.indexOf("* vertexColor", main);
+		if (colorAt < 0) return null;
+		int colorEnd = src.indexOf(';', colorAt);
+		if (colorEnd < 0 || src.substring(colorAt, colorEnd).contains("\n")) return null;
+		colorEnd += 1;
 		String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
 		int end = out.lastIndexOf('}');
 		if (end < colorEnd) return null;
