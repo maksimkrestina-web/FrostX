@@ -139,13 +139,26 @@ jobs:
         if: matrix.variant == 'iris'
         run: |
           mkdir -p build/run/clientGameTest/shaderpacks build/run/clientGameTest/config build/run/clientGameTest/mods
-          # Sodium/Iris builds for this Minecraft version: .github/compat-mods.txt, lines "<file name> <url>"
+          # Sodium/Iris builds for this Minecraft version: .github/compat-mods.txt, lines "<file name> <source>"
+          # where <source> is a URL or modrinth:<project>[:<version number>] (newest Fabric build for this Minecraft)
           if [ ! -s .github/compat-mods.txt ]; then echo "No compat mods for this version"; touch no-compat; exit 0; fi
-          while read -r name url; do
+          mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          while read -r name src; do
             [ -z "$name" ] || [ "${name:0:1}" = "#" ] && continue
-            if ! curl -sSfL -o "build/run/clientGameTest/mods/$name" "$url"; then
-              echo "Could not download $name ($url): Iris variant skipped"; touch no-compat; exit 0
+            url="$src"
+            if [[ "$src" == modrinth:* ]]; then
+              IFS=: read -r _ proj want <<< "$src"
+              list=$(curl -sSfL -G "https://api.modrinth.com/v2/project/$proj/version" \
+                --data-urlencode "game_versions=[\"$mc\"]" --data-urlencode 'loaders=["fabric"]')
+              if [ -n "$want" ]; then
+                url=$(echo "$list" | jq -r --arg w "$want" '[.[] | select(.version_number | contains($w))][0].files[0].url // empty')
+              else
+                url=$(echo "$list" | jq -r '.[0].files[0].url // empty')
+              fi
+              echo "$proj for $mc: $(echo "$list" | jq -r '[.[].version_number][0:5] | join(", ")') -> $url"
+              [ -n "$url" ] || { echo "::error::No $proj build for $mc"; exit 1; }
             fi
+            curl -sSfL -o "build/run/clientGameTest/mods/$name" "$url" || { echo "::error::Could not download $name ($url)"; exit 1; }
           done < .github/compat-mods.txt
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties

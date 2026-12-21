@@ -35,18 +35,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		});
 		context.runOnClient(client -> client.reloadResourcePacks());
 		context.waitTicks(40);
-		// the driver workaround must turn anisotropic filtering off with a value the option accepts
-		context.runOnClient(client -> {
-			var anisotropy = client.options.maxAnisotropyBit();
-			int off = dev.nitrogenium.NitrogeniumClient.lowestAccepted(anisotropy, -1);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] anisotropic filtering off value: {}", off);
-			if (off < 0 || anisotropy.values().validateValue(off).isEmpty()) {
-				throw new AssertionError("No accepted 'off' value for anisotropic filtering");
-			}
-		});
+		// 1.21.10 has no anisotropic filtering option: nothing for the driver workaround to check
 		context.runOnClient(client -> {
 			client.options.renderDistance().set(10);
-			client.options.chunkSectionFadeInTime().set(0.0);
 			// the loading screen's background blur takes seconds per frame on a software GPU, and the
 			// game test runs client and server in lock-step, so world generation crawls without this
 			client.options.menuBackgroundBlurriness().set(0);
@@ -203,21 +194,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
 				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
 			}
-			// chunk fade-in: fading sections get their own uniform block inside the region path
-			context.runOnClient(client -> {
-				client.options.chunkSectionFadeInTime().set(1.0);
-				RegionRenderer.requestReload();
-			});
-			context.waitTicks(10);
-			waitForTerrain(context, "fade");
-			context.waitTicks(60);
-			Path faded = context.takeScreenshot("nitrogenium-terrain-regions-fade");
-			double fadeDiff = imageDiff(regions, faded);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] chunk fade with regions: image difference after fade-in {}%",
-					String.format(java.util.Locale.ROOT, "%.4f", fadeDiff * 100));
-			context.runOnClient(client -> client.options.chunkSectionFadeInTime().set(0.0));
-			context.waitTicks(5);
-			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
+			// 1.21.10 has no chunk fade-in option
 			// leaves culling: mesh size with and without inner leaf faces
 			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
 			context.runOnClient(client -> {
