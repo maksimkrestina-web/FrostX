@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Camera.class)
 public abstract class TaaJitterMixin {
 	@Inject(method = "extractRenderState", at = @At("RETURN"))
-	private void nitrogenium$jitter(CameraRenderState state, float partialTicks, CallbackInfo ci) {
+	private void nitrogenium$jitter(CameraRenderState state, net.minecraft.client.DeltaTracker deltaTracker, CallbackInfo ci) {
 		if (state.projectionMatrix != null) state.projectionMatrix = Taa.jitter(state.projectionMatrix);
 	}
 }

@@ -1,6 +1,8 @@
 package dev.nitrogenium.mixin.render.shader;
 
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import dev.nitrogenium.render.post.EntityCapture;
 import dev.nitrogenium.render.post.PostProcessor;
 import net.minecraft.client.Minecraft;
@@ -19,7 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkSectionsToRender.class)
 public abstract class SectionRenderStateMixin {
 	@Inject(method = "renderGroup", at = @At("HEAD"))
-	private void nitrogenium$before(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+	private void nitrogenium$before(ChunkSectionLayerGroup group, RenderPass pass, GpuSampler sampler, GpuTextureView view, boolean flag,
+			CallbackInfo ci) {
 		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
 			EntityCapture.end();
 			PostProcessor.beforeTranslucent(Minecraft.getInstance());
@@ -27,7 +30,8 @@ public abstract class SectionRenderStateMixin {
 	}
 
 	@Inject(method = "renderGroup", at = @At("RETURN"))
-	private void nitrogenium$after(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+	private void nitrogenium$after(ChunkSectionLayerGroup group, RenderPass pass, GpuSampler sampler, GpuTextureView view, boolean flag,
+			CallbackInfo ci) {
 		if (group == ChunkSectionLayerGroup.OPAQUE) EntityCapture.begin();
 	}
 }

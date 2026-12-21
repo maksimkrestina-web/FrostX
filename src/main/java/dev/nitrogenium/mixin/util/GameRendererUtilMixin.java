@@ -37,7 +37,8 @@ public abstract class GameRendererUtilMixin {
 	private static final Matrix4f NITROGENIUM$MODEL_VIEW = new Matrix4f();
 
 	@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true, require = 0)
-	private void nitrogenium$hideHandWhileZoomed(CameraRenderState camera, float partialTicks, Matrix4fc modelView, CallbackInfo ci) {
+	private void nitrogenium$hideHandWhileZoomed(CameraRenderState camera, net.minecraft.client.renderer.state.level.PlayerRenderState player,
+			com.mojang.renderpearl.api.textures.GpuTextureView target, CallbackInfo ci) {
 		if (Zoom.hideHand()) ci.cancel();
 	}
 
@@ -54,13 +55,13 @@ public abstract class GameRendererUtilMixin {
 
 	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
 	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
-	private void nitrogenium$afterWorld(LevelRenderer renderer, GraphicsResourceAllocator allocator, DeltaTracker counter, boolean outline,
-			CameraRenderState camera, Matrix4fc modelView, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
+			target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"))
+	private void nitrogenium$afterWorld(LevelRenderer renderer, GraphicsResourceAllocator allocator, boolean outline,
+			CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog, boolean flag,
 			Operation<Void> original) {
-		original.call(renderer, allocator, counter, outline, camera, modelView, fog, fogColor, thickFog);
+		original.call(renderer, allocator, outline, camera, fog, fogColor, thickFog, flag);
 		Matrix4f[] scratch = NITROGENIUM$MATRICES;
-		scratch[0] = NITROGENIUM$MODEL_VIEW.set(modelView);
+		scratch[0] = NITROGENIUM$MODEL_VIEW.set(camera.viewRotationMatrix); // 26.3: no separate model-view any more
 		scratch[1] = camera.projectionMatrix;
 		scratch[2] = camera.viewRotationMatrix;
 		try {

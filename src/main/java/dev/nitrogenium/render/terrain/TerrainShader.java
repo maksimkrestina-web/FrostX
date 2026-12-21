@@ -366,6 +366,22 @@ public final class TerrainShader {
 			""";
 
 	/** Declares the two spare Globals floats that carry the sun (see GlobalSettingsMixin); null if absent. */
+	/** Varying locations for shaderc (vanilla terrain uses 0..4); same order in both stages. */
+	private static final String[] VARYINGS = {"nitroTag", "nitroRel", "nitroWorld", "nitroSkyLight", "nitroNormal", "nitroLight", "nitroBlockTint"};
+
+	private static String withLocations(String helpers) {
+		String out = helpers;
+		for (int i = 0; i < VARYINGS.length; i++) {
+			out = out.replaceAll("(?m)^(\\s*)(in|out) (\\w+) " + VARYINGS[i] + ";", "$1layout(location = " + (8 + i) + ") $2 $3 " + VARYINGS[i] + ";");
+		}
+		return out;
+	}
+
+	/** Minecraft 26.3+: the sun position slots go into the shared globals include (std140 padding, layout unchanged). */
+	public static String patchGlobalsInclude(String src) {
+		return src == null ? null : globals(src);
+	}
+
 	private static String globals(String src) {
 		java.util.regex.Matcher m = java.util.regex.Pattern
 				.compile("ivec3 CameraBlockPos;(\\s*)vec3 CameraOffset;").matcher(src);
@@ -410,12 +426,14 @@ public final class TerrainShader {
 			// Minecraft 26.1+: the terrain vertex format has no normal
 			defs = defs + "#define NITRO_DERIVED_NORMAL\n";
 		}
-		String v = patchVertex(vertexSrc, defs);
-		String f = v == null ? null : patchFragment(fragmentSrc, defs);
+		// 26.3+: shaderc/SPIR-V (explicit varying locations, Globals comes from an #include patched separately)
+		boolean spirv = vertexSrc.contains("GL_ARB_separate_shader_objects");
+		String v = patchVertex(vertexSrc, defs, spirv);
+		String f = v == null ? null : patchFragment(fragmentSrc, defs, spirv);
 		return f == null ? null : new Patched(v, f);
 	}
 
-	private static String patchVertex(String src, String defs) {
+	private static String patchVertex(String src, String defs, boolean spirv) {
 		String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
 		// 1.21.x calls it minecraft_sample_lightmap, 26.1+ sample_lightmap
 		String sampler = src.contains("minecraft_sample_lightmap(Sampler2, UV2)") ? "minecraft_sample_lightmap" : "sample_lightmap";
@@ -427,24 +445,26 @@ public final class TerrainShader {
 		int pos = src.indexOf(posLine);
 		int col = src.indexOf(colorLine);
 		if (main < 0 || pos < main || col < main) return null;
-		String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
+		String out = src.substring(0, main) + (spirv ? withLocations(VSH_HELPERS) : VSH_HELPERS) + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
 				+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR.replace("NITRO_SAMPLE_LIGHTMAP", sampler)
 				+ src.substring(col + colorLine.length());
-		String withGlobals = globals(out);
+		String withGlobals = spirv ? out : globals(out);
 		return withGlobals == null ? null : insertDefines(withGlobals, defs);
 	}
 
-	private static String patchFragment(String src, String defs) {
+	private static String patchFragment(String src, String defs, boolean spirv) {
 		int main = src.lastIndexOf("void main()");
 		if (main < 0) return null;
 		int colorEnd = src.indexOf("* vertexColor;", main);
 		if (colorEnd < 0) return null;
 		colorEnd += "* vertexColor;".length();
-		String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
+		String out = src.substring(0, main) + (spirv ? withLocations(FSH_HELPERS) : FSH_HELPERS) + src.substring(main, colorEnd) + FSH_AFTER_COLOR
+				+ src.substring(colorEnd);
 		int end = out.lastIndexOf('}');
 		if (end < colorEnd) return null;
-		out = out.substring(0, end) + FSH_END + out.substring(end);
-		String withGlobals = globals(out);
+		// 26.3+: the OIT alpha-only variant has no fragColor
+		out = out.substring(0, end) + (spirv ? "\n#ifndef OIT_ALPHA_ONLY" + FSH_END + "#endif\n" : FSH_END) + out.substring(end);
+		String withGlobals = spirv ? out : globals(out);
 		return withGlobals == null ? null : insertDefines(withGlobals, defs);
 	}
 
