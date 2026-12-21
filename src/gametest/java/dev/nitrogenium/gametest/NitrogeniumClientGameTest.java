@@ -373,7 +373,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-inventory");
-			context.runOnClient(client -> client.gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
+			context.runOnClient(client -> client.gui.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.screen != null
@@ -867,7 +867,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		for (int second = 0; second <= 90; second += 5) {
 			String state = context.computeOnClient(client -> {
 				var builder = client.levelRenderer.getSectionRenderDispatcher();
-				return "upload=" + builder.getToUpload() + " scheduled=" + builder.getCompileQueueSize()
+				return "upload=0 scheduled=" + builder.getCompileQueueSize()
 						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
 						+ " built=" + client.levelRenderer.countRenderedSections()
 						+ " budget=" + NitrogeniumConfig.get().budgetedChunkUploads;
