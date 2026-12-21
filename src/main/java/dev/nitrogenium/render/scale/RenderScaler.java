@@ -75,16 +75,6 @@ public final class RenderScaler {
 			disable("could not create the scaled framebuffer", t);
 			return;
 		}
-		try {
-			// 26.2 clears the main target in GameRenderer.render, before the world starts, so the
-			// scaled target is never cleared by vanilla: clear it the same way (sky blends over it)
-			com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-					target.getColorTexture(), client.gameRenderer.gameRenderState.guiRenderState.clearColorOverride,
-					target.getDepthTexture(), 1.0);
-		} catch (Throwable t) {
-			disable("could not clear the scaled framebuffer", t);
-			return;
-		}
 		active = true;
 		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
 	}
