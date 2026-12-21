@@ -22,9 +22,10 @@ public abstract class LeavesBlockMixin {
 			at = @At("HEAD"), cancellable = true)
 	private static void nitrogenium$cullInnerLeaves(BlockState state, BlockState neighbor, Direction side,
 			CallbackInfoReturnable<Boolean> cir) {
-		if (state.getBlock() instanceof LeavesBlock && neighbor.getBlock() instanceof LeavesBlock
-				&& NitrogeniumConfig.get().leavesCulling) {
-			cir.setReturnValue(false);
+		if (state.getBlock() instanceof LeavesBlock && neighbor.getBlock() instanceof LeavesBlock) {
+			boolean cull = NitrogeniumConfig.get().leavesCulling;
+			dev.nitrogenium.compat.Leaves.count(cull);
+			if (cull) cir.setReturnValue(false);
 		}
 	}
 }

@@ -213,9 +213,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			waitForTerrain(context, "leaves-on");
 			context.waitTicks(20);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}% ({})",
 					leavesOn / 1024, leavesOff / 1024,
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), dev.nitrogenium.compat.Leaves.stats());
 			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
 			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
