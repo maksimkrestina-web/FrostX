@@ -33,7 +33,9 @@ jobs:
         shell: bash
         run: |
           jar=""
-          for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null); do
+          mc="${{ steps.props.outputs.mc }}"
+          # only this branch's Minecraft version (the Gradle cache can hold jars of other versions)
+          for j in $(find .gradle "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | grep -E "[-/]${mc//./\\.}([-/+]|\.jar)"); do
             if unzip -l "$j" 2>/dev/null | grep -qE 'net/minecraft/client/(MinecraftClient|Minecraft)\.class'; then jar="$j"; break; fi
           done
           echo "jar: $jar" > inspect-output.txt
