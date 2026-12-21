@@ -26,6 +26,11 @@ import java.util.Queue;
  * renderers) and every accepted add increments it, so the check is O(1) per particle. Before, every
  * add walked all renderers with an iterator, and particles queued within the same tick were not
  * counted at all, so a single explosion could still exceed the cap.
+ * <p>
+ * The cap is soft: from three quarters of it, new particles are accepted at a falling rate (evenly
+ * spread, not random), reaching zero at the cap. A campfire or a farm keeps emitting, just thinner,
+ * instead of stopping dead whenever the cap is hit and bursting again when room frees up. Particles
+ * added as objects (block breaking, mods) only meet the hard cap.
  */
 @Mixin(ParticleManager.class)
 public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cull.ParticleCounter {
@@ -44,7 +49,29 @@ public abstract class ParticleManagerMixin implements dev.nitrogenium.render.cul
 	private void nitrogenium$particleCap(ParticleEffect effect, double x, double y, double z, double vx, double vy, double vz,
 			CallbackInfoReturnable<Particle> cir) {
 		// checked before the particle object is even created
-		if (nitrogenium$full() || nitrogenium$thin(effect)) cir.setReturnValue(null);
+		if (nitrogenium$full() || nitrogenium$thin(effect) || !nitrogenium$softAccept()) cir.setReturnValue(null);
+	}
+
+	/** Accumulated acceptance of the soft band: one particle passes each time it reaches 1. */
+	@Unique
+	private double nitrogenium$softCredit;
+
+	/** Soft band from 3/4 of the cap to the cap: acceptance falls linearly from 1 to 0. */
+	@Unique
+	private boolean nitrogenium$softAccept() {
+		int max = NitrogeniumConfig.get().maxParticles;
+		if (max >= 16384) return true;
+		double rate = dev.nitrogenium.render.cull.ParticleBudget.acceptance(nitrogenium$count, max);
+		if (rate >= 1.0) {
+			nitrogenium$softCredit = 0.0;
+			return true;
+		}
+		nitrogenium$softCredit += rate;
+		if (nitrogenium$softCredit >= 1.0) {
+			nitrogenium$softCredit -= 1.0;
+			return true;
+		}
+		return false;
 	}
 
 	@Unique

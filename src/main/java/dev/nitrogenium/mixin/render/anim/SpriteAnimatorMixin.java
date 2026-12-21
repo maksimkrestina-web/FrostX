@@ -19,4 +19,17 @@ public abstract class SpriteAnimatorMixin implements AnimatorCategory {
 	public void nitrogenium$setCategory(byte category) {
 		this.nitrogenium$category = category;
 	}
+
+	@Unique
+	private byte nitrogenium$visibilityBit = -1;
+
+	@Override
+	public byte nitrogenium$visibilityBit() {
+		return nitrogenium$visibilityBit;
+	}
+
+	@Override
+	public void nitrogenium$setVisibilityBit(byte bit) {
+		this.nitrogenium$visibilityBit = bit;
+	}
 }

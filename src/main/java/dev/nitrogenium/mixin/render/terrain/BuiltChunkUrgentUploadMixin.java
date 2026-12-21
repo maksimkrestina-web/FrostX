@@ -25,7 +25,11 @@ public abstract class BuiltChunkUrgentUploadMixin {
 
 	@Inject(method = "scheduleRebuild(Z)V", at = @At("HEAD"))
 	private void nitrogenium$markUrgent(boolean important, CallbackInfo ci) {
-		if (important) nitrogenium$urgentUpload = true;
+		if (important) {
+			nitrogenium$urgentUpload = true;
+			// a block next to the player changed: occlusion results behind it are no longer trusted
+			dev.nitrogenium.render.cull.OcclusionCuller.onBlockChanged();
+		}
 	}
 
 	@WrapOperation(method = "uploadLayer", at = @At(value = "INVOKE",

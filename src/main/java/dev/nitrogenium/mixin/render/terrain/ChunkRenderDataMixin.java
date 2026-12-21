@@ -39,7 +39,11 @@ public abstract class ChunkRenderDataMixin {
 	private void nitrogenium$linkFaceRanges(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {
 		Buffers buffers = ((ChunkRenderData) (Object) this).getBuffersForLayer(layer);
 		if (buffers != null) {
-			FaceCulling.register(buffers.getVertexBuffer(), ((FaceRangeHolder) (Object) built).nitrogenium$getFaceRanges());
+			FaceRangeHolder holder = (FaceRangeHolder) (Object) built;
+			FaceCulling.register(buffers.getVertexBuffer(), holder.nitrogenium$getFaceRanges());
+			if (buffers.getVertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
+				c.nitrogenium$setAnimMask(holder.nitrogenium$getAnimMask());
+			}
 		}
 	}
 }

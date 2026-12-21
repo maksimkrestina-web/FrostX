@@ -188,6 +188,7 @@ public final class RegionRenderer {
 			int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
 			ArenaSlice slice = arena.allocate(sectionPos, local, quads, holder.nitrogenium$getFaceRanges(), hint);
 			arena.write(slice, data);
+			if ((Object) slice instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) c.nitrogenium$setAnimMask(holder.nitrogenium$getAnimMask());
 
 			if (existing != null) {
 				existing.setVertexBuffer(slice);

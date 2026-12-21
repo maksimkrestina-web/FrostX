@@ -34,6 +34,14 @@ import java.util.concurrent.locks.LockSupport;
  * a wave only objects that moved (or were never tested) are queued again, so a still scene costs the
  * worker almost nothing and leaves the cores to chunk meshing. Rays read block states straight from
  * the chunk sections (last section cached, empty sections answered without a lookup).
+ * <p>
+ * Hiding is fail-safe: a result only hides an object while it is fresh (from this wave or the one
+ * before, and newer than the last block change near the player). Objects that were off screen for a
+ * while, or whose wall was just broken, are drawn until their new result arrives instead of popping
+ * in late. While the camera moves, an object counts as hidden only if it is hidden both from the
+ * camera and from where the camera will be a quarter second later, so a corner being walked around
+ * does not reveal objects a wave too late. Entity boxes are rounded outwards to whole blocks for the
+ * test, which only makes it more careful, and lets a crowd of mobs in one pen share their rays.
  */
 public final class OcclusionCuller {
 	private static final int MAX_TRACE = 128;
@@ -45,6 +53,10 @@ public final class OcclusionCuller {
 		double[] boxes = new double[256 * 6];
 		int size;
 		double camX, camY, camZ;
+		/** Second eye: where the camera will be shortly (equal to the camera when it is not moving). */
+		double eyeX, eyeY, eyeZ;
+		/** Test wave the results are written for. */
+		int wave;
 		/** World the targets belong to; the worker never tests a batch against another world. */
 		ClientWorld world;
 
@@ -83,9 +95,20 @@ public final class OcclusionCuller {
 	// camera of the current frame (render thread)
 	private static double camX, camY, camZ;
 	private static boolean cameraSet;
+	// smoothed camera velocity (blocks/s) for the second eye
+	private static double velX, velY, velZ, lastCamX, lastCamY, lastCamZ;
+	private static long lastCamNanos;
+	/** How far ahead the second eye looks (s), and at most how far (blocks). */
+	private static final double EYE_AHEAD_S = 0.25, EYE_AHEAD_MAX = 4.0;
+	/** Results of waves before this one are not trusted (a block near the player changed). */
+	private static int trustedFromWave;
+	private static boolean blocksChanged;
+	private static long lastBlockChange;
 
 	private static volatile int lastEntitiesHidden, lastBlockEntitiesHidden;
 	private static int countEntities, countBlockEntities;
+	/** Block entities that reached the distance test this frame (input of the adaptive limit). */
+	private static int blockEntitiesSeen;
 
 	/** Test waves (render thread). */
 	private static final double WAVE_MOVE_SQ = 0.25;
@@ -117,16 +140,24 @@ public final class OcclusionCuller {
 		camY = cam.y;
 		camZ = cam.z;
 		cameraSet = true;
+		trackVelocity(System.nanoTime());
 
 		// statistics of the previous frame, counted on the render thread from the flags it read
 		lastEntitiesHidden = countEntities;
 		lastBlockEntitiesHidden = countBlockEntities;
 		countEntities = 0;
 		countBlockEntities = 0;
+		BlockEntityDistance.endFrame(blockEntitiesSeen);
+		blockEntitiesSeen = 0;
 
 		long now = System.nanoTime();
 		double wdx = camX - waveCamX, wdy = camY - waveCamY, wdz = camZ - waveCamZ;
-		if (client.world != waveWorld || now - waveStart >= WAVE_NANOS || wdx * wdx + wdy * wdy + wdz * wdz > WAVE_MOVE_SQ) {
+		if (blocksChanged) {
+			// a block near the player was placed or broken: every result before this wave is suspect
+			blocksChanged = false;
+			newWave(client.world, now);
+			trustedFromWave = wave;
+		} else if (client.world != waveWorld || now - waveStart >= WAVE_NANOS || wdx * wdx + wdy * wdy + wdz * wdz > WAVE_MOVE_SQ) {
 			newWave(client.world, now);
 		}
 
@@ -156,8 +187,54 @@ public final class OcclusionCuller {
 			filling.camX = camX;
 			filling.camY = camY;
 			filling.camZ = camZ;
+			double speed = Math.sqrt(velX * velX + velY * velY + velZ * velZ);
+			double ahead = speed < 1.0 ? 0.0 : Math.min(EYE_AHEAD_MAX, speed * EYE_AHEAD_S) / speed;
+			filling.eyeX = camX + velX * ahead;
+			filling.eyeY = camY + velY * ahead;
+			filling.eyeZ = camZ + velZ * ahead;
 			filling.world = client.world;
 		}
+		if (filling != null) filling.wave = wave;
+	}
+
+	/** Smoothed camera velocity (about 0.15 s); teleports reset it. */
+	private static void trackVelocity(long now) {
+		double dt = lastCamNanos == 0 ? 0 : (now - lastCamNanos) / 1e9;
+		double dx = camX - lastCamX, dy = camY - lastCamY, dz = camZ - lastCamZ;
+		lastCamX = camX;
+		lastCamY = camY;
+		lastCamZ = camZ;
+		lastCamNanos = now;
+		if (dt <= 1e-4 || dt > 0.5 || dx * dx + dy * dy + dz * dz > 100) {
+			velX = velY = velZ = 0;
+			return;
+		}
+		double k = Math.min(1.0, dt / 0.15);
+		velX += (dx / dt - velX) * k;
+		velY += (dy / dt - velY) * k;
+		velZ += (dz / dt - velZ) * k;
+	}
+
+	/**
+	 * A block was placed or broken near the player (render thread, from the section rebuild it
+	 * causes). The next frame starts a new wave and stops trusting older results, so whatever a broken
+	 * wall hid is drawn at once. At most every 50 ms: a stream of updates (water, a farm) cannot keep
+	 * culling off.
+	 */
+	public static void onBlockChanged() {
+		long now = System.nanoTime();
+		if (now - lastBlockChange < 50_000_000L) return;
+		lastBlockChange = now;
+		blocksChanged = true;
+	}
+
+	/** Whether the object's last result hides it this frame (fresh enough to be trusted). */
+	private static boolean hidden(Cullable c) {
+		int r = c.nitrogenium$result();
+		if ((r & 1) == 0) return false;
+		int tested = r >> 1;
+		// the result of this wave or the previous one, and not from before the last block change
+		return tested >= wave - 1 && tested >= trustedFromWave;
 	}
 
 	private static void newWave(net.minecraft.world.World world, long now) {
@@ -183,7 +260,7 @@ public final class OcclusionCuller {
 				return true;
 			}
 		}
-		if (c.nitrogenium$isOccluded()) {
+		if (hidden(c)) {
 			countEntities++;
 			return false;
 		}
@@ -195,36 +272,62 @@ public final class OcclusionCuller {
 		if (!vanilla) return false;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		BlockPos pos = be.getPos();
-		if (cameraSet && cfg.blockEntityDistance < 64) {
+		Cullable c = (Cullable) be;
+		blockEntitiesSeen++;
+		if (cameraSet) {
+			double max = BlockEntityDistance.effectiveLimit(cfg.blockEntityDistance);
 			double dx = pos.getX() + 0.5 - camX, dy = pos.getY() + 0.5 - camY, dz = pos.getZ() + 0.5 - camZ;
-			double max = cfg.blockEntityDistance;
-			if (dx * dx + dy * dy + dz * dz > max * max) return false;
+			double d2 = dx * dx + dy * dy + dz * dz;
+			BlockEntityDistance.observe(d2);
+			if (max < BlockEntityDistance.UNLIMITED) {
+				boolean hide = BlockEntityDistance.beyond(d2, max, c.nitrogenium$distanceHidden());
+				c.nitrogenium$setDistanceHidden(hide);
+				if (hide) return false;
+			} else {
+				c.nitrogenium$setDistanceHidden(false);
+			}
 		}
 		if (!cfg.blockEntityCulling) return true;
 		// these draw far outside their block (beams, structure outlines)
 		if (be instanceof BeaconBlockEntity || be instanceof EndGatewayBlockEntity || be instanceof StructureBlockBlockEntity) {
 			return true;
 		}
-		Cullable c = (Cullable) be;
 		if (filling != null && c.nitrogenium$needsTest(wave, pos.getX(), pos.getY(), pos.getZ())
 				&& !filling.add(be, pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1)) {
 			c.nitrogenium$setOccluded(false); // not tested this round: draw it
 			c.nitrogenium$needsTest(wave - 1, 0, 0, 0); // and queue it again next frame
 			return true;
 		}
-		if (c.nitrogenium$isOccluded()) {
+		if (hidden(c)) {
 			countBlockEntities++;
 			return false;
 		}
 		return true;
 	}
 
-	/** Particle distance limit (particles are already frustum-tested by vanilla). */
-	public static boolean particleVisible(double x, double y, double z) {
+	/**
+	 * Particle distance limit (particles are already frustum-tested by vanilla). Over the last quarter
+	 * of the range particles thin out instead of ending at a hard line: each particle has a fixed
+	 * threshold from its identity, so a given particle does not flicker while the distance hardly
+	 * changes, and a cloud fades out particle by particle as it moves away.
+	 */
+	public static boolean particleVisible(Object particle, double x, double y, double z) {
 		int max = NitrogeniumConfig.get().particleDistance;
 		if (!cameraSet || max >= 128) return true;
 		double dx = x - camX, dy = y - camY, dz = z - camZ;
-		return dx * dx + dy * dy + dz * dz <= (double) max * max;
+		double d2 = dx * dx + dy * dy + dz * dz;
+		double full = max * 0.75;
+		if (d2 <= full * full) return true;
+		if (d2 > (double) max * max) return false;
+		double t = (Math.sqrt(d2) - full) / (max - full); // 0 at the band start, 1 at the limit
+		return stableFraction(particle) >= t;
+	}
+
+	/** A fixed number in [0, 1) per object, from its identity hash (well mixed). */
+	static double stableFraction(Object o) {
+		int h = System.identityHashCode(o) * 0x9E3779B9;
+		h ^= h >>> 16;
+		return (h & 0xFFFFFF) / (double) 0x1000000;
 	}
 
 	public static int lastEntitiesHidden() {
@@ -259,7 +362,7 @@ public final class OcclusionCuller {
 			} catch (Throwable t) {
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Occlusion test failed; objects stay visible", t);
 				for (int i = 0; i < batch.size; i++) {
-					if (batch.targets[i] instanceof Cullable c) c.nitrogenium$setOccluded(false);
+					if (batch.targets[i] instanceof Cullable c) c.nitrogenium$setResult(false, batch.wave);
 				}
 			} finally {
 				tracer.end();
@@ -274,15 +377,17 @@ public final class OcclusionCuller {
 		// the player left or changed worlds since the batch was filled: its results mean nothing now
 		if (world == null || world != MinecraftClient.getInstance().world) return;
 		tracer.begin(world);
-		boolean cameraInWall = tracer.opaque((int) Math.floor(batch.camX), (int) Math.floor(batch.camY), (int) Math.floor(batch.camZ));
+		double ex = batch.eyeX - batch.camX, ey = batch.eyeY - batch.camY, ez = batch.eyeZ - batch.camZ;
+		boolean secondEye = ex * ex + ey * ey + ez * ez > 0.09;
+		boolean cameraInWall = tracer.opaque((int) Math.floor(batch.camX), (int) Math.floor(batch.camY), (int) Math.floor(batch.camZ))
+				|| secondEye && tracer.opaque((int) Math.floor(batch.eyeX), (int) Math.floor(batch.eyeY), (int) Math.floor(batch.eyeZ));
 		for (int i = 0; i < batch.size; i++) {
 			Object o = batch.targets[i];
 			if (!(o instanceof Cullable c)) continue;
 			int b = i * 6;
-			boolean visible = cameraInWall || tracer.boxVisible(batch.camX, batch.camY, batch.camZ,
-					batch.boxes[b], batch.boxes[b + 1], batch.boxes[b + 2],
-					batch.boxes[b + 3], batch.boxes[b + 4], batch.boxes[b + 5]);
-			c.nitrogenium$setOccluded(!visible);
+			boolean visible = cameraInWall || tracer.boxVisibleMemo(batch, batch.boxes[b], batch.boxes[b + 1], batch.boxes[b + 2],
+					batch.boxes[b + 3], batch.boxes[b + 4], batch.boxes[b + 5], secondEye);
+			c.nitrogenium$setResult(!visible, batch.wave);
 		}
 	}
 
@@ -301,6 +406,48 @@ public final class OcclusionCuller {
 		void begin(ClientWorld world) {
 			this.world = world;
 			forget();
+			memoGeneration++;
+			if (memoGeneration == 0) {
+				java.util.Arrays.fill(memoStamp, 0);
+				memoGeneration = 1;
+			}
+		}
+
+		// per-batch memo: whole-block boxes (relative to the camera block) and their result
+		private static final int MEMO_SIZE = 1024; // power of two
+		private final long[] memoKey = new long[MEMO_SIZE];
+		private final int[] memoStamp = new int[MEMO_SIZE];
+		private final boolean[] memoValue = new boolean[MEMO_SIZE];
+		private int memoGeneration;
+
+		/**
+		 * Box test with the box rounded outwards to whole blocks (a larger box is only more likely to
+		 * count as visible), so boxes in the same blocks share one result within a batch.
+		 */
+		boolean boxVisibleMemo(Batch batch, double x0, double y0, double z0, double x1, double y1, double z1, boolean secondEye) {
+			int bx0 = (int) Math.floor(x0), by0 = (int) Math.floor(y0), bz0 = (int) Math.floor(z0);
+			int bx1 = (int) Math.ceil(x1), by1 = (int) Math.ceil(y1), bz1 = (int) Math.ceil(z1);
+			int ox = (int) Math.floor(batch.camX), oy = (int) Math.floor(batch.camY), oz = (int) Math.floor(batch.camZ);
+			int rx = bx0 - ox, ry = by0 - oy, rz = bz0 - oz;
+			int sx = bx1 - bx0, sy = by1 - by0, sz = bz1 - bz0;
+			boolean memo = rx > -256 && rx < 256 && ry > -256 && ry < 256 && rz > -256 && rz < 256
+					&& sx < 16 && sy < 16 && sz < 16;
+			long key = 0;
+			int slot = 0;
+			if (memo) {
+				key = ((long) (rx + 256) << 30) | ((long) (ry + 256) << 21) | ((long) (rz + 256) << 12)
+						| ((long) sx << 8) | ((long) sy << 4) | sz;
+				slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 54) & (MEMO_SIZE - 1);
+				if (memoStamp[slot] == memoGeneration && memoKey[slot] == key) return memoValue[slot];
+			}
+			boolean v = boxVisible(batch.camX, batch.camY, batch.camZ, bx0, by0, bz0, bx1, by1, bz1)
+					|| secondEye && boxVisible(batch.eyeX, batch.eyeY, batch.eyeZ, bx0, by0, bz0, bx1, by1, bz1);
+			if (memo) {
+				memoKey[slot] = key;
+				memoStamp[slot] = memoGeneration;
+				memoValue[slot] = v;
+			}
+			return v;
 		}
 
 		/** Forget the world between batches, so a closed world is not kept alive by the worker. */

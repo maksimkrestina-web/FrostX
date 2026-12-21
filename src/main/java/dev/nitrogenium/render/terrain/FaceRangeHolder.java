@@ -10,4 +10,9 @@ public interface FaceRangeHolder {
 	boolean nitrogenium$isRegionShifted();
 
 	void nitrogenium$setRegionShifted(boolean shifted);
+
+	/** Animated-sprite mask of the mesh (see AnimationVisibility; 0 = unknown). */
+	int nitrogenium$getAnimMask();
+
+	void nitrogenium$setAnimMask(int mask);
 }

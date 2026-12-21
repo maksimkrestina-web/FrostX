@@ -37,6 +37,7 @@ public abstract class WorldRendererMixin {
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
 		RegionRenderer.beginFrame();
+		dev.nitrogenium.render.anim.AnimationVisibility.beginFrame(net.minecraft.client.MinecraftClient.getInstance());
 	}
 
 	@Inject(method = "renderBlockLayers", at = @At("RETURN"))
@@ -73,6 +74,10 @@ public abstract class WorldRendererMixin {
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
 	@SuppressWarnings("rawtypes")
 	private boolean nitrogenium$cullFaces(List list, Object element, Operation<Boolean> original) {
+		if (element instanceof com.mojang.blaze3d.systems.RenderPass.RenderObject<?> ro
+				&& ro.vertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
+			dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(c.nitrogenium$getAnimMask());
+		}
 		if (RegionRenderer.tryHandle(list, element)) return true;
 		return FaceCulling.add(list, element, original);
 	}

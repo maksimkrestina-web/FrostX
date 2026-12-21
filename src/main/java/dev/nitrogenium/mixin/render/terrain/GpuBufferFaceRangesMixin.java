@@ -12,6 +12,19 @@ public abstract class GpuBufferFaceRangesMixin implements FaceRangeCarrier {
 	@Unique
 	private FaceRanges nitrogenium$bufferFaceRanges;
 
+	@Unique
+	private int nitrogenium$animMask;
+
+	@Override
+	public int nitrogenium$getAnimMask() {
+		return nitrogenium$animMask;
+	}
+
+	@Override
+	public void nitrogenium$setAnimMask(int mask) {
+		this.nitrogenium$animMask = mask;
+	}
+
 	@Override
 	public FaceRanges nitrogenium$getBufferFaceRanges() {
 		return nitrogenium$bufferFaceRanges;

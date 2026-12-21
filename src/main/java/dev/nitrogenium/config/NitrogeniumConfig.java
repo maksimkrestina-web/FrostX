@@ -133,6 +133,11 @@ public final class NitrogeniumConfig {
 	public boolean animateFire = true;
 	public boolean animatePortal = true;
 	public boolean animateOther = true;
+	/**
+	 * Water, lava and portal textures pause while no drawn section shows them (no settings entry:
+	 * there is no visible difference; false brings back vanilla's always-on animation).
+	 */
+	public boolean animateOnlyVisible = true;
 
 	/** Built-in shaders save GL state from Blaze3D's cache instead of glGet (no driver stalls). */
 	public boolean cachedGlState = true;
