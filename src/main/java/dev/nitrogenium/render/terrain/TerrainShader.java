@@ -428,6 +428,10 @@ public final class TerrainShader {
 		}
 		// 26.3+: shaderc/SPIR-V (explicit varying locations, Globals comes from an #include patched separately)
 		boolean spirv = vertexSrc.contains("GL_ARB_separate_shader_objects");
+		if (spirv) {
+			// 26.3 filled the Globals padding that carried the sun (GlintAlpha, GameTime): no sun term here yet
+			defs = defs + "#define NitroSunX 0.0\n#define NitroSunY 0.0\n";
+		}
 		String v = patchVertex(vertexSrc, defs, spirv);
 		String f = v == null ? null : patchFragment(fragmentSrc, defs, spirv);
 		return f == null ? null : new Patched(v, f);

@@ -22,11 +22,8 @@ public abstract class GlobalSettingsMixin {
 	private ByteBuffer nitrogenium$sun(Std140Builder builder, Operation<ByteBuffer> original) {
 		ByteBuffer b = original.call(builder);
 		SunState.update(Minecraft.getInstance());
-		int base = b.position();
-		if (b.limit() - base >= 32) {
-			b.putFloat(base + 12, SunState.packedX());
-			b.putFloat(base + 28, SunState.packedY());
-		}
+		// Minecraft 26.3 uses the former std140 padding (offsets 12 and 28) for GlintAlpha and GameTime,
+		// so the sun is no longer written into the Globals block on this version
 		return b;
 	}
 }
