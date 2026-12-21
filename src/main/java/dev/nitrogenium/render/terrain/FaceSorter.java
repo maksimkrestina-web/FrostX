@@ -20,8 +20,14 @@ import java.nio.ByteOrder;
 public final class FaceSorter {
 	private static final ThreadLocal<int[]> SECTION_ORIGIN = ThreadLocal.withInitial(() -> new int[3]);
 	private static final ThreadLocal<byte[]> SCRATCH = ThreadLocal.withInitial(() -> new byte[64 * 1024]);
-	/** Largest scratch buffer a worker keeps between sections (typical layers need well under this). */
+	/** Largest scratch buffer a worker keeps for good (typical layers need well under this). */
 	private static final int SCRATCH_KEEP = 512 * 1024;
+	/**
+	 * A larger one is kept until this many sorted layers in a row did not need it. Dropping it after
+	 * every big section made dense areas (cities, villages) allocate a multi-MB array per section.
+	 */
+	private static final int SCRATCH_IDLE_LIMIT = 64;
+	private static final ThreadLocal<int[]> SCRATCH_IDLE = ThreadLocal.withInitial(() -> new int[1]);
 	private static final ThreadLocal<byte[]> DIRS = ThreadLocal.withInitial(() -> new byte[4096]);
 	/** Per-thread counts (first GROUPS) and write cursors (second GROUPS); FaceRanges copies them. */
 	private static final ThreadLocal<int[]> GROUP_SCRATCH = ThreadLocal.withInitial(() -> new int[FaceRanges.GROUPS * 2]);
@@ -105,9 +111,16 @@ public final class FaceSorter {
 				int dst = cursor[cb + dirs[q]]++;
 				buf.put(base + dst * quadBytes, scratch, q * quadBytes, quadBytes);
 			}
-			// one huge section (a few MB) must not stay pinned on every worker thread for good;
-			// the default buffer comes back on the next section that needs one
-			if (scratch.length > SCRATCH_KEEP) SCRATCH.remove();
+			// one huge section (a few MB) must not stay pinned on every worker thread for good: a large
+			// buffer goes once SCRATCH_IDLE_LIMIT layers in a row fitted into the normal size
+			int[] idle = SCRATCH_IDLE.get();
+			if (scratch.length > SCRATCH_KEEP) {
+				if (total > SCRATCH_KEEP) idle[0] = 0;
+				else if (++idle[0] >= SCRATCH_IDLE_LIMIT) {
+					idle[0] = 0;
+					SCRATCH.remove();
+				}
+			}
 		}
 		((FaceRangeHolder) (Object) built).nitrogenium$setFaceRanges(ranges);
 	}

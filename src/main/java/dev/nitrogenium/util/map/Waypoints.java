@@ -24,9 +24,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Waypoints per world (singleplayer save or server address), stored in
- * config/nitrogenium/waypoints/&lt;world&gt;.json. Shown as markers with name and distance on screen
- * and as dots on the minimap. A death adds one automatically.
+ * Waypoints, kept apart per world and per dimension:
+ * <ul>
+ *   <li>one file per singleplayer save (by its folder name, which is unique, unlike the world's
+ *       display name) or per server (address in lower case, default port dropped), in
+ *       config/nitrogenium/waypoints/&lt;world&gt;.json; files written under the old naming
+ *       (world display name, raw address) are read once and then saved under the new name;</li>
+ *   <li>each waypoint remembers its dimension, and only the current dimension's are drawn.</li>
+ * </ul>
+ * Saving writes a temporary file and moves it over the old one, so a crash never leaves a half
+ * file. Shown as markers with name and distance on screen and as pins on the maps; a death adds
+ * one automatically.
  */
 public final class Waypoints {
 	public static final class Waypoint {
@@ -68,10 +76,12 @@ public final class Waypoints {
 
 	public static void register() {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> load(client));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
 			LIST.clear();
 			worldKey = null;
-		});
+			haveMatrices = false;
+			dimensionKey = null;
+		}));
 	}
 
 	public static List<Waypoint> all() {
@@ -95,13 +105,33 @@ public final class Waypoints {
 	private static String key(MinecraftClient client) {
 		String k;
 		if (client.isInSingleplayer() && client.getServer() != null) {
+			String folder = null;
+			try {
+				java.nio.file.Path root = client.getServer().getSavePath(net.minecraft.util.WorldSavePath.ROOT).normalize();
+				if (root.getFileName() != null) folder = root.getFileName().toString();
+			} catch (RuntimeException ignored) {
+				// fall back to the display name
+			}
+			k = "sp_" + (folder != null && !folder.isBlank() ? folder : client.getServer().getSaveProperties().getLevelName());
+		} else if (client.getCurrentServerEntry() != null) {
+			k = "mp_" + WorldKeys.serverKey(client.getCurrentServerEntry().address);
+		} else {
+			k = "unknown";
+		}
+		return WorldKeys.sanitize(k);
+	}
+
+	/** Key under the naming of older versions (world display name, raw server address). */
+	private static String legacyKey(MinecraftClient client) {
+		String k;
+		if (client.isInSingleplayer() && client.getServer() != null) {
 			k = "sp_" + client.getServer().getSaveProperties().getLevelName();
 		} else if (client.getCurrentServerEntry() != null) {
 			k = "mp_" + client.getCurrentServerEntry().address;
 		} else {
-			k = "unknown";
+			return null;
 		}
-		return k.replaceAll("[^A-Za-z0-9._\\-\\u0400-\\u04FF]", "_");
+		return WorldKeys.sanitize(k);
 	}
 
 	private static Path file(String key) {
@@ -112,27 +142,73 @@ public final class Waypoints {
 		LIST.clear();
 		worldKey = key(client);
 		Path f = file(worldKey);
-		if (!Files.exists(f)) return;
+		boolean migrate = false;
+		if (!Files.exists(f)) {
+			String legacy = legacyKey(client);
+			if (legacy == null || legacy.equals(worldKey) || !Files.exists(file(legacy))) return;
+			f = file(legacy);
+			migrate = true;
+		}
 		try (Reader r = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
 			List<Waypoint> loaded = GSON.fromJson(r, new TypeToken<List<Waypoint>>() {
 			}.getType());
-			if (loaded != null) for (Waypoint w : loaded) if (w != null && w.name != null && w.dimension != null) LIST.add(w);
+			if (loaded != null) {
+				for (Waypoint w : loaded) {
+					if (w == null || w.name == null || w.dimension == null) continue;
+					if (w.name.length() > 32) w.name = w.name.substring(0, 32);
+					LIST.add(w);
+				}
+			}
 		} catch (Exception e) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not read waypoints {}: {}", f, e.toString());
+			return;
+		}
+		if (migrate) {
+			// the old file stays as it is (another version of the mod may still use it)
+			save();
+			Nitrogenium.LOGGER.info("[Nitrogenium] Waypoints of {} moved to {}", f.getFileName(), file(worldKey).getFileName());
 		}
 	}
 
+	/** Atomic write: a temporary file, then a move over the old one. */
 	public static void save() {
 		if (worldKey == null) return;
 		Path f = file(worldKey);
+		Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
 		try {
 			Files.createDirectories(f.getParent());
-			try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
+			try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
 				GSON.toJson(LIST, w);
+			}
+			try {
+				Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.io.IOException atomicUnsupported) {
+				Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 			}
 		} catch (Exception e) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not save waypoints {}: {}", f, e.toString());
+			try {
+				Files.deleteIfExists(tmp);
+			} catch (java.io.IOException ignored) {
+				// nothing more to do
+			}
 		}
+	}
+
+	/**
+	 * Waypoints whose name contains every word of the query (case and "ё"/"е" ignored), in the
+	 * current dimension only or in all of them.
+	 */
+	public static List<Waypoint> filter(String query, String dimension, boolean allDimensions) {
+		String[] words = dev.nitrogenium.gui.option.OptionSearch.words(dev.nitrogenium.gui.option.OptionSearch.normalize(query));
+		List<Waypoint> out = new ArrayList<>();
+		for (Waypoint w : LIST) {
+			if (!allDimensions && !w.dimension.equals(dimension)) continue;
+			if (words.length > 0 && dev.nitrogenium.gui.option.OptionSearch.match(words,
+					dev.nitrogenium.gui.option.OptionSearch.normalize(w.name), "") == dev.nitrogenium.gui.option.OptionSearch.NONE) continue;
+			out.add(w);
+		}
+		return out;
 	}
 
 	/** Adds a waypoint at the player's feet. */
@@ -204,7 +280,7 @@ public final class Waypoints {
 		TextRenderer tr = client.textRenderer;
 		int sw = c.getScaledWindowWidth(), sh = c.getScaledWindowHeight();
 		for (Waypoint w : LIST) {
-			if (!w.visible || !w.dimension.equals(dim)) continue;
+			if (!w.visible || !dim.equals(w.dimension)) continue;
 			double dx = w.x + 0.5 - camX, dy = w.y + 1.2 - camY, dz = w.z + 0.5 - camZ;
 			VIEW_PROJ.transform(V.set((float) dx, (float) dy, (float) dz, 1f));
 			if (V.w <= 0.05f) continue;
@@ -223,8 +299,11 @@ public final class Waypoints {
 			}
 			String label = w.label;
 			int lw = w.labelWidth;
-			// diamond marker with a glow, then a glass label in the menu style
-			dev.nitrogenium.gui.cryo.CryoTheme.glow(c, sx, sy, 5, w.color);
+			// diamond marker with a dark 1px rim (readable on snow and in caves alike), then a glass label
+			for (int i = 0; i <= 4; i++) {
+				c.fill(sx - i, sy - 4 + i, sx + i + 1, sy - 3 + i, 0xB0000000);
+				c.fill(sx - i, sy + 4 - i, sx + i + 1, sy + 5 - i, 0xB0000000);
+			}
 			for (int i = 0; i <= 3; i++) {
 				c.fill(sx - i, sy - 3 + i, sx + i + 1, sy - 2 + i, w.color);
 				c.fill(sx - i, sy + 3 - i, sx + i + 1, sy + 4 - i, w.color);

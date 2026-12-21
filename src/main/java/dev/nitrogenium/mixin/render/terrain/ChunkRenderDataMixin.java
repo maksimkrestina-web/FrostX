@@ -29,6 +29,8 @@ public abstract class ChunkRenderDataMixin {
 	@Inject(method = "upload(Lnet/minecraft/client/render/BlockRenderLayer;Lnet/minecraft/client/render/BuiltBuffer;J)V",
 			at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$regionUpload(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {
+		// a rebuilt section: blocks or light changed there, the light overlay rescans it (cheap no-op when off)
+		dev.nitrogenium.render.post.LightOverlay.markSectionDirty(sectionPos);
 		if (RegionRenderer.upload(buffersByLayer, layer, built, sectionPos)) ci.cancel();
 	}
 
@@ -37,7 +39,11 @@ public abstract class ChunkRenderDataMixin {
 	private void nitrogenium$linkFaceRanges(BlockRenderLayer layer, BuiltBuffer built, long sectionPos, CallbackInfo ci) {
 		Buffers buffers = ((ChunkRenderData) (Object) this).getBuffersForLayer(layer);
 		if (buffers != null) {
-			FaceCulling.register(buffers.getVertexBuffer(), ((FaceRangeHolder) (Object) built).nitrogenium$getFaceRanges());
+			FaceRangeHolder holder = (FaceRangeHolder) (Object) built;
+			FaceCulling.register(buffers.getVertexBuffer(), holder.nitrogenium$getFaceRanges());
+			if (buffers.getVertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
+				c.nitrogenium$setAnimMask(holder.nitrogenium$getAnimMask());
+			}
 		}
 	}
 }

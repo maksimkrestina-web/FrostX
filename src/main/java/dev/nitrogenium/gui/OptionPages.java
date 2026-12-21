@@ -40,8 +40,9 @@ public final class OptionPages {
 	private OptionPages() {
 	}
 
+	/** The config the option getters and setters use: the live one, or the defaults while a default is read. */
 	private static NitrogeniumConfig cfg() {
-		return NitrogeniumConfig.get();
+		return dev.nitrogenium.gui.option.ConfigView.get();
 	}
 
 	/** Empty in normal mode; in companion mode says Sodium draws the world. */
@@ -222,7 +223,8 @@ public final class OptionPages {
 							touched();
 						}, FREE),
 				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
-				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
+				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Text.translatable("nitrogenium.value.every_frame")
+								: Text.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
 						() -> sh().shadowInterval, v -> {
 							sh().shadowInterval = v;
 							touched();
@@ -417,6 +419,7 @@ public final class OptionPages {
 					new BooleanOption("chat_mentions", () -> cfg().chatMentions, v -> cfg().chatMentions = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.MinecraftClient.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.currentScreen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),

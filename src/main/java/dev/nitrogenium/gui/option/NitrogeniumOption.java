@@ -72,6 +72,36 @@ public abstract class NitrogeniumOption<T> implements OptionControl {
 		return impact;
 	}
 
+	@Override
+	public boolean resettable() {
+		return true;
+	}
+
+	/** Default value, read with the option's own getter from a default config. */
+	protected T defaultValue() {
+		return ConfigView.readDefault(getter);
+	}
+
+	@Override
+	public boolean isDefault() {
+		if (!resettable()) return true;
+		T d = defaultValue();
+		return d == null || same(d, get());
+	}
+
+	@Override
+	public void resetToDefault() {
+		if (!resettable()) return;
+		T d = defaultValue();
+		// a derived value with no default of its own (a "Custom" profile) has nothing to go back to
+		if (d != null && !same(d, get())) set(d);
+	}
+
+	private static boolean same(Object a, Object b) {
+		if (a instanceof Double x && b instanceof Double y) return Math.abs(x - y) < 1e-9;
+		return java.util.Objects.equals(a, b);
+	}
+
 	protected T get() {
 		return getter.get();
 	}

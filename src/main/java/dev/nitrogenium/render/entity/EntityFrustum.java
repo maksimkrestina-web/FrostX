@@ -9,6 +9,8 @@ import org.joml.FrustumIntersection;
  * Hand-over between the three hooks in {@code EntityRenderer#shouldRender} (render thread only):
  * the margin vanilla would have added with {@code Box.expand} is remembered and applied in the
  * frustum test. Other threads (if a mod ever calls shouldRender off-thread) keep vanilla's path.
+ * The box itself is never changed, so hitboxes (F3+B), entity shadows and transparency see exactly
+ * vanilla's values; only the copy vanilla made for the test is skipped.
  */
 public final class EntityFrustum {
 	private static double pendingMargin = -1.0;
@@ -37,8 +39,18 @@ public final class EntityFrustum {
 		return m;
 	}
 
+	/** The render thread, learned on the first call made from it (three checks per entity per frame). */
+	private static volatile Thread renderThread;
+
 	private static boolean onRenderThread() {
-		return MinecraftClient.getInstance().isOnThread();
+		Thread t = renderThread;
+		Thread current = Thread.currentThread();
+		if (t != null) return t == current;
+		if (MinecraftClient.getInstance().isOnThread()) {
+			renderThread = current;
+			return true;
+		}
+		return false;
 	}
 
 	public static boolean visible(FrustumInvoker frustum, Box box, double m) {

@@ -26,7 +26,7 @@ public abstract class ChatHudMixin {
 	private static final DateTimeFormatter NITROGENIUM$TIME = DateTimeFormatter.ofPattern("HH:mm");
 
 	@ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
-			at = @At("HEAD"), argsOnly = true)
+			at = @At("HEAD"), argsOnly = true, require = 0)
 	private Text nitrogenium$decorate(Text message) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (message == null || (!cfg.chatTimestamps && !cfg.chatMentions)) return message;

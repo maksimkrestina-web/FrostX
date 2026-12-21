@@ -63,6 +63,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		// in the old generation while the menus (or the next world) load
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
 				(handler, client) -> client.execute(NitrogeniumClient::onWorldLeave));
+		// a (re)loaded chunk is sampled again by the map cache on its next pass
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register(
+				(world, chunk) -> dev.nitrogenium.util.map.MapTiles.onChunkLoad(world, chunk.getPos().x, chunk.getPos().z));
 
 		Nitrogenium.LOGGER.info("[Nitrogenium] Initialized");
 	}
@@ -132,10 +135,18 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
 	private static void onWorldLeave() {
+		MinecraftClient client = MinecraftClient.getInstance();
 		dev.nitrogenium.util.HudExtras.reset();
+		dev.nitrogenium.util.InfoHud.reset();
+		dev.nitrogenium.util.Zoom.reset();
+		dev.nitrogenium.util.FreeLook.reset(client);
+		dev.nitrogenium.util.inv.InventoryTweaks.reset();
+		dev.nitrogenium.util.inv.ContainerTooltip.reset();
+		dev.nitrogenium.util.map.MapTiles.clear();
 		dev.nitrogenium.util.map.Minimap.reset();
 		dev.nitrogenium.render.post.LightOverlay.reset();
 		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
+		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 	}
 
 	private static void onEndTick(MinecraftClient client) {

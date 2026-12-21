@@ -58,6 +58,13 @@ public abstract class SectionBuilderMixin {
 				}
 			}
 			try {
+				// which animated terrain sprites this layer uses (water, lava, portal)
+				((dev.nitrogenium.render.terrain.FaceRangeHolder) (Object) built)
+						.nitrogenium$setAnimMask(dev.nitrogenium.render.anim.AnimationVisibility.scan(built));
+			} catch (RuntimeException e) {
+				// unknown mask: those sprites keep animating
+			}
+			try {
 				FaceSorter.sortIfEligible(layer, built);
 			} catch (RuntimeException e) {
 				// never break chunk building; the section simply renders without face culling

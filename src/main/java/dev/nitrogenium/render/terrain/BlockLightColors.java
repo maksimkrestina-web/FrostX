@@ -65,6 +65,8 @@ public final class BlockLightColors {
 		final int[] stamp = new int[SIZE * SIZE * SIZE];
 		int generation;
 		int ox, oy, oz;
+		/** Scan cursor, reused by every section build of this thread. */
+		final BlockPos.Mutable cursor = new BlockPos.Mutable();
 	}
 
 	private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
@@ -90,7 +92,7 @@ public final class BlockLightColors {
 		memo.oy = oy - 1;
 		memo.oz = oz - 1;
 		float[] e = EMITTERS.get();
-		BlockPos.Mutable p = new BlockPos.Mutable();
+		BlockPos.Mutable p = memo.cursor;
 		int n = 0;
 		scan:
 		for (int y = oy - 8; y < oy + 24; y++) {

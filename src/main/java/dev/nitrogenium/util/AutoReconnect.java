@@ -16,12 +16,23 @@ import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
 
 /**
- * A "Reconnect" button on the disconnect screen, with an automatic countdown (5, 10, 20, 30, 30 s;
- * five tries, then it waits for a tap). The tries reset once a connection succeeds. Mobile
- * networks drop often, and typing the address again on a phone is slow.
+ * A "Reconnect" button on the disconnect screen, with an automatic countdown. Mobile networks drop
+ * often, and typing the address again on a phone is slow.
+ * <ul>
+ *   <li>Exponential backoff with a little random spread: about 5, 10, 20, 40, 60, 60 s
+ *       ({@link Backoff#delaySeconds}); after six tries it waits for a tap. The tries reset once a
+ *       connection succeeds.</li>
+ *   <li>The ✕ button cancels the countdown; leaving the screen cancels it as well.</li>
+ *   <li>No automatic retry when the server said why it does not want the player (ban, whitelist,
+ *       kicked by an operator, wrong game version, logged in elsewhere): the manual button stays.</li>
+ * </ul>
  */
 public final class AutoReconnect {
-	private static final int[] DELAYS = {5, 10, 20, 30, 30};
+	static final int MAX_ATTEMPTS = 6;
+	/** Disconnect reasons that a retry cannot fix. */
+	private static final String[] FINAL_REASONS = {"multiplayer.disconnect.banned", "multiplayer.disconnect.banned_ip",
+			"multiplayer.disconnect.not_whitelisted", "multiplayer.disconnect.kicked", "multiplayer.disconnect.outdated_client",
+			"multiplayer.disconnect.incompatible", "multiplayer.disconnect.duplicate_login", "multiplayer.disconnect.unverified_username"};
 	private static ServerInfo lastServer;
 	private static int attempts;
 
@@ -49,8 +60,8 @@ public final class AutoReconnect {
 		ServerInfo server = lastServer;
 		if (countdownScreen != screen) {
 			countdownScreen = screen;
-			boolean auto = NitrogeniumConfig.get().autoReconnect && attempts < DELAYS.length;
-			ticksLeft = auto ? DELAYS[attempts] * 20 : -1;
+			boolean auto = NitrogeniumConfig.get().autoReconnect && attempts < MAX_ATTEMPTS && !finalReason(screen);
+			ticksLeft = auto ? Backoff.delaySeconds(attempts, Math.random()) * 20 : -1;
 			ScreenEvents.afterTick(screen).register(s -> {
 				if (countdownScreen != s || ticksLeft < 0) return;
 				ticksLeft--;
@@ -70,6 +81,26 @@ public final class AutoReconnect {
 		cancel.active = ticksLeft >= 0;
 		Screens.getButtons(screen).add(button);
 		Screens.getButtons(screen).add(cancel);
+	}
+
+	/** True when the server's reason says a retry will not help. */
+	private static boolean finalReason(Screen screen) {
+		if (!(screen instanceof dev.nitrogenium.mixin.util.DisconnectedScreenAccessor a)) return false;
+		try {
+			var info = a.nitrogenium$info();
+			Text reason = info == null ? null : info.reason();
+			return reason != null && isFinal(reason);
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	private static boolean isFinal(Text reason) {
+		if (reason.getContent() instanceof net.minecraft.text.TranslatableTextContent t) {
+			for (String k : FINAL_REASONS) if (t.getKey().startsWith(k)) return true;
+		}
+		for (Text sibling : reason.getSiblings()) if (isFinal(sibling)) return true;
+		return false;
 	}
 
 	private static Text label(int ticks) {

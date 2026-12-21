@@ -2,13 +2,16 @@ package dev.nitrogenium.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import dev.nitrogenium.Nitrogenium;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,15 +23,27 @@ import java.nio.file.StandardCopyOption;
  * Free of Minecraft types on purpose: the mixin plugin reads it before the game classes exist.
  * All access happens on the client/render thread except the one-time read by the mixin plugin,
  * so the holder only needs a volatile reference.
+ * <p>
+ * Loading is tolerant: the file is read as a JSON tree and every field is taken over on its own, so
+ * one bad value (wrong type, unknown enum name, NaN) only resets that field instead of throwing the
+ * whole file away. Nested objects (the shader settings) are merged the same way. Every value then
+ * goes through {@link #sanitize()} (ranges, allowed steps, missing objects) and the version
+ * migrations. A file that is not JSON at all is kept as {@code nitrogenium.json.broken-<time>}; a
+ * file with bad fields is kept once as {@code nitrogenium.json.invalid-<time>} before being
+ * rewritten. Writing goes to a temporary file that is flushed to disk and then moved over the
+ * old one, and only when the content changed.
  */
 public final class NitrogeniumConfig {
-	public static final int CURRENT_VERSION = 2;
+	/** 2: own region renderer as the default backend. 3: tolerant loading, HUD positions validated. */
+	public static final int CURRENT_VERSION = 3;
 	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
 	public static final int HUD_PANELS = 6;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
 	private static volatile boolean createdFresh;
+	/** JSON of the last successful read or write, to skip writes that would change nothing. */
+	private static String lastWritten;
 
 	public int configVersion = CURRENT_VERSION;
 	public String lastPreset = "";
@@ -133,6 +148,11 @@ public final class NitrogeniumConfig {
 	public boolean animateFire = true;
 	public boolean animatePortal = true;
 	public boolean animateOther = true;
+	/**
+	 * Water, lava and portal textures pause while no drawn section shows them (no settings entry:
+	 * there is no visible difference; false brings back vanilla's always-on animation).
+	 */
+	public boolean animateOnlyVisible = true;
 
 	/** Built-in shaders save GL state from Blaze3D's cache instead of glGet (no driver stalls). */
 	public boolean cachedGlState = true;
@@ -281,8 +301,22 @@ public final class NitrogeniumConfig {
 			hudPositions = grown;
 		}
 		for (int i = 0; i < panels; i++) {
-			if (hudPositions[i] == null || hudPositions[i].length != 2) hudPositions[i] = new double[]{-1, -1};
+			double[] p = hudPositions[i];
+			if (p == null || p.length != 2) {
+				hudPositions[i] = new double[]{-1, -1};
+				continue;
+			}
+			// a fraction of the free space (0..1) or automatic (-1); anything else would put the panel off screen
+			if (!(p[0] >= 0 && p[1] >= 0) || Double.isNaN(p[0]) || Double.isNaN(p[1])) {
+				p[0] = -1;
+				p[1] = -1;
+			} else {
+				p[0] = Math.min(1, p[0]);
+				p[1] = Math.min(1, p[1]);
+			}
 		}
+		if (lastDeathDimension != null && lastDeathDimension.isBlank()) lastDeathDimension = null;
+		disabledModules.removeIf(m -> m == null || m.isBlank());
 		blockEntityDistance = Math.max(16, Math.min(64, blockEntityDistance));
 		particleDistance = Math.max(16, Math.min(128, particleDistance));
 		maxParticles = Math.max(500, Math.min(16384, maxParticles));
@@ -296,32 +330,126 @@ public final class NitrogeniumConfig {
 		configVersion = CURRENT_VERSION;
 	}
 
+	/** Result of {@link #parse}: the config and what had to be dropped on the way. */
+	public record Parsed(NitrogeniumConfig config, java.util.List<String> problems, boolean wasJson) {
+	}
+
+	/**
+	 * Reads a config from JSON text field by field (see the class comment). Never throws: text that
+	 * is not a JSON object gives the defaults with {@code wasJson == false}. No file access, no
+	 * logging, so it can be tested on its own.
+	 */
+	public static Parsed parse(String json) {
+		java.util.List<String> problems = new java.util.ArrayList<>();
+		NitrogeniumConfig cfg = new NitrogeniumConfig();
+		// a file from before the version field existed must run every migration
+		cfg.configVersion = 1;
+		JsonElement root;
+		try {
+			root = json == null || json.isBlank() ? null : JsonParser.parseString(json);
+		} catch (JsonParseException | IllegalStateException e) {
+			root = null;
+		}
+		if (root == null || !root.isJsonObject()) {
+			NitrogeniumConfig fresh = new NitrogeniumConfig();
+			fresh.sanitize();
+			return new Parsed(fresh, problems, false);
+		}
+		merge(cfg, root.getAsJsonObject(), "", problems);
+		cfg.sanitize();
+		return new Parsed(cfg, problems, true);
+	}
+
+	/** Copies every public instance field present in {@code json} into {@code target}, one by one. */
+	private static void merge(Object target, JsonObject json, String path, java.util.List<String> problems) {
+		for (Field f : target.getClass().getFields()) {
+			int mod = f.getModifiers();
+			if (Modifier.isStatic(mod) || Modifier.isFinal(mod) || Modifier.isTransient(mod)) continue;
+			JsonElement value = json.get(f.getName());
+			if (value == null) continue;
+			String name = path + f.getName();
+			try {
+				Object current = f.get(target);
+				if (value.isJsonObject() && current != null && isSettingsObject(f.getType())) {
+					merge(current, value.getAsJsonObject(), name + ".", problems);
+					continue;
+				}
+				if (value.isJsonNull() && f.getType().isPrimitive()) {
+					problems.add(name);
+					continue;
+				}
+				Object parsed = GSON.fromJson(value, f.getGenericType());
+				if (parsed instanceof Double d && (d.isNaN() || d.isInfinite())) {
+					problems.add(name);
+					continue;
+				}
+				if (parsed == null && value.isJsonPrimitive() && f.getType().isEnum()) {
+					// an enum name this version does not know: keep the default
+					problems.add(name);
+					continue;
+				}
+				f.set(target, parsed);
+			} catch (RuntimeException | IllegalAccessException e) {
+				problems.add(name);
+			}
+		}
+	}
+
+	/** Nested settings objects of ours (merged field by field), as opposed to values and collections. */
+	private static boolean isSettingsObject(Class<?> type) {
+		return !type.isPrimitive() && !type.isEnum() && !type.isArray() && type.getName().startsWith("dev.nitrogenium.");
+	}
+
 	private static NitrogeniumConfig load() {
 		Path file = path();
 		Path legacy = FabricLoader.getInstance().getConfigDir().resolve("frostx.json");
+		Path tmp = file.resolveSibling(Nitrogenium.MOD_ID + ".json.tmp");
 		if (!Files.exists(file) && Files.exists(legacy)) {
 			// the mod was called FrostX before: keep the player's settings
 			try {
 				Files.copy(legacy, file);
 			} catch (IOException ignored) {
+				// read the defaults instead
+			}
+		}
+		if (!Files.exists(file) && Files.isRegularFile(tmp)) {
+			// the game stopped between writing the new file and moving it into place
+			try {
+				Files.move(tmp, file);
+				Nitrogenium.LOGGER.info("Recovered {} from an interrupted save", file);
+			} catch (IOException ignored) {
+				// read the defaults instead
 			}
 		}
 		if (Files.isRegularFile(file)) {
-			try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-				NitrogeniumConfig cfg = GSON.fromJson(reader, NitrogeniumConfig.class);
-				if (cfg != null) {
-					cfg.sanitize();
-					createdFresh = false;
-					return cfg;
-				}
-			} catch (IOException | JsonParseException e) {
-				Nitrogenium.LOGGER.warn("Could not read {}, backing it up and using defaults", file, e);
-				try {
-					Files.move(file, file.resolveSibling(Nitrogenium.MOD_ID + ".json.broken"), StandardCopyOption.REPLACE_EXISTING);
-				} catch (IOException ignored) {
-					// best effort only
-				}
+			String text;
+			try {
+				text = Files.readString(file, StandardCharsets.UTF_8);
+			} catch (IOException e) {
+				Nitrogenium.LOGGER.warn("Could not read {}, using defaults for this session", file, e);
+				createdFresh = false;
+				NitrogeniumConfig cfg = new NitrogeniumConfig();
+				cfg.sanitize();
+				// do not overwrite a file that may only be temporarily unreadable
+				lastWritten = null;
+				return cfg;
 			}
+			Parsed parsed = parse(text);
+			String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+			if (!parsed.wasJson()) {
+				Nitrogenium.LOGGER.warn("{} is not valid JSON; kept as .broken-{} and using defaults", file, stamp);
+				backup(file, Nitrogenium.MOD_ID + ".json.broken-" + stamp, true);
+				createdFresh = true;
+				return parsed.config();
+			}
+			if (!parsed.problems().isEmpty()) {
+				Nitrogenium.LOGGER.warn("{}: invalid values reset to defaults: {} (original kept as .invalid-{})",
+						file, String.join(", ", parsed.problems()), stamp);
+				backup(file, Nitrogenium.MOD_ID + ".json.invalid-" + stamp, false);
+			}
+			createdFresh = false;
+			lastWritten = parsed.problems().isEmpty() ? text : null;
+			return parsed.config();
 		}
 		createdFresh = true;
 		NitrogeniumConfig cfg = new NitrogeniumConfig();
@@ -329,23 +457,52 @@ public final class NitrogeniumConfig {
 		return cfg;
 	}
 
-	/** Writes atomically (temp file + move) so a crash never leaves a half-written config. */
-	public static void save() {
+	private static void backup(Path file, String name, boolean move) {
+		try {
+			Path target = file.resolveSibling(name);
+			if (move) Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
+			else Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException ignored) {
+			// best effort only
+		}
+	}
+
+	/**
+	 * Writes atomically: the JSON goes to a temporary file, is flushed to the storage device
+	 * (power loss on a phone must not leave an empty file), then moved over the old file. Skipped
+	 * when nothing changed since the last read or write.
+	 */
+	public static synchronized void save() {
 		NitrogeniumConfig cfg = get();
+		String json = GSON.toJson(cfg);
+		if (json.equals(lastWritten)) return;
 		Path file = path();
 		Path tmp = file.resolveSibling(Nitrogenium.MOD_ID + ".json.tmp");
 		try {
 			Files.createDirectories(file.getParent());
-			try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-				GSON.toJson(cfg, writer);
+			try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(tmp, java.nio.file.StandardOpenOption.CREATE,
+					java.nio.file.StandardOpenOption.TRUNCATE_EXISTING, java.nio.file.StandardOpenOption.WRITE)) {
+				java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(json.getBytes(StandardCharsets.UTF_8));
+				while (buf.hasRemaining()) ch.write(buf);
+				try {
+					ch.force(true);
+				} catch (IOException | UnsupportedOperationException ignored) {
+					// not every file system supports it; the move below is still atomic where possible
+				}
 			}
 			try {
 				Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			} catch (IOException atomicUnsupported) {
 				Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
 			}
+			lastWritten = json;
 		} catch (IOException e) {
 			Nitrogenium.LOGGER.error("Could not save {}", file, e);
+			try {
+				Files.deleteIfExists(tmp);
+			} catch (IOException ignored) {
+				// nothing more to do
+			}
 		}
 	}
 

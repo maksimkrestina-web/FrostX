@@ -5,10 +5,6 @@ import dev.nitrogenium.Nitrogenium;
 import java.lang.management.ManagementFactory;
 import java.lang.management.RuntimeMXBean;
 import java.lang.management.ThreadMXBean;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Finds out WHO fills the heap: every 15 s it logs how many MB/s each thread group allocated
@@ -82,11 +78,21 @@ public final class AllocationMonitor {
 		Nitrogenium.LOGGER.info(sb.toString());
 	}
 
+	private static final int MAX_GROUPS = 64;
+
+	/**
+	 * Sampling loop. Thread ids are sorted so the previous round can be found by binary search in
+	 * plain arrays; names are looked up (one {@code getThreadInfo} call) only for threads not seen
+	 * before, and groups are summed in fixed arrays: no boxed maps per round. Rates use the measured
+	 * time between samples, not the nominal interval.
+	 */
 	private static void loop(com.sun.management.ThreadMXBean bean) {
-		// thread id -> allocated bytes / name at the previous sample; rebuilt every round, so threads
-		// that ended are dropped instead of accumulating
-		Map<Long, Long> previous = new HashMap<>();
-		Map<Long, String> names = new HashMap<>();
+		long[] prevIds = new long[0];
+		long[] prevBytes = new long[0];
+		String[] prevNames = new String[0];
+		String[] groupNames = new String[MAX_GROUPS];
+		long[] groupBytes = new long[MAX_GROUPS];
+		long prevNanos = System.nanoTime();
 		while (true) {
 			try {
 				Thread.sleep(INTERVAL_MS);
@@ -95,47 +101,81 @@ public final class AllocationMonitor {
 			}
 			if (Boolean.getBoolean("nitrogenium.threadDump")) dumpThreads(bean);
 			try {
+				long now = System.nanoTime();
+				double seconds = Math.max(0.001, (now - prevNanos) / 1.0e9);
+				prevNanos = now;
 				long[] ids = bean.getAllThreadIds();
+				java.util.Arrays.sort(ids);
 				long[] bytes = bean.getThreadAllocatedBytes(ids);
-				// maxDepth 0: names and states only, no stack walk, so the JVM does not stop the world
-				java.lang.management.ThreadInfo[] infos = bean.getThreadInfo(ids, 0);
-				Map<Long, Long> current = new HashMap<>(ids.length * 2);
-				Map<Long, String> currentNames = new HashMap<>(ids.length * 2);
-				Map<String, Long> byGroup = new HashMap<>();
+				String[] names = new String[ids.length];
+				int unknown = 0;
+				for (int i = 0; i < ids.length; i++) {
+					int at = java.util.Arrays.binarySearch(prevIds, ids[i]);
+					if (at >= 0) names[i] = prevNames[at];
+					else unknown++;
+				}
+				if (unknown > 0) {
+					long[] ask = new long[unknown];
+					int[] where = new int[unknown];
+					for (int i = 0, k = 0; i < ids.length; i++) {
+						if (names[i] == null) {
+							ask[k] = ids[i];
+							where[k++] = i;
+						}
+					}
+					// maxDepth 0: names only, no stack walk, so the JVM does not stop the world
+					java.lang.management.ThreadInfo[] infos = bean.getThreadInfo(ask, 0);
+					for (int k = 0; k < unknown; k++) {
+						if (infos[k] != null) names[where[k]] = infos[k].getThreadName();
+					}
+				}
+				int groups = 0;
 				long total = 0;
 				for (int i = 0; i < ids.length; i++) {
-					if (bytes[i] < 0 || infos[i] == null) continue;
-					long id = ids[i];
-					String name = names.get(id);
-					if (name == null) name = infos[i].getThreadName();
-					current.put(id, bytes[i]);
-					currentNames.put(id, name);
-					Long before = previous.get(id);
-					if (before == null) continue;
-					long delta = Math.max(0, bytes[i] - before);
+					if (bytes[i] < 0 || names[i] == null) continue;
+					int at = java.util.Arrays.binarySearch(prevIds, ids[i]);
+					if (at < 0) continue;
+					long delta = Math.max(0, bytes[i] - prevBytes[at]);
+					if (delta == 0) continue;
 					total += delta;
-					byGroup.merge(group(name), delta, Long::sum);
+					String g = group(names[i]);
+					int gi = 0;
+					while (gi < groups && !groupNames[gi].equals(g)) gi++;
+					if (gi == groups) {
+						if (groups == MAX_GROUPS) gi = MAX_GROUPS - 1; // lump the rest together
+						else {
+							groupNames[groups] = g;
+							groupBytes[groups++] = 0;
+						}
+					}
+					groupBytes[gi] += delta;
 				}
-				previous = current;
-				names = currentNames;
+				prevIds = ids;
+				prevBytes = bytes;
+				prevNames = names;
 				if (total == 0) continue;
-				List<Map.Entry<String, Long>> sorted = new ArrayList<>(byGroup.entrySet());
-				sorted.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
 				StringBuilder sb = new StringBuilder();
-				int shown = 0;
-				for (Map.Entry<String, Long> e : sorted) {
-					if (shown++ == 5) break;
-					sb.append(e.getKey()).append(' ').append(mbPerSec(e.getValue())).append(" MB/s; ");
+				// top five by selection, no sorting of boxed entries
+				for (int shown = 0; shown < 5 && shown < groups; shown++) {
+					int best = shown;
+					for (int j = shown + 1; j < groups; j++) if (groupBytes[j] > groupBytes[best]) best = j;
+					long b = groupBytes[best];
+					String n = groupNames[best];
+					groupBytes[best] = groupBytes[shown];
+					groupNames[best] = groupNames[shown];
+					groupBytes[shown] = b;
+					groupNames[shown] = n;
+					sb.append(n).append(' ').append(mbPerSec(b, seconds)).append(" MB/s; ");
 				}
-				Nitrogenium.LOGGER.info("[Nitrogenium] Allocation {} MB/s total: {}", mbPerSec(total), sb.toString().trim());
+				Nitrogenium.LOGGER.info("[Nitrogenium] Allocation {} MB/s total: {}", mbPerSec(total, seconds), sb.toString().trim());
 			} catch (Throwable t) {
 				return;
 			}
 		}
 	}
 
-	private static String mbPerSec(long bytes) {
-		double v = bytes / (1024.0 * 1024.0) / (INTERVAL_MS / 1000.0);
+	private static String mbPerSec(long bytes, double seconds) {
+		double v = bytes / (1024.0 * 1024.0) / seconds;
 		return String.valueOf(Math.round(v * 10.0) / 10.0);
 	}
 

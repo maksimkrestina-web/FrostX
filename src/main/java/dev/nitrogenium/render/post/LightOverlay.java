@@ -8,7 +8,10 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.texture.GlTexture;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.EntityType;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.LightType;
 import org.joml.Matrix4f;
@@ -26,6 +29,14 @@ import java.nio.FloatBuffer;
  * The scan runs on the client tick every half second; drawing is one small raw-GL pass into the
  * world framebuffer with depth test, right after the world (before the hand), state saved and
  * restored like the built-in shaders.
+ * <p>
+ * Spawn spots are cached per 16x16x16 section and per block layer of it. A section is scanned again
+ * only when it was rebuilt (blocks or light changed there or next to it: {@link #markSectionDirty},
+ * called from the chunk upload) or after {@link #REFRESH_TICKS} as a safety net (sections that hold
+ * only air are never rebuilt, and the light of their neighbours can still change). Walking around
+ * only scans the layers that come into range, so standing or walking in a lit base costs next to
+ * nothing instead of ~16 000 block checks twice a second. At most {@link #CELL_BUDGET} cells are
+ * scanned per scan tick, nearest sections first.
  */
 public final class LightOverlay {
 	private static final int RADIUS = 16, UP = 6, DOWN = 12;
@@ -39,6 +50,80 @@ public final class LightOverlay {
 	private static int originX, originY, originZ;
 	private static int ticks;
 	private static boolean dirty;
+
+	// ---------------------------------------------------------------- spawn spot cache
+	/** A cached section is checked again after this many ticks even without a rebuild (10 s). */
+	private static final int REFRESH_TICKS = 200;
+	/** Block cells checked per scan tick at most (one section layer is 256). */
+	private static final int CELL_BUDGET = 24_576;
+	/** Cached sections are dropped once they are this many sections outside the scan window. */
+	private static final int EVICT_MARGIN = 2;
+	private static final Long2ObjectOpenHashMap<SectionSpots> CACHE = new Long2ObjectOpenHashMap<>();
+	/** Sections rebuilt since their last scan (only keys present in {@link #CACHE}). */
+	private static final LongOpenHashSet DIRTY = new LongOpenHashSet();
+	private static int cacheWorld;
+	private static long tickClock;
+	// scan window of the last spot update and whether the drawn spots changed since
+	private static int lastOriginX = Integer.MIN_VALUE, lastOriginY, lastOriginZ;
+	private static boolean spotsChanged;
+	private static boolean lastSpawn, lastChunks;
+	// reused per scan: sections of the window, ordered nearest first
+	private static final long[] ORDER_KEYS = new long[64];
+	private static final int[] ORDER_DIST = new int[64];
+
+	/** Spawn spots of one section: packed local x | y << 4 | z << 8 | yellow << 12. */
+	private static final class SectionSpots {
+		int[] spots = new int[16];
+		int count;
+		/** Bit per local block layer (0..15) that has been scanned. */
+		int layers;
+		long scannedAt;
+
+		void add(int packed) {
+			if (count == spots.length) spots = java.util.Arrays.copyOf(spots, count * 2);
+			spots[count++] = packed;
+		}
+
+		/** Drops the spots of the given layers (bit mask), keeps the others. */
+		void removeLayers(int mask) {
+			int n = 0;
+			for (int i = 0; i < count; i++) {
+				int sp = spots[i];
+				if ((mask & (1 << ((sp >> 4) & 15))) == 0) spots[n++] = sp;
+			}
+			count = n;
+		}
+	}
+
+	private static long key(int sx, int sy, int sz) {
+		return ((long) (sx & 0x3FFFFF) << 42) | ((long) (sz & 0x3FFFFF) << 20) | (sy & 0xFFFFF);
+	}
+
+	/**
+	 * A chunk section was rebuilt (render thread, from the chunk upload): blocks or light changed in
+	 * it. It and its neighbours are scanned again: a torch lights the sections around it, and the
+	 * cell a mob would stand in can lie in the section above the ground it stands on.
+	 */
+	public static void markSectionDirty(long sectionPos) {
+		if (CACHE.isEmpty()) return;
+		int sx = ChunkSectionPos.unpackX(sectionPos), sy = ChunkSectionPos.unpackY(sectionPos), sz = ChunkSectionPos.unpackZ(sectionPos);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dy = -1; dy <= 1; dy++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					long k = key(sx + dx, sy + dy, sz + dz);
+					if (CACHE.containsKey(k)) DIRTY.add(k);
+				}
+			}
+		}
+	}
+
+	private static void clearCache() {
+		CACHE.clear();
+		CACHE.trim();
+		DIRTY.clear();
+		DIRTY.trim();
+		lastOriginX = Integer.MIN_VALUE; // the next scan rebuilds the geometry
+	}
 
 	private static GlProgram program;
 	private static int vao, vbo, fbo;
@@ -56,19 +141,44 @@ public final class LightOverlay {
 		boolean spawn = cfg.lightOverlay, chunks = cfg.chunkBorders;
 		if ((!spawn && !chunks) || client.world == null || client.player == null) {
 			redVerts = yellowVerts = iceVerts = violetVerts = 0;
+			if (!CACHE.isEmpty()) clearCache();
+			lastOriginX = Integer.MIN_VALUE; // turned on again later: rebuild at once
 			return;
 		}
+		tickClock++;
 		if (++ticks % 10 != 0) return;
 		ClientWorld world = client.world;
+		int worldId = System.identityHashCode(world);
+		if (worldId != cacheWorld) {
+			clearCache();
+			cacheWorld = worldId;
+		}
 		BlockPos center = client.player.getBlockPos();
-		originX = center.getX();
-		originY = center.getY();
-		originZ = center.getZ();
+		int ox = center.getX(), oy = center.getY(), oz = center.getZ();
+		boolean moved = ox != lastOriginX || oy != lastOriginY || oz != lastOriginZ;
+		originX = ox;
+		originY = oy;
+		originZ = oz;
+		boolean rebuild = moved || spawn != lastSpawn || chunks != lastChunks;
+		if (spawn) {
+			updateSpawnCache(world);
+			rebuild |= spotsChanged;
+		} else if (!CACHE.isEmpty()) {
+			clearCache();
+		}
+		// nothing new (same block, same spots, same settings): the uploaded buffer stays as it is
+		if (!rebuild) return;
+		lastSpawn = spawn;
+		lastChunks = chunks;
+		lastOriginX = ox;
+		lastOriginY = oy;
+		lastOriginZ = oz;
+		spotsChanged = false;
 		RED.clear();
 		YELLOW.clear();
 		ICE.clear();
 		VIOLET.clear();
-		if (spawn) scanSpawns(world, RED, YELLOW);
+		if (spawn) emitSpawns(RED, YELLOW);
 		if (chunks) chunkBorders(ICE, VIOLET);
 		redVerts = RED.n / 3;
 		yellowVerts = YELLOW.n / 3;
@@ -80,6 +190,8 @@ public final class LightOverlay {
 	/** Leaving the world: give back the scan buffers (they grow with the busiest scan seen). */
 	public static void reset() {
 		redVerts = yellowVerts = iceVerts = violetVerts = 0;
+		clearCache();
+		cacheWorld = 0;
 		RED.shrink();
 		YELLOW.shrink();
 		ICE.shrink();
@@ -87,22 +199,130 @@ public final class LightOverlay {
 		dirty = true;
 	}
 
-	private static void scanSpawns(ClientWorld world, FloatList r, FloatList y) {
-		BlockPos.Mutable pos = new BlockPos.Mutable(), below = new BlockPos.Mutable();
-		for (int dx = -RADIUS; dx <= RADIUS; dx++) {
-			for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-				if (dx * dx + dz * dz > RADIUS * RADIUS) continue;
-				for (int dy = UP; dy >= -DOWN; dy--) {
-					pos.set(originX + dx, originY + dy, originZ + dz);
-					below.set(pos.getX(), pos.getY() - 1, pos.getZ());
-					BlockState at = world.getBlockState(pos);
-					if (!at.getCollisionShape(world, pos).isEmpty() || !at.getFluidState().isEmpty()) continue;
-					BlockState ground = world.getBlockState(below);
-					if (!ground.isSideSolidFullSquare(world, below, Direction.UP)) continue;
-					if (!ground.allowsSpawning(world, below, EntityType.ZOMBIE)) continue;
-					if (world.getLightLevel(LightType.BLOCK, pos) > 0) continue;
-					cross(world.getLightLevel(LightType.SKY, pos) > 0 ? y : r, dx, dy, dz);
+	/**
+	 * Brings the cached spots of every section in the scan window up to date, nearest sections first,
+	 * within {@link #CELL_BUDGET}. Sets {@link #spotsChanged} when any section was (re)scanned.
+	 */
+	private static void updateSpawnCache(ClientWorld world) {
+		int minSx = (originX - RADIUS) >> 4, maxSx = (originX + RADIUS) >> 4;
+		int minSz = (originZ - RADIUS) >> 4, maxSz = (originZ + RADIUS) >> 4;
+		int minY = originY - DOWN, maxY = originY + UP;
+		int minSy = minY >> 4, maxSy = maxY >> 4;
+		int psx = originX >> 4, psy = originY >> 4, psz = originZ >> 4;
+
+		// forget sections far outside the window (memory stays bounded however far the player walks)
+		if (CACHE.size() > 48) {
+			var it = CACHE.long2ObjectEntrySet().fastIterator();
+			while (it.hasNext()) {
+				long k = it.next().getLongKey();
+				int sx = (int) (k >> 42), sz = (int) (k << 22 >> 42), sy = (int) (k << 44 >> 44);
+				if (sx < minSx - EVICT_MARGIN || sx > maxSx + EVICT_MARGIN || sz < minSz - EVICT_MARGIN || sz > maxSz + EVICT_MARGIN
+						|| sy < minSy - EVICT_MARGIN || sy > maxSy + EVICT_MARGIN) {
+					it.remove();
+					DIRTY.remove(k);
 				}
+			}
+		}
+
+		// window sections, nearest to the player's section first (insertion sort, at most 4 x 4 x 3)
+		int n = 0;
+		for (int sx = minSx; sx <= maxSx; sx++) {
+			for (int sz = minSz; sz <= maxSz; sz++) {
+				// skip columns the scan circle does not reach
+				int nx = Math.max(sx * 16, Math.min(originX, sx * 16 + 15)) - originX;
+				int nz = Math.max(sz * 16, Math.min(originZ, sz * 16 + 15)) - originZ;
+				if (nx * nx + nz * nz > RADIUS * RADIUS) continue;
+				for (int sy = minSy; sy <= maxSy && n < ORDER_KEYS.length; sy++) {
+					int d = (sx - psx) * (sx - psx) + (sy - psy) * (sy - psy) + (sz - psz) * (sz - psz);
+					int i = n++;
+					while (i > 0 && ORDER_DIST[i - 1] > d) {
+						ORDER_DIST[i] = ORDER_DIST[i - 1];
+						ORDER_KEYS[i] = ORDER_KEYS[i - 1];
+						i--;
+					}
+					ORDER_DIST[i] = d;
+					ORDER_KEYS[i] = key(sx, sy, sz);
+				}
+			}
+		}
+
+		BlockPos.Mutable pos = new BlockPos.Mutable(), below = new BlockPos.Mutable();
+		int budget = CELL_BUDGET;
+		for (int i = 0; i < n && budget > 0; i++) {
+			long k = ORDER_KEYS[i];
+			int sx = (int) (k >> 42), sz = (int) (k << 22 >> 42), sy = (int) (k << 44 >> 44);
+			int baseY = sy << 4;
+			// layers of this section inside the vertical window
+			int ly0 = Math.max(0, minY - baseY), ly1 = Math.min(15, maxY - baseY);
+			if (ly0 > ly1) continue;
+			int want = ((1 << (ly1 + 1)) - 1) & ~((1 << ly0) - 1);
+			SectionSpots sec = CACHE.get(k);
+			boolean stale = sec != null && (DIRTY.contains(k) || tickClock - sec.scannedAt > REFRESH_TICKS);
+			int todo;
+			if (sec == null) {
+				sec = new SectionSpots();
+				CACHE.put(k, sec);
+				todo = want;
+			} else if (stale) {
+				todo = want;
+			} else {
+				todo = want & ~sec.layers;
+			}
+			if (todo == 0) continue;
+			if (stale) {
+				// the whole section is redone: layers outside the window are forgotten, not kept stale
+				sec.removeLayers(0xFFFF);
+				sec.layers = 0;
+				DIRTY.remove(k);
+				sec.scannedAt = tickClock;
+			} else if (sec.layers == 0) {
+				sec.scannedAt = tickClock;
+			}
+			for (int ly = 0; ly < 16; ly++) {
+				if ((todo & (1 << ly)) == 0) continue;
+				scanLayer(world, sec, sx << 4, baseY + ly, sz << 4, ly, pos, below);
+				sec.layers |= 1 << ly;
+				budget -= 256;
+			}
+			spotsChanged = true;
+		}
+	}
+
+	/** One 16 x 16 block layer of a section: spots where a mob could spawn (cell empty, ground solid, dark). */
+	private static void scanLayer(ClientWorld world, SectionSpots sec, int x0, int y, int z0, int ly,
+			BlockPos.Mutable pos, BlockPos.Mutable below) {
+		for (int lx = 0; lx < 16; lx++) {
+			for (int lz = 0; lz < 16; lz++) {
+				pos.set(x0 + lx, y, z0 + lz);
+				BlockState at = world.getBlockState(pos);
+				if (!at.getCollisionShape(world, pos).isEmpty() || !at.getFluidState().isEmpty()) continue;
+				below.set(pos.getX(), y - 1, pos.getZ());
+				BlockState ground = world.getBlockState(below);
+				if (!ground.isSideSolidFullSquare(world, below, Direction.UP)) continue;
+				if (!ground.allowsSpawning(world, below, EntityType.ZOMBIE)) continue;
+				if (world.getLightLevel(LightType.BLOCK, pos) > 0) continue;
+				boolean yellow = world.getLightLevel(LightType.SKY, pos) > 0;
+				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
+			}
+		}
+	}
+
+	/** Crosses for the cached spots inside the scan circle and height window around the player. */
+	private static void emitSpawns(FloatList r, FloatList y) {
+		int minY = originY - DOWN, maxY = originY + UP;
+		var it = CACHE.long2ObjectEntrySet().fastIterator();
+		while (it.hasNext()) {
+			var e = it.next();
+			long k = e.getLongKey();
+			SectionSpots sec = e.getValue();
+			int x0 = (int) (k >> 42) << 4, z0 = (int) (k << 22 >> 42) << 4, y0 = (int) (k << 44 >> 44) << 4;
+			for (int i = 0; i < sec.count; i++) {
+				int sp = sec.spots[i];
+				int wy = y0 + ((sp >> 4) & 15);
+				if (wy < minY || wy > maxY) continue;
+				int dx = x0 + (sp & 15) - originX, dz = z0 + ((sp >> 8) & 15) - originZ;
+				if (dx * dx + dz * dz > RADIUS * RADIUS) continue;
+				cross((sp & (1 << 12)) != 0 ? y : r, dx, wy - originY, dz);
 			}
 		}
 	}
@@ -193,6 +413,7 @@ public final class LightOverlay {
 				throw new IllegalStateException("light overlay framebuffer incomplete");
 			}
 			GL11.glViewport(0, 0, fb.textureWidth, fb.textureHeight);
+			PostProcessor.markCapsChanged();
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
 			GL20.glUseProgram(program.id);

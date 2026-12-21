@@ -108,6 +108,26 @@ public final class VanillaOption implements OptionControl {
 		binding().cycle(direction);
 	}
 
+	@Override
+	public boolean resettable() {
+		return true;
+	}
+
+	/** Compares with the option's own default (vanilla's, read through the access widener). */
+	@Override
+	public boolean isDefault() {
+		SimpleOption<?> o = binding().option;
+		Object d = o.defaultValue;
+		Object v = o.getValue();
+		if (d instanceof Double a && v instanceof Double b) return Math.abs(a - b) < 1e-9;
+		return java.util.Objects.equals(d, v);
+	}
+
+	@Override
+	public void resetToDefault() {
+		binding().reset();
+	}
+
 	/** Typed view of one SimpleOption. */
 	private static final class Binding<T> {
 		final SimpleOption<T> option;
@@ -191,6 +211,12 @@ public final class VanillaOption implements OptionControl {
 			previewValue = null;
 			(direction < 0 ? slider.getPrevious(option.getValue()) : slider.getNext(option.getValue()))
 					.ifPresent(option::setValue);
+		}
+
+		void reset() {
+			previewValue = null;
+			// setValue validates and runs vanilla's change callback (chunk reload, texture reload...)
+			if (!java.util.Objects.equals(option.getValue(), option.defaultValue)) option.setValue(option.defaultValue);
 		}
 
 		void cycle(int direction) {

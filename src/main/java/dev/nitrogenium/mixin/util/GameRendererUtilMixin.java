@@ -33,12 +33,12 @@ public abstract class GameRendererUtilMixin {
 	@Unique
 	private static final Matrix4f[] NITROGENIUM$MATRICES = new Matrix4f[3];
 
-	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
+	@ModifyReturnValue(method = "getFov", at = @At("RETURN"), require = 0)
 	private float nitrogenium$zoomFov(float fov) {
 		return Zoom.applyToFov(fov);
 	}
 
-	@Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "renderHand", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$hideHandWhileZoomed(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
 		if (Zoom.hideHand()) ci.cancel();
 	}

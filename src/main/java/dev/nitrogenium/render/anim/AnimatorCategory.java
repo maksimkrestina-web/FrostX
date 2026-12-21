@@ -5,4 +5,9 @@ public interface AnimatorCategory {
 	byte nitrogenium$category();
 
 	void nitrogenium$setCategory(byte category);
+
+	/** {@link AnimationVisibility} bit of the sprite, -1 when it is not tracked. */
+	byte nitrogenium$visibilityBit();
+
+	void nitrogenium$setVisibilityBit(byte bit);
 }

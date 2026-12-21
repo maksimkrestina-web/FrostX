@@ -382,6 +382,7 @@ public final class TerrainShader {
 		return lastFragmentSource;
 	}
 
+
 	/** Patched vertex and fragment source of core/terrain. */
 	public record Patched(String vertex, String fragment) {
 	}
@@ -451,6 +452,7 @@ public final class TerrainShader {
 		}
 		patchOk = p != null;
 		if (p == null) return unexpected(src);
+		warned = false; // a later incompatible pack (after a resource reload) is reported again
 		patched++;
 		applied = defs;
 		return vertex ? p.vertex() : p.fragment();

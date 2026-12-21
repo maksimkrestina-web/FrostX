@@ -24,6 +24,19 @@ public abstract class BuiltBufferMixin implements FaceRangeHolder {
 		this.nitrogenium$regionShifted = shifted;
 	}
 
+	@Unique
+	private int nitrogenium$animMask;
+
+	@Override
+	public int nitrogenium$getAnimMask() {
+		return nitrogenium$animMask;
+	}
+
+	@Override
+	public void nitrogenium$setAnimMask(int mask) {
+		this.nitrogenium$animMask = mask;
+	}
+
 	@Override
 	public FaceRanges nitrogenium$getFaceRanges() {
 		return nitrogenium$faceRanges;

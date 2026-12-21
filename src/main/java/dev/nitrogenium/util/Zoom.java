@@ -4,14 +4,20 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 
 /**
  * Optifine-style zoom. The view narrows smoothly while the key is held (or toggled), the scroll
- * wheel changes the zoom level, and mouse/touch look slows down in proportion so aiming stays
- * precise.
+ * wheel changes the zoom level, and mouse/touch look slows down with it so aiming stays precise.
+ * <p>
+ * The zoom factor moves towards its goal exponentially in log space (zooming in and out feel
+ * equally fast at any frame rate). Mouse sensitivity follows the same animated value and uses the
+ * real angle ratio {@code tan(fov/2/zoom) / tan(fov/2)}, so the crosshair moves over the same
+ * on-screen distance for the same hand movement at every zoom level.
  */
 public final class Zoom {
 	private static boolean wanted;
 	private static double current = 1.0;
 	private static double level = Double.NaN;
 	private static long lastNanos;
+	/** Field of view before the zoom, from the last {@link #applyToFov} call (degrees). */
+	private static float baseFov = 70f;
 
 	private Zoom() {
 	}
@@ -31,11 +37,18 @@ public final class Zoom {
 		if (!cfg.zoomSmooth) {
 			current = goal;
 		} else {
-			// exponential approach in log space: zooming in and out feel equally fast
 			double k = 1.0 - Math.exp(-dt * 14.0);
 			current = Math.exp(Math.log(current) + (Math.log(goal) - Math.log(current)) * k);
 			if (Math.abs(current - goal) < 0.002) current = goal;
 		}
+	}
+
+	/** Leaving the world: no zoom carried into the next one. */
+	public static void reset() {
+		wanted = false;
+		current = 1.0;
+		level = Double.NaN;
+		lastNanos = 0;
 	}
 
 	public static boolean isZooming() {
@@ -48,11 +61,15 @@ public final class Zoom {
 	}
 
 	public static float applyToFov(float fov) {
+		if (fov > 1f && fov < 179f) baseFov = fov;
 		return current > 1.0001 ? (float) (fov / current) : fov;
 	}
 
 	public static double sensitivityScale() {
-		return current > 1.0001 && NitrogeniumConfig.get().zoomReduceSensitivity ? 1.0 / current : 1.0;
+		if (current <= 1.0001 || !NitrogeniumConfig.get().zoomReduceSensitivity) return 1.0;
+		double half = Math.toRadians(baseFov) / 2.0;
+		double ratio = Math.tan(half / current) / Math.tan(half);
+		return Math.max(0.01, Math.min(1.0, ratio));
 	}
 
 	public static boolean hideHand() {

@@ -86,14 +86,15 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 	 * Minecraft sizes its main worker pool (chunk meshing, world generation, IO helpers) from the
 	 * {@code max.bg.threads} system property when its Util class initializes, which happens after
 	 * mixin plugins load. On phones the default (cores - 1) spreads work over every little core and
-	 * starves the render and server threads, which shows up as stutter while chunks load.
+	 * starves the render and server threads, which shows up as stutter while chunks load; on PCs
+	 * with many SMT threads it leaves only one logical core to the render, server and sound threads.
+	 * The pool only ever gets smaller than vanilla's (the property is an upper limit).
 	 * A value set by the launcher or the user always wins.
 	 */
 	private static void applyWorkerThreadBudget(NitrogeniumConfig cfg) {
 		try {
 			if (!cfg.limitWorkerThreads || System.getProperty("max.bg.threads") != null) return;
 			dev.nitrogenium.core.detect.EnvironmentInfo env = dev.nitrogenium.core.detect.EnvironmentDetector.detectEarly();
-			if (!env.android()) return;
 			int workers = dev.nitrogenium.cpu.threading.ThreadBudget.workerThreads(cfg, env);
 			System.setProperty("max.bg.threads", Integer.toString(workers));
 			Nitrogenium.LOGGER.info("[Nitrogenium] Worker threads: {} of {} cores ({} performance cores)", workers, env.cpuCores(), env.bigCores());

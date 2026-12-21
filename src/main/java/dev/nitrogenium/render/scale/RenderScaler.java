@@ -19,8 +19,9 @@ import org.lwjgl.opengl.GL30;
  * While {@code GameRenderer.renderWorld} runs, {@link MinecraftClient#getFramebuffer()} returns a
  * smaller framebuffer, so the world and every transient target derived from it (Fabulous layers,
  * clouds, weather, entity outlines) are rendered at the reduced size; viewports follow the target
- * size. When the world pass ends, the image is stretched onto the real framebuffer with one
- * {@code glBlitFramebuffer} and the GUI is drawn over it at full resolution.
+ * size. When the world pass ends, the image is stretched onto the real framebuffer (a clamped bicubic
+ * shader for the smooth filter, a {@code glBlitFramebuffer} for nearest or as the fallback) and the
+ * GUI is drawn over it at full resolution.
  */
 public final class RenderScaler {
 	private static final double MIN_SCALE = 0.25;
@@ -81,11 +82,19 @@ public final class RenderScaler {
 		try {
 			int srcTex = ((GlTexture) src.getColorAttachment()).getGlId();
 			int dstTex = ((GlTexture) dst.getColorAttachment()).getGlId();
+			GlStateManager._disableScissorTest();
+			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
+			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
+			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
+					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.textureWidth, src.textureHeight,
+					dstTex, dst.textureWidth, dst.textureHeight)) {
+				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+				return;
+			}
 			if (readFbo == 0) {
 				readFbo = GL30.glGenFramebuffers();
 				drawFbo = GL30.glGenFramebuffers();
 			}
-			GlStateManager._disableScissorTest();
 			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, srcTex, 0);
 			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);

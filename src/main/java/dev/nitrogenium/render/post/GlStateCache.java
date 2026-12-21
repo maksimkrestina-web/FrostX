@@ -18,11 +18,18 @@ import dev.nitrogenium.mixin.render.shader.GlCommandEncoderAccessor;
  * encoder to bind its program again on the next pass.
  * <p>
  * Off with {@code cachedGlState = false}; also falls back for good if anything here fails.
+ * <p>
+ * {@link PostProcessor#restore()} builds on this: it puts back only the texture units the passes
+ * bound and only the caps whose saved value differs from the pass baseline, so a frame with the
+ * built-in shaders costs a handful of state calls on top of its draws, and no queries.
  */
 public final class GlStateCache {
 	private static boolean broken;
 	/** null until checked: whether the command-encoder accessor mixin is applied (it can be left out). */
 	private static Boolean encoderPatched;
+	/** The device and its command encoder, looked up once instead of on every restore. */
+	private static Object encoderDevice;
+	private static GlCommandEncoderAccessor encoder;
 
 	private GlStateCache() {
 	}
@@ -108,6 +115,11 @@ public final class GlStateCache {
 
 	/** The next render pass binds its program again (we bound ours with raw GL). */
 	static void invalidateProgram() {
-		((GlCommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).nitrogenium$setCurrentProgram(null);
+		var device = RenderSystem.getDevice();
+		if (device != encoderDevice || encoder == null) {
+			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();
+			encoderDevice = device;
+		}
+		encoder.nitrogenium$setCurrentProgram(null);
 	}
 }

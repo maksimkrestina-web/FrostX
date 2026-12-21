@@ -1,5 +1,7 @@
 #version 330 core
 // Volumetric clouds: ray-marched layer with fbm noise, lit towards the sun. Half resolution.
+// Far clouds sink into the horizon haze; sunrise, sunset, night and rain come in through the sun
+// colour, sun strength and sky colours the CPU uploads every frame.
 #include "common.glsl"
 uniform sampler2D DepthInfo;
 uniform int UseDepth;
@@ -78,9 +80,7 @@ void main() {
     vec3 dir = viewDirAt(uv);
     float limit = 4000.0;
     if (UseDepth == 1) {
-        ivec2 ds = textureSize(DepthInfo, 0);
-        vec4 d = texelFetch(DepthInfo, clamp(ivec2(uv * vec2(ds)), ivec2(0), ds - 1), 0);
-        float dist = unpack16(d.rg);
+        float dist = unpack16(fetchAt(DepthInfo, uv, textureSize(DepthInfo, 0)).rg);
         if (dist < 0.9999) limit = dist * Far;
     }
     if (abs(dir.y) < 1e-4) { fragColor = vec4(0.0); return; }
@@ -126,5 +126,7 @@ void main() {
     float alpha = clamp(1.0 - trans, 0.0, 1.0);
     float haze = smoothstep(400.0, 3200.0, t0) * (0.55 + 0.35 * Rain);
     col = mix(col, SkyColor * alpha, haze);
-    fragColor = vec4(min(col, vec3(1.0)) * fade, alpha * fade);
+    // premultiplied, so both get the same half-step dither (no bands in thin cloud edges and haze)
+    float dz = ditherStatic(gl_FragCoord.xy) * step(0.5 / 255.0, alpha * fade);
+    fragColor = vec4(min(col, vec3(1.0)) * fade + dz, alpha * fade + dz);
 }
