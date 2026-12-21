@@ -29,7 +29,7 @@ public final class Reminders {
 		boolean dead = client.player.isDeadOrDying();
 		if (dead && !wasDead && cfg.deathCoordinates) {
 			BlockPos p = client.player.blockPosition();
-			String dim = client.level.dimension().identifier().toString();
+			String dim = client.level.dimension().location().toString();
 			cfg.lastDeathX = p.getX();
 			cfg.lastDeathY = p.getY();
 			cfg.lastDeathZ = p.getZ();

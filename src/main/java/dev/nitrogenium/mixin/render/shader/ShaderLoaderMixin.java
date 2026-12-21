@@ -6,7 +6,7 @@ import com.mojang.blaze3d.opengl.GlDevice;
 import com.mojang.blaze3d.shaders.ShaderSource;
 import com.mojang.blaze3d.shaders.ShaderType;
 import dev.nitrogenium.render.terrain.TerrainShader;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(GlDevice.class)
 public abstract class ShaderLoaderMixin {
 	@WrapOperation(method = "compileShader(Lcom/mojang/blaze3d/opengl/GlDevice$ShaderCompilationKey;Lcom/mojang/blaze3d/shaders/ShaderSource;)Lcom/mojang/blaze3d/opengl/GlShaderModule;",
-			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/shaders/ShaderSource;get(Lnet/minecraft/resources/Identifier;Lcom/mojang/blaze3d/shaders/ShaderType;)Ljava/lang/String;"))
-	private String nitrogenium$patchTerrain(ShaderSource getter, Identifier id, ShaderType type, Operation<String> original) {
+			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/shaders/ShaderSource;get(Lnet/minecraft/resources/ResourceLocation;Lcom/mojang/blaze3d/shaders/ShaderType;)Ljava/lang/String;"))
+	private String nitrogenium$patchTerrain(ShaderSource getter, ResourceLocation id, ShaderType type, Operation<String> original) {
 		String source = original.call(getter, id, type);
 		if (source == null || !"minecraft".equals(id.getNamespace()) || !"core/terrain".equals(id.getPath())) return source;
 		boolean vertex = type == ShaderType.VERTEX;

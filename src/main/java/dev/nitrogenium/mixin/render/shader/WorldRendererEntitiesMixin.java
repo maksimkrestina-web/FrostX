@@ -26,7 +26,7 @@ public abstract class WorldRendererEntitiesMixin {
 		EntityRenderState state = original.call(renderer, entity, tickProgress);
 		Minecraft mc = Minecraft.getInstance();
 		Camera camera = mc.gameRenderer.getMainCamera();
-		if (entity == camera.entity() && !camera.isDetached() && OwnShadow.wanted(mc)) {
+		if (entity == camera.getEntity() && !camera.isDetached() && OwnShadow.wanted(mc)) {
 			state.y += OwnShadow.OFFSET;
 		}
 		return state;

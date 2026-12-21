@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Animated block textures that only terrain uses (water, lava, nether portal) do not advance while no
@@ -43,7 +43,7 @@ public final class AnimationVisibility {
 	}
 
 	/** Bit of a sprite id, or -1 if it is not tracked. */
-	public static byte bitOf(Identifier id) {
+	public static byte bitOf(ResourceLocation id) {
 		if (id == null || !"minecraft".equals(id.getNamespace())) return -1;
 		String path = id.getPath();
 		for (int i = 0; i < TRACKED.length; i++) {
@@ -89,7 +89,7 @@ public final class AnimationVisibility {
 		TextureAtlasSprite missing = atlas.missingSprite();
 		float[] s = SCRATCH;
 		for (int i = 0; i < TRACKED.length; i++) {
-			TextureAtlasSprite sp = atlas.getSprite(Identifier.fromNamespaceAndPath("minecraft", TRACKED[i]));
+			TextureAtlasSprite sp = atlas.getSprite(ResourceLocation.fromNamespaceAndPath("minecraft", TRACKED[i]));
 			boolean ok = sp != null && sp != missing;
 			s[i * 4] = ok ? sp.getU0() : Float.NaN;
 			s[i * 4 + 1] = ok ? sp.getV0() : Float.NaN;

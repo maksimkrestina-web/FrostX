@@ -1,7 +1,7 @@
 package dev.nitrogenium.render.anim;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Per-category switches for animated block textures. Every animated sprite advances each tick and,
@@ -14,7 +14,7 @@ public final class AnimatedTextures {
 	private AnimatedTextures() {
 	}
 
-	public static byte category(Identifier spriteId) {
+	public static byte category(ResourceLocation spriteId) {
 		if (spriteId == null) return OTHER;
 		String path = spriteId.getPath();
 		if (path.contains("water")) return WATER;

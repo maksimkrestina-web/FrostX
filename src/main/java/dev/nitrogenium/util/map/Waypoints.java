@@ -88,7 +88,7 @@ public final class Waypoints {
 		return LIST;
 	}
 
-	// Identifier#toString builds a new string per call; asked several times per frame (HUD, minimap)
+	// ResourceLocation#toString builds a new string per call; asked several times per frame (HUD, minimap)
 	private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimensionKey;
 	private static String dimensionName = "";
 
@@ -96,7 +96,7 @@ public final class Waypoints {
 		if (client.level == null) return "";
 		var key = client.level.dimension();
 		if (key != dimensionKey) {
-			dimensionName = key.identifier().toString();
+			dimensionName = key.location().toString();
 			dimensionKey = key;
 		}
 		return dimensionName;

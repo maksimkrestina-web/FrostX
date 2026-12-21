@@ -52,7 +52,7 @@ public final class MapTiles {
 
 	/** A chunk was (re)loaded: its tile is sampled again on the next pass. */
 	public static void onChunkLoad(ClientLevel world, int cx, int cz) {
-		TileStore s = STORES.get(world.dimension().identifier().toString());
+		TileStore s = STORES.get(world.dimension().location().toString());
 		if (s != null) s.markDirty(cx, cz);
 	}
 

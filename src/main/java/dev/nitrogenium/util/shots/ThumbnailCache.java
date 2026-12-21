@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Screenshot thumbnails for the gallery screen. A missing thumbnail is decoded and scaled down on
@@ -28,7 +28,7 @@ public final class ThumbnailCache {
 	/** Longest side of a thumbnail in pixels. */
 	public static final int SIZE = 192;
 
-	public record Thumb(Identifier id, int width, int height) {
+	public record Thumb(ResourceLocation id, int width, int height) {
 	}
 
 	private record Decoded(String key, NativeImage image, boolean failed) {
@@ -85,7 +85,7 @@ public final class ThumbnailCache {
 				continue;
 			}
 			try {
-				Identifier id = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "shot/" + (serial++));
+				ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "shot/" + (serial++));
 				NativeImage img = d.image();
 				Thumb thumb = new Thumb(id, img.getWidth(), img.getHeight());
 				client.getTextureManager().register(id, new DynamicTexture(() -> "nitrogenium screenshot thumbnail", img));

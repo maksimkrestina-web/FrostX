@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Anti-aliased art for the maps, rasterised at the screen's real pixel density (GUI scale × HUD
@@ -21,8 +21,8 @@ import net.minecraft.resources.Identifier;
  * Everything is rebuilt only when the size, density or HUD opacity changes.
  */
 final class MapArt {
-	static final Identifier FRAME = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap_frame");
-	static final Identifier SPRITES = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "map_sprites");
+	static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap_frame");
+	static final ResourceLocation SPRITES = ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "map_sprites");
 
 	// sprite cells, in GUI pixels: {x, size}
 	static final int[] ARROW = {0, 13}, DOT = {13, 4}, DOT_SHADOW = {17, 7}, PIN = {24, 8}, PIN_SHADOW = {32, 10}, BADGE = {42, 9};

@@ -17,7 +17,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Monster;
@@ -36,7 +36,7 @@ import net.minecraft.world.entity.player.Player;
  * </ul>
  */
 public final class FullMapScreen extends CryoScreen {
-	private static final Identifier ID = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "fullmap");
+	private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "fullmap");
 	private static final float MIN_ZOOM = 0.25f, MAX_ZOOM = 12f;
 	private static final long SAMPLE_BUDGET_NANOS = 3_000_000L;
 	private static final int TILES_PER_FRAME = 400;

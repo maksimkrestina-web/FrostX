@@ -21,7 +21,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
 public final class NitrogeniumClient implements ClientModInitializer {
@@ -35,7 +35,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		ThermalProbe.start();
 		dev.nitrogenium.governor.AllocationMonitor.start();
 
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
+		KeyMapping.Category category = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
 		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 				"key.nitrogenium.open_options", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
 		toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -48,9 +48,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
+		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
+		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {

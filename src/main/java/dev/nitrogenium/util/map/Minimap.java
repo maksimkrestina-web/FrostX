@@ -10,7 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Monster;
@@ -31,7 +31,7 @@ public final class Minimap {
 	/** Chunks around the player the minimap keeps fresh (its 64-block radius plus one). */
 	private static final int RADIUS_CHUNKS = 5;
 	private static final long SAMPLE_BUDGET_NANOS = 1_500_000L;
-	private static final Identifier ID = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap");
+	private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap");
 	private static DynamicTexture texture;
 	private static boolean failed;
 	private static final int[] PIXELS = new int[SIZE * SIZE];

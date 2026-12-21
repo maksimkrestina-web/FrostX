@@ -84,7 +84,7 @@ public final class ChunkStreaming {
 			lookValid = false;
 			return;
 		}
-		Vector3fc f = camera.forwardVector();
+		Vector3fc f = camera.getLookVector();
 		lookX = f.x();
 		lookY = f.y();
 		lookZ = f.z();

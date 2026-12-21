@@ -11,7 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import java.util.ArrayList;
@@ -190,7 +190,7 @@ public final class InfoHud {
 		if (cfg.infoHudBiome && world != null) {
 			world.getBiome(pos).unwrapKey().ifPresent(key ->
 					lines.add(Component.translatable("nitrogenium.info.biome",
-							Component.translatable(Util.makeDescriptionId("biome", key.identifier())))));
+							Component.translatable(Util.makeDescriptionId("biome", key.location())))));
 		}
 		if (cfg.infoHudLight && world != null) {
 			int block = world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
@@ -208,7 +208,7 @@ public final class InfoHud {
 			lines.add(fps);
 		}
 		if (cfg.deathCoordinates && cfg.lastDeathDimension != null && world != null
-				&& cfg.lastDeathDimension.equals(world.dimension().identifier().toString())) {
+				&& cfg.lastDeathDimension.equals(world.dimension().location().toString())) {
 			lines.add(Component.translatable("nitrogenium.info.death",
 					cfg.lastDeathX + " " + cfg.lastDeathY + " " + cfg.lastDeathZ).withStyle(net.minecraft.ChatFormatting.GRAY));
 		}

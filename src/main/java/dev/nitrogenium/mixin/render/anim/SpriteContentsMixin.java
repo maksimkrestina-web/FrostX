@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import dev.nitrogenium.render.anim.AnimatedTextures;
 import dev.nitrogenium.render.anim.AnimatorCategory;
 import net.minecraft.client.renderer.texture.SpriteContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class SpriteContentsMixin {
 	@Shadow
 	@Final
-	Identifier name;
+	ResourceLocation name;
 
 	@Inject(method = "createAnimationState", at = @At("RETURN"))
 	private void nitrogenium$tagAnimator(GpuBufferSlice slice, int index, CallbackInfoReturnable<SpriteContents.AnimationState> cir) {
