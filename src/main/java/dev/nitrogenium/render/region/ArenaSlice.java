@@ -22,7 +22,7 @@ public final class ArenaSlice extends GpuBuffer {
 	private boolean closed;
 
 	ArenaSlice(RegionArena arena, long sectionPos, int localIndex, int offset, int quads, @Nullable FaceRanges ranges) {
-		super(GpuBuffer.USAGE_VERTEX, (long) quads * arena.quadBytes);
+		super(GpuBuffer.USAGE_VERTEX, quads * arena.quadBytes);
 		this.arena = arena;
 		this.sectionPos = sectionPos;
 		this.localIndex = localIndex;
