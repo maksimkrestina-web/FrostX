@@ -50,6 +50,16 @@ public abstract class TerrainDrawListMixin {
 		FrameProfiler.end(FrameProfiler.DRAW);
 	}
 
+	/** {@code values()} clones the enum array on every call, once per visible section; the loop only reads it. */
+	@org.spongepowered.asm.mixin.Unique
+	private static final ChunkSectionLayer[] NITROGENIUM$LAYERS = ChunkSectionLayer.values();
+
+	@WrapOperation(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;values()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;"))
+	private ChunkSectionLayer[] nitrogenium$sharedLayers(Operation<ChunkSectionLayer[]> original) {
+		return NITROGENIUM$LAYERS;
+	}
+
 	/** A layer with no face towards the camera is skipped like a missing one. */
 	@WrapOperation(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/SectionMesh;getSectionDraw(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lnet/minecraft/client/renderer/chunk/SectionMesh$SectionDraw;"))
