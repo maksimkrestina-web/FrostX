@@ -62,6 +62,6 @@ public final class Ui {
 
 	/** Registers a key without a default binding. */
 	public static KeyMapping unboundKey(String id, KeyMapping.Category category) {
-		return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+		return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 	}
 }
