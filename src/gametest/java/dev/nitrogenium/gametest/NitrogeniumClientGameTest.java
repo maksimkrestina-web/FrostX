@@ -617,9 +617,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					sv, sfail, sdraws, String.format(java.util.Locale.ROOT, "%.1f", sms), String.format(java.util.Locale.ROOT, "%.1f", offMs),
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(shadowOn, shadowOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOff)));
-			// Minecraft 26.1+: built-in shadows draw the region arenas, which are not ported yet (stub reports why)
-			boolean shadowsPorted = !sfail.startsWith("not available");
-			if (!companion && shadowsPorted && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
+			if (!companion && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
 			// reflections: low camera across a pond towards the tree and armor stand
 			world.getServer().runCommand("time set 5000");
 			world.getServer().runCommand("fill 52 -61 46 68 -61 54 water");
@@ -688,6 +686,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
+			// also proves that the depth buffer is read the right way round: with a wrong distance nothing lands in the map
+			if (!companion && imageDiff(ownOn, ownOff) < 0.02) throw new AssertionError("The own shadow is not visible");
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
 
 			// colored block light: a closed stone room at night with different light sources
