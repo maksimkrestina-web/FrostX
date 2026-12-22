@@ -19,7 +19,7 @@ public interface HandledScreenAccessor {
 	@Accessor("imageWidth")
 	int nitrogenium$backgroundWidth();
 
-	@Invoker("getHoveredSlot")
+	@Invoker("findSlot")
 	Slot nitrogenium$slotAt(double x, double y);
 
 	@Invoker("slotClicked")

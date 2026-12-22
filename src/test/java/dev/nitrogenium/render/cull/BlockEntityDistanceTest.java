@@ -36,8 +36,7 @@ class BlockEntityDistanceTest {
 
 	static class DefaultRenderer implements BlockEntityRenderer<BlockEntity> {
 		@Override
-		public void render(BlockEntity be, float tickDelta, PoseStack matrices, MultiBufferSource buffers, int light, int overlay,
-				Vec3 camera) {
+		public void render(BlockEntity be, float tickDelta, PoseStack matrices, MultiBufferSource buffers, int light, int overlay) {
 		}
 	}
 
