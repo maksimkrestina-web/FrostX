@@ -466,6 +466,11 @@ public final class OptionPages {
 
 			case TERRAIN -> List.of(
 					new SectionOption("renderer"),
+					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
+							() -> cfg().drawBackend, v -> {
+								if (cfg().drawBackend != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
+								cfg().drawBackend = v;
+							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling, v -> {
 						if (cfg().directionalFaceCulling != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
 						cfg().directionalFaceCulling = v;
