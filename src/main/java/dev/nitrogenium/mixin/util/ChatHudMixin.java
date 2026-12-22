@@ -49,7 +49,7 @@ public abstract class ChatHudMixin {
 		if (name == null || name.length() < 3) return false;
 		// "Alex joined the game", advancements and deaths name the player without addressing them
 		if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
-				&& (t.getKey().startsWith("multiplayer.") || t.getKey().startsWith("chat.type.advancement") || t.getKey().startsWith("death.")
+				&& (t.getKey().startsWith("multiplayer.") || t.getKey().startsWith("chat.type.advancement") || t.getKey().equals("chat.type.admin") || t.getKey().startsWith("death.")
 				|| t.getKey().startsWith("commands."))) return false;
 		return dev.nitrogenium.util.chat.Mentions.mentioned(message.getString(), name);
 	}
