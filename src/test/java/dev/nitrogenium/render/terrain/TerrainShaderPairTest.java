@@ -66,4 +66,24 @@ class TerrainShaderPairTest {
 		assertNull(TerrainShader.patchPair(VERTEX, null, ""));
 		assertNull(TerrainShader.patchPair(VERTEX.replace("ivec3 CameraBlockPos;", "ivec3 BlockPos;"), FRAGMENT, ""));
 	}
+
+	/** 26.4: faces unpacked in the shader, globals from an include. */
+	@Test
+	void packedFacesArePatched() {
+		String vertex = """
+				#version 330
+				#extension GL_ARB_separate_shader_objects : require
+				void main() {
+				    VertexData vertexData = decodeVertex(TerrainVertexBuffer, BufferStartOffsets, gl_VertexIndex);
+				    int unused = PER_FACE_INCREMENT;
+				    vec3 pos = vertexData.position + (ChunkPosition - CameraBlockPos) + CameraOffset;
+				    vertexColor = vertexData.color * sample_lightmap(Sampler2, vertexData.UV2);
+				}
+				""";
+		TerrainShader.Patched p = TerrainShader.patchPair(vertex, FRAGMENT, "");
+		assertNotNull(p);
+		assertTrue(p.vertex().contains("pos += nitroWave(nitroW, nitroT);"));
+		assertTrue(p.vertex().indexOf("ivec2 nitroUV2") == p.vertex().lastIndexOf("ivec2 nitroUV2"));
+		assertNull(TerrainShader.patchPair(vertex.replace("CameraBlockPos", "BlockPos"), FRAGMENT, ""));
+	}
 }

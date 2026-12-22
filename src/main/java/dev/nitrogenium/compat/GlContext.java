@@ -8,7 +8,7 @@ import org.lwjgl.opengl.GL;
  * to OpenGL directly (built-in shaders, render scale, light overlay, driver detection) asks here first.
  */
 public final class GlContext {
-	private static volatile boolean available;
+	private static volatile boolean available, checked;
 
 	private GlContext() {
 	}
@@ -22,11 +22,17 @@ public final class GlContext {
 			gl = false;
 		}
 		available = gl;
+		checked = true;
 		return gl;
 	}
 
 	/** False until {@link #detect} found an OpenGL context. */
 	public static boolean available() {
 		return available;
+	}
+
+	/** True once it is known that the game does not use OpenGL (still false before {@link #detect}). */
+	public static boolean absent() {
+		return checked && !available;
 	}
 }

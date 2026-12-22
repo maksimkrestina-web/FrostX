@@ -68,7 +68,7 @@ public final class TerrainShader {
 			b.append("#define NITRO_TORCH ").append(fmt(s.torchWarmth)).append('\n');
 		}
 		// sky light in alpha: shadows use it, and the fog keeps caves and interiors clear with it
-		if (s.shadows || s.fog) b.append("#define NITRO_SKYALPHA\n");
+		if ((s.shadows || s.fog) && !dev.nitrogenium.compat.GlContext.absent()) b.append("#define NITRO_SKYALPHA\n");
 		if (s.coloredLight) b.append("#define NITRO_COLORED_LIGHT\n");
 		if (s.water) {
 			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
@@ -97,7 +97,7 @@ public final class TerrainShader {
 		out[4] = s.windSpeed;
 		out[5] = s.sunLighting;
 		out[6] = s.torchWarmth;
-		out[7] = (s.shadows ? 1 : 0) + (s.fog ? 2 : 0);
+		out[7] = (s.shadows ? 1 : 0) + (s.fog ? 2 : 0) + (dev.nitrogenium.compat.GlContext.absent() ? 4 : 0);
 		out[8] = s.coloredLight ? 1 : 0;
 		out[9] = s.water ? 1 : 0;
 		out[10] = s.waterTintHue;
@@ -437,7 +437,38 @@ public final class TerrainShader {
 		return f == null ? null : new Patched(v, f);
 	}
 
+	/**
+	 * 26.4 stores faces instead of vertices and unpacks them in the shader. Puts the names the patch works
+	 * with (Position, Color with the material tag in alpha, UV2) in front of the usual lines; the tag and the
+	 * colored-light code come from the two free bytes FaceTagger fills. Plants get their height above the
+	 * ground from the corner's place in the block. Null if the source is not the expected one.
+	 */
+	private static String unpackFaces(String src) {
+		String pos = "vec3 pos = vertexData.position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
+		String color = "vertexColor = vertexData.color * sample_lightmap(Sampler2, vertexData.UV2);";
+		if (!src.contains(pos) || !src.contains(color) || !src.contains("PER_FACE_INCREMENT")) return null;
+		return src.replace(pos, """
+				uvec4 nitroFace = texelFetch(TerrainVertexBuffer, BufferStartOffsets.x + (gl_VertexIndex >> 2) * PER_FACE_INCREMENT);
+				    int nitroCode = int(nitroFace.x >> 24u) & 127;
+				    int nitroMat = int(nitroFace.y & 255u);
+				    vec3 Position = vertexData.position;
+				    if (nitroMat >= 230 && nitroMat <= 240) {
+				        float nitroH = Position.y - unpackPosition(int(nitroFace.x)).y;
+				        nitroMat += int(clamp(nitroH, 0.0, 1.0) * 10.0 + 0.5);
+				    }
+				    vec4 Color = vec4(vertexData.color.rgb, nitroMat == 0 ? 1.0 : float(nitroMat) / 255.0);
+				    vec2 UV2 = vertexData.UV2;
+				    ivec2 nitroUV2 = ivec2(UV2 * 255.0 + 0.5);
+				    vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;""")
+				.replace(color, "vertexColor = Color * sample_lightmap(Sampler2, UV2);");
+	}
+
 	private static String patchVertex(String src, String defs, boolean spirv) {
+		boolean faces = src.contains("decodeVertex(TerrainVertexBuffer");
+		if (faces) {
+			src = unpackFaces(src);
+			if (src == null) return null;
+		}
 		String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
 		// 1.21.x calls it minecraft_sample_lightmap, 26.1+ sample_lightmap
 		String sampler = src.contains("minecraft_sample_lightmap(Sampler2, UV2)") ? "minecraft_sample_lightmap" : "sample_lightmap";
@@ -445,6 +476,7 @@ public final class TerrainShader {
 		// block light carries a colored-light code in its high byte: decode before the lightmap lookup
 		String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
 				+ "    vertexColor = Color * " + sampler + "(Sampler2, nitroUV2);";
+		if (faces) decodedLine = colorLine; // unpackFaces declared nitroUV2 and nitroCode already
 		int main = src.lastIndexOf("void main()");
 		int pos = src.indexOf(posLine);
 		int col = src.indexOf(colorLine);
