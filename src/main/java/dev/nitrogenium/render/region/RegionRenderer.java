@@ -82,7 +82,7 @@ public final class RegionRenderer {
 				&& NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
 	}
 
-	static int arenaIndex(ChunkSectionLayer layer) {
+	public static int arenaIndex(ChunkSectionLayer layer) {
 		if (layer == ChunkSectionLayer.SOLID) return 0;
 		if (layer == ChunkSectionLayer.CUTOUT) return 1;
 		return -1;
@@ -350,10 +350,20 @@ public final class RegionRenderer {
 	}
 
 	/**
-	 * A visible section layer whose geometry lies in an arena. Vanilla never sees it: no draw object, no
-	 * uniform block and no lookup per section, only the regions get those ({@link #emitUniforms}).
+	 * A visible section: its arena layers are noted for the draw list. True if it also has layers the game's
+	 * own loop has to draw.
 	 */
-	public static void collect(ArenaSlice slice, float visibility) {
+	static boolean visit(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section, long now) {
+		if (!(section.getSectionMesh() instanceof ArenaMesh mesh)) return true;
+		ArenaSlice[] slices = mesh.nitrogenium$arenaSlices();
+		if (slices != null) {
+			float visibility = section.getVisibility(now);
+			for (ArenaSlice slice : slices) if (slice != null) collect(slice, visibility);
+		}
+		return mesh.nitrogenium$hasOtherLayers();
+	}
+
+	private static void collect(ArenaSlice slice, float visibility) {
 		if (slice.isClosed() || slice.arena.region.dead) return;
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
