@@ -43,7 +43,6 @@ public final class Utilities {
 				"key.nitrogenium.chunk_borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		compassKey = Ui.unboundKey("key.nitrogenium.compass", category);
 		autoToolKey = Ui.unboundKey("key.nitrogenium.auto_tool", category);
-		AutoWalk.register(category);
 	}
 
 	public static KeyMapping zoomKey() {
@@ -91,7 +90,6 @@ public final class Utilities {
 			announce(client, "nitrogenium.option.auto_tool", cfg.autoTool);
 			NitrogeniumConfig.save();
 		}
-		AutoWalk.onTick(client);
 		while (hideWeatherKey.consumeClick()) {
 			cfg.hideWeather = !cfg.hideWeather;
 			announce(client, "nitrogenium.option.hide_weather", cfg.hideWeather);

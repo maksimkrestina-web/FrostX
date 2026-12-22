@@ -56,7 +56,7 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
   - **Tool saver**: digging stops before an enchanted, diamond or netherite tool breaks; sneak to dig anyway.
   - **Drop guard**: valuable items are dropped only on a second press.
   - **Auto tool**: the best hotbar tool is selected when digging starts, and the old slot comes back afterwards (off by default; check your server's rules).
-  - **Auto-walk** stops before deep drops and lava and when you are hurt. **Auto sprint** holds the game's own sprint key.
+  - **Auto sprint** holds the game's own sprint key.
   - **Java GC tuning**: tuned G1 flags written into the launcher profile on Pojav-family launchers (active after a restart).
 - **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
 - **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.
