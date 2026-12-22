@@ -59,6 +59,12 @@ public abstract class WorldRendererMixin {
 		return shared != null && source == nitrogenium$sharedSource ? shared : original.call(source);
 	}
 
+	/** Asked once per visible section; each question is a native call. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;getMillis()J"))
+	private long nitrogenium$sharedTime(Operation<Long> original) {
+		return nitrogenium$now;
+	}
+
 	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */
 	@Unique
 	private static final net.minecraft.client.renderer.chunk.ChunkSectionLayer[] NITROGENIUM$LAYERS = net.minecraft.client.renderer.chunk.ChunkSectionLayer.values();
