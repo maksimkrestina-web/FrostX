@@ -37,7 +37,7 @@ public final class NitrogeniumConfig {
 	/** 2: own region renderer as the default backend. 3: tolerant loading, HUD positions validated. */
 	public static final int CURRENT_VERSION = 3;
 	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
-	public static final int HUD_PANELS = 6;
+	public static final int HUD_PANELS = 9;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
@@ -180,12 +180,43 @@ public final class NitrogeniumConfig {
 	/** Size of all Nitrogenium panels relative to the GUI scale. */
 	public double hudScale = 1.0;
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
-	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
 	/** Built-in shaders (post-processing). */
 	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
 
 	// Utilities
+	/** Compass strip with waypoints at the top of the screen. */
+	public boolean compassBar = false;
+	/** "+12 Cobblestone (140)" when something is picked up. */
+	public boolean pickupLog = true;
+	/** Speed, height, dive angle, wings and rockets while gliding. */
+	public boolean flightHud = true;
+	/** Glow, message and sound at low health, low air and hunger. */
+	public boolean dangerAlerts = true;
+	/** Health points (2 = one heart) that count as low. */
+	public int dangerHealth = 6;
+	public boolean dangerSound = true;
+	/** Stops digging before a good tool breaks (sneak to dig anyway). */
+	public boolean toolGuard = true;
+	public int toolGuardUses = 5;
+	/** Valuable items are dropped only on a second press. */
+	public boolean dropGuard = true;
+	/** Selects the best hotbar tool when digging, then goes back. */
+	public boolean autoTool = false;
+	public boolean autoToolReturn = true;
+	/** Zoom starts at the level the wheel left it at. */
+	public boolean zoomRemember = false;
+	/** Strength of full bright, 0.2-1. */
+	public double fullbrightStrength = 1.0;
+	/** Auto-walk stops before drops and lava and when hurt. */
+	public boolean autoWalkStop = true;
+	/** Minimap magnification: 1, 2 or 4. */
+	public int minimapZoom = 1;
+	/** Overworld waypoints in the Nether at 1:8 and the other way round. */
+	public boolean waypointsLinked = false;
+	/** Info panel: real time and battery (a full-screen phone hides them). */
+	public boolean infoHudClock = true;
 	public boolean lookAtHud = false;
 	public boolean durabilityHud = false;
 	public boolean durabilityWarning = true;
@@ -290,6 +321,10 @@ public final class NitrogeniumConfig {
 		renderScale = clamp(renderScale, 0.25, 1.0);
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
 		hudOpacity = clamp(hudOpacity, 0.0, 1.0);
+		fullbrightStrength = clamp(fullbrightStrength, 0.2, 1.0);
+		dangerHealth = clamp(dangerHealth, 2, 16);
+		toolGuardUses = clamp(toolGuardUses, 1, 50);
+		if (minimapZoom != 1 && minimapZoom != 2 && minimapZoom != 4) minimapZoom = 1;
 		minimapSize = (int) clamp(minimapSize, 64, 160);
 		hudScale = clamp(hudScale, 0.5, 1.5);
 		int panels = HUD_PANELS;

@@ -12,7 +12,8 @@ import net.minecraft.world.entity.Entity;
  * Releasing it does not snap: the camera glides back to where the player looks (exponential
  * approach on the shortest way round, about a fifth of a second) and only then hands control back.
  * The perspective is put back only if it is still the one free look chose; if the player pressed
- * F5 in the meantime, their choice stays. Leaving the world, death or a camera change end it at
+ * F5 in the meantime, their choice stays. The mouse wheel moves the camera closer or further away.
+ * Leaving the world, death or a camera change end it at
  * once.
  */
 public final class FreeLook {
@@ -25,6 +26,8 @@ public final class FreeLook {
 	/** The perspective free look switched to, or null if it did not switch. */
 	private static CameraType switchedTo;
 	private static long lastNanos;
+	/** Camera distance chosen with the wheel, relative to the game's. */
+	private static float distance = 1f, shownDistance = 1f;
 
 	private FreeLook() {
 	}
@@ -39,8 +42,14 @@ public final class FreeLook {
 			if (active || returning) end(client);
 			return;
 		}
+		if (active && cam instanceof net.minecraft.world.entity.LivingEntity living && living.isDeadOrDying()) {
+			end(client);
+			return;
+		}
+		shownDistance += ((active ? distance : 1f) - shownDistance) * (1f - (float) Math.exp(-14f * dt));
 		if (want && !active) {
 			if (!returning) {
+				distance = shownDistance = 1f;
 				yaw = cam.getYRot();
 				pitch = cam.getXRot();
 				previous = client.options.getCameraType();
@@ -88,6 +97,18 @@ public final class FreeLook {
 	/** True while the camera uses the free-look angles (active or gliding back). */
 	public static boolean overridesCamera() {
 		return active || returning;
+	}
+
+	/** Mouse wheel during free look; true when used. */
+	public static boolean onScroll(double amount) {
+		if (!active || amount == 0) return false;
+		distance = Math.max(0.5f, Math.min(6f, distance * (amount > 0 ? 0.85f : 1.18f)));
+		return true;
+	}
+
+	/** Factor for the third-person camera distance. */
+	public static float distance() {
+		return overridesCamera() ? shownDistance : 1f;
 	}
 
 	public static float yaw() {

@@ -16,6 +16,7 @@ public final class Zoom {
 	private static double current = 1.0;
 	private static double level = Double.NaN;
 	private static long lastNanos;
+	private static double configured = Double.NaN;
 	/** Field of view before the zoom, from the last {@link #applyToFov} call (degrees). */
 	private static float baseFov = 70f;
 
@@ -25,8 +26,9 @@ public final class Zoom {
 	/** Per frame, render thread. */
 	static void update(boolean want) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		if (Double.isNaN(level)) level = cfg.zoomLevel;
-		if (want && !wanted) level = cfg.zoomLevel; // every zoom starts at the configured level
+		if (Double.isNaN(level) || cfg.zoomLevel != configured) level = configured = cfg.zoomLevel;
+		// every zoom starts at the configured level, or where the wheel left it last time
+		if (want && !wanted && !cfg.zoomRemember) level = cfg.zoomLevel;
 		wanted = want;
 
 		long now = System.nanoTime();
@@ -81,6 +83,16 @@ public final class Zoom {
 	public static boolean onScroll(double amount) {
 		if (!wanted || !NitrogeniumConfig.get().zoomScroll || amount == 0) return false;
 		level = Math.max(1.5, Math.min(50.0, level * (amount > 0 ? 1.25 : 0.8)));
+		levelText = String.format(java.util.Locale.ROOT, "%.1f\u00d7", level);
+		levelShownUntil = System.currentTimeMillis() + 1200;
 		return true;
+	}
+
+	private static String levelText = "";
+	private static long levelShownUntil;
+
+	/** The zoom level for a moment after the wheel changed it, else null. */
+	public static String levelText() {
+		return wanted && System.currentTimeMillis() < levelShownUntil ? levelText : null;
 	}
 }
