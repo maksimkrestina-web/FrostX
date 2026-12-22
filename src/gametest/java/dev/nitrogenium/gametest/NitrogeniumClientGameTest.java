@@ -905,7 +905,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		Nitrogenium.LOGGER.info("[Nitrogenium-Test] vulkan: shaders active {}, render scale {}, brightness {} -> {}", active, scale,
 				brightness(plain), brightness(all));
 		if (active || scale != 1.0) throw new AssertionError("OpenGL-only features ran on Vulkan");
-		for (NitrogeniumOptionsScreen.Tab tab : NitrogeniumOptionsScreen.Tab.values()) {
+		for (OptionPages.Tab tab : OptionPages.Tab.values()) {
 			context.setScreen(() -> NitrogeniumOptionsScreen.openOn(null, tab));
 			context.waitTicks(10);
 			context.takeScreenshot("nitrogenium-vulkan-menu-" + tab.name().toLowerCase(java.util.Locale.ROOT));
