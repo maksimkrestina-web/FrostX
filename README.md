@@ -5,7 +5,7 @@
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
 > **This branch is the Minecraft 26.4.1 build** (`Nitrogenium-26.4.1-<version>.jar`, accepts Minecraft `~26.4`, Fabric API `0.170.0+26.4.1` or newer).
-> Terrain is drawn by vanilla here: the region renderer, back-face culling and built-in shadows are not ported to 26.x yet.
+> Terrain is drawn by vanilla's renderer here (one GL call per layer where the driver has multi-draw indirect, one per chunk section elsewhere), with this mod's back-face culling, shaders and shadows on top. The region renderer that merges draw calls is not ported to 26.x.
 > Post-processing shaders, render scale and the light overlay need the OpenGL backend; on Vulkan they stay off and the rest of the mod works.
 > Minecraft 26.4 tries Vulkan first: choose OpenGL in the video settings (Graphics API) to use them.
 > The text below describes the 1.21.11 build.
@@ -82,9 +82,9 @@ governor drops the expensive parts when FPS falls.
 Terrain and sky: waving leaves, vines, grass, flowers and crops (strength per type, wind speed); shader water
 (wave height, ripples, sky reflection and glints, transparency, color); sun rays, sun and moon glow and a
 better sky. Terrain effects patch the game's own terrain shader in memory, so resource packs keep working.
-Sun shadows: a shadow map is drawn from the sun straight out of the region renderer's buffers and applied
+Sun shadows: a shadow map is drawn from the sun straight out of the game's terrain buffers and applied
 from the depth buffer (deferred), with darkness, distance, resolution (512–4096), softness, update rate and
-detailed leaf shadows. Shadows need Nitrogenium's own world renderer (not in Sodium companion mode).
+detailed leaf shadows. Not available in Sodium companion mode.
 Also: entity and block-entity shadows, screen-space reflections on water, glass and ice, volumetric clouds
 (coverage, density, height, thickness, speed, quality; they replace vanilla clouds and thicken in rain) and
 volumetric light beams through the shadow map.
