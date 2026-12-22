@@ -1,157 +1,75 @@
 # Nitrogenium
 
-*Formerly FrostX. Settings from `config/frostx.json` are carried over automatically on first start; remove the old FrostX jar (Fabric refuses to load both).* · [Русская версия](README_RU.md)
+*[Русская версия](README_RU.md) · formerly FrostX; remove the old jar, its settings are carried over*
 
-**Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
+A Fabric mod for Minecraft Java Edition made for phones first: Zalith, Amethyst, PojavLauncher, Fold Craft Launcher, MojoLauncher. It works on PC too.
 
-| | |
-|---|---|
-| Minecraft | 1.21.11 "Mounts of Mayhem" |
-| Loader | Fabric Loader ≥ 0.18.4 + Fabric API |
-| Java | 21 |
-| Launchers | Zalith Launcher · Amethyst Launcher · PojavLauncher · Fold Craft Launcher · MojoLauncher (desktop works too) |
-| Mod ID | `nitrogenium` |
-| Output | `Nitrogenium-1.21.11-<version>.jar` |
+It draws the world with fewer commands, removes hitches while chunks load, watches the phone's temperature and adds useful small things. **How many FPS that is worth on your device, the mod measures itself** (see below).
 
-> ⚠️ **Nitrogenium replaces Sodium.** It is declared incompatible with **Embeddium, Rubidium and VulkanMod**; Fabric Loader refuses to start with a clear conflict message if one of them is installed. With **Sodium** (and Iris on top of it) Nitrogenium runs in companion mode: Sodium draws the world and Nitrogenium keeps its utilities, panels, governor and culling (see *Shaders (Iris)*).
+## Versions
 
-Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling**. When one of them is installed, Nitrogenium automatically skips its own overlapping patches (option *Yield to Other Mods*).
+| Minecraft | Java | World rendering |
+|---|---|---|
+| 1.21.1 · 1.21.8 · 1.21.10 · 1.21.11 | 21 | neighbouring chunks are drawn together |
+| 26.1.2 · 26.2 · 26.3 | 25 | the same; on 26.3 only where the driver cannot do it itself |
+| 26.4.1 | 25 | vanilla with face culling; shaders and shadows need OpenGL |
 
----
+No shadows on 1.21.1. The built-in shaders do not run on Vulkan.
 
-## What works now
+## Installation
 
-- **Region renderer (Sodium-style terrain path).** Opaque and cutout chunk meshes of 8×4×8 sections share one GPU buffer per layer, vertices are stored relative to the region, and the whole region uses one uniform block, so neighbouring sections are drawn with a single call. In the CI test scene the image is pixel-identical to vanilla with 24–54 draw calls instead of 284; each remaining draw also skips vanilla's per-section buffer switch and vertex-attribute setup, which is where GLES translators such as MobileGlues spend their time. Vanilla shaders and pipelines are used, so resource-pack core shaders keep working; translucent and tripwire layers stay on vanilla's path. *World → World Rendering* switches between Nitrogenium and Vanilla.
-- **Nitrogenium terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
-- **Worker thread budget.** On phones Minecraft's background pool is capped (default: performance cores, leaving 3 cores for render, server and Android) so chunk building and world generation stop starving the render thread.
-- **Frame profiler.** The HUD shows time spent in section culling, chunk updates and terrain draw-list building, and every frame spike over 50 ms is logged to `latest.log` with a breakdown.
-- **Smooth chunk streaming** — finished chunk meshes are uploaded to the GPU within a per-frame time budget (default 2 ms, tightened by the governor during spikes) instead of all at once, and chunk sections in front of the camera are built first. This removes the hitch when many chunks arrive while moving.
-- **CryoGlass Video Settings** — replaces vanilla *Video Settings* everywhere (options menu, pause menu, Mod Menu, other mods) with a hand-drawn, touch-first screen: frosted panels, animated aurora, toggle pills, glowing sliders, kinetic scrolling, impact pills, an inspector card and a live frame-time sparkline:
-  - header with detected **launcher, GPU, GL translator, RAM, SoC, worker threads**
-  - one-tap presets: **Battery Saver, Balanced, Max FPS, Potato**
-  - tabs **Quality · Utilities · World · GPU · Culling · Governor** (unfinished features are not shown)
-  - every Nitrogenium option has a tooltip with **FPS impact, what it relieves (GPU/CPU/memory) and battery/heat impact**
-  - **Apply / Undo / Reset**, plus a **Vanilla** button that opens the original screen
-  - English and Russian translations
-- **Less garbage while saving chunks.** Vanilla allocates a new 16 KB array for every chunk section it writes to disk; in a CI profile of singleplayer play that was over half of all memory allocated by background threads. Nitrogenium reuses one buffer per thread (−58 % background allocation), which means fewer and shorter GC pauses.
-- **Particle cap** (default 4000 instead of 16384 per type) and **pause menu FPS limit** (default 30) to keep the phone cool.
-- **Leaves culling.** Faces between neighbouring leaf blocks are skipped even with see-through leaves (vanilla only does this with opaque leaves).
-- **More HUD utilities:** look-at panel (block / mob name and health), equipment durability panel, low-durability warning, death coordinates in chat (click to copy) and in the info panel, light level, FPS and ping in the info panel.
-- **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
-- **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
-- **Utilities** (Utilities tab, keys under *Controls → Nitrogenium*):
-  - **Zoom** (`Z`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
-  - **Free look** (`Left Alt`): third-person camera you can turn without turning your character.
-  - **Full bright**: night-vision lighting, no FPS cost.
-  - **Hide rain and snow**: precipitation is not drawn; sounds stay.
-  - **Info panel**: coordinates, facing, biome, day and time without F3.
-  - **Java GC tuning**: tuned G1 flags written into the launcher profile on Pojav-family launchers (active after a restart).
-- **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
-- **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.
-- **Adaptive frame-time governor** — measures average and 1 % low frame time plus GC pauses every 0.5 s, steps particles, entity distance and the requested 3D scale down when the target FPS is missed, and back up after recovery (held while the phone reports high temperature). Your own values are remembered and restored when quality recovers, when any options screen opens, and when the game closes.
-- **Telemetry HUD** (`F8` or the Governor tab): big FPS, 1 % low, frame time, active 3D scale, chunk upload/build queues and a 60-frame colour-coded graph.
-- **First-launch auto preset** chosen from heap size, core count and GL translator.
+1. Create a Fabric instance for your Minecraft version.
+2. Put Fabric API and `Nitrogenium-<minecraft>-<mod version>.jar` from [Releases](../../releases) into `mods`.
+3. Remove Embeddium, Rubidium and VulkanMod: the mod refuses to start next to them.
+4. In the game open *Options → Video Settings* or press **O**.
 
-### New in 1.1.0 — FPS pass
+## Benchmark
 
-- **Stall-free built-in shaders.** Saving and restoring GL state around the shader passes used about 60 `glGet` queries per frame, and each one makes GL4ES, MobileGlues or ANGLE flush and wait. The state now comes from Blaze3D's own `GlStateManager` cache (*Mobile GPU → Stall-free Shader State*).
-- **Less garbage in every frame.** Block-entity distance checks no longer allocate a `Vec3d` per block entity, the entity frustum test no longer allocates an enlarged `Box` per entity, the HUD lays out text only when it changes, TAA jitters the projection matrix in place, and face-culling data sits on the vertex buffer instead of a `WeakHashMap`.
-- **Particle cap that holds within a tick.** The cap check is O(1) per particle and also counts particles queued in the same tick, so a single explosion can no longer exceed it.
-- **Occlusion culling v2.** Rays read block states straight from chunk sections (empty sections are skipped without a lookup), and a still scene is re-tested only every 250 ms or when something moves, which leaves the CPU to chunk meshing.
-- **Animated texture switches** for water, lava, fire, portals and everything else (*Mobile GPU → Animated Textures*). The *Extreme potato* preset turns off decorative animations.
-- **Experimental: reused chunk copies** (*World → Reuse Chunk Copies*, off by default) recycles the arrays of the section copies the game makes before meshing.
-- **Better mod compatibility.** No `@Redirect` is left: every hook is a MixinExtras `@WrapOperation`, `@ModifyExpressionValue` or `@WrapWithCondition`, so other mods patching the same calls chain instead of crashing. Animation switches step aside for Sodium Extra.
-- **Safe mode.** Start with `-Dnitrogenium.safeMode=true` to leave out every optimization module for one session, or list modules (`cull`, `render.terrain`, `render.shader`, `render.entity`, `render.anim`, `util`, `world`) in `disabledModules` in `config/nitrogenium.json`.
+*Video Settings → Benchmark*. Stand where you usually play and press Start. For about a minute and a half the view turns by itself: without the optimizations, with them, with them, without them. That order keeps a phone that heats up from favouring one side.
 
-## Built-in shaders
+You get a table and a plain verdict. If the difference is smaller than the scatter between repeated runs, it says so. *Copy* turns the result into text for a message or a bug report.
 
-Nitrogenium has its own shaders, no Iris or Sodium needed (tab **Shaders**). One composite pass plus a
-half-resolution bloom chain, written for phones first:
-tone mapping (ACES, Filmic, Reinhard, AgX), exposure and white point, brightness, contrast, saturation,
-vibrance, gamma, white balance and tint, split toning for shadows and highlights, bloom (strength, threshold,
-softness, radius), depth fog (density, start, ground fog, sky fog, automatic or custom color), vignette,
-contrast-adaptive sharpening, chromatic aberration, film grain and outlines. Styles: Light (phones),
-Balanced, Cinematic, Vivid, Warm, Cold, Noir; any change makes it Custom. With *Lighten under load* the
-governor drops the expensive parts when FPS falls.
-Terrain and sky: waving leaves, vines, grass, flowers and crops (strength per type, wind speed); shader water
-(wave height, ripples, sky reflection and glints, transparency, color); sun rays, sun and moon glow and a
-better sky. Terrain effects patch the game's own terrain shader in memory, so resource packs keep working.
-Sun shadows: a shadow map is drawn from the sun straight out of the region renderer's buffers and applied
-from the depth buffer (deferred), with darkness, distance, resolution (512–4096), softness, update rate and
-detailed leaf shadows. Shadows need Nitrogenium's own world renderer (not in Sodium companion mode).
-Also: entity and block-entity shadows, screen-space reflections on water, glass and ice, volumetric clouds
-(coverage, density, height, thickness, speed, quality; they replace vanilla clouds and thicken in rain) and
-volumetric light beams through the shadow map.
-Plus: your own shadow in first person, colored block light (torch orange, soul blue, redstone red, amethyst
-purple, lichen green; colors blend, walls still block light) and temporal anti-aliasing (TAA).
+What it does not show: "without the optimizations" is not a game without the mod, whose hooks stay loaded. The built-in shaders are off on both sides during the test.
 
-## Shaders (Iris)
+## Settings
 
-Shader packs on Fabric need Iris, and Iris needs Sodium. Nitrogenium works next to them in **companion mode**:
-install Sodium + Iris + Nitrogenium together. Sodium then draws the world, Iris runs the shader pack, and
-Nitrogenium keeps the utilities, panels, governor, entity/particle culling, memory and JVM tuning.
-Nitrogenium's own terrain options and render scale pause in this mode (the options screen says so), and a
-**Shaders** button appears in the Quality tab. Phones with Adreno 650-class GPUs can run light packs
-(MakeUp Ultra Fast, Complementary Potato) at reduced render distance.
+The **Main** page opens first: profile, render distance, FPS, world resolution, shaders, panels. Everything else is behind **Advanced**; the search finds every option.
 
-## Interface and temperatures
+## What it does
 
-The **Interface** tab turns every line of every panel on or off, sets panel size and background, and opens an
-editor where panels are dragged with a finger or mouse (double tap resets one). Temperatures: Android reads
-`/sys` thermal zones and the battery (some vendors hide them); Linux reads hwmon; NVIDIA GPUs are read through
-`nvidia-smi` on Windows and Linux. CPU temperature on Windows and macOS needs admin rights and is not shown.
+**Speed**
+- Neighbouring chunks share one draw command; faces and chunks that cannot be seen are skipped.
+- Mobs, chests and signs behind walls are not drawn.
+- Chunks are uploaded a little at a time, those in front of you first.
+- The world can be rendered at a lower resolution while the interface stays sharp.
+- A governor lowers heavy effects when FPS drops or the phone gets hot, and brings them back later.
+- On Pojav-family launchers the mod writes Java memory settings into the profile (can be switched off).
 
-## Installation (Android)
+**Shaders without Iris:** sun shadows, water, waving leaves, sun rays, bloom, fog, colour grading. Off by default: on weak phones they cost a noticeable share of the FPS.
 
-1. In your launcher create a **Fabric 1.21.11** instance (Fabric Loader 0.18.4 or newer).
-2. Put `fabric-api-0.141.6+1.21.11.jar` (or newer for 1.21.11) and `Nitrogenium-1.21.11-1.0.0.jar` into the instance's `mods` folder.
-3. Remove Embeddium / Rubidium / VulkanMod if present. Keep Sodium and Iris only if you want companion mode (Sodium draws the world).
-4. Start the game → *Options → Video Settings* opens Nitrogenium.
+**Handy:** zoom (Z), free look (left Alt), full brightness, minimap and waypoints (M, J, B), chest sorting, chat search and copying, info panel, flight panel, pickup log, low-health alert.
 
-Keys (rebind in *Controls*): **O** – open Nitrogenium settings, **F8** – toggle the telemetry HUD.
+**Switched on separately**, because they change how the game behaves: compass, auto tool, auto sprint, tool saver, drop guard.
 
-## Installation (PC)
+## With other mods
 
-Nitrogenium works the same on Windows, Linux and macOS with any Fabric launcher (official launcher with the Fabric installer, Prism, MultiMC, Modrinth App, CurseForge):
+- **Sodium and Iris:** companion mode. Sodium draws the world; Nitrogenium keeps its panels, governor, culling and utilities.
+- **Lithium, FerriteCore, ModernFix, ImmediatelyFast, EntityCulling:** work together; Nitrogenium skips its own overlapping parts.
 
-1. Install Fabric Loader 0.18.4+ for Minecraft 1.21.11 and put Fabric API (`0.141.6+1.21.11` or newer for 1.21.11) into `mods`.
-2. Put `Nitrogenium-1.21.11-<version>.jar` into `mods`. Remove Embeddium / Rubidium / VulkanMod: Nitrogenium replaces the terrain renderer and refuses to load next to them (Sodium is allowed, in companion mode).
-3. On high refresh monitors set *Governor → Target FPS* to 144, 165 or 240, or turn the governor off.
+## When something is wrong
 
-The Android-only parts (launcher detection, GL translator workarounds, writing Java GC flags into Pojav-family launcher profiles) stay inactive on PC.
+- A part of the mod that hits an error switches itself off, and a chat message says which one.
+- Holes or flickering in the world: *Advanced → World → Terrain Renderer → Vanilla*.
+- Start without the optimizations: Java argument `-Dnitrogenium.safeMode=true`.
+- Attach `latest.log` and the benchmark result to a report.
 
-## Getting the jar from GitHub Actions on a phone
+## For developers
 
-Every push builds the mod. Open the repository → **Actions** → latest **Build Nitrogenium** run → **Artifacts** → download `Nitrogenium-1.21.11-<run>` (a zip containing the jar).
-Releases: set `mod_version` in `gradle.properties`, then push a matching tag such as `v1.1.0` (or open **Actions → Release Nitrogenium → Run workflow** and enter the tag — it is created on the selected branch if missing); the **Release Nitrogenium** workflow builds it, checks that the tag and version agree, and publishes a **GitHub Release** with the jar (and the sources jar) attached.
-
-## Building locally
-
-```bash
-./gradlew build
-# -> build/libs/Nitrogenium-1.21.11-1.1.0.jar
-```
-
-Requires JDK 21. The Gradle wrapper (9.2.0) downloads everything else.
-
-## Configuration
-
-`config/nitrogenium.json` — written by the settings screen; safe to edit by hand while the game is closed. A corrupt file is renamed to `nitrogenium.json.broken` and defaults are used. `disabledModules` (restart needed) and the `-Dnitrogenium.safeMode=true` JVM argument help to find which part conflicts with another mod.
-
-## Project layout
+All versions are built from one source tree: `common/` is the mod for 1.21.11, `versions/<minecraft>/` holds only the differences.
 
 ```
-dev.nitrogenium
-├── NitrogeniumClient            client entrypoint, keybinds, HUD, lifecycle
-├── config                  NitrogeniumConfig (JSON), Preset
-├── core/detect             launcher / SoC / GL translator / GPU detection, DriverProfile
-├── cpu/threading           thermal-aware worker sizing
-├── governor                frame-time tracker, GC + thermal monitors, adaptive governor
-├── gui                     NitrogeniumOptionsScreen, tabs, option widgets, telemetry HUD, Mod Menu
-├── compat                  NitrogeniumMixinPlugin (non-renderer mod interop)
-└── mixin/client            frame hook, Video Settings redirect, accessors
+python3 tools/mc.py assemble 26.2
+cd build/mc/26.2 && ./gradlew build
 ```
 
-## License
-
-MIT
+More in [docs/DEVELOPING.md](docs/DEVELOPING.md). MIT license.
