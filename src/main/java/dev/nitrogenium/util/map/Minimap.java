@@ -8,8 +8,8 @@ import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import dev.nitrogenium.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
@@ -64,7 +64,7 @@ public final class Minimap {
 		try {
 			if (texture == null) {
 				texture = new DynamicTexture(() -> "nitrogenium minimap", SIZE, SIZE, false);
-				client.getTextureManager().register(ID, texture);
+				texture.register(client, ID);
 			}
 			NativeImage img = texture.getPixels();
 			if (img == null) return;
@@ -120,7 +120,7 @@ public final class Minimap {
 		m.translate(cx, cy);
 		if (rotate) m.rotate(ang);
 		m.translate(-cx, -cy);
-		c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
+		c.blit(GuiPipeline.TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
 		m.popMatrix();
 
 		double px = client.player.getX(), pz = client.player.getZ();
@@ -218,7 +218,7 @@ public final class Minimap {
 	 */
 	public static void dropTexture(Minecraft client) {
 		if (texture != null) {
-			client.getTextureManager().release(ID);
+			DynamicTexture.release(client, ID);
 			texture = null;
 		}
 		reset();

@@ -2,7 +2,7 @@ package dev.nitrogenium.mixin.inv;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -20,8 +20,8 @@ public interface HandledScreenAccessor {
 	int nitrogenium$backgroundWidth();
 
 	@Invoker("getHoveredSlot")
-	Slot nitrogenium$slotAt(double x, double y);
+	SlotWidget nitrogenium$hoveredSlot();
 
 	@Invoker("slotClicked")
-	void nitrogenium$click(Slot slot, int slotId, int button, ContainerInput actionType);
+	void nitrogenium$click(SlotWidget slot, int slotId, int button, ContainerInput actionType);
 }

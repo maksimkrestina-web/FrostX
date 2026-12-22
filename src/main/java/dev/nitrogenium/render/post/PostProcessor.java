@@ -217,7 +217,7 @@ public final class PostProcessor {
 		ShaderSettings s = settings();
 		if (!s.reflections || s.reflectionStrength <= 0) return false;
 		var cam = client.gameRenderer.mainCamera();
-		return cam.getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE;
+		return cam.getFogType() == net.minecraft.world.level.material.FogType.NONE;
 	}
 
 	/** Built-in clouds replace the vanilla ones while they are on. */
@@ -244,7 +244,7 @@ public final class PostProcessor {
 		if (!ensurePrograms()) return;
 		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getDepthTexture() == null) return;
-		save(1);
+		save(1, true);
 		try {
 			copyDepth(fb, solidDepth);
 			solidValid = true;
@@ -503,11 +503,20 @@ public final class PostProcessor {
 	 * binds on the active unit, which is unit 0 after this.
 	 */
 	static void save(int units) {
+		save(units, false);
+	}
+
+	/**
+	 * @param insidePass between two draws of an open Blaze3D render pass: the pass has bound its vertex
+	 *                   array, samplers and viewport already and will not do it again, and the cache does
+	 *                   not hold them, so they are read from the driver
+	 */
+	private static void save(int units, boolean insidePass) {
 		Saved s = SAVED;
 		s.units = units;
 		s.fromCache = false;
 		touchedUnits = 0;
-		if (GlStateCache.usable()) {
+		if (!insidePass && GlStateCache.usable()) {
 			try {
 				saveFromCache(s, units);
 				s.fromCache = true;
@@ -1126,7 +1135,7 @@ public final class PostProcessor {
 		computeZenith();
 		float proc = 0f, rain = 0f, night = 0f;
 		if (client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD
-				&& client.gameRenderer.mainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
+				&& client.gameRenderer.mainCamera().getFogType() == net.minecraft.world.level.material.FogType.NONE
 				&& fogCaptured) {
 			rain = client.level.getRainLevel(1f);
 			if (SunState.moon) {

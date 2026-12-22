@@ -5,8 +5,8 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import dev.nitrogenium.compat.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -57,7 +57,7 @@ final class MapArt {
 				for (int x = 0; x < w; x++) img.setPixel(x, y, spritePixel((x + 0.5f) / s, (y + 0.5f) / s, 1f / s));
 			}
 			tex.upload();
-			client.getTextureManager().register(SPRITES, tex);
+			tex.register(client, SPRITES);
 			spriteTex = tex;
 			spriteS = s;
 			return true;
@@ -71,7 +71,7 @@ final class MapArt {
 	/** Draws a sprite cell with its top-left at (x, y) GUI pixels, tinted by {@code color}. */
 	static void sprite(GuiGraphicsExtractor c, int[] cell, int x, int y, int color) {
 		int s = spriteS;
-		c.blit(RenderPipelines.GUI_TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
+		c.blit(GuiPipeline.TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
 				cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
 	}
 
@@ -183,7 +183,7 @@ final class MapArt {
 				}
 			}
 			tex.upload();
-			client.getTextureManager().register(FRAME, tex);
+			tex.register(client, FRAME);
 			frameTex = tex;
 			frameBox = box;
 			frameS = s;
@@ -200,7 +200,7 @@ final class MapArt {
 
 	static void drawFrame(GuiGraphicsExtractor c, boolean overLayer) {
 		int box = frameBox, b = box * frameS;
-		c.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
+		c.blit(GuiPipeline.TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
 	}
 
 	// ---------------------------------------------------------------- helpers

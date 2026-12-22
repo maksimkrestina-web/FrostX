@@ -30,6 +30,7 @@ public final class GlStateCache {
 	/** The device and its command encoder, looked up once instead of on every restore. */
 	private static Object encoderDevice;
 	private static GlCommandEncoderAccessor encoder;
+	private static GlStateManager state;
 
 	private GlStateCache() {
 	}
@@ -38,12 +39,47 @@ public final class GlStateCache {
 		if (broken || !NitrogeniumConfig.get().cachedGlState) return false;
 		if (encoderPatched == null) {
 			try {
-				encoderPatched = RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor;
+				encoderPatched = glEncoder() != null;
 			} catch (Throwable t) {
 				encoderPatched = false;
 			}
+			if (!encoderPatched) {
+				Nitrogenium.LOGGER.warn("[Nitrogenium] GL command encoder not found: built-in shaders query the driver for GL state (slower)");
+			}
 		}
 		return encoderPatched;
+	}
+
+	/**
+	 * The OpenGL command encoder. Newer versions hand out a validating wrapper whose private field holds
+	 * the real one, under a name that changes between versions, so the field is found by its value.
+	 * Null if it is not there (Vulkan backend, mixin left out).
+	 */
+	private static GlCommandEncoderAccessor glEncoder() throws IllegalAccessException {
+		Object e = RenderSystem.getDevice().createCommandEncoder();
+		if (e instanceof GlCommandEncoderAccessor a) return a;
+		for (java.lang.reflect.Field f : e.getClass().getDeclaredFields()) {
+			if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+			f.setAccessible(true);
+			if (f.get(e) instanceof GlCommandEncoderAccessor a) return a;
+		}
+		return null;
+	}
+
+	/** 26.4: the tracked state belongs to the device instead of being static. Throws without an OpenGL device. */
+	public static GlStateManager gl() {
+		var device = RenderSystem.getDevice();
+		if (device != encoderDevice || state == null) {
+			try {
+				encoder = glEncoder();
+			} catch (IllegalAccessException e) {
+				encoder = null;
+			}
+			if (encoder == null) throw new IllegalStateException("no OpenGL command encoder");
+			state = encoder.nitrogenium$stateManager();
+			encoderDevice = device;
+		}
+		return state;
 	}
 
 	static void disable(Throwable t) {
@@ -53,44 +89,44 @@ public final class GlStateCache {
 	}
 
 	static boolean blend() {
-		return GlStateManager.BLEND_ENABLE[0]; // 26.3: enable flags per color target, one shared BlendState
+		return gl().blendEnable[0]; // 26.3: enable flags per color target, one shared BlendState
 	}
 
 	static boolean depthTest() {
-		return GlStateManager.DEPTH.mode.enabled;
+		return gl().depth.mode.enabled;
 	}
 
 	static boolean depthMask() {
-		return GlStateManager.DEPTH.mask;
+		return gl().depth.mask;
 	}
 
 	static int depthFunc() {
-		return GlStateManager.DEPTH.func;
+		return gl().depth.func;
 	}
 
 	static boolean cull() {
-		return GlStateManager.CULL.enable.enabled;
+		return gl().cull.enable.enabled;
 	}
 
 	static boolean scissor() {
-		return GlStateManager.SCISSOR.mode.enabled;
+		return gl().scissor.mode.enabled;
 	}
 
 	static boolean polygonOffset() {
-		return GlStateManager.POLY_OFFSET.fill.enabled;
+		return gl().polyOffset.fill.enabled;
 	}
 
 	static float polygonOffsetFactor() {
-		return GlStateManager.POLY_OFFSET.factor;
+		return gl().polyOffset.factor;
 	}
 
 	static float polygonOffsetUnits() {
-		return GlStateManager.POLY_OFFSET.units;
+		return gl().polyOffset.units;
 	}
 
 	static void colorMask(boolean[] out) {
 		// 26.1+: the cached color mask is one int (26.2: one per color target, [0] = the main one), red/green/blue/alpha in bits 0..3
-		int m = GlStateManager.COLOR_MASK[0];
+		int m = gl().COLOR_MASK[0];
 		out[0] = (m & 1) != 0;
 		out[1] = (m & 2) != 0;
 		out[2] = (m & 4) != 0;
@@ -99,29 +135,25 @@ public final class GlStateCache {
 
 	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */
 	static int activeTextureUnit() {
-		int v = GlStateManager.activeTexture;
+		int v = gl().activeTexture;
 		return v >= org.lwjgl.opengl.GL13.GL_TEXTURE0 ? v - org.lwjgl.opengl.GL13.GL_TEXTURE0 : v;
 	}
 
 	static int boundTexture(int unit) {
-		return unit < GlStateManager.TEXTURES.length ? GlStateManager.TEXTURES[unit].binding : 0;
+		return unit < gl().TEXTURES.length ? gl().TEXTURES[unit].binding : 0;
 	}
 
 	static int readFramebuffer() {
-		return GlStateManager.readFbo;
+		return gl().readFbo;
 	}
 
 	static int drawFramebuffer() {
-		return GlStateManager.writeFbo;
+		return gl().writeFbo;
 	}
 
 	/** The next render pass binds its program again (we bound ours with raw GL). */
 	static void invalidateProgram() {
-		var device = RenderSystem.getDevice();
-		if (device != encoderDevice || encoder == null) {
-			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();
-			encoderDevice = device;
-		}
-		encoder.nitrogenium$setCurrentProgram(null);
+		gl();
+		encoder.nitrogenium$setLastPipeline(null);
 	}
 }

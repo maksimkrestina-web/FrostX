@@ -142,13 +142,7 @@ public final class VanillaOption implements OptionControl {
 			OptionInstance.SliderableValueSet<T> s = null;
 			List<T> v = List.of();
 			Kind k;
-			boolean asSlider;
-			if (cb instanceof OptionInstance.SliderableOrCyclableValueSet<?> changeable) {
-				asSlider = !changeable.createCycleButton();
-			} else {
-				asSlider = cb instanceof OptionInstance.SliderableValueSet<?>;
-			}
-			if (asSlider && cb instanceof OptionInstance.SliderableValueSet<?> sliderCb) {
+			if (cb instanceof OptionInstance.SliderableValueSet<?> sliderCb) {
 				s = (OptionInstance.SliderableValueSet<T>) sliderCb;
 				k = Kind.SLIDER;
 			} else if (cb instanceof OptionInstance.CycleableValueSet<?> cycling) {

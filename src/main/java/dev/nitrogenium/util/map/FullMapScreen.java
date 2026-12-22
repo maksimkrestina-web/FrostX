@@ -14,8 +14,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import dev.nitrogenium.compat.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AgeableMob;
@@ -90,7 +90,7 @@ public final class FullMapScreen extends CryoScreen {
 				texture = new DynamicTexture(() -> "nitrogenium full map", n, n, false);
 				NativeImage img = texture.getPixels();
 				if (img != null) img.fillRect(0, 0, n, n, 0);
-				minecraft.getTextureManager().register(ID, texture);
+				texture.register(minecraft, ID);
 			} catch (Throwable t) {
 				failed = true;
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Full map unavailable", t);
@@ -259,7 +259,7 @@ public final class FullMapScreen extends CryoScreen {
 			m.pushMatrix();
 			m.translate(toScreenX(originX), toScreenY(originZ));
 			m.scale(zoom, zoom);
-			c.blit(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
+			c.blit(GuiPipeline.TEXTURED, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
 			m.popMatrix();
 		}
 		int s = MapArt.density(minecraft, false);
@@ -413,7 +413,7 @@ public final class FullMapScreen extends CryoScreen {
 	public void removed() {
 		super.removed();
 		if (texture != null) {
-			minecraft.getTextureManager().release(ID);
+			DynamicTexture.release(minecraft, ID);
 			texture = null;
 		}
 		composed.clear();

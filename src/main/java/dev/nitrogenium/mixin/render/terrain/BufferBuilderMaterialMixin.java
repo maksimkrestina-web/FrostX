@@ -11,9 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * Entity shadows: copies entity geometry for the shadow pass while {@link dev.nitrogenium.render.post.EntityCapture}
- * is capturing (between opaque and translucent terrain, render thread only). Chunk material tags are
- * written after meshing instead ({@link dev.nitrogenium.render.terrain.MaterialTagger}), so nothing
- * else runs per vertex.
+ * is capturing (between opaque and translucent terrain, render thread only).
  */
 @Mixin(BufferBuilder.class)
 public abstract class BufferBuilderMaterialMixin {

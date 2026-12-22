@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
@@ -210,7 +210,7 @@ public final class ScreenshotScreen extends CryoScreen {
 				// fit inside the cell, keeping the aspect ratio
 				float k = Math.min((cell - 2) / (float) t.width(), (ch - 2) / (float) t.height());
 				int dw = Math.max(1, Math.round(t.width() * k)), dh = Math.max(1, Math.round(t.height() * k));
-				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
+				c.blit(GuiPipeline.TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
 						t.width(), t.height(), t.width(), t.height());
 			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
 				c.centeredText(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);

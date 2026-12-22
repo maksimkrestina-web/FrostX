@@ -1,6 +1,6 @@
 package dev.nitrogenium.render.scale;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import dev.nitrogenium.render.post.GlStateCache;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -90,27 +90,27 @@ public final class RenderScaler {
 		try {
 			int srcTex = ((GlTexture) src.getColorTexture()).glId();
 			int dstTex = ((GlTexture) dst.getColorTexture()).glId();
-			GlStateManager._disableScissorTest();
+			GlStateCache.gl()._disableScissorTest();
 			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
 			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
 					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
 					dstTex, dst.width, dst.height)) {
-				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+				GlStateCache.gl()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
 				return;
 			}
 			if (readFbo == 0) {
 				readFbo = GL30.glGenFramebuffers();
 				drawFbo = GL30.glGenFramebuffers();
 			}
-			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+			GlStateCache.gl()._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, srcTex, 0);
-			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+			GlStateCache.gl()._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, dstTex, 0);
 			int filter = NitrogeniumConfig.get().upscaleFilter == UpscaleFilter.NEAREST ? GL11.GL_NEAREST : GL11.GL_LINEAR;
 			GL30.glBlitFramebuffer(0, 0, src.width, src.height,
 					0, 0, dst.width, dst.height, GL11.GL_COLOR_BUFFER_BIT, filter);
-			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+			GlStateCache.gl()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
 		} catch (Throwable t) {
 			disable("upscaling failed", t);
 		}
