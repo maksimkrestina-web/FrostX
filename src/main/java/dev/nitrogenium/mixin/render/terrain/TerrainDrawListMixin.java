@@ -71,6 +71,12 @@ public abstract class TerrainDrawListMixin {
 		return Math.max(maxIndices, RegionRenderer.maxIndices());
 	}
 
+	/** Asked once per visible section; each question is a native call. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;getMillis()J"))
+	private long nitrogenium$sharedTime(Operation<Long> original) {
+		return nitrogenium$now;
+	}
+
 	/** {@code values()} clones the enum array on every call, once per visible section; the loop only reads it. */
 	@org.spongepowered.asm.mixin.Unique
 	private static final ChunkSectionLayer[] NITROGENIUM$LAYERS = ChunkSectionLayer.values();
