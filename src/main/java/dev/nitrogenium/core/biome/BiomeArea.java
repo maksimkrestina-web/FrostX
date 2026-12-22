@@ -1,19 +1,20 @@
 package dev.nitrogenium.core.biome;
 
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /**
- * Whether a patch of blocks lies in one biome. Biomes are stored per 4x4x4 blocks and the game blurs the
- * borders by picking one of the eight cells around a block, with a costly noise function each time. If all
- * cells that can be picked hold the same biome, that is the answer for every block of the patch. The last
- * patch is remembered per thread: neighbouring columns mostly ask about the same cells.
+ * Whether a patch of blocks lies in one biome. Minecraft 26.4 stores a biome per block; the palette of a
+ * chunk section tells whether the section has only one. The last patch is remembered per thread:
+ * neighbouring blocks mostly ask about the same sections.
  */
 public final class BiomeArea {
 	private static final class Last {
-		BiomeManager manager;
-		int x0, x1, y0, z0, z1, epoch;
+		Level level;
+		int x0, x1, y, z0, z1, epoch;
 		Holder<Biome> biome;
 	}
 
@@ -29,31 +30,41 @@ public final class BiomeArea {
 	}
 
 	/** The biome of all blocks x0..x1, z0..z1 on layer y, or null if there may be more than one. */
-	public static Holder<Biome> single(BiomeManager manager, int x0, int x1, int y, int z0, int z1) {
-		int qx0 = (x0 - 2) >> 2, qx1 = ((x1 - 2) >> 2) + 1;
-		int qy0 = (y - 2) >> 2;
-		int qz0 = (z0 - 2) >> 2, qz1 = ((z1 - 2) >> 2) + 1;
+	public static Holder<Biome> single(Level level, int x0, int x1, int y, int z0, int z1) {
+		int sx0 = x0 >> 4, sx1 = x1 >> 4, sy = y >> 4, sz0 = z0 >> 4, sz1 = z1 >> 4;
 		int now = epoch;
 		Last l = LAST.get();
-		if (l.manager == manager && l.epoch == now && l.x0 == qx0 && l.x1 == qx1 && l.y0 == qy0 && l.z0 == qz0 && l.z1 == qz1) return l.biome;
-		Holder<Biome> first = manager.getNoiseBiomeAtQuart(qx0, qy0, qz0);
+		if (l.level == level && l.epoch == now && l.x0 == sx0 && l.x1 == sx1 && l.y == sy && l.z0 == sz0 && l.z1 == sz1) return l.biome;
+		Holder<Biome> biome = null;
 		search:
-		for (int qx = qx0; qx <= qx1; qx++) {
-			for (int qz = qz0; qz <= qz1; qz++) {
-				if (manager.getNoiseBiomeAtQuart(qx, qy0, qz) != first || manager.getNoiseBiomeAtQuart(qx, qy0 + 1, qz) != first) {
-					first = null;
+		for (int sx = sx0; sx <= sx1; sx++) {
+			for (int sz = sz0; sz <= sz1; sz++) {
+				Holder<Biome> b = section(level, sx, sy, sz);
+				if (b == null || (biome != null && b != biome)) {
+					biome = null;
 					break search;
 				}
+				biome = b;
 			}
 		}
-		l.manager = manager;
+		l.level = level;
 		l.epoch = now;
-		l.x0 = qx0;
-		l.x1 = qx1;
-		l.y0 = qy0;
-		l.z0 = qz0;
-		l.z1 = qz1;
-		l.biome = first;
-		return first;
+		l.x0 = sx0;
+		l.x1 = sx1;
+		l.y = sy;
+		l.z0 = sz0;
+		l.z1 = sz1;
+		l.biome = biome;
+		return biome;
+	}
+
+	private static Holder<Biome> section(Level level, int sx, int sy, int sz) {
+		ChunkAccess chunk = level.getChunk(sx, sz, ChunkStatus.BIOMES, false);
+		if (chunk == null) return null;
+		int i = chunk.getSectionIndexFromSectionY(sy);
+		if (i < 0 || i >= chunk.getSectionsCount()) return null;
+		var biomes = chunk.getSection(i).getBiomes();
+		Holder<Biome> first = biomes.get(0, 0, 0);
+		return biomes.maybeHas(b -> b != first) ? null : first;
 	}
 }
