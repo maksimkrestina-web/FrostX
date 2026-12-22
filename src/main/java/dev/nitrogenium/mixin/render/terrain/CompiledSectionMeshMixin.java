@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CompiledSectionMesh.class)
 public abstract class CompiledSectionMeshMixin {
 	@Inject(method = "<init>", at = @At("RETURN"))
-	private void nitrogenium$keepFaceRanges(TranslucencyPointOfView view, SectionCompiler.Results results, CallbackInfo ci) {
+	private void nitrogenium$keepFaceRanges(TranslucencyPointOfView view, SectionCompiler.Results results, long startTime, CallbackInfo ci) {
 		for (Map.Entry<ChunkSectionLayer, MeshData> e : results.renderedLayers.entrySet()) {
 			SectionMesh.SectionDraw draw = ((SectionMesh) this).getSectionDraw(e.getKey());
 			if (draw == null) continue;
