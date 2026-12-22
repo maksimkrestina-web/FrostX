@@ -415,7 +415,7 @@ public final class LightOverlay {
 			GL11.glViewport(0, 0, fb.width, fb.height);
 			PostProcessor.markCapsChanged();
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
-			GL11.glDepthFunc(GL11.GL_LEQUAL);
+			GL11.glDepthFunc(dev.nitrogenium.compat.DepthConvention.NEARER_OR_EQUAL);
 			GL20.glUseProgram(program.id);
 			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
 			program.set("Offset", (float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z));

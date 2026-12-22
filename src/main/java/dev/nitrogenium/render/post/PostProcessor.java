@@ -65,6 +65,7 @@ public final class PostProcessor {
 	private static boolean solidValid, finalValid;
 	private static final float[] viewProj = new float[16];
 	private static final float[] invProj = new float[16];
+	private static final Matrix4f CLASSIC_PROJ = new Matrix4f();
 	private static final float[] invViewRot = new float[16];
 	private static final Matrix4f SCRATCH = new Matrix4f();
 	private static final Matrix4f IDENTITY = new Matrix4f();
@@ -707,6 +708,7 @@ public final class PostProcessor {
 		}
 		if (proj == null) return;
 		if (viewRot == null) viewRot = IDENTITY;
+		proj = dev.nitrogenium.compat.DepthConvention.classic(proj, CLASSIC_PROJ);
 		SCRATCH.set(proj).invert().get(invProj);
 		SCRATCH.set(viewRot).invert().get(invViewRot);
 		SCRATCH.set(proj).mul(viewRot).get(viewProj);

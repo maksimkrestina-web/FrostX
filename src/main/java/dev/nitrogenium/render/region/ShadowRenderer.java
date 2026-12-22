@@ -151,9 +151,7 @@ public final class ShadowRenderer {
 		locDepth01 = GL20.glGetUniformLocation(program, "Depth01");
 		vao = GL30.glGenVertexArrays();
 		quadIndices = GL15.glGenBuffers();
-		var caps = org.lwjgl.opengl.GL.getCapabilities();
-		depth01 = (caps.OpenGL45 || caps.GL_ARB_clip_control)
-				&& GL11.glGetInteger(org.lwjgl.opengl.ARBClipControl.GL_CLIP_DEPTH_MODE) == org.lwjgl.opengl.ARBClipControl.GL_ZERO_TO_ONE ? 1 : 0;
+		depth01 = dev.nitrogenium.compat.DepthConvention.zeroToOne() ? 1 : 0;
 		VertexFormat format = ChunkSectionLayer.SOLID.vertexFormat();
 		stride = format.getVertexSize();
 		positionAt = VertexLayout.offset(format, VertexLayout.Attr.POSITION);
