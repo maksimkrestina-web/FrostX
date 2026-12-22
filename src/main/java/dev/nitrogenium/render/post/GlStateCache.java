@@ -38,12 +38,31 @@ public final class GlStateCache {
 		if (broken || !NitrogeniumConfig.get().cachedGlState) return false;
 		if (encoderPatched == null) {
 			try {
-				encoderPatched = RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor;
+				encoderPatched = glEncoder() != null;
 			} catch (Throwable t) {
 				encoderPatched = false;
 			}
+			if (!encoderPatched) {
+				Nitrogenium.LOGGER.warn("[Nitrogenium] GL command encoder not found: built-in shaders query the driver for GL state (slower)");
+			}
 		}
 		return encoderPatched;
+	}
+
+	/**
+	 * The OpenGL command encoder. Newer versions hand out a validating wrapper whose private field holds
+	 * the real one, under a name that changes between versions, so the field is found by its value.
+	 * Null if it is not there (Vulkan backend, mixin left out).
+	 */
+	private static GlCommandEncoderAccessor glEncoder() throws IllegalAccessException {
+		Object e = RenderSystem.getDevice().createCommandEncoder();
+		if (e instanceof GlCommandEncoderAccessor a) return a;
+		for (java.lang.reflect.Field f : e.getClass().getDeclaredFields()) {
+			if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+			f.setAccessible(true);
+			if (f.get(e) instanceof GlCommandEncoderAccessor a) return a;
+		}
+		return null;
 	}
 
 	static void disable(Throwable t) {
@@ -116,10 +135,10 @@ public final class GlStateCache {
 	}
 
 	/** The next render pass binds its program again (we bound ours with raw GL). */
-	static void invalidateProgram() {
+	static void invalidateProgram() throws IllegalAccessException {
 		var device = RenderSystem.getDevice();
 		if (device != encoderDevice || encoder == null) {
-			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();
+			encoder = glEncoder();
 			encoderDevice = device;
 		}
 		encoder.nitrogenium$setCurrentProgram(null);
