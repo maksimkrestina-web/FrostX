@@ -19,7 +19,8 @@ import net.minecraft.core.SectionPos;
 
 /**
  * After each section layer mesh is finished (the {@code buffers.put(layer, builtBuffer)} call at the
- * end of {@code build}): write the terrain shader's material tags.
+ * end of {@code build}): write the terrain shader's material tags,
+ * note its animated sprites and group its faces by direction.
  */
 @Mixin(SectionCompiler.class)
 public abstract class SectionBuilderMixin {
@@ -27,6 +28,7 @@ public abstract class SectionBuilderMixin {
 	private void nitrogenium$beginSection(SectionPos sectionPos, RenderSectionRegion region, VertexSorting sorter,
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
 		BlockPos min = sectionPos.origin();
+		dev.nitrogenium.render.terrain.FaceSorter.beginSection(min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.BlockLightColors.scan(region, min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.SectionContext.begin(region, min.getX(), min.getY(), min.getZ());
 	}
@@ -45,7 +47,18 @@ public abstract class SectionBuilderMixin {
 					// never break chunk building; the section simply renders without terrain effects
 				}
 			}
-
+			try {
+				// which animated terrain sprites this layer uses (water, lava, portal)
+				((dev.nitrogenium.render.terrain.FaceRangeHolder) (Object) built)
+						.nitrogenium$setAnimMask(dev.nitrogenium.render.anim.AnimationVisibility.scan(built));
+			} catch (RuntimeException e) {
+				// unknown mask: those sprites keep animating
+			}
+			try {
+				dev.nitrogenium.render.terrain.FaceSorter.sortIfEligible(layer, built);
+			} catch (RuntimeException e) {
+				// never break chunk building; the section simply renders without face culling
+			}
 		}
 		return original.call(map, key, value);
 	}

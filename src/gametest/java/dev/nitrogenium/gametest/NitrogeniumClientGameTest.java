@@ -108,7 +108,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion frame {} ms", String.format(java.util.Locale.ROOT, "%.1f", irisMs));
 			}
 			if (!companion) {
-			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
+			// 0) Meshes grouped by face direction and a narrowed draw list vs plain vanilla terrain: identical image.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
 				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true);
@@ -117,12 +117,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Path regions = context.takeScreenshot("nitrogenium-terrain-regions");
 			int regionDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
 			int batched = context.computeOnClient(client -> RegionRenderer.lastSectionsBatched());
-			String arenaInfo = context.computeOnClient(client -> String.format(java.util.Locale.ROOT,
-					"%d regions, arenas %.1f MB (%.1f MB used), %d repacks", RegionRenderer.regionCount(),
-					RegionRenderer.arenaBytes() / 1048576.0, RegionRenderer.usedBytes() / 1048576.0, RegionRenderer.repackCount()));
 			float regionMs = measureFrameMs(context);
 			context.runOnClient(client -> {
-				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
+				NitrogeniumConfig.get().directionalFaceCulling = false;
 				RegionRenderer.requestReload();
 			});
 			context.waitTicks(10);
@@ -130,16 +127,14 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			Path vanillaPath = context.takeScreenshot("nitrogenium-terrain-vanilla-path");
 			int vanillaDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
-			int leftover = context.computeOnClient(client -> RegionRenderer.regionCount());
 			float vanillaMs = measureFrameMs(context);
 			double pathDiff = imageDiff(regions, vanillaPath);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] region renderer: {} draw calls for {} sections ({}), vanilla path: {} draw calls, "
-							+ "{} regions left after switching, frame {} ms vs {} ms, image difference {}%",
-					regionDraws, batched, arenaInfo, vanillaDraws, leftover,
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain: {} draw calls for {} section layers with face groups, {} without; frame {} ms vs {} ms, image difference {}%",
+					regionDraws, batched, vanillaDraws,
 					String.format(java.util.Locale.ROOT, "%.2f", regionMs), String.format(java.util.Locale.ROOT, "%.2f", vanillaMs),
 					String.format(java.util.Locale.ROOT, "%.4f", pathDiff * 100));
 			context.runOnClient(client -> {
-				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.AUTO;
+				NitrogeniumConfig.get().directionalFaceCulling = true;
 				RegionRenderer.requestReload();
 			});
 			context.waitTicks(10);
@@ -147,7 +142,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			Path regions2 = context.takeScreenshot("nitrogenium-terrain-regions-again");
 			double againDiff = imageDiff(regions, regions2);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] back to regions: image difference {}%, draw calls {}",
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] face groups again: image difference {}%, draw calls {}",
 					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
 					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
 			// experimental pooled chunk snapshots: rebuilt terrain must look exactly the same, also on
@@ -227,7 +222,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
 			// leaves culling: mesh size with and without inner leaf faces
-			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			long leavesOn = context.computeOnClient(client -> FaceCulling.lastSubmittedQuads() + FaceCulling.lastCulledQuads());
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = false;
 				RegionRenderer.requestReload();
@@ -235,7 +230,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			waitForTerrain(context, "leaves-off");
 			context.waitTicks(20);
-			long leavesOff = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			long leavesOff = context.computeOnClient(client -> FaceCulling.lastSubmittedQuads() + FaceCulling.lastCulledQuads());
 			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = true;
@@ -244,20 +239,13 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			waitForTerrain(context, "leaves-on");
 			context.waitTicks(20);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
-					leavesOn / 1024, leavesOff / 1024,
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: {} quads in view with, {} without, image difference {}%",
+					leavesOn, leavesOff,
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
-			// Minecraft 26.1+: no region arenas to measure (RegionRenderer is a stub there), so the
-			// leaves check falls back to the image: hidden inner leaf faces must change what is drawn
-			boolean regionsAvailable = arenaInfo.startsWith("0 regions") ? batched > 0 : true;
-			if (regionsAvailable) {
-				if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
-			} else if (imageDiff(regions, leavesOffShot) < 0.001) {
-				throw new AssertionError("Leaves culling changed nothing on screen");
-			}
-			if (regionsAvailable && batched == 0) throw new AssertionError("Region renderer drew no sections");
+			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
+			if (batched == 0) throw new AssertionError("The terrain draw list hooks did not run");
 			if (pathDiff > 0.03 || againDiff > 0.03) {
-				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
+				throw new AssertionError("Grouping faces changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
 			}
 
 			// 1) Face culling must not change the image.
@@ -288,6 +276,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			if (diff > 0.03 || diff2 > 0.03) {
 				throw new AssertionError("Face culling changed the rendered image: " + diff * 100 + "% / " + diff2 * 100 + "%");
 			}
+
+			if (culled == 0 || culled2 == 0) throw new AssertionError("Face culling left nothing out");
 
 			// 1b) Utilities: render scale, zoom, free look (still at viewpoint 2, HUD hidden).
 			context.runOnClient(client -> {

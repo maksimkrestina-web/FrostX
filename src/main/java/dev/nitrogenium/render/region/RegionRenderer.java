@@ -1,18 +1,15 @@
 package dev.nitrogenium.render.region;
 
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.blaze3d.vertex.MeshData;
-import java.util.Collection;
-import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
 /**
- * Minecraft 26.1+ stub. Vanilla now packs sections into one uber buffer and draws them in groups,
- * so the 1.21.x region renderer does not apply; terrain is drawn by vanilla until it is rewritten.
+ * Minecraft 26.1+: vanilla packs sections into shared buffers itself, so there is no region renderer here.
+ * Nitrogenium narrows vanilla's draw list instead (see TerrainDrawListMixin); this class keeps the reload
+ * requests of the options and the numbers for the HUD.
  */
 public final class RegionRenderer {
 	private static volatile boolean reloadRequested;
+	private static int drawCalls, sections;
 
 	private RegionRenderer() {
 	}
@@ -21,16 +18,11 @@ public final class RegionRenderer {
 		return false;
 	}
 
-	public static void prepareOnWorker(ChunkSectionLayer layer, MeshData built, int sectionX, int sectionY, int sectionZ) {
-	}
-
 	public static void onWorldLeave() {
+		drawCalls = sections = 0;
 	}
 
-	public static void beginFrame() {
-	}
-
-	/** Option changes that affect meshes (leaves, culling) still rebuild the terrain, on the render thread. */
+	/** Option changes that affect meshes (leaves, culling) rebuild the terrain, on the render thread. */
 	public static void onFrameStart(Minecraft client) {
 		if (reloadRequested) {
 			reloadRequested = false;
@@ -42,48 +34,17 @@ public final class RegionRenderer {
 		reloadRequested = true;
 	}
 
-	public static void countVanillaDraws(int n) {
-	}
-
-	@SuppressWarnings("rawtypes")
-	public static boolean tryHandle(List list, Object element) {
-		return false;
-	}
-
-	public static void endCollect() {
-	}
-
-	public static void setCurrentLayer(Object layer) {
-	}
-
-	public static boolean hasDraws() {
-		return false;
-	}
-
-	public static void drawLayer(RenderPass pass, Collection<String> uniformNames, Object userData) {
+	/** End of the terrain draw list: GL draw calls and section layers in it. */
+	public static void countDraws(int calls, int layers) {
+		drawCalls = calls;
+		sections = layers;
 	}
 
 	public static int lastDrawCalls() {
-		return 0;
+		return drawCalls;
 	}
 
 	public static int lastSectionsBatched() {
-		return 0;
-	}
-
-	public static int regionCount() {
-		return 0;
-	}
-
-	public static int repackCount() {
-		return 0;
-	}
-
-	public static long arenaBytes() {
-		return 0;
-	}
-
-	public static long usedBytes() {
-		return 0;
+		return sections;
 	}
 }
