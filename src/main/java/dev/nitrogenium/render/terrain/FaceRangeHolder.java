@@ -11,4 +11,9 @@ public interface FaceRangeHolder {
 	int nitrogenium$getAnimMask();
 
 	void nitrogenium$setAnimMask(int mask);
+
+	/** Whether the vertex positions are relative to the region instead of the section (see RegionRenderer). */
+	boolean nitrogenium$isRegionShifted();
+
+	void nitrogenium$setRegionShifted(boolean shifted);
 }

@@ -36,6 +36,8 @@ public abstract class TerrainDrawListMixin {
 		var camera = client.gameRenderer.mainCamera().position();
 		FaceCulling.beginFrame(camera.x, camera.y, camera.z, isChunkRenderingUsingMultiDrawIndirect());
 		AnimationVisibility.beginFrame(client);
+		RegionRenderer.beginFrame();
+		nitrogenium$now = net.minecraft.util.Util.getMillis();
 	}
 
 	@Inject(method = "extractSectionDrawGroups", at = @At("RETURN"))
@@ -44,10 +46,29 @@ public abstract class TerrainDrawListMixin {
 		if (isChunkRenderingUsingMultiDrawIndirect()) {
 			for (List<?> layer : groups.values()) calls += layer.size();
 		} else {
-			calls = FaceCulling.drawCalls();
+			calls = FaceCulling.drawCalls() + RegionRenderer.arenaDraws();
 		}
-		RegionRenderer.countDraws(calls, infos.size());
+		RegionRenderer.countDraws(calls, FaceCulling.drawCalls() + RegionRenderer.arenaSections());
 		FrameProfiler.end(FrameProfiler.DRAW);
+	}
+
+	@org.spongepowered.asm.mixin.Unique
+	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
+	@org.spongepowered.asm.mixin.Unique
+	private long nitrogenium$now;
+
+	@WrapOperation(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
+	private SectionMesh nitrogenium$rememberSection(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original) {
+		nitrogenium$section = section;
+		return original.call(section);
+	}
+
+	/** End of the section loop: one draw group per visible region arena. */
+	@com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "extractSectionDrawGroups", at = @At("RETURN"))
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private int nitrogenium$addRegions(int maxIndices, boolean flag, List infos, Map groups) {
+		return Math.max(maxIndices, RegionRenderer.emit(infos, groups));
 	}
 
 	/** A layer with no face towards the camera is skipped like a missing one. */
@@ -56,6 +77,11 @@ public abstract class TerrainDrawListMixin {
 	private SectionMesh.SectionDraw nitrogenium$selectFaces(SectionMesh mesh, ChunkSectionLayer layer, Operation<SectionMesh.SectionDraw> original) {
 		SectionMesh.SectionDraw draw = original.call(mesh, layer);
 		if (draw == null) return null;
+		if (((FaceRangeHolder) (Object) draw).nitrogenium$isRegionShifted()) {
+			// its geometry lies in a region arena: drawn together with its neighbours, not on its own
+			RegionRenderer.collect((dev.nitrogenium.render.region.ArenaHolder) (Object) draw, nitrogenium$section, nitrogenium$now);
+			return null;
+		}
 		return FaceCulling.select((FaceRangeHolder) (Object) draw, draw.indexCount()) ? draw : null;
 	}
 
