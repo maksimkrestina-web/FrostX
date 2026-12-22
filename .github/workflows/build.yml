@@ -184,8 +184,10 @@ jobs:
               exit 0
             fi
             # the integrated server sometimes stalls at "Preparing spawn area" on CI runners: retry only that
-            grep -q "Timeout loading world" gametest.log || exit 1
-            echo "World generation stalled, retrying ($attempt)"
+            # and Fabric's test harness can lose a wake-up: NetworkSynchronizer checks for packets in flight
+            # before it takes its lock, then waits 10 s for a signal that has already been sent
+            grep -q "Timeout loading world\|Network synchronizer in invalid state" gametest.log || exit 1
+            echo "Known CI stall, retrying ($attempt)"
           done
           exit 1
       - name: Publish game test result
