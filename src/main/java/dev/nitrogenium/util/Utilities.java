@@ -17,6 +17,7 @@ public final class Utilities {
 	private static KeyMapping hideWeatherKey;
 	private static KeyMapping lightOverlayKey;
 	private static KeyMapping chunkBordersKey;
+	private static KeyMapping compassKey, autoToolKey;
 	private static boolean zoomToggled;
 	private static boolean freelookToggled;
 
@@ -39,6 +40,8 @@ public final class Utilities {
 				"key.nitrogenium.light_overlay", InputConstants.Type.KEYBOARD, InputConstants.KEY_F7, category));
 		chunkBordersKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.nitrogenium.chunk_borders", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
+		compassKey = Ui.unboundKey("key.nitrogenium.compass", category);
+		autoToolKey = Ui.unboundKey("key.nitrogenium.auto_tool", category);
 		AutoWalk.register(category);
 	}
 
@@ -76,6 +79,15 @@ public final class Utilities {
 		while (chunkBordersKey.consumeClick()) {
 			cfg.chunkBorders = !cfg.chunkBorders;
 			announce(client, "nitrogenium.option.chunk_borders", cfg.chunkBorders);
+			NitrogeniumConfig.save();
+		}
+		while (compassKey.consumeClick()) {
+			cfg.compassBar = !cfg.compassBar;
+			NitrogeniumConfig.save();
+		}
+		while (autoToolKey.consumeClick()) {
+			cfg.autoTool = !cfg.autoTool;
+			announce(client, "nitrogenium.option.auto_tool", cfg.autoTool);
 			NitrogeniumConfig.save();
 		}
 		AutoWalk.onTick(client);

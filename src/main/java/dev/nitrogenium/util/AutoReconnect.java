@@ -21,7 +21,8 @@ import dev.nitrogenium.gui.cryo.CryoButton;
  * <ul>
  *   <li>Exponential backoff with a little random spread: about 5, 10, 20, 40, 60, 60 s
  *       ({@link Backoff#delaySeconds}); after six tries it waits for a tap. The tries reset once a
- *       connection succeeds.</li>
+ *       connection has lasted half a minute: a server that lets the player in and throws them out
+ *       at once is not hammered forever.</li>
  *   <li>The ✕ button cancels the countdown; leaving the screen cancels it as well.</li>
  *   <li>No automatic retry when the server said why it does not want the player (ban, whitelist,
  *       kicked by an operator, wrong game version, logged in elsewhere): the manual button stays.</li>
@@ -35,6 +36,8 @@ public final class AutoReconnect {
 			"multiplayer.disconnect.incompatible", "multiplayer.disconnect.duplicate_login", "multiplayer.disconnect.unverified_username"};
 	private static ServerData lastServer;
 	private static int attempts;
+	private static long joinedAt;
+	private static final long STABLE_MS = 30_000;
 
 	private AutoReconnect() {
 	}
@@ -44,7 +47,7 @@ public final class AutoReconnect {
 			ServerData info = client.getCurrentServer();
 			if (info != null && !client.isLocalServer()) {
 				lastServer = info;
-				attempts = 0;
+				joinedAt = System.currentTimeMillis();
 			}
 		});
 		ScreenEvents.AFTER_INIT.register(AutoReconnect::afterInit);
@@ -60,6 +63,8 @@ public final class AutoReconnect {
 		ServerData server = lastServer;
 		if (countdownScreen != screen) {
 			countdownScreen = screen;
+			if (joinedAt != 0 && System.currentTimeMillis() - joinedAt >= STABLE_MS) attempts = 0;
+			joinedAt = 0;
 			boolean auto = NitrogeniumConfig.get().autoReconnect && attempts < MAX_ATTEMPTS && !finalReason(screen);
 			ticksLeft = auto ? Backoff.delaySeconds(attempts, Math.random()) * 20 : -1;
 			ScreenEvents.afterTick(screen).register(s -> {

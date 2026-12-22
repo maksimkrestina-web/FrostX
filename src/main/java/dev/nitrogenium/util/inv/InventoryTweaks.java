@@ -56,6 +56,14 @@ public final class InventoryTweaks {
 			// put everything from the inventory that the chest already holds into it
 			Screens.getWidgets(screen).add(new CryoButton(x - 14, y, 12, 12, Component.literal("\u21e3"), b -> deposit(client, hs))
 					.tooltip(Component.translatable("nitrogenium.inv.deposit")));
+			Screens.getWidgets(screen).add(new CryoButton(x - 28, y, 12, 12, Component.literal("\u21e1"), b -> takeAll(client, hs))
+					.tooltip(Component.translatable("nitrogenium.inv.take_all")));
+			// the player's own inventory below the chest gets its own sort button
+			List<Slot> own = playerMain(handler, client.player);
+			if (!own.isEmpty()) {
+				Screens.getWidgets(screen).add(new CryoButton(x, a.nitrogenium$y() + own.get(0).y - 14, 12, 12, Component.literal("\u21c5"), b -> sort(client, hs, true))
+						.tooltip(Component.translatable("nitrogenium.inv.sort_own")));
+			}
 		}
 	}
 
@@ -80,6 +88,17 @@ public final class InventoryTweaks {
 				}
 			}
 			if (present) QUEUE.add(new Pending(handler.containerId, s.index, ContainerInput.QUICK_MOVE, -1, null));
+		}
+	}
+
+	/** Moves everything out of the container into the inventory, like a shift-click on each stack. */
+	public static void takeAll(Minecraft client, AbstractContainerScreen<?> screen) {
+		LocalPlayer player = client.player;
+		if (player == null || client.gameMode == null) return;
+		AbstractContainerMenu handler = screen.getMenu();
+		if (!handler.getCarried().isEmpty() || !sortable(handler) || !QUEUE.isEmpty()) return;
+		for (Slot s : containerSlots(handler, player)) {
+			if (s.hasItem()) QUEUE.add(new Pending(handler.containerId, s.index, ContainerInput.QUICK_MOVE, -1, null));
 		}
 	}
 
@@ -112,11 +131,16 @@ public final class InventoryTweaks {
 	 * servers with packet-rate checks no longer kick for a burst of a few hundred clicks in one tick.
 	 */
 	public static void sort(Minecraft client, AbstractContainerScreen<?> screen) {
+		sort(client, screen, false);
+	}
+
+	/** {@code own}: the player's inventory even while a chest is open. */
+	public static void sort(Minecraft client, AbstractContainerScreen<?> screen, boolean own) {
 		LocalPlayer player = client.player;
 		if (player == null || client.gameMode == null || !QUEUE.isEmpty()) return;
 		AbstractContainerMenu handler = screen.getMenu();
 		if (!handler.getCarried().isEmpty()) return;
-		List<Slot> region = sortable(handler) ? containerSlots(handler, player) : playerMain(handler, player);
+		List<Slot> region = sortable(handler) && !own ? containerSlots(handler, player) : playerMain(handler, player);
 		if (region.isEmpty()) return;
 
 		// kinds: one number per distinct item + components; ranks: their sort order
@@ -246,6 +270,11 @@ public final class InventoryTweaks {
 		}
 		prevSelected = sel;
 		prevStack = now.isEmpty() ? ItemStack.EMPTY : now.copy();
+	}
+
+	/** The held item is being thrown away on purpose: no refill for it. */
+	public static void onDrop() {
+		prevStack = ItemStack.EMPTY;
 	}
 
 	private static void refill(Minecraft client, LocalPlayer player, Inventory inv, int sel, ItemStack used) {
