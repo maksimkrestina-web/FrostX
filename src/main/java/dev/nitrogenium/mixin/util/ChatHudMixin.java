@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -48,10 +47,10 @@ public abstract class ChatHudMixin {
 		if (client.getUser() == null) return false;
 		String name = client.getUser().getName();
 		if (name == null || name.length() < 3) return false;
-		String text = message.getString();
-		String lower = text.toLowerCase(Locale.ROOT), n = name.toLowerCase(Locale.ROOT);
-		// your own chat line ("<Name> ...") is not a mention
-		if (lower.startsWith("<" + n + ">") || lower.startsWith("[" + n + "]")) return false;
-		return lower.contains(n);
+		// "Alex joined the game", advancements and deaths name the player without addressing them
+		if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+				&& (t.getKey().startsWith("multiplayer.") || t.getKey().startsWith("chat.type.advancement") || t.getKey().startsWith("death.")
+				|| t.getKey().startsWith("commands."))) return false;
+		return dev.nitrogenium.util.chat.Mentions.mentioned(message.getString(), name);
 	}
 }

@@ -12,15 +12,17 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Android: screenshots land deep in the launcher's private game folder, where the gallery never
- * looks. After the screenshot key is pressed, new files are copied to Pictures/Minecraft, which
+ * looks. After a screenshot is taken, new files are copied to Pictures/Minecraft, which
  * Android indexes, so they appear in the gallery and can be shared.
  * <p>
- * The game thread only notes the key press; listing the folder and copying run on
+ * The game reports the screenshot itself ({@link #onGrab}): it handles the key before the key binding
+ * ever counts as pressed, so watching the binding missed every short press. The game thread only
+ * notes the time; listing the folder and copying run on
  * {@link IoExecutor}, and the result message is shown back on the game thread.
  */
 public final class ScreenshotGallery {
 	public static final Path TARGET = Path.of("/storage/emulated/0/Pictures/Minecraft");
-	private static boolean wasPressed;
+	private static volatile int grabs;
 	private static long watchFrom, watchUntil;
 	private static int ticks;
 	private static volatile boolean warned;
@@ -29,15 +31,22 @@ public final class ScreenshotGallery {
 	private ScreenshotGallery() {
 	}
 
+	/** The game saves a screenshot now (any key, any screen). */
+	public static void onGrab() {
+		grabs++;
+		long now = System.currentTimeMillis();
+		watchFrom = now - 1000;
+		watchUntil = now + 8000;
+	}
+
+	/** Screenshots seen since the start. */
+	public static int grabs() {
+		return grabs;
+	}
+
 	public static void onTick(Minecraft client) {
 		if (!NitrogeniumConfig.get().screenshotsToGallery || !EnvironmentDetector.get().android()) return;
-		boolean pressed = client.options.keyScreenshot.isDown();
 		long now = System.currentTimeMillis();
-		if (pressed && !wasPressed) {
-			watchFrom = now - 1000;
-			watchUntil = now + 6000;
-		}
-		wasPressed = pressed;
 		if (now > watchUntil || ++ticks % 10 != 0 || scanning) return;
 		scanning = true;
 		File dir = new File(client.gameDirectory, "screenshots");
