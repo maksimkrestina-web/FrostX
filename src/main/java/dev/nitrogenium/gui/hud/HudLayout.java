@@ -96,7 +96,7 @@ public final class HudLayout {
 	public static int bottomOfTopPanel(Panel other, int x0, int x1) {
 		int[] r = rect(other);
 		if (r == null || isCustom(other)) return 0;
-		boolean top = r[1] < 40;
+		boolean top = r[1] < 70;
 		return top && x0 < r[0] + r[2] && x1 > r[0] ? r[1] + r[3] : 0;
 	}
 }
