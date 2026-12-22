@@ -1,5 +1,6 @@
 package dev.nitrogenium.util;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
@@ -57,7 +58,7 @@ public final class HudExtras {
 			satValue = saturation;
 			satText = Component.literal(String.format(Locale.ROOT, "\u2726 %.1f", saturation)).withStyle(ChatFormatting.GOLD);
 		}
-		c.drawString(tr, satText, x, y, 0xFFFFFFFF, true);
+		Gfx.text(c, tr, satText, x, y, 0xFFFFFFFF, true);
 		ItemStack held = client.player.getMainHandItem();
 		var food = held.get(net.minecraft.core.component.DataComponents.FOOD);
 		if (food == null) food = client.player.getOffhandItem().get(net.minecraft.core.component.DataComponents.FOOD);
@@ -68,7 +69,7 @@ public final class HudExtras {
 				gainText = Component.literal(String.format(Locale.ROOT, "+%d / +%.1f", gainNutrition, gainSaturation))
 						.withStyle(ChatFormatting.GREEN);
 			}
-			c.drawString(tr, gainText, x, y + 10, 0xFFFFFFFF, true);
+			Gfx.text(c, tr, gainText, x, y + 10, 0xFFFFFFFF, true);
 		}
 	}
 
@@ -143,12 +144,12 @@ public final class HudExtras {
 		HudLayout.begin(c, HudLayout.Panel.EFFECTS, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
 		if (names.isEmpty()) {
-			c.drawString(tr, Component.translatable("nitrogenium.editor.sample_effects"), 4, 3, 0xFFB0BEC5, true);
+			Gfx.text(c, tr, Component.translatable("nitrogenium.editor.sample_effects"), 4, 3, 0xFFB0BEC5, true);
 		}
 		for (int i = 0; i < names.size(); i++) {
 			int y = 3 + i * 11;
-			c.drawString(tr, names.get(i), 4, y, effectColors[i], true);
-			c.drawString(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
+			Gfx.text(c, tr, names.get(i), 4, y, effectColors[i], true);
+			Gfx.text(c, tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
 		}
 		HudLayout.end(c);
 	}
@@ -230,10 +231,10 @@ public final class HudExtras {
 			tx += 20;
 		}
 		if (detail == null) {
-			c.drawString(tr, lookTitle, tx, (h - 8) / 2, 0xFFFFFFFF, true);
+			Gfx.text(c, tr, lookTitle, tx, (h - 8) / 2, 0xFFFFFFFF, true);
 		} else {
-			c.drawString(tr, lookTitle, tx, 3, 0xFFFFFFFF, true);
-			c.drawString(tr, detail, tx, 12, 0xFFFFFFFF, true);
+			Gfx.text(c, tr, lookTitle, tx, 3, 0xFFFFFFFF, true);
+			Gfx.text(c, tr, detail, tx, 12, 0xFFFFFFFF, true);
 		}
 		HudLayout.end(c);
 	}
@@ -308,7 +309,7 @@ public final class HudExtras {
 		HudLayout.begin(c, HudLayout.Panel.DURABILITY, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
 		if (rows == 0) {
-			c.drawString(tr, Component.translatable("nitrogenium.editor.sample_durability"), 4, 6, 0xFFB0BEC5, true);
+			Gfx.text(c, tr, Component.translatable("nitrogenium.editor.sample_durability"), 4, 6, 0xFFB0BEC5, true);
 		}
 		int y = 2;
 		for (EquipmentSlot slot : SLOTS) {
@@ -319,7 +320,7 @@ public final class HudExtras {
 			float f = max > 0 ? (float) left / max : 1f;
 			int color = f > 0.5f ? 0xFF7CE38B : f > 0.2f ? 0xFFF2C14E : 0xFFFF5A5A;
 			c.renderItem(stack, 2, y);
-			c.drawString(tr, number(Math.min(6, slot.ordinal()), left), 21, y + 4, color, true);
+			Gfx.text(c, tr, number(Math.min(6, slot.ordinal()), left), 21, y + 4, color, true);
 			y += rowH;
 		}
 		if (countRow) {
@@ -330,7 +331,7 @@ public final class HudExtras {
 				c.renderItem(held, 2, y);
 			}
 			int total = heldTotal(client, held);
-			c.drawString(tr, number(7, total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
+			Gfx.text(c, tr, number(7, total), 21, y + 4, total > 0 ? 0xFFE0F2FE : 0xFFFF5A5A, true);
 		}
 		HudLayout.end(c);
 	}

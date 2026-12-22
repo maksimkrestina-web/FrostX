@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui.hud;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoTheme;
@@ -134,7 +135,7 @@ public final class HudEditorScreen extends Screen {
 				int ty = r[1] + r[3] + 3 + 11 < stripY ? r[1] + r[3] + 3 : r[1] - 13;
 				int tx = Math.max(1, Math.min(width - tw - 1, r[0]));
 				tag(c, tx, ty, tw, 11, 0xD80B1017, alpha(col, 0x99));
-				c.drawString(font, name, tx + 3, ty + 2, col, false);
+				Gfx.text(c, font, name, tx + 3, ty + 2, col, false);
 			}
 		}
 
@@ -147,7 +148,7 @@ public final class HudEditorScreen extends Screen {
 		int x0 = 6, w = width - 12, h = 28;
 		glass(c, x0, stripY, w, h, 0xC80B1017, BORDER_SOFT);
 		Component hint = Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none");
-		c.drawString(font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
+		Gfx.text(c, font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
 		int gy = stripY + 14;
 		int gh = 11;
 		int gw = (w - 8 - 2 * 6) / 3;
@@ -171,7 +172,7 @@ public final class HudEditorScreen extends Screen {
 	private void graph(GuiGraphics c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
 		rounded(c, x, y, w, h, 0x60000000);
 		int labelW = Math.min(w / 2, font.width(label) + 4);
-		c.drawString(font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
+		Gfx.text(c, font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
 		int bx0 = x + labelW;
 		int bars = Math.min(HudHistory.count(), w - labelW - 2);
 		for (int i = 0; i < bars; i++) {

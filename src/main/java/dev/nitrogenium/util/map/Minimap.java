@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.map;
 
+import dev.nitrogenium.compat.Gfx;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
@@ -8,7 +9,6 @@ import dev.nitrogenium.gui.hud.HudLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.AgeableMob;
@@ -63,7 +63,7 @@ public final class Minimap {
 		if (!NitrogeniumConfig.get().minimap || failed || client.level == null || client.player == null) return;
 		try {
 			if (texture == null) {
-				texture = new DynamicTexture(() -> "nitrogenium minimap", SIZE, SIZE, false);
+				texture = Gfx.texture(SIZE, SIZE);
 				client.getTextureManager().register(ID, texture);
 			}
 			NativeImage img = texture.getPixels();
@@ -74,7 +74,7 @@ public final class Minimap {
 			if (store == null || (store == composedStore && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
 			store.compose(PIXELS, px - SIZE / 2, pz - SIZE / 2, SIZE, SIZE);
 			for (int row = 0, i = 0; row < SIZE; row++) {
-				for (int col = 0; col < SIZE; col++, i++) img.setPixel(col, row, MASK[i] ? PIXELS[i] : 0);
+				for (int col = 0; col < SIZE; col++, i++) Gfx.setPixel(img, col, row, MASK[i] ? PIXELS[i] : 0);
 			}
 			texture.upload();
 			shownX = px;
@@ -116,12 +116,12 @@ public final class Minimap {
 
 		MapArt.drawFrame(c, false);
 		var m = c.pose();
-		m.pushMatrix();
-		m.translate(cx, cy);
-		if (rotate) m.rotate(ang);
-		m.translate(-cx, -cy);
-		c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
-		m.popMatrix();
+		m.pushPose();
+		m.translate(cx, cy, 0f);
+		if (rotate) m.mulPose(com.mojang.math.Axis.ZP.rotation(ang));
+		m.translate(-cx, -cy, 0f);
+		Gfx.blit(c, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
+		m.popPose();
 
 		double px = client.player.getX(), pz = client.player.getZ();
 		double py = client.player.getY();
@@ -173,11 +173,11 @@ public final class Minimap {
 		// player arrow, off-centre by the distance walked since the last finished pass
 		float ax = (float) ((px - ox) * scale), az = (float) ((pz - oz) * scale);
 		float sx = cx + ax * cos - az * sin, sz = cy + ax * sin + az * cos;
-		m.pushMatrix();
-		m.translate(sx, sz);
-		if (!rotate) m.rotate((float) Math.toRadians(yaw + 180f));
+		m.pushPose();
+		m.translate(sx, sz, 0f);
+		if (!rotate) m.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.toRadians(yaw + 180f)));
 		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
-		m.popMatrix();
+		m.popPose();
 
 		// coordinates under the map
 		var p = client.player.blockPosition();
@@ -192,7 +192,7 @@ public final class Minimap {
 		int pillX = (box - pillW) / 2, pillY = box - 2;
 		CryoTheme.tag(c, pillX, pillY, pillW, 12, HudLayout.bg(0xE60A0F16));
 		c.fill(pillX + 3, pillY, pillX + pillW - 3, pillY + 1, 0x33FFFFFF);
-		c.drawString(tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
+		Gfx.text(c, tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
 		HudLayout.end(c);
 	}
 
@@ -202,7 +202,7 @@ public final class Minimap {
 		int x = Math.round(cx + (dx * cos - dz * sin) * r), y = Math.round(cy + (dx * sin + dz * cos) * r);
 		MapArt.spriteCentered(c, MapArt.BADGE, x, y, badge);
 		int w = tr.width(s);
-		c.drawString(tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
+		Gfx.text(c, tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
 	}
 
 	/** Leaving the world: the next one is composed from scratch (the tile cache is cleared too). */

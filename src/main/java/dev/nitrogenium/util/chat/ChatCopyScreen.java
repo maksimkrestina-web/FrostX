@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.chat;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
@@ -72,11 +73,11 @@ public final class ChatCopyScreen extends CryoScreen {
 
 	@Override
 	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		c.drawString(font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
+		Gfx.text(c, font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
 		int top = top(), bottom = bottom();
 		if (entries.isEmpty()) {
 			panel(c, left(), top, right() - left(), 30);
-			c.drawCenteredString(font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			Gfx.centered(c, font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		c.enableScissor(left(), top, right(), bottom);
@@ -90,22 +91,22 @@ public final class ChatCopyScreen extends CryoScreen {
 			int fill = flash ? CryoTheme.alpha(CryoTheme.EMERALD, 0x40) : i == hover ? CryoTheme.PANEL_RAISED : CryoTheme.PANEL;
 			CryoTheme.glass(c, left(), y, right() - left() - 6, h, fill, border);
 			ChatCopy.Entry entry = entries.get(i);
-			c.drawString(font, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
+			Gfx.text(c, font, entry.time(), left() + PAD, y + PAD, CryoTheme.TEXT_MUTED, false);
 			if (entry.repeats() > 1) {
 				String rep = "×" + entry.repeats();
 				// right edge of the card's first line (the "copied" note uses the same place and wins while shown)
 				if (!(i == copied && System.currentTimeMillis() - copiedAt < 1500)) {
-					c.drawString(font, rep, right() - 12 - font.width(rep), y + PAD, CryoTheme.AMBER, false);
+					Gfx.text(c, font, rep, right() - 12 - font.width(rep), y + PAD, CryoTheme.AMBER, false);
 				}
 			}
 			int ly = y + PAD;
 			for (FormattedCharSequence line : wrapped.get(i)) {
-				c.drawString(font, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
+				Gfx.text(c, font, line, left() + PAD + 32, ly, CryoTheme.TEXT, false);
 				ly += LINE;
 			}
 			if (flash) {
 				Component t = Component.translatable("nitrogenium.chat.copied");
-				c.drawString(font, t, right() - 12 - font.width(t), y + PAD, CryoTheme.EMERALD, false);
+				Gfx.text(c, font, t, right() - 12 - font.width(t), y + PAD, CryoTheme.EMERALD, false);
 			}
 		}
 		// scrollbar

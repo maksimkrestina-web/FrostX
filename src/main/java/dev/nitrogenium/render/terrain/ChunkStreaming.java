@@ -88,7 +88,7 @@ public final class ChunkStreaming {
 		lookX = f.x();
 		lookY = f.y();
 		lookZ = f.z();
-		double x = camera.position().x, y = camera.position().y, z = camera.position().z;
+		double x = camera.getPosition().x, y = camera.getPosition().y, z = camera.getPosition().z;
 		camX = x;
 		camY = y;
 		camZ = z;

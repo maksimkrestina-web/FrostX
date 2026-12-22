@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.map;
 
+import dev.nitrogenium.compat.Gfx;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
@@ -14,7 +15,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import dev.nitrogenium.compat.input.KeyEvent;
 import dev.nitrogenium.compat.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -87,7 +87,7 @@ public final class FullMapScreen extends CryoScreen {
 			camZ = minecraft.player.getZ();
 			recentre();
 			try {
-				texture = new DynamicTexture(() -> "nitrogenium full map", n, n, false);
+				texture = Gfx.texture(n, n);
 				NativeImage img = texture.getPixels();
 				if (img != null) img.fillRect(0, 0, n, n, 0);
 				minecraft.getTextureManager().register(ID, texture);
@@ -220,7 +220,7 @@ public final class FullMapScreen extends CryoScreen {
 				System.arraycopy(argb, 0, tilePixels, 0, 256);
 				int px = (cx << 4) - originX, pz = (cz << 4) - originZ;
 				for (int z = 0; z < 16; z++) {
-					for (int x = 0; x < 16; x++) img.setPixel(px + x, pz + z, tilePixels[z * 16 + x]);
+					for (int x = 0; x < 16; x++) Gfx.setPixel(img, px + x, pz + z, tilePixels[z * 16 + x]);
 				}
 				composed.put(key, stamp);
 				pendingUpload = true;
@@ -256,11 +256,11 @@ public final class FullMapScreen extends CryoScreen {
 		var m = c.pose();
 		if (texture != null && !failed) {
 			// sub-pixel placement and scale: smooth while zooming and gliding
-			m.pushMatrix();
-			m.translate(toScreenX(originX), toScreenY(originZ));
-			m.scale(zoom, zoom);
-			c.blit(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
-			m.popMatrix();
+			m.pushPose();
+			m.translate(toScreenX(originX), toScreenY(originZ), 0f);
+			m.scale(zoom, zoom, 1f);
+			Gfx.blit(c, ID, 0, 0, 0f, 0f, n, n, n, n, n, n);
+			m.popPose();
 		}
 		int s = MapArt.density(minecraft, false);
 		boolean art = MapArt.sprites(minecraft, s);
@@ -288,21 +288,21 @@ public final class FullMapScreen extends CryoScreen {
 				int tw = font.width(w.name);
 				int lx = wx - tw / 2 - 4, ly = wy + 6;
 				CryoTheme.tag(c, lx, ly, tw + 8, 11, 0xD80A0F16);
-				c.drawString(font, w.name, lx + 4, ly + 2, CryoTheme.TEXT, false);
+				Gfx.text(c, font, w.name, lx + 4, ly + 2, CryoTheme.TEXT, false);
 			}
-			m.pushMatrix();
-			m.translate(toScreenX(player.getX()), toScreenY(player.getZ()));
-			m.scale(1.3f, 1.3f);
-			m.rotate((float) Math.toRadians(player.getYRot() + 180f));
+			m.pushPose();
+			m.translate(toScreenX(player.getX()), toScreenY(player.getZ()), 0f);
+			m.scale(1.3f, 1.3f, 1f);
+			m.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.toRadians(player.getYRot() + 180f)));
 			MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
-			m.popMatrix();
+			m.popPose();
 		}
 		c.disableScissor();
 
 		int nx = 14, ny = top + 14;
 		if (art) {
 			MapArt.spriteCentered(c, MapArt.BADGE, nx, ny, 0xFFE11D48);
-			c.drawString(font, "N", nx - 2, ny - 3, 0xFFFFFFFF, false);
+			Gfx.text(c, font, "N", nx - 2, ny - 3, 0xFFFFFFFF, false);
 		}
 		if (mouseY >= top) {
 			hoverX = toWorldX(mouseX);
@@ -320,20 +320,20 @@ public final class FullMapScreen extends CryoScreen {
 		int py = height - 16;
 		if (!info.isEmpty()) {
 			CryoTheme.tag(c, 6, py, iw + 12, 12, 0xE00A0F16);
-			c.drawString(font, info, 12, py + 2, CryoTheme.TEXT, false);
+			Gfx.text(c, font, info, 12, py + 2, CryoTheme.TEXT, false);
 		}
 		String hs = CryoTheme.fit(font, hint.getString(), Math.max(0, width - iw - 48));
 		int hw = font.width(hs);
 		if (hw > 0) {
 			CryoTheme.tag(c, width - hw - 18, py, hw + 12, 12, 0xC00A0F16);
-			c.drawString(font, hs, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
+			Gfx.text(c, font, hs, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
 		}
 		TileStore store = MapTiles.current(minecraft);
 		if (store != null && store.size() == 0) {
 			Component loading = Component.translatable("nitrogenium.map.waiting");
 			int lw = font.width(loading);
 			CryoTheme.tag(c, (width - lw) / 2 - 6, top + 6, lw + 12, 12, 0xE00A0F16);
-			c.drawString(font, loading, (width - lw) / 2, top + 8, CryoTheme.ICE, false);
+			Gfx.text(c, font, loading, (width - lw) / 2, top + 8, CryoTheme.ICE, false);
 		}
 	}
 

@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.map;
 
+import dev.nitrogenium.compat.Gfx;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -266,7 +267,7 @@ public final class Waypoints {
 		}
 		VIEW_PROJ.set(proj);
 		if (viewRot != null) VIEW_PROJ.mul(viewRot);
-		var cam = client.gameRenderer.getMainCamera().position();
+		var cam = client.gameRenderer.getMainCamera().getPosition();
 		camX = cam.x;
 		camY = cam.y;
 		camZ = cam.z;
@@ -311,7 +312,7 @@ public final class Waypoints {
 			int bx = sx - lw / 2 - 4, by = sy - 18;
 			dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
 					dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
-			c.drawString(tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
+			Gfx.text(c, tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 		}
 	}
 }

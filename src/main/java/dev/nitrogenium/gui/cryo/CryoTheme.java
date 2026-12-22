@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui.cryo;
 
+import dev.nitrogenium.compat.Gfx;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -205,7 +206,7 @@ public final class CryoTheme {
 		glass(c, x, y, w, h, fade(0xF20B1017, alpha), fade(BORDER_HI, alpha * 0.8f));
 		int ty = y + S2 - 1;
 		for (net.minecraft.util.FormattedCharSequence l : lines) {
-			c.drawString(tr, l, x + S2, ty, fade(TEXT, alpha), false);
+			Gfx.text(c, tr, l, x + S2, ty, fade(TEXT, alpha), false);
 			ty += LINE;
 		}
 	}

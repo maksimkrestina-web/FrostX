@@ -303,7 +303,6 @@ public final class OptionPages {
 					new VanillaOption("chunk_updates", Options::prioritizeChunkUpdates, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					new VanillaOption("smooth_lighting", Options::ambientOcclusion, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new VanillaOption("clouds", Options::cloudStatus, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
-					new VanillaOption("cloud_distance", Options::cloudRange, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new VanillaOption("particles", Options::particles, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.MEDIUM)),
 					new VanillaOption("entity_shadows", Options::entityShadows, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new SectionOption("textures"),

@@ -2,7 +2,7 @@ package dev.nitrogenium.config;
 
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Options;
-import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.client.ParticleStatus;
 
 /**
  * One-click profiles. Each preset sets both Nitrogenium options and the vanilla video options

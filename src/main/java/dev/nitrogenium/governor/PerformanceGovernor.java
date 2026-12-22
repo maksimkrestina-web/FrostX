@@ -4,7 +4,7 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
-import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.client.ParticleStatus;
 
 /**
  * Adaptive frame-time governor.

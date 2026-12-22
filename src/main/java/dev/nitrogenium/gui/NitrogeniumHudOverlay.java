@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.governor.FrameProfiler;
@@ -128,19 +129,19 @@ public final class NitrogeniumHudOverlay {
 
 		if (bigFps) {
 			var m = c.pose();
-			m.pushMatrix();
-			m.translate(PAD, headY);
-			m.scale(1.6f, 1.6f);
-			c.drawString(tr, fpsText, 0, 0, fpsColor, true);
-			m.popMatrix();
+			m.pushPose();
+			m.translate(PAD, headY, 0f);
+			m.scale(1.6f, 1.6f, 1f);
+			Gfx.text(c, tr, fpsText, 0, 0, fpsColor, true);
+			m.popPose();
 		}
 		int ty = headY + (headH - headLines * 9) / 2;
 		if (cfg.hudShowFrameLine) {
-			c.drawString(tr, line1, PAD + headTextX, ty, TEXT, false);
+			Gfx.text(c, tr, line1, PAD + headTextX, ty, TEXT, false);
 			ty += 9;
 		}
 		if (cfg.hudShowChunkLine) {
-			c.drawString(tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
+			Gfx.text(c, tr, line2, PAD + headTextX, ty, TEXT_DIM, false);
 		}
 
 		if (graphY >= 0) {
@@ -160,8 +161,8 @@ public final class NitrogeniumHudOverlay {
 				c.fill(bx, gy + graphH - barH, bx + BAR_W - 1, gy + graphH, alpha(col, 0xD9));
 			}
 		}
-		if (diagY >= 0) c.drawString(tr, line3, PAD, diagY, TEXT_MUTED, false);
-		if (tempY >= 0 && tempOrdered != null) c.drawString(tr, tempOrdered, PAD, tempY, TEXT, false);
+		if (diagY >= 0) Gfx.text(c, tr, line3, PAD, diagY, TEXT_MUTED, false);
+		if (tempY >= 0 && tempOrdered != null) Gfx.text(c, tr, tempOrdered, PAD, tempY, TEXT, false);
 		HudLayout.end(c);
 	}
 

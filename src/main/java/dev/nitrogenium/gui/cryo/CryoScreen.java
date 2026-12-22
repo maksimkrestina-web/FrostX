@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui.cryo;
 
+import dev.nitrogenium.compat.Gfx;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,7 +41,7 @@ public abstract class CryoScreen extends Screen {
 		c.fill(0, HEADER - 1, width, HEADER, CryoTheme.BORDER);
 		c.fill(0, 0, width, 1, CryoTheme.alpha(CryoTheme.ICE, 0x99));
 		Icons.SNOWFLAKE.draw(c, 8, 7, CryoTheme.ICE);
-		c.drawString(font, CryoTheme.fit(font, title.getString(), width - 29), 21, 8, CryoTheme.TEXT, true);
+		Gfx.text(c, font, CryoTheme.fit(font, title.getString(), width - 29), 21, 8, CryoTheme.TEXT, true);
 	}
 
 	/** Glass panel in the menu style. */

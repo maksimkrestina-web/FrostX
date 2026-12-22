@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui.cryo;
 
+import dev.nitrogenium.compat.Gfx;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -61,7 +62,7 @@ public final class CryoButton extends AbstractWidget {
 		int color = !active ? CryoTheme.TEXT_MUTED : primary ? 0xFFFFFFFF
 				: CryoTheme.lerpColor(CryoTheme.TEXT_DIM, danger ? CryoTheme.ROSE : CryoTheme.TEXT, hover);
 		String s = tr.plainSubstrByWidth(getMessage().getString(), Math.max(0, w - 6));
-		c.drawString(tr, s, x + (w - tr.width(s)) / 2, y + (h - 8) / 2, color, false);
+		Gfx.text(c, tr, s, x + (w - tr.width(s)) / 2, y + (h - 8) / 2, color, false);
 	}
 
 	@Override

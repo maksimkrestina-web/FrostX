@@ -1,5 +1,6 @@
 package dev.nitrogenium.gui;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.Preset;
@@ -1063,10 +1064,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 
 		int ty = (headerH - 8) / 2;
 		Icons.SNOWFLAKE.draw(c, sideX, ty - 1, ICE);
-		c.drawString(font, "Nitrogenium", sideX + 13, ty, TEXT);
+		Gfx.text(c, font, "Nitrogenium", sideX + 13, ty, TEXT);
 		int vx = sideX + 13 + font.width("Nitrogenium") + S2;
 		int limit = sparkX - S4;
-		if (vx + font.width(version) < limit) c.drawString(font, version, vx, ty, TEXT_MUTED, false);
+		if (vx + font.width(version) < limit) Gfx.text(c, font, version, vx, ty, TEXT_MUTED, false);
 
 		if (!compact) {
 			int bx = vx + font.width(version) + S4;
@@ -1077,7 +1078,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				if (bx + w > limit) break;
 				tag(c, bx, by, w, 12, alpha(badge.color(), 0x1F), alpha(badge.color(), 0x55));
 				badge.icon().draw(c, bx + 3, by + 2, badge.color());
-				c.drawString(font, text, bx + 14, by + 2, TEXT, false);
+				Gfx.text(c, font, text, bx + 14, by + 2, TEXT, false);
 				bx += w + S2;
 			}
 		}
@@ -1105,10 +1106,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		// live numbers: digits are equal width in the vanilla font; right-aligned so they do not jump
 		int textY = sparkY + (sparkH - 8) / 2;
 		String fps = Math.round(gov.hudFps()) + " FPS";
-		c.drawString(font, fps, sparkX + S2, textY, TEXT, true);
+		Gfx.text(c, font, fps, sparkX + S2, textY, TEXT, true);
 		if (sparkW >= 90) {
 			String low = "1% " + Math.round(gov.hudOnePercentLowFps());
-			c.drawString(font, low, sparkX + sparkW - S2 - font.width(low), textY, TEXT_DIM, true);
+			Gfx.text(c, font, low, sparkX + sparkW - S2 - font.width(low), textY, TEXT_DIM, true);
 		}
 	}
 
@@ -1129,18 +1130,18 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				int col = TAB_COLORS[i];
 				TAB_ICONS[i].draw(c, bodyX, y - 1, col);
 				String title = fit(font, tab.title().getString(), titleLimit - bodyX - 13);
-				c.drawString(font, title, bodyX + 13, y, col);
+				Gfx.text(c, font, title, bodyX + 13, y, col);
 				int dx = bodyX + 13 + font.width(title) + S4;
 				if (titleLimit - dx > 30) {
 					String desc = fit(font, Component.translatable("nitrogenium.tab." + tab.name().toLowerCase(Locale.ROOT) + ".desc").getString(), titleLimit - dx);
-					c.drawString(font, desc, dx, y, TEXT_DIM, false);
+					Gfx.text(c, font, desc, dx, y, TEXT_DIM, false);
 				}
 			} else {
 				int found = 0;
 				for (Card card : cards) if (card.control.kind() != OptionControl.Kind.HEADER) found++;
 				Icons.SEARCH.draw(c, bodyX, y - 1, ICE);
 				String text = fit(font, I18n.get("nitrogenium.search.results", found), titleLimit - bodyX - 13);
-				c.drawString(font, text, bodyX + 13, y, TEXT, false);
+				Gfx.text(c, font, text, bodyX + 13, y, TEXT, false);
 			}
 		}
 		int lineCol = query.isEmpty() ? alpha(TAB_COLORS[tab.ordinal()], 0x88) : alpha(ICE, 0x88);
@@ -1161,13 +1162,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			c.enableScissor(tx, searchY + 1, tx + tw, searchY + searchH - 1);
 			if (query.isEmpty()) {
 				if (!searchCollapsed || expanded) {
-					c.drawString(font, fit(font, I18n.get("nitrogenium.search.placeholder"), tw), tx, textY, TEXT_MUTED, false);
+					Gfx.text(c, font, fit(font, I18n.get("nitrogenium.search.placeholder"), tw), tx, textY, TEXT_MUTED, false);
 				}
 			} else {
 				// keep the end of a long query (where the caret is) visible
 				int qw = font.width(query);
 				int shift = Math.max(0, qw - tw + 2);
-				c.drawString(font, query, tx - shift, textY, TEXT, false);
+				Gfx.text(c, font, query, tx - shift, textY, TEXT, false);
 			}
 			if (searchFocused && (caretTime % 1f) < 0.55f) {
 				int cx = tx + Math.min(tw - 1, font.width(query));
@@ -1187,8 +1188,8 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		c.enableScissor(bodyX, bodyY, bodyX + bodyW, bodyY + bodyH);
 		float slide = (1f - easeOutCubic(pageAnim)) * 10f;
 		var m = c.pose();
-		m.pushMatrix();
-		m.translate(slide, 0f);
+		m.pushPose();
+		m.translate(slide, 0f, 0f);
 		for (Card card : cards) {
 			if (card.hidden) continue;
 			int y = card.y();
@@ -1199,11 +1200,11 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			card.render(c, mouseX, mouseY);
 			if (card.resetHover > 0.5f && card.inReset(mouseX, mouseY)) tip = card;
 		}
-		m.popMatrix();
+		m.popPose();
 		if (cards.isEmpty()) {
 			String msg = query.isEmpty() ? "" : I18n.get("nitrogenium.search.none");
 			for (FormattedCharSequence line : font.split(Component.literal(msg), bodyW - 2 * S4)) {
-				c.drawString(font, line, bodyX + S4, bodyY + S4, TEXT_DIM, false);
+				Gfx.text(c, font, line, bodyX + S4, bodyY + S4, TEXT_DIM, false);
 				break;
 			}
 		}
@@ -1225,7 +1226,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		int right = width - (compact ? S2 + 1 : M);
 		int firstX = confirmButtons.isEmpty() ? right : confirmButtons.get(0).x;
 		String q = fit(font, I18n.get("nitrogenium.reset.question"), firstX - S3 - bodyX);
-		c.drawString(font, q, bodyX, footerY + (rowH - 8) / 2, AMBER, false);
+		Gfx.text(c, font, q, bodyX, footerY + (rowH - 8) / 2, AMBER, false);
 		for (int i = 0; i < confirmButtons.size(); i++) {
 			Btn b = confirmButtons.get(i);
 			b.render(c, mouseX, mouseY);
@@ -1242,7 +1243,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		if (card == null || card.control.kind() == OptionControl.Kind.HEADER) {
 			int y = insY + S4;
 			for (FormattedCharSequence line : font.split(Component.translatable("nitrogenium.inspector.empty"), w)) {
-				c.drawString(font, line, x, y, TEXT_DIM, false);
+				Gfx.text(c, font, line, x, y, TEXT_DIM, false);
 				y += LINE;
 			}
 			drawKeyHints(c, x, insY + insH - S4, w);
@@ -1251,17 +1252,17 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		OptionControl ctl = card.control;
 		c.enableScissor(insX + 1, insY + 1, insX + insW - 1, insY + insH - 1);
 		int y = insY + 7;
-		c.drawString(font, fit(font, ctl.label().getString(), w), x, y, TEXT);
+		Gfx.text(c, font, fit(font, ctl.label().getString(), w), x, y, TEXT);
 		y += 11;
 		if (ctl.kind() != OptionControl.Kind.ACTION) {
-			c.drawString(font, fit(font, ctl.valueText().getString(), w), x, y, ICE, false);
+			Gfx.text(c, font, fit(font, ctl.valueText().getString(), w), x, y, ICE, false);
 			y += 12;
 		}
 		y = drawImpact(c, ctl, x, y, w, 1f) + S2;
 		int bottom = insY + insH - 6 - (compact ? 0 : 22);
 		for (FormattedCharSequence line : font.split(ctl.description(), w)) {
 			if (y + 9 > bottom - 12) break;
-			c.drawString(font, line, x, y, TEXT_DIM, false);
+			Gfx.text(c, font, line, x, y, TEXT_DIM, false);
 			y += LINE;
 		}
 		y += S2;
@@ -1271,7 +1272,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		int recColor = ctl.pending() ? AMBER : LIME;
 		for (FormattedCharSequence line : font.split(rec, w)) {
 			if (y + 9 > bottom) break;
-			c.drawString(font, line, x, y, recColor, false);
+			Gfx.text(c, font, line, x, y, recColor, false);
 			y += LINE;
 		}
 		c.disableScissor();
@@ -1285,7 +1286,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		int n = Math.min(2, lines.size());
 		int y = bottom - n * LINE;
 		c.fill(x, y - 3, x + w, y - 2, BORDER_SOFT);
-		for (int i = 0; i < n; i++) c.drawString(font, lines.get(i), x, y + i * LINE, TEXT_MUTED, false);
+		for (int i = 0; i < n; i++) Gfx.text(c, font, lines.get(i), x, y + i * LINE, TEXT_MUTED, false);
 	}
 
 	/**
@@ -1299,13 +1300,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			String soon = I18n.get("nitrogenium.pill.soon");
 			int tw = font.width(soon) + S3;
 			tag(c, x, y, tw, 10, fade(alpha(AMBER, 0x26), a), fade(alpha(AMBER, 0x88), a));
-			c.drawString(font, soon, x + 3, y + 1, fade(AMBER, a), false);
+			Gfx.text(c, font, soon, x + 3, y + 1, fade(AMBER, a), false);
 			y += 12;
 		}
 		if (imp.fps() != Impact.Level.NONE) {
 			meter(c, x, y + 2, 3, imp.fps().ordinal(), fade(EMERALD, a));
 			String s = I18n.get("nitrogenium.impact.fps", I18n.get("nitrogenium.impact.level." + imp.fps().name().toLowerCase(Locale.ROOT)));
-			c.drawString(font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
+			Gfx.text(c, font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
 			y += LINE;
 		}
 		if (imp.target() != Impact.Target.NONE) {
@@ -1316,13 +1317,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			};
 			c.fill(x, y + 2, x + 3 * 5 - 1, y + 7, fade(alpha(col, 0x99), a));
 			String s = I18n.get("nitrogenium.impact.target", I18n.get("nitrogenium.impact.target." + imp.target().name().toLowerCase(Locale.ROOT)));
-			c.drawString(font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
+			Gfx.text(c, font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
 			y += LINE;
 		}
 		if (imp.battery() != Impact.Level.NONE) {
 			meter(c, x, y + 2, 3, imp.battery().ordinal(), fade(LIME, a));
 			String s = I18n.get("nitrogenium.impact.battery", I18n.get("nitrogenium.impact.level." + imp.battery().name().toLowerCase(Locale.ROOT)));
-			c.drawString(font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
+			Gfx.text(c, font, fit(font, s, w - (textX - x)), textX, y, fade(TEXT_DIM, a), false);
 			y += LINE;
 		}
 		return y;
@@ -1347,7 +1348,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		int x = (width - w) / 2;
 		int y = footerY - 16 - (int) (4 * (1f - easeOutCubic(statusAlpha)));
 		tag(c, x, y, w, 13, withAlpha(0xFF06281F, 0.92f * statusAlpha), withAlpha(EMERALD, 0.8f * statusAlpha));
-		c.drawString(font, s, x + 8, y + 3, withAlpha(0xFF6EE7B7, statusAlpha), false);
+		Gfx.text(c, font, s, x + 8, y + 3, withAlpha(0xFF6EE7B7, statusAlpha), false);
 	}
 
 	/** Tooltip after a short hover; follows its owner, fades in and out over time. */
@@ -1475,7 +1476,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 					icon.draw(c, x + (w - 9) / 2, cy, iconCol);
 				} else {
 					icon.draw(c, x + 6, cy, iconCol);
-					c.drawString(font, fit(font, label.getString(), w - 22), x + 19, cy + 1, col, false);
+					Gfx.text(c, font, fit(font, label.getString(), w - 22), x + 19, cy + 1, col, false);
 				}
 				return;
 			}
@@ -1505,7 +1506,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				icon.draw(c, cx, cy, textColor);
 				cx += iconW;
 			}
-			if (!s.isEmpty()) c.drawString(font, s, cx, cy + 1, textColor, false);
+			if (!s.isEmpty()) Gfx.text(c, font, s, cx, cy + 1, textColor, false);
 		}
 	}
 
@@ -1672,7 +1673,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 					int lineY = iy + S1 + i * LINE;
 					if (lineY + 9 > y + h) break;
 					int color = i < detailColor ? TEXT_DIM : (pending ? AMBER : LIME);
-					c.drawString(font, lines.get(i), x + S4, lineY, withAlpha(color, a), false);
+					Gfx.text(c, font, lines.get(i), x + S4, lineY, withAlpha(color, a), false);
 				}
 			}
 
@@ -1683,11 +1684,11 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				int textMax = textRight - x - S4;
 				int labelY = compact ? y + (cardH - 8) / 2 : y + 6;
 				String label = fit(font, control.label().getString(), textMax);
-				c.drawString(font, label, x + S4, labelY, pending ? TEXT_DIM : TEXT, false);
+				Gfx.text(c, font, label, x + S4, labelY, pending ? TEXT_DIM : TEXT, false);
 				if (!compact && expand < 0.5f) {
 					String summary = firstLine(control.description());
 					if (!summary.isEmpty()) {
-						c.drawString(font, fit(font, summary, textMax), x + S4, y + 17,
+						Gfx.text(c, font, fit(font, summary, textMax), x + S4, y + 17,
 								withAlpha(TEXT_MUTED, 1f - expand * 2f), false);
 					}
 				}
@@ -1731,9 +1732,9 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			String count = Integer.toString(children);
 			int cw = font.width(count);
 			String title = fit(font, control.label().getString(), colW - 13 - cw - 3 * S3);
-			c.drawString(font, title, x + 13, cy, col, false);
+			Gfx.text(c, font, title, x + 13, cy, col, false);
 			int tx = x + 13 + font.width(title) + S3;
-			c.drawString(font, count, tx, cy, alpha(accent, 0x99), false);
+			Gfx.text(c, font, count, tx, cy, alpha(accent, 0x99), false);
 			int lx = tx + cw + S3;
 			if (lx < x + colW) c.fillGradient(lx, cy + 4, x + colW, cy + 5, alpha(accent, 0x55), 0x00000000);
 		}
@@ -1742,13 +1743,13 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			String label = control.label().getString();
 			int titleMax = colW - 2 * S4 - (showsReset() ? 14 : 0);
 			String shown = fit(font, label, titleMax);
-			c.drawString(font, shown, x + S4, y + 5, TEXT, false);
+			Gfx.text(c, font, shown, x + S4, y + 5, TEXT, false);
 			String st = firstLine(statusOf(control.description()));
 			int lw = font.width(shown);
 			if (!st.isEmpty() && lw + 40 < titleMax) {
 				String fitSt = fit(font, st, titleMax - lw - S4);
 				int sx = x + S4 + titleMax - font.width(fitSt);
-				c.drawString(font, fitSt, sx, y + 5, TEXT_MUTED, false);
+				Gfx.text(c, font, fitSt, sx, y + 5, TEXT_MUTED, false);
 			}
 			int n = control.choiceCount();
 			int idx = control.choiceIndex();
@@ -1767,7 +1768,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 					outline(c, cx, cy, cw, chipH, over ? alpha(accent, 0xAA) : BORDER);
 				}
 				String t = fit(font, control.choiceLabel(i).getString(), cw - 4);
-				c.drawString(font, t, cx + (cw - font.width(t)) / 2, cy + (chipH - 8) / 2,
+				Gfx.text(c, font, t, cx + (cw - font.width(t)) / 2, cy + (chipH - 8) / 2,
 						on ? TEXT_ON_ACCENT : TEXT, false);
 			}
 		}
@@ -1789,7 +1790,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			int sw = controlW();
 			String value = fit(font, control.valueText().getString(), sw);
 			int valueY = compact ? y + 2 : y + 5;
-			c.drawString(font, value, sx + sw - font.width(value), valueY, sliderDrag == this ? ICE : TEXT_DIM, false);
+			Gfx.text(c, font, value, sx + sw - font.width(value), valueY, sliderDrag == this ? ICE : TEXT_DIM, false);
 			int ty = compact ? y + cardH - 7 : y + 19;
 			rounded(c, sx, ty, sw, 4, SLATE_DARK);
 			int fw = Math.max(2, Math.round(fill * sw));
@@ -1809,7 +1810,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			rounded(c, cx, cy, cw, bh, over ? 0xFF1E3A52 : 0xFF17304A);
 			outline(c, cx, cy, cw, bh, over ? CYAN : BORDER_HI);
 			String v = fit(font, control.valueText().getString(), cw - S4);
-			c.drawString(font, v, cx + (cw - font.width(v)) / 2, cy + (bh - 8) / 2, ICE, false);
+			Gfx.text(c, font, v, cx + (cw - font.width(v)) / 2, cy + (bh - 8) / 2, ICE, false);
 		}
 
 		private void renderCycle(GuiGraphics c, int y, int mx, int my) {
@@ -1821,10 +1822,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			rounded(c, cx, cy, cw, bh, over ? PANEL_HOVER : SLATE_DARK);
 			outline(c, cx, cy, cw, bh, over ? BORDER_HI : BORDER);
 			int ty = cy + (bh - 8) / 2;
-			c.drawString(font, "‹", cx + 4, ty, TEXT_MUTED, false);
-			c.drawString(font, "›", cx + cw - 7, ty, TEXT_MUTED, false);
+			Gfx.text(c, font, "‹", cx + 4, ty, TEXT_MUTED, false);
+			Gfx.text(c, font, "›", cx + cw - 7, ty, TEXT_MUTED, false);
 			String v = fit(font, control.valueText().getString(), cw - 22);
-			c.drawString(font, v, cx + (cw - font.width(v)) / 2, ty, ICE, false);
+			Gfx.text(c, font, v, cx + (cw - font.width(v)) / 2, ty, ICE, false);
 		}
 	}
 

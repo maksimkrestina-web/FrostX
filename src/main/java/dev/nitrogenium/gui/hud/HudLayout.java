@@ -73,14 +73,14 @@ public final class HudLayout {
 		r[3] = ph;
 		SEEN[panel.ordinal()] = frame;
 		var m = c.pose();
-		m.pushMatrix();
-		m.translate(x, y);
-		m.scale(s, s);
+		m.pushPose();
+		m.translate(x, y, 0f);
+		m.scale(s, s, 1f);
 		return r; // x, y, width, height: shared per panel, read-only for callers (no array per frame)
 	}
 
 	public static void end(GuiGraphics c) {
-		c.pose().popMatrix();
+		c.pose().popPose();
 	}
 
 	public static boolean isCustom(Panel panel) {

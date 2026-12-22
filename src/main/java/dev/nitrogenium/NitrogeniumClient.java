@@ -16,7 +16,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -48,9 +48,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+		HudRenderCallback.EVENT.register(NitrogeniumHudOverlay::render);
+		HudRenderCallback.EVENT.register(dev.nitrogenium.util.InfoHud::render);
+		HudRenderCallback.EVENT.register(dev.nitrogenium.util.HudExtras::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -139,7 +139,6 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Minimap.reset();
 		dev.nitrogenium.render.post.LightOverlay.reset();
 		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
-		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 	}
 
 	private static void onEndTick(Minecraft client) {

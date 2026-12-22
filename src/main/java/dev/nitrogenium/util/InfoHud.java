@@ -1,5 +1,6 @@
 package dev.nitrogenium.util;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
@@ -73,7 +74,7 @@ public final class InfoHud {
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int ty = PAD;
 		for (int i = 0; i < laidOutCount; i++) {
-			c.drawString(tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
+			Gfx.text(c, tr, laidOut[i], PAD, ty, 0xFFE6F2FF, true);
 			ty += 10;
 		}
 		HudLayout.end(c);

@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.shots;
 
+import dev.nitrogenium.compat.Gfx;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
@@ -10,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import dev.nitrogenium.compat.input.KeyEvent;
 import dev.nitrogenium.compat.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.Util;
 import org.lwjgl.glfw.GLFW;
@@ -191,7 +191,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		int top = top(), bottom = bottom();
 		if (list == null || list.isEmpty()) {
 			panel(c, 12, top, width - 24, 30);
-			c.drawCenteredString(font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
+			Gfx.centered(c, font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
 					width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
@@ -210,12 +210,12 @@ public final class ScreenshotScreen extends CryoScreen {
 				// fit inside the cell, keeping the aspect ratio
 				float k = Math.min((cell - 2) / (float) t.width(), (ch - 2) / (float) t.height());
 				int dw = Math.max(1, Math.round(t.width() * k)), dh = Math.max(1, Math.round(t.height() * k));
-				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
+				Gfx.blit(c, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
 						t.width(), t.height(), t.width(), t.height());
 			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
-				c.drawCenteredString(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				Gfx.centered(c, font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			} else {
-				c.drawCenteredString(font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+				Gfx.centered(c, font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
 			}
 			CryoTheme.outline(c, x, y, cell, ch, sel ? CryoTheme.BORDER_HI : hover ? CryoTheme.alpha(CryoTheme.BORDER_HI, 0x90) : CryoTheme.BORDER);
 		}
@@ -223,7 +223,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		if (selected != null) {
 			String info = selected.path().getFileName() + "  ·  " + DATE.format(Instant.ofEpochMilli(selected.modified()))
 					+ "  ·  " + String.format(Locale.ROOT, "%.1f MB", selected.size() / 1048576.0);
-			c.drawCenteredString(font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
+			Gfx.centered(c, font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
 		}
 	}
 

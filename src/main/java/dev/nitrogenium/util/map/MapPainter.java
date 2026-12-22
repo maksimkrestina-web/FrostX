@@ -44,7 +44,7 @@ final class MapPainter {
 		}
 		BlockState state = world.getBlockState(pos.set(wx, y, wz));
 		MapColor mc = state.getMapColor(world, pos);
-		for (int i = 0; i < 3 && mc == MapColor.NONE && y > world.getMinY(); i++) {
+		for (int i = 0; i < 3 && mc == MapColor.NONE && y > world.getMinBuildHeight(); i++) {
 			y--;
 			state = world.getBlockState(pos.set(wx, y, wz));
 			mc = state.getMapColor(world, pos);

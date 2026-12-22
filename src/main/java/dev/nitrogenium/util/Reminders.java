@@ -38,7 +38,7 @@ public final class Reminders {
 			String coords = p.getX() + " " + p.getY() + " " + p.getZ();
 			MutableComponent msg = Component.translatable("nitrogenium.death.message",
 					Component.literal(coords).withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
-							.withStyle(s -> s.withClickEvent(new ClickEvent.CopyToClipboard(coords))),
+							.withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, coords))),
 					Component.translatableWithFallback("nitrogenium.dimension." + dim.substring(dim.indexOf(':') + 1).replace('/', '.'), dim));
 			client.gui.getChat().addMessage(msg.withStyle(ChatFormatting.GRAY));
 		}
