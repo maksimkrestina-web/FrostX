@@ -68,7 +68,7 @@ public final class TerrainShader {
 			b.append("#define NITRO_TORCH ").append(fmt(s.torchWarmth)).append('\n');
 		}
 		// sky light in alpha: shadows use it, and the fog keeps caves and interiors clear with it
-		if (s.shadows || s.fog) b.append("#define NITRO_SKYALPHA\n");
+		if ((s.shadows || s.fog) && !dev.nitrogenium.compat.GlContext.absent()) b.append("#define NITRO_SKYALPHA\n");
 		if (s.coloredLight) b.append("#define NITRO_COLORED_LIGHT\n");
 		if (s.water) {
 			float[] tint = dev.nitrogenium.render.post.PostProcessor.tintMultiplier(s.waterTintHue, s.waterTintStrength);
@@ -97,7 +97,7 @@ public final class TerrainShader {
 		out[4] = s.windSpeed;
 		out[5] = s.sunLighting;
 		out[6] = s.torchWarmth;
-		out[7] = (s.shadows ? 1 : 0) + (s.fog ? 2 : 0);
+		out[7] = (s.shadows ? 1 : 0) + (s.fog ? 2 : 0) + (dev.nitrogenium.compat.GlContext.absent() ? 4 : 0);
 		out[8] = s.coloredLight ? 1 : 0;
 		out[9] = s.water ? 1 : 0;
 		out[10] = s.waterTintHue;
