@@ -872,6 +872,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("nitrogenium-info-hud");
 			context.runOnClient(client -> NitrogeniumConfig.get().infoHud = false);
 
+			testUtilities(context, world);
+
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
 			for (int i = 1; i <= 4; i++) {
 				world.getServer().runCommand("tp @a " + (i * 600) + " -50 " + (i * 300) + " " + (i * 70) + " 20");
@@ -884,6 +886,104 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			waitForTerrain(context, "streamed");
 			context.takeScreenshot("nitrogenium-terrain-streamed");
 		}
+	}
+
+	/** The utilities that act on the game, each used once for real in survival mode. */
+	private static void testUtilities(ClientGameTestContext context, TestSingleplayerContext world) {
+		var server = world.getServer();
+		context.runOnClient(client -> {
+			NitrogeniumConfig c = NitrogeniumConfig.get();
+			c.compassBar = true;
+			c.autoTool = true;
+			c.lookAtHud = true;
+			c.infoHud = true;
+			c.durabilityHud = false;
+		});
+		server.runCommand("gamemode survival @a");
+		server.runCommand("clear @a");
+		server.runCommand("effect clear @a");
+		server.runCommand("fill -26 -61 29 -20 -61 35 stone");
+		server.runCommand("fill -26 -60 29 -20 -57 35 air");
+		server.runCommand("tp @a -23.5 -60 32.5 0 80");
+		server.runCommand("item replace entity @a hotbar.0 with dirt 5");
+		server.runCommand("item replace entity @a hotbar.1 with iron_pickaxe");
+		context.runOnClient(client -> dev.nitrogenium.util.Ui.select(client.player.getInventory(), 0));
+		context.waitTicks(20);
+		context.runOnClient(client -> dev.nitrogenium.util.map.Waypoints.addAt(client, "North", -23, -60, -80));
+
+		// auto tool: digging stone takes the pickaxe, then the dirt comes back
+		context.getInput().holdKey(client -> client.keyAttack);
+		context.waitTicks(4);
+		int digging = context.computeOnClient(client -> dev.nitrogenium.util.Ui.selected(client.player.getInventory()));
+		context.waitTicks(30);
+		context.getInput().releaseKey(client -> client.keyAttack);
+		context.waitTicks(20);
+		int after = context.computeOnClient(client -> dev.nitrogenium.util.Ui.selected(client.player.getInventory()));
+
+		// pickup log: the cobblestone just dug and a stack thrown at the player
+		server.runCommand("execute at @a run summon item ~ ~0.5 ~ {Item:{id:\"minecraft:emerald\",count:7}}");
+		context.waitTicks(30);
+		int pickups = context.computeOnClient(client -> dev.nitrogenium.util.hud.PickupLog.size());
+		context.takeScreenshot("nitrogenium-util-new-panels");
+
+		// tool saver: a diamond pickaxe with three uses left does not dig
+		server.runCommand("item replace entity @a hotbar.0 with diamond_pickaxe[damage=1558]");
+		server.runCommand("item replace entity @a hotbar.1 with air");
+		server.runCommand("fill -26 -61 29 -20 -61 35 stone");
+		server.runCommand("tp @a -23.5 -60 32.5 0 80");
+		context.waitTicks(15);
+		context.getInput().holdKey(client -> client.keyAttack);
+		context.waitTicks(40);
+		context.getInput().releaseKey(client -> client.keyAttack);
+		context.waitTicks(5);
+		int damage = context.computeOnClient(client -> client.player.getInventory().getItem(0).getDamageValue());
+
+		// drop guard: the first press keeps it, the second throws it
+		context.getInput().pressKey(client -> client.keyDrop);
+		context.waitTicks(5);
+		boolean kept = context.computeOnClient(client -> !client.player.getInventory().getItem(0).isEmpty());
+		context.getInput().pressKey(client -> client.keyDrop);
+		context.waitTicks(5);
+		boolean dropped = context.computeOnClient(client -> client.player.getInventory().getItem(0).isEmpty());
+
+		// danger alerts
+		server.runCommand("damage @a 15 generic");
+		context.waitTicks(15);
+		boolean danger = context.computeOnClient(client -> dev.nitrogenium.util.DangerAlerts.active());
+		context.takeScreenshot("nitrogenium-util-danger");
+		server.runCommand("effect give @a instant_health 1 5");
+
+		// screenshot key: the gallery copy hears about it
+		int before = context.computeOnClient(client -> dev.nitrogenium.util.ScreenshotGallery.grabs());
+		context.getInput().pressKey(client -> client.keyScreenshot);
+		context.waitTicks(5);
+		int grabs = context.computeOnClient(client -> dev.nitrogenium.util.ScreenshotGallery.grabs()) - before;
+
+		// panel editor with samples of the new panels
+		context.setScreen(() -> new dev.nitrogenium.gui.hud.HudEditorScreen(null));
+		context.waitTicks(10);
+		context.takeScreenshot("nitrogenium-util-new-editor");
+		context.setScreen(() -> null);
+
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] new utilities: auto tool slot {} while digging, {} after; pickup rows {}; saved pickaxe damage {}; drop guard kept {} then dropped {}; danger {}; screenshot heard {}",
+				digging, after, pickups, damage, kept, dropped, danger, grabs);
+		if (digging != 1 || after != 0) throw new AssertionError("Auto tool misbehaves");
+		if (pickups < 1) throw new AssertionError("Pickup log is empty");
+		if (damage != 1558) throw new AssertionError("The tool saver did not stop digging");
+		if (!kept || !dropped) throw new AssertionError("Drop guard misbehaves");
+		if (!danger) throw new AssertionError("No danger alert at low health");
+		if (grabs < 1) throw new AssertionError("Screenshot not noticed");
+		context.runOnClient(client -> {
+			NitrogeniumConfig c = NitrogeniumConfig.get();
+			c.compassBar = false;
+			c.autoTool = false;
+			c.lookAtHud = false;
+			c.infoHud = false;
+			dev.nitrogenium.util.map.Waypoints.all().clear();
+			dev.nitrogenium.util.map.Waypoints.save();
+		});
+		server.runCommand("gamemode creative @a");
+		context.waitTicks(5);
 	}
 
 	/**

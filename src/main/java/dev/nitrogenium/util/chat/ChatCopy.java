@@ -59,8 +59,25 @@ public final class ChatCopy {
 		return new ArrayList<>(HISTORY);
 	}
 
+	private static void insertCoordinates(Minecraft client, Screen screen) {
+		if (client.player == null) return;
+		for (var child : screen.children()) {
+			if (!(child instanceof net.minecraft.client.gui.components.EditBox input)) continue;
+			var p = client.player.blockPosition();
+			String dim = dev.nitrogenium.util.map.Waypoints.dimension(client);
+			String name = Component.translatableWithFallback("nitrogenium.dimension." + dim.substring(dim.indexOf(':') + 1).replace('/', '.'), dim).getString();
+			String before = input.getValue();
+			input.insertText((before.isEmpty() || before.endsWith(" ") ? "" : " ") + p.getX() + " " + p.getY() + " " + p.getZ() + " (" + name + ")");
+			screen.setFocused(input);
+			return;
+		}
+	}
+
 	private static void afterInit(Minecraft client, Screen screen, int width, int height) {
 		if (!(screen instanceof ChatScreen) || !NitrogeniumConfig.get().chatCopy) return;
+		// your coordinates into the message being typed: long to type on a phone
+		Screens.getWidgets(screen).add(new CryoButton(width - 48, 4, 20, 20, Component.literal("\u2316"), btn -> insertCoordinates(client, screen))
+				.tooltip(Component.translatable("nitrogenium.chat.coordinates")));
 		Screens.getWidgets(screen).add(new CryoButton(width - 24, 4, 20, 20, Component.literal("\u29c9"),
 				btn -> client.setScreen(new ChatCopyScreen(screen))).tooltip(Component.translatable("nitrogenium.chat.copy_open")));
 	}
