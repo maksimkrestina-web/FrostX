@@ -5,9 +5,12 @@ from collections import Counter, defaultdict
 path = sys.argv[1]
 
 def events(kind):
-    out = subprocess.run(["jfr", "print", "--json", "--stack-depth", "12", "--events", kind, path],
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out)["recording"]["events"]
+    r = subprocess.run(["jfr", "print", "--json", "--stack-depth", "12", "--events", kind, path],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("jfr failed for", kind, ":", (r.stderr or r.stdout)[-400:])
+        return []
+    return json.loads(r.stdout)["recording"]["events"]
 
 def group(name):
     return re.sub(r"[-#\s]*\d+$", "", name or "?")
@@ -83,3 +86,65 @@ for t in [t for t, _ in cpu_by_thread.most_common(3)]:
     print(f"\n== CPU top frames: {t}")
     for s, n in cpu_sites[t].most_common(35):
         print(f"{n:7d}  {s}")
+
+# ---- whole call chains: where the render thread spends time and garbage while the game runs, and who calls the hot leaves
+def deep(kind):
+    r = subprocess.run(["jfr", "print", "--json", "--stack-depth", "64", "--events", kind, path], capture_output=True, text=True)
+    return json.loads(r.stdout)["recording"]["events"] if r.returncode == 0 else []
+
+def names_of(v):
+    fr = ((v.get("stackTrace") or {}).get("frames")) or []
+    return [f["method"]["type"]["name"].split("/")[-1].split(".")[-1] + "." + f["method"]["name"] for f in fr]
+
+TICK = "Minecraft.runTick"
+try:
+    incl, leaf, total = Counter(), Counter(), 0
+    callers = defaultdict(Counter)
+    for ev in deep("jdk.ExecutionSample"):
+        v = ev["values"]
+        t = group((v.get("sampledThread") or {}).get("javaName"))
+        n = names_of(v)
+        if not n:
+            continue
+        if t == "Worker-Main":
+            callers[t]["  <- ".join(n[:7])] += 1
+        if TICK not in n:
+            continue
+        n = n[:n.index(TICK)]
+        total += 1
+        incl.update(set(n))
+        if n:
+            leaf[n[0]] += 1
+            callers["render"]["  <- ".join(n[:7])] += 1
+    print(f"\n== render thread CPU: {total} samples inside {TICK}")
+    print("-- inclusive")
+    for k, c in incl.most_common(150):
+        print(f"  {100 * c / max(total, 1):5.1f} %  {k}")
+    print("-- self")
+    for k, c in leaf.most_common(45):
+        print(f"  {100 * c / max(total, 1):5.1f} %  {k}")
+    for t in callers:
+        print(f"-- call chains: {t}")
+        for k, c in callers[t].most_common(40):
+            print(f"  {c:4d}  {k}")
+    w_incl, w_total = Counter(), 0
+    chains = Counter()
+    for ev in deep("jdk.ObjectAllocationSample"):
+        v = ev["values"]
+        n = names_of(v)
+        if TICK not in n:
+            continue
+        n = n[:n.index(TICK)]
+        w = v.get("weight", 0)
+        w_total += w
+        for k in set(n):
+            w_incl[k] += w
+        chains["  <- ".join(n[:7])] += w
+    print(f"\n== render thread garbage inside {TICK}: {w_total / 1048576:.0f} MB")
+    for k, c in w_incl.most_common(90):
+        print(f"  {c / 1048576:7.1f} MB  {k}")
+    print("-- chains")
+    for k, c in chains.most_common(30):
+        print(f"  {c / 1048576:7.1f} MB  {k}")
+except Exception as e:
+    print("no call chains:", repr(e))
