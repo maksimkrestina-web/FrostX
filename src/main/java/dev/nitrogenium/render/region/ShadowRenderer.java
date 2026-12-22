@@ -325,6 +325,8 @@ public final class ShadowRenderer {
 				draws += terrainDraws;
 				drawArenas(ChunkSectionLayer.CUTOUT, leaves && atlas != 0, m);
 				draws += terrainDraws;
+				drawArenas(ChunkSectionLayer.CUTOUT_MIPPED, leaves && atlas != 0, m);
+				draws += terrainDraws;
 
 				mapValid = true;
 			} else {

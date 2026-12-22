@@ -677,6 +677,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
+			if (!companion && imageDiff(ownOn, ownOff) < 0.1) throw new AssertionError("The own shadow is missing or full of holes");
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
 
 			// colored block light: a closed stone room at night with different light sources
