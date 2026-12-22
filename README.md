@@ -40,11 +40,19 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 - **Entity Culling.** Entities and block entities (chests, signs, banners, beds, skulls) hidden behind opaque blocks are not rendered. A background thread ray-casts from the camera to each object's box through the block grid; the render thread only reads a flag. Other players are not culled by default (name tags). Also: block entity distance limit and particle distance limit.
 - **3D resolution scaling** — the world is rendered at 25–100 % resolution and stretched to the screen (bilinear or sharp), while the HUD, chat and menus stay at native resolution. Optional *dynamic resolution* lets the governor lower it during FPS drops.
 - **Utilities** (Utilities tab, keys under *Controls → Nitrogenium*):
-  - **Zoom** (`Z`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50×, slower aiming and hidden hand while zoomed.
-  - **Free look** (`Left Alt`): third-person camera you can turn without turning your character.
-  - **Full bright**: night-vision lighting, no FPS cost.
+  - **Zoom** (`Z`): smooth, hold or tap-to-toggle, mouse wheel adjusts 1.5–50× (the level is shown and can be remembered), slower aiming and hidden hand while zoomed.
+  - **Free look** (`Left Alt`): third-person camera you can turn without turning your character; the wheel moves it closer or further away.
+  - **Full bright**: night-vision lighting with adjustable strength, no FPS cost.
   - **Hide rain and snow**: precipitation is not drawn; sounds stay.
-  - **Info panel**: coordinates, facing, biome, day and time without F3.
+  - **Info panel**: coordinates, facing, biome, day and time without F3, plus the real clock and the phone's battery.
+  - **Compass**: a strip with the sides of the world, the exact heading and your waypoints, also those off screen (off by default).
+  - **Pickup log**: "+12 Cobblestone (140)" for what was just picked up.
+  - **Flight panel**: speed, height, dive angle, wing time and rockets, only while gliding.
+  - **Danger alerts**: glowing screen edges, a message and a sound at low health and low air; a message when too hungry to sprint.
+  - **Tool saver**: digging stops before an enchanted, diamond or netherite tool breaks; sneak to dig anyway.
+  - **Drop guard**: valuable items are dropped only on a second press.
+  - **Auto tool**: the best hotbar tool is selected when digging starts, and the old slot comes back afterwards (off by default; check your server's rules).
+  - **Auto-walk** stops before deep drops and lava and when you are hurt. **Auto sprint** holds the game's own sprint key.
   - **Java GC tuning**: tuned G1 flags written into the launcher profile on Pojav-family launchers (active after a restart).
 - **Launcher / SoC / GL translator detection** — Zalith, Amethyst, Pojav, FCL, MojoLauncher; GL4ES, MobileGlues, ANGLE, Zink, VirGL, LTW; Adreno, Mali, PowerVR, Xclipse; big.LITTLE core count; device RAM.
 - **Automatic driver workarounds** — mipmap cap, anisotropy off on weak GPUs, and a driver profile (no MDI / no persistent buffers on buggy GLES translators) that the render engine uses.

@@ -20,10 +20,11 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * rockets left. Texts are made five times per second, not every frame.
  */
 public final class FlightPanel {
-	private static final int LINES = 4, W = 92, H = LINES * 10 + 6;
+	private static final int LINES = 4, H = LINES * 10 + 6;
 	private static final Component[] TEXT = new Component[LINES];
 	private static final int[] COLOR = new int[LINES];
 	private static long built;
+	private static int width;
 
 	private FlightPanel() {
 	}
@@ -43,8 +44,8 @@ public final class FlightPanel {
 		}
 		Font font = client.font;
 		int defX = c.guiWidth() / 2 + 60, defY = c.guiHeight() / 2 - HudLayout.scaled(H) / 2;
-		HudLayout.begin(c, HudLayout.Panel.FLIGHT, defX, defY, W, H);
-		CryoTheme.glass(c, 0, 0, W, H, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
+		HudLayout.begin(c, HudLayout.Panel.FLIGHT, defX, defY, width, H);
+		CryoTheme.glass(c, 0, 0, width, H, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
 		for (int i = 0; i < LINES; i++) Ui.text(c, font, TEXT[i], 5, 4 + i * 10, COLOR[i], true);
 		HudLayout.end(c);
 	}
@@ -69,6 +70,8 @@ public final class FlightPanel {
 			if (s.is(Items.FIREWORK_ROCKET)) rockets += s.getCount();
 		}
 		TEXT[3] = Component.translatable("nitrogenium.flight.wings", time(left), rockets);
+		// grows with the longest line, never shrinks and jitters while numbers change
+		for (Component t : TEXT) width = Math.max(width, client.font.width(t) + 10);
 		COLOR[3] = left < 30 ? 0xFFFF5A5A : left < 90 ? 0xFFF2C14E : 0xFF7CE38B;
 	}
 
@@ -79,5 +82,6 @@ public final class FlightPanel {
 
 	public static void reset() {
 		TEXT[0] = null;
+		width = 0;
 	}
 }
