@@ -475,6 +475,11 @@ public final class OptionPages {
 					new BooleanOption("food_info", () -> cfg().foodInfo, v -> cfg().foodInfo = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
+					new SectionOption("renderer"),
+					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling, v -> {
+						if (cfg().directionalFaceCulling != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
+						cfg().directionalFaceCulling = v;
+					}, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new SectionOption("chunks"),
 					new BooleanOption("memory_guard", () -> cfg().memoryGuard, v -> cfg().memoryGuard = v,
 							Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),

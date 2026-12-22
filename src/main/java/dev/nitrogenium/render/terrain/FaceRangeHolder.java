@@ -1,15 +1,11 @@
 package dev.nitrogenium.render.terrain;
 
-/** Implemented on {@code BuiltBuffer} by mixin: carries face ranges from the build worker to the upload. */
+/** Implemented by mixin on the finished mesh and on vanilla's per-layer draw record: what the draw list needs to know about a section layer. */
 public interface FaceRangeHolder {
+	/** Null when the layer is not grouped by facing direction. */
 	FaceRanges nitrogenium$getFaceRanges();
 
 	void nitrogenium$setFaceRanges(FaceRanges ranges);
-
-	/** True when vertex positions were moved from section-relative to region-relative. */
-	boolean nitrogenium$isRegionShifted();
-
-	void nitrogenium$setRegionShifted(boolean shifted);
 
 	/** Animated-sprite mask of the mesh (see AnimationVisibility; 0 = unknown). */
 	int nitrogenium$getAnimMask();
