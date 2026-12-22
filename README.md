@@ -5,7 +5,7 @@
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
 > **This branch is the Minecraft 26.4.1 build** (`Nitrogenium-26.4.1-<version>.jar`, accepts Minecraft `~26.4`, Fabric API `0.170.0+26.4.1` or newer).
-> Terrain is drawn by vanilla's renderer here (one GL call per layer where the driver has multi-draw indirect, one per chunk section elsewhere), with this mod's back-face culling, shaders and shadows on top. The region renderer that merges draw calls is not ported to 26.x.
+> Terrain is drawn by vanilla's renderer here (one GL call per layer where the driver has multi-draw indirect, one per chunk section elsewhere), with this mod's back-face culling, shaders and shadows on top. The region renderer that merges draw calls is not available on 26.4, whose packed face format cannot be merged the same way.
 > Post-processing shaders, render scale and the light overlay need the OpenGL backend; on Vulkan they stay off and the rest of the mod works.
 > Minecraft 26.4 tries Vulkan first: choose OpenGL in the video settings (Graphics API) to use them.
 > The text below describes the 1.21.11 build.
@@ -27,7 +27,6 @@ Non-renderer optimization mods work alongside Nitrogenium: **Lithium, FerriteCor
 
 ## What works now
 
-- **Region renderer (Sodium-style terrain path).** Opaque and cutout chunk meshes of 8×4×8 sections share one GPU buffer per layer, vertices are stored relative to the region, and the whole region uses one uniform block, so neighbouring sections are drawn with a single call. In the CI test scene the image is pixel-identical to vanilla with 24–54 draw calls instead of 284; each remaining draw also skips vanilla's per-section buffer switch and vertex-attribute setup, which is where GLES translators such as MobileGlues spend their time. Vanilla shaders and pipelines are used, so resource-pack core shaders keep working; translucent and tripwire layers stay on vanilla's path. *World → World Rendering* switches between Nitrogenium and Vanilla.
 - **Nitrogenium terrain engine, stage 1 — back-face section culling.** When a chunk section is meshed, its quads are grouped by facing direction; at draw time the groups that face away from the camera are not submitted at all (typically 30–50 % fewer terrain triangles). Draws are only split when the saving outweighs the extra draw call.
 - **Worker thread budget.** On phones Minecraft's background pool is capped (default: performance cores, leaving 3 cores for render, server and Android) so chunk building and world generation stop starving the render thread.
 - **Frame profiler.** The HUD shows time spent in section culling, chunk updates and terrain draw-list building, and every frame spike over 50 ms is logged to `latest.log` with a breakdown.

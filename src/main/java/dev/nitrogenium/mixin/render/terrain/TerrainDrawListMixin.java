@@ -52,12 +52,16 @@ public abstract class TerrainDrawListMixin {
 
 	/** {@code values()} clones the enum array on every call, once per visible section; the loop only reads it. */
 	@org.spongepowered.asm.mixin.Unique
-	private static final ChunkSectionLayer[] NITROGENIUM$LAYERS = ChunkSectionLayer.values();
+	private static ChunkSectionLayer[] nitrogenium$layers;
 
 	@WrapOperation(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;values()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;"))
 	private ChunkSectionLayer[] nitrogenium$sharedLayers(Operation<ChunkSectionLayer[]> original) {
-		return NITROGENIUM$LAYERS;
+		// Filled on first use: LevelRenderer is initialised while RenderPipelines still is, and touching
+		// ChunkSectionLayer then would leave its layers without pipelines for good (crash on 26.3).
+		ChunkSectionLayer[] layers = nitrogenium$layers;
+		if (layers == null) nitrogenium$layers = layers = original.call();
+		return layers;
 	}
 
 	/** A layer with no face towards the camera is skipped like a missing one. */
