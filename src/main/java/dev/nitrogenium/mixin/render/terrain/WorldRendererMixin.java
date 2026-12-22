@@ -36,6 +36,7 @@ public abstract class WorldRendererMixin {
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
 		RegionRenderer.beginFrame();
+		nitrogenium$now = net.minecraft.util.Util.getMillis();
 		dev.nitrogenium.render.anim.AnimationVisibility.beginFrame(net.minecraft.client.Minecraft.getInstance());
 	}
 
@@ -68,6 +69,39 @@ public abstract class WorldRendererMixin {
 		return NITROGENIUM$LAYERS;
 	}
 
+	@Unique
+	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
+	@Unique
+	private long nitrogenium$now;
+
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
+	private net.minecraft.client.renderer.chunk.SectionMesh nitrogenium$rememberSection(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section,
+			Operation<net.minecraft.client.renderer.chunk.SectionMesh> original) {
+		nitrogenium$section = section;
+		return original.call(section);
+	}
+
+	/** Layers in a region arena are noted for the region renderer; for vanilla's loop they do not exist. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionMesh;getBuffers(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lnet/minecraft/client/renderer/chunk/SectionBuffers;"))
+	private net.minecraft.client.renderer.chunk.SectionBuffers nitrogenium$collect(net.minecraft.client.renderer.chunk.SectionMesh mesh,
+			net.minecraft.client.renderer.chunk.ChunkSectionLayer layer, Operation<net.minecraft.client.renderer.chunk.SectionBuffers> original) {
+		net.minecraft.client.renderer.chunk.SectionBuffers buffers = original.call(mesh, layer);
+		if (buffers == null || !(buffers.getVertexBuffer() instanceof dev.nitrogenium.render.region.ArenaSlice slice)) return buffers;
+		RegionRenderer.collect(slice, nitrogenium$section.getVisibility(nitrogenium$now));
+		return null;
+	}
+
+	/** After the section loop, before the uniform blocks are written. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE", target = "Ljava/util/List;toArray([Ljava/lang/Object;)[Ljava/lang/Object;"))
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private Object[] nitrogenium$addRegions(List infos, Object[] type, Operation<Object[]> original,
+			@com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Matrix4fc modelView) {
+		RegionRenderer.emitUniforms(infos, nitrogenium$sharedModelView);
+		return original.call(infos, type);
+	}
+
 	/** Splits each section draw into the ranges that face the camera. */
 	@WrapOperation(method = "prepareChunkRenders",
 			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
@@ -77,7 +111,6 @@ public abstract class WorldRendererMixin {
 				&& ro.vertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
 			dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(c.nitrogenium$getAnimMask());
 		}
-		if (RegionRenderer.tryHandle(list, element)) return true;
 		return FaceCulling.add(list, element, original);
 	}
 

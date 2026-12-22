@@ -64,11 +64,6 @@ public final class RegionRenderer {
 	private static int frame;
 
 	// per-frame collection state (render thread)
-	private static List<Object> uniformList;
-	private static DynamicUniforms.ChunkSectionInfo sectionValue;
-	private static int sectionValueIndex = -1;
-	private static int fadeValueFor = -1;
-	private static int fadeValueIndex;
 	private static int maxQuadEnd;
 	private static ChunkSectionLayer currentLayer;
 
@@ -320,10 +315,6 @@ public final class RegionRenderer {
 	/** Start of {@code WorldRenderer#renderBlockLayers}. */
 	public static void beginFrame() {
 		frame++;
-		uniformList = null;
-		sectionValue = null;
-		sectionValueIndex = -1;
-		fadeValueFor = -1;
 		maxQuadEnd = 0;
 		VISIBLE[0].clear();
 		VISIBLE[1].clear();
@@ -359,68 +350,59 @@ public final class RegionRenderer {
 	}
 
 	/**
-	 * {@code List.add} inside renderBlockLayers. Returns true if the element was consumed here:
-	 * the section uniform (remembered, then added) or a draw of a region-arena section.
+	 * A visible section layer whose geometry lies in an arena. Vanilla never sees it: no draw object, no
+	 * uniform block and no lookup per section, only the regions get those ({@link #emitUniforms}).
 	 */
-	@SuppressWarnings({"rawtypes", "unchecked"})
-	public static boolean tryHandle(List list, Object element) {
-		if (element instanceof DynamicUniforms.ChunkSectionInfo value) {
-			uniformList = list;
-			sectionValue = value;
-			list.add(value);
-			sectionValueIndex = list.size() - 1;
-			return true;
-		}
-		if (!(element instanceof RenderPass.Draw<?> ro) || !(ro.vertexBuffer() instanceof ArenaSlice slice)) {
-			return false;
-		}
-		if (slice.isClosed() || uniformList == null || sectionValue == null) return true;
-		Region region = slice.arena.region;
-		int li = slice.arena.layerIndex;
-		if (region.dead) return true;
-
+	public static void collect(ArenaSlice slice, float visibility) {
+		if (slice.isClosed() || slice.arena.region.dead) return;
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
 		if (ranges != null && ranges.totalQuads == slice.quads) {
 			long span = FaceCulling.visibleSpan(ranges);
-			if (span < 0) return true; // every face points away from the camera
+			if (span < 0) return; // every face points away from the camera
 			vs = (int) (span >>> 32);
 			ve = (int) span;
 		}
-
-		int uniform;
-		if (sectionValue.visibility() < 1.0f) {
-			// still fading in: own uniform block, but with the region origin
-			if (fadeValueFor != sectionValueIndex) {
-				fadeValueFor = sectionValueIndex;
-				uniformList.add(regionValue(region, sectionValue.visibility()));
-				fadeValueIndex = uniformList.size() - 1;
-			}
-			uniform = fadeValueIndex;
-		} else {
-			if (region.uniformFrame != frame) {
-				region.uniformFrame = frame;
-				uniformList.add(regionValue(region, 1.0f));
-				region.uniformIndex = uniformList.size() - 1;
-			}
-			uniform = region.uniformIndex;
-		}
-
+		dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(((dev.nitrogenium.render.terrain.FaceRangeCarrier) (Object) slice).nitrogenium$getAnimMask());
 		Region.DrawList dl = slice.arena.draws;
 		if (dl.frame != frame) {
 			dl.frame = frame;
 			dl.size = 0;
-			VISIBLE[li].add(slice.arena);
+			VISIBLE[slice.arena.layerIndex].add(slice.arena);
 		}
+		// fully visible sections share the region's uniform block; fading ones get their own in emitUniforms
+		int uniform = visibility >= 1f ? 1 : -1 - Float.floatToIntBits(Math.max(0f, visibility));
 		dl.add(slice.offset, slice.offset + slice.quads, slice.offset + vs, slice.offset + ve, uniform);
 		maxQuadEnd = Math.max(maxQuadEnd, slice.offset + slice.quads);
 		sectionsBatched++;
-		return true;
 	}
 
-	private static DynamicUniforms.ChunkSectionInfo regionValue(Region region, float visibility) {
-		return new DynamicUniforms.ChunkSectionInfo(sectionValue.modelView(), region.originX, region.originY,
-				region.originZ, visibility, sectionValue.textureAtlasWidth(), sectionValue.textureAtlasHeight());
+	/** End of the section loop: one uniform block per visible region (and per section still fading in). */
+	public static void emitUniforms(List<DynamicUniforms.ChunkSectionInfo> infos, org.joml.Matrix4fc modelView) {
+		if (VISIBLE[0].isEmpty() && VISIBLE[1].isEmpty()) return;
+		var atlas = Minecraft.getInstance().getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).getTextureView();
+		int width = atlas.getWidth(0), height = atlas.getHeight(0);
+		for (ArrayList<RegionArena> visible : VISIBLE) {
+			for (int a = 0, n = visible.size(); a < n; a++) {
+				RegionArena arena = visible.get(a);
+				Region region = arena.region;
+				Region.DrawList dl = arena.draws;
+				for (int i = 0; i < dl.size; i++) {
+					if (dl.uniform[i] < 0) {
+						float visibility = Float.intBitsToFloat(-1 - dl.uniform[i]);
+						dl.uniform[i] = infos.size();
+						infos.add(new DynamicUniforms.ChunkSectionInfo(modelView, region.originX, region.originY, region.originZ, visibility, width, height));
+						continue;
+					}
+					if (region.uniformFrame != frame) {
+						region.uniformFrame = frame;
+						region.uniformIndex = infos.size();
+						infos.add(new DynamicUniforms.ChunkSectionInfo(modelView, region.originX, region.originY, region.originZ, 1f, width, height));
+					}
+					dl.uniform[i] = region.uniformIndex;
+				}
+			}
+		}
 	}
 
 	/**
