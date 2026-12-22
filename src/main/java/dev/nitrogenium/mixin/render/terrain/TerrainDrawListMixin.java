@@ -32,12 +32,43 @@ public abstract class TerrainDrawListMixin {
 		var camera = client.gameRenderer.mainCamera().position();
 		FaceCulling.beginFrame(camera.x, camera.y, camera.z, false);
 		AnimationVisibility.beginFrame(client);
+		RegionRenderer.beginFrame();
+		nitrogenium$now = net.minecraft.util.Util.getMillis();
 	}
 
 	@Inject(method = "prepareChunkRenders", at = @At("RETURN"))
 	private void nitrogenium$endDrawList(Matrix4fc modelView, CallbackInfoReturnable<?> cir) {
-		RegionRenderer.countDraws(FaceCulling.drawCalls(), FaceCulling.drawCalls());
+		RegionRenderer.countDraws(FaceCulling.drawCalls() + RegionRenderer.arenaDraws(), FaceCulling.drawCalls() + RegionRenderer.arenaSections());
 		FrameProfiler.end(FrameProfiler.DRAW);
+	}
+
+	@org.spongepowered.asm.mixin.Unique
+	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
+	@org.spongepowered.asm.mixin.Unique
+	private long nitrogenium$now;
+
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
+	private SectionMesh nitrogenium$rememberSection(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original) {
+		nitrogenium$section = section;
+		return original.call(section);
+	}
+
+	/** End of the section loop, before the uniform blocks are written: one draw group per layer for the region arenas. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE", target = "Ljava/util/List;toArray([Ljava/lang/Object;)[Ljava/lang/Object;"))
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private Object[] nitrogenium$addRegions(List infos, Object[] type, Operation<Object[]> original,
+			@com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Matrix4fc modelView,
+			@com.llamalad7.mixinextras.sugar.Local java.util.EnumMap groups) {
+		RegionRenderer.emit(infos, groups, modelView);
+		// the array passed in has the size the list had without the regions
+		return original.call(infos, infos.toArray(new net.minecraft.client.renderer.DynamicUniforms.ChunkSectionInfo[0]));
+	}
+
+	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "prepareChunkRenders", index = 2, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;<init>(Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/EnumMap;I[Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+	private int nitrogenium$indexCount(int maxIndices) {
+		return Math.max(maxIndices, RegionRenderer.maxIndices());
 	}
 
 	/** A layer with no face towards the camera is skipped like a missing one. */
@@ -46,6 +77,11 @@ public abstract class TerrainDrawListMixin {
 	private SectionMesh.SectionDraw nitrogenium$selectFaces(SectionMesh mesh, ChunkSectionLayer layer, Operation<SectionMesh.SectionDraw> original) {
 		SectionMesh.SectionDraw draw = original.call(mesh, layer);
 		if (draw == null) return null;
+		if (((FaceRangeHolder) (Object) draw).nitrogenium$isRegionShifted()) {
+			// its geometry lies in a region arena: drawn together with its neighbours, not on its own
+			RegionRenderer.collect((dev.nitrogenium.render.region.ArenaHolder) (Object) draw, nitrogenium$section, nitrogenium$now);
+			return null;
+		}
 		return FaceCulling.select((FaceRangeHolder) (Object) draw, draw.indexCount()) ? draw : null;
 	}
 

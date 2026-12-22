@@ -24,6 +24,7 @@ public abstract class CompiledSectionMeshMixin {
 			FaceRangeHolder from = (FaceRangeHolder) (Object) e.getValue(), to = (FaceRangeHolder) (Object) draw;
 			to.nitrogenium$setFaceRanges(from.nitrogenium$getFaceRanges());
 			to.nitrogenium$setAnimMask(from.nitrogenium$getAnimMask());
+			to.nitrogenium$setRegionShifted(from.nitrogenium$isRegionShifted());
 		}
 	}
 }

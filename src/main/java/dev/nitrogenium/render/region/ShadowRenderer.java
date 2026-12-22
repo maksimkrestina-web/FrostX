@@ -2,6 +2,7 @@ package dev.nitrogenium.render.region;
 
 import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.opengl.GlBuffer;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.VertexLayout;
 import java.nio.ByteBuffer;
@@ -322,6 +323,8 @@ public final class ShadowRenderer {
 	/** One layer of every section the light sees. */
 	private static void drawTerrain(Minecraft client, ChunkSectionLayer layer, boolean alphaTest, float[] m, float distance) {
 		terrainDraws = 0;
+		drawArenas(layer, alphaTest, m);
+		if (RegionRenderer.enabled()) return; // every section of these layers lies in an arena
 		ShadowSections list = SECTIONS;
 		list.collect(client, layer, lightMat, originX, originY, originZ, distance);
 		if (list.count == 0) return;
@@ -344,7 +347,79 @@ public final class ShadowRenderer {
 			GL20.glUniform3f(locOffset, list.x[i], list.y[i], list.z[i]);
 			GL32.glDrawElementsBaseVertex(GL11.GL_TRIANGLES, list.quads[i] * 6, GL11.GL_UNSIGNED_INT, 0L, (int) (list.offset[i] / stride));
 		}
-		terrainDraws = list.count;
+		terrainDraws += list.count;
+	}
+
+	/** Skipping sections the light does not see is worth a further draw call from this many quads on. */
+	private static final int SPLIT_QUADS = 512;
+
+	/** The sections of the region arenas that the light sees, neighbours in one draw. */
+	private static void drawArenas(ChunkSectionLayer layer, boolean alphaTest, float[] m) {
+		int li = RegionRenderer.arenaIndex(layer), regions = RegionRenderer.regionListSize();
+		if (li < 0 || regions == 0) return;
+		int longest = 0;
+		for (int ri = 0; ri < regions; ri++) {
+			RegionArena a = RegionRenderer.regionAt(ri).arenas[li];
+			if (a != null && a.buffer != null) longest = Math.max(longest, a.capacity);
+		}
+		if (longest == 0) return;
+		GL20.glUseProgram(program);
+		GL20.glUniformMatrix4fv(locLight, false, m);
+		GL20.glUniform1i(locAtlas, 0);
+		GL20.glUniform1i(locDepth01, depth01);
+		bindQuadIndices(longest);
+		GL20.glEnableVertexAttribArray(0);
+		boolean uvOn = false;
+		// half extents of a region and of a section in the light's clip space (x and y rows of the matrix)
+		float rowX = Math.abs(m[0]) * 64f + Math.abs(m[4]) * 32f + Math.abs(m[8]) * 64f;
+		float rowY = Math.abs(m[1]) * 64f + Math.abs(m[5]) * 32f + Math.abs(m[9]) * 64f;
+		float secX = (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8])) * 9f; // 8 blocks and overhanging models
+		float secY = (Math.abs(m[1]) + Math.abs(m[5]) + Math.abs(m[9])) * 9f;
+		for (int ri = 0; ri < regions; ri++) {
+			Region r = RegionRenderer.regionAt(ri);
+			RegionArena a = r.arenas[li];
+			if (a == null || a.buffer == null || a.live.isEmpty() || !(a.buffer instanceof GlBuffer gl) || gl.isClosed()) continue;
+			float ox = r.originX - originX, oy = r.originY - originY, oz = r.originZ - originZ;
+			if (outside(m, ox + 64f, oy + 32f, oz + 64f, rowX + secX, rowY + secY)) continue;
+			boolean bound = false;
+			int runStart = -1, runEnd = -1;
+			for (int si = 0, sn = a.live.size(); si <= sn; si++) {
+				ArenaSlice s = si < sn ? a.live.get(si) : null;
+				if (s != null) {
+					int l = s.localIndex;
+					if (outside(m, ox + ((l & 7) << 4) + 8f, oy + ((l >> 6) << 4) + 8f, oz + (((l >> 3) & 7) << 4) + 8f, secX, secY)) continue;
+					if (runStart >= 0 && s.offset - runEnd <= SPLIT_QUADS && a.gapIsClean(runEnd, s.offset)) {
+						runEnd = s.offset + s.quads;
+						continue;
+					}
+				}
+				if (runStart >= 0) {
+					if (!bound) {
+						bound = true;
+						GL20.glUniform3f(locOffset, ox, oy, oz);
+						GL20.glUniform1i(locAlpha, alphaTest && a.uvOffset >= 0 ? 1 : 0);
+						GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gl.handle);
+						GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, a.positionOffset);
+						if (a.uvOffset >= 0) {
+							if (!uvOn) GL20.glEnableVertexAttribArray(1);
+							uvOn = true;
+							GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, a.uvOffset);
+						}
+					}
+					GL32.glDrawElementsBaseVertex(GL11.GL_TRIANGLES, (runEnd - runStart) * 6, GL11.GL_UNSIGNED_INT, 0L, runStart * 4);
+					terrainDraws++;
+				}
+				if (s != null) {
+					runStart = s.offset;
+					runEnd = s.offset + s.quads;
+				}
+			}
+		}
+	}
+
+	private static boolean outside(float[] m, float x, float y, float z, float ex, float ey) {
+		float lx = m[0] * x + m[4] * y + m[8] * z + m[12], ly = m[1] * x + m[5] * y + m[9] * z + m[13];
+		return Math.abs(lx) > 1f + ex || Math.abs(ly) > 1f + ey;
 	}
 
 	/** Index buffer 0 1 2 2 3 0, 4 5 6 6 7 4... for at least {@code quads} quads, bound to the current vertex array. */

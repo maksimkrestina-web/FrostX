@@ -24,10 +24,17 @@ import net.minecraft.core.SectionPos;
  */
 @Mixin(SectionCompiler.class)
 public abstract class SectionBuilderMixin {
+	@org.spongepowered.asm.mixin.Unique
+	private static final ThreadLocal<int[]> nitrogenium$section = ThreadLocal.withInitial(() -> new int[3]);
+
 	@Inject(method = "compile", at = @At("HEAD"))
 	private void nitrogenium$beginSection(SectionPos sectionPos, RenderSectionRegion region, VertexSorting sorter,
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
 		BlockPos min = sectionPos.origin();
+		int[] s = nitrogenium$section.get();
+		s[0] = sectionPos.x();
+		s[1] = sectionPos.y();
+		s[2] = sectionPos.z();
 		dev.nitrogenium.render.terrain.FaceSorter.beginSection(min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.BlockLightColors.scan(region, min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.SectionContext.begin(region, min.getX(), min.getY(), min.getZ());
@@ -58,6 +65,12 @@ public abstract class SectionBuilderMixin {
 				dev.nitrogenium.render.terrain.FaceSorter.sortIfEligible(layer, built);
 			} catch (RuntimeException e) {
 				// never break chunk building; the section simply renders without face culling
+			}
+			try {
+				int[] s = nitrogenium$section.get();
+				dev.nitrogenium.render.region.RegionRenderer.prepareOnWorker(layer, built, s[0], s[1], s[2]);
+			} catch (RuntimeException e) {
+				// not shifted: this layer takes vanilla's path
 			}
 		}
 		return original.call(map, key, value);
