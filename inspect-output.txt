@@ -1,0 +1,174 @@
+jar: .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-aeafa7edbd/26.4.1/minecraft-merged-aeafa7edbd-26.4.1.jar
+===== dump ^(net/minecraft/(client|world/level/(block/Block|material|chunk|Level)|resources|util/(ARGB|Mth))|com/mojang/): 3988 classes
+===== res assets/minecraft/shaders/core/terrain.vsh
+  1: #version 330
+  2: #extension GL_ARB_separate_shader_objects : require
+  4: #include <minecraft:fog.glsl>
+  5: #include <minecraft:globals.glsl>
+  6: #include <minecraft:projection.glsl>
+  7: #include <minecraft:sample_lightmap.glsl>
+  8: #include <minecraft:terrainglobals.glsl>
+  9: #ifndef MULTIDRAW_TERRAIN
+  10:     #include <minecraft:chunksection.glsl>
+  11: #endif
+  13: #ifdef MULTIDRAW_TERRAIN
+  14: layout(location = 0) in ivec3 ChunkPosition;
+  15: layout(location = 1) in float ChunkVisibility;
+  16: layout(location = 2) in ivec2 BufferStartOffsets;
+  17: #endif
+  19: #ifndef OIT_ALPHA_ONLY
+  20: uniform sampler2D Sampler2;
+  21: #endif
+  23: uniform usamplerBuffer TerrainVertexBuffer;
+  25: layout(location = 0) out float sphericalVertexDistance;
+  26: layout(location = 1) out float cylindricalVertexDistance;
+  27: layout(location = 2) out vec4 vertexColor;
+  28: layout(location = 3) out vec2 texCoord0;
+  29: layout(location = 4) out float chunkVisibility;
+  31: vec3 unpackPosition(int packed) {
+  32:     return vec3((packed & 0xFF) - 7, ((packed >> 8) & 0xFF) - 7, ((packed >> 16) & 0xFF) - 7) / 15.0f;
+  33: }
+  35: // unpackUnorm4x8 intrinsic requires OpenGL 4.0+, this "should" be lowered down to same gpu instructions as unpackUnorm4x8
+  36: vec4 unpackUnorm(uint packed) {
+  37:     return vec4((packed & 0xFFu), ((packed >> 8u) & 0xFFu), ((packed >> 16u) & 0xFFu), ((packed >> 24u) & 0xFFu)) / 255.0f;
+  38: }
+  40: struct VertexData {
+  41:     vec3 position;
+  42:     vec4 color;
+  43:     vec2 UV0;
+  44:     vec2 UV2;
+  45: };
+  47: VertexData decodeVertex(usamplerBuffer vertexBuffer, ivec2 vertexBufferOffsets, int vertexID) {
+  48:     int faceID = vertexID >> 2; // gl_VertexIndex / 4
+  49:     int cornerID = vertexID & 3; // gl_VertexIndex % 4
+  51:     int startOffset = vertexBufferOffsets.x + faceID * PER_FACE_INCREMENT;
+  53:     uvec4 packedData1 = texelFetch(vertexBuffer, startOffset);
+  54:     uvec4 packedData2 = texelFetch(vertexBuffer, startOffset + 1);
+  56:     int posPacked = int(packedData1.x);
+  57:     uint colorPacked = packedData1.y;
+  58:     int bakedQuadIndex = int(packedData2.y);
+  60:     uint brightnessPacked = packedData1.z;
+  61:     uint brightnessShiftVal = 8u * uint(cornerID);
+  62:     uint brightnessUint = (brightnessPacked >> brightnessShiftVal) & 0xFFu;
+  63:     float brightness = brightnessUint / 255.0;
+  65:     int lightCoordIndex = startOffset + 3 + (cornerID >> 1);
+  66:     uint lightCoord01 = packedData1.w;
+  67:     uint lightCoord23 = packedData2.r;
+  68:     uint lightCoordUint = ((cornerID >> 1) == 1) ? lightCoord23 : lightCoord01;
+  70:     uint shiftVal = 16u * (uint(cornerID) & 1u);
+  71:     lightCoordUint = (lightCoordUint >> shiftVal) & 0xFFFFu;
+  72:     vec2 UV2 = unpackUnorm(lightCoordUint).xy;
+  74:     int bakedQuadBufferIndex = vertexBufferOffsets.y + (bakedQuadIndex * PER_BAKED_FACE_INCREMENT) + cornerID * PER_BAKED_FACE_VERTEX_INCREMENT;
+  75:     vec4 bakedPackedData1 = uintBitsToFloat(texelFetch(vertexBuffer, bakedQuadBufferIndex));
+  76:     float uv0V = uintBitsToFloat(texelFetch(vertexBuffer, bakedQuadBufferIndex + 1).r);
+  78:     vec3 position = unpackPosition(posPacked) + vec3(bakedPackedData1.x, bakedPackedData1.y, bakedPackedData1.z);
+  79:     vec4 color = vec4(unpackUnorm(colorPacked).yzw * brightness, 1.0f) ;
+  80:     vec2 UV0 = vec2(bakedPackedData1.w, uv0V);
+  82:     return VertexData(position, color, UV0, UV2);
+  83: }
+  85: void main() {
+  86:     VertexData vertexData = decodeVertex(TerrainVertexBuffer, BufferStartOffsets, gl_VertexIndex);
+  88:     vec3 pos = vertexData.position + (ChunkPosition - CameraBlockPos) + CameraOffset;
+  89:     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+  91:     sphericalVertexDistance = fog_spherical_distance(pos);
+  92:     cylindricalVertexDistance = fog_cylindrical_distance(pos);
+  93:     #ifndef OIT_ALPHA_ONLY
+  94:     vertexColor = vertexData.color * sample_lightmap(Sampler2, vertexData.UV2);
+  95:     #else
+  96:     vertexColor = vertexData.color;
+  97:     #endif
+  98:     texCoord0 = vertexData.UV0;
+  100:     const float chunkFullyVisibleRange = 16.0;
+  101:     float dist = length(pos);
+  102:     chunkVisibility = mix(1.0, ChunkVisibility, clamp((dist - chunkFullyVisibleRange) / chunkFullyVisibleRange, 0.0, 1.0));
+  103: }
+===== res assets/minecraft/shaders/core/terrain.fsh
+  1: #version 330
+  2: #extension GL_ARB_separate_shader_objects : require
+  4: #include <minecraft:fog.glsl>
+  5: #include <minecraft:globals.glsl>
+  6: #include <minecraft:texture_sampling.glsl>
+  7: #include <minecraft:oit.glsl>
+  8: #include <minecraft:terrainglobals.glsl>
+  9: #ifndef MULTIDRAW_TERRAIN
+  10:     #include <minecraft:chunksection.glsl>
+  11: #endif
+  13: uniform sampler2D Sampler0;
+  14: #ifdef IMPROVED_FOG
+  15: uniform sampler2D SkySampler;
+  16: #ifdef CLOUDS_IN_FOG
+  17: uniform sampler2D CloudsSampler;
+  18: uniform sampler2D CloudsDepthSampler;
+  19: #endif
+  20: #endif
+  22: #ifdef CHECK_WATER_MASK
+  23: uniform sampler2D WaterMaskSampler;
+  24: #endif
+  26: layout(location = 0) in float sphericalVertexDistance;
+  27: layout(location = 1) in float cylindricalVertexDistance;
+  28: layout(location = 2) in vec4 vertexColor;
+  29: layout(location = 3) in vec2 texCoord0;
+  30: layout(location = 4) in float chunkVisibility;
+  32: #ifndef OIT_ALPHA_ONLY
+  33: layout(location = 0) out vec4 fragColor;
+  34: #endif
+  36: const float ENVIRONMENTAL_BACKGROUND_BLEND_START = 0.9;
+  38: #ifdef IMPROVED_FOG
+  39: vec3 sampleBackgroundColor(ivec2 pixelCoords) {
+  40:     vec3 skyColor = texelFetch(SkySampler, pixelCoords, 0).rgb;
+  41:     #ifdef CLOUDS_IN_FOG
+  42:     vec4 cloudColor = texelFetch(CloudsSampler, pixelCoords, 0);
+  43:     float cloudDepth = texelFetch(CloudsDepthSampler, pixelCoords, 0).r;
+  44:     float cloudsBehind = step(cloudDepth, gl_FragCoord.z);
+  45:     return mix(skyColor, cloudColor.rgb / (cloudColor.a > 0.0 ? cloudColor.a : 1.0), cloudColor.a * cloudsBehind);
+  46:     #else
+  47:     return skyColor;
+  48:     #endif
+  49: }
+  50: #endif
+  52: #ifndef OIT_ALPHA_ONLY
+  53: vec4 calculateFinalColor(vec4 color) {
+  54:     float environmentalValue = linear_fog_value(sphericalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd);
+  55:     float renderDistanceValue = linear_fog_value(cylindricalVertexDistance, FogRenderDistanceStart, FogRenderDistanceEnd);
+  57:     float environmentalBackgroundValue = smoothstep(ENVIRONMENTAL_BACKGROUND_BLEND_START, 1.0, environmentalValue);
+  59:     float fogValue = max(environmentalValue, renderDistanceValue);
+  61:     float backgroundFogValue = max(environmentalBackgroundValue, renderDistanceValue);
+  63:     if (backgroundFogValue > 0.0 || chunkVisibility < 1.0) {
+  64:         #ifdef IMPROVED_FOG
+  65:         vec3 backgroundColor = sampleBackgroundColor(ivec2(gl_FragCoord.xy));
+  66:         vec3 targetColor = mix(FogColor.rgb, backgroundColor, backgroundFogValue);
+  67:         #else
+  68:         vec3 backgroundColor = FogColor.rgb;
+  69:         vec3 targetColor = backgroundColor;
+  70:         #endif
+  71:         vec3 foggedColor = mix(color.rgb, targetColor, fogValue);
+  72:         vec3 foggedFadedColor = mix(backgroundColor, foggedColor, chunkVisibility);
+  73:         color = vec4(foggedFadedColor, color.a);
+  74:     } else {
+  75:         color.rgb = mix(color.rgb, FogColor.rgb, fogValue);
+  76:     }
+  77:     #ifdef OIT_ACCUMULATE
+  78:     color = sampleColorForAccumulation(color);
+  79:     #endif
+  81:     return color;
+  82: }
+  83: #endif
+  85: void main() {
+  86:     vec4 color = (UseRgss == 1 ? sampleRGSS(Sampler0, texCoord0, 1.0f / TextureSize) : sampleNearest(Sampler0, texCoord0, 1.0f / TextureSize)) * vertexColor;
+  87:     #ifdef ALPHA_CUTOUT
+  88:     if (color.a < ALPHA_CUTOUT) {
+  89:         discard;
+  90:     }
+  91:     #endif
+  93:     #ifdef CHECK_WATER_MASK
+  94:     float waterMaskDepth = texelFetch(WaterMaskSampler, ivec2(gl_FragCoord.xy), 0).r;
+  95:     if (gl_FragCoord.z <= waterMaskDepth) {
+  96:         discard;
+  97:     }
+  98:     #endif
+  100:     #ifdef OIT_ALPHA_ONLY
+  101:     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+  102:     #else
+  103:     fragColor = calculateFinalColor(color);
+  104:     #endif
+  105: }
