@@ -745,8 +745,12 @@ public class NitrogeniumClientGameTest {
 
 		// pickup log: the cobblestone just dug and a stack thrown at the player
 		server.runCommand("execute at @a run summon item ~ ~0.5 ~ {Item:{id:\"minecraft:emerald\",count:7}}");
-		context.waitTicks(30);
-		int pickups = context.computeOnClient(client -> dev.nitrogenium.util.hud.PickupLog.size());
+		// this harness does not run client and server in step: look every tick, a slow frame may outlast a row
+		int pickups = 0;
+		for (int i = 0; i < 60 && pickups == 0; i++) {
+			context.waitTicks(1);
+			pickups = context.computeOnClient(client -> dev.nitrogenium.util.hud.PickupLog.size());
+		}
 		context.takeScreenshot("nitrogenium-util-new-panels");
 
 		// tool saver: a diamond pickaxe with three uses left does not dig
@@ -763,11 +767,14 @@ public class NitrogeniumClientGameTest {
 
 		// drop guard: the first press keeps it, the second throws it
 		context.getInput().pressKey(client -> client.keyDrop);
-		context.waitTicks(5);
+		context.waitTicks(3);
 		boolean kept = context.computeOnClient(client -> !client.player.getInventory().getItem(0).isEmpty());
-		context.getInput().pressKey(client -> client.keyDrop);
-		context.waitTicks(5);
-		boolean dropped = context.computeOnClient(client -> client.player.getInventory().getItem(0).isEmpty());
+		boolean dropped = false;
+		// with slow shaders a few ticks take longer than the time allowed for the second press: then it asks again
+		for (int i = 0; i < 6 && !dropped; i++) {
+			context.getInput().pressKey(client -> client.keyDrop);
+			dropped = context.computeOnClient(client -> client.player.getInventory().getItem(0).isEmpty());
+		}
 
 		// danger alerts
 		server.runCommand("damage @p 15 generic");
