@@ -132,6 +132,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
 	private static void onWorldLeave() {
+		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 		Minecraft client = Minecraft.getInstance();
 		dev.nitrogenium.util.HudExtras.reset();
 		dev.nitrogenium.util.InfoHud.reset();

@@ -33,4 +33,33 @@ public abstract class BuiltBufferMixin implements FaceRangeHolder {
 	public void nitrogenium$setFaceRanges(FaceRanges ranges) {
 		this.nitrogenium$faceRanges = ranges;
 	}
+
+	@Unique
+	private boolean nitrogenium$regionShifted;
+	@Unique
+	private long nitrogenium$regionSection;
+	@Unique
+	private int nitrogenium$arenaLayer = -1;
+
+	@Override
+	public long nitrogenium$getRegionSection() {
+		return nitrogenium$regionSection;
+	}
+
+	@Override
+	public boolean nitrogenium$isRegionShifted() {
+		return nitrogenium$regionShifted;
+	}
+
+	@Override
+	public int nitrogenium$getArenaLayer() {
+		return nitrogenium$arenaLayer;
+	}
+
+	@Override
+	public void nitrogenium$setRegionShifted(boolean shifted, long section, int layer) {
+		this.nitrogenium$arenaLayer = layer;
+		this.nitrogenium$regionShifted = shifted;
+		this.nitrogenium$regionSection = section;
+	}
 }

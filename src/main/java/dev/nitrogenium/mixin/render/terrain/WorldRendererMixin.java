@@ -34,6 +34,33 @@ public abstract class WorldRendererMixin {
 		FrameProfiler.end(FrameProfiler.DRAW);
 	}
 
+	@Unique
+	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
+
+	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getCompiled()Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;"))
+	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection nitrogenium$rememberSection(
+			net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section,
+			Operation<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection> original) {
+		nitrogenium$section = section;
+		return original.call(section);
+	}
+
+	/** A layer whose geometry lies in a region arena is noted for {@link #nitrogenium$drawRegions} and skipped here. */
+	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;isEmpty(Lnet/minecraft/client/renderer/RenderType;)Z"))
+	private boolean nitrogenium$collect(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection compiled, RenderType layer,
+			Operation<Boolean> original) {
+		boolean empty = original.call(compiled, layer);
+		return RegionRenderer.collect(nitrogenium$section, layer, empty) || empty;
+	}
+
+	/** After the section loop, with the layer's shader still applied. */
+	@Inject(method = "renderSectionLayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ShaderInstance;clear()V"))
+	private void nitrogenium$drawRegions(RenderType layer, double x, double y, double z, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
+		RegionRenderer.drawLayer(layer, x, y, z);
+	}
+
 	/** Draws only the quad ranges of the section that face the camera. */
 	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexBuffer;draw()V"))
 	private void nitrogenium$cullFaces(VertexBuffer buffer, Operation<Void> original) {

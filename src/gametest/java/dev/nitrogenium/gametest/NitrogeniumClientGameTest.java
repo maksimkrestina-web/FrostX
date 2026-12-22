@@ -89,15 +89,41 @@ public class NitrogeniumClientGameTest {
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion frame {} ms", String.format(java.util.Locale.ROOT, "%.1f", irisMs));
 			}
 			if (!companion) {
-			// 0) Terrain is vanilla's here; the reference picture for the mesh options below.
+			// 0) Region renderer vs vanilla terrain: identical image, far fewer draw calls.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
 				client.options.hideGui = true;
 			});
 			context.waitTicks(20);
 			Path regions = context.takeScreenshot("nitrogenium-terrain");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain: {} draw calls, frame {} ms", context.computeOnClient(client -> RegionRenderer.lastDrawCalls()),
-					String.format(java.util.Locale.ROOT, "%.2f", measureFrameMs(context)));
+			int regionDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
+			String arenaInfo = context.computeOnClient(client -> String.format(java.util.Locale.ROOT, "%d section layers in %d regions, arenas %.1f MB, %d repacks",
+					RegionRenderer.lastSectionsBatched(), RegionRenderer.regionCount(), RegionRenderer.arenaBytes() / 1048576.0, RegionRenderer.repackCount()));
+			float regionMs = measureFrameMs(context);
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "sections-path");
+			context.waitTicks(20);
+			Path sectionsPath = context.takeScreenshot("nitrogenium-terrain-sections-path");
+			int sectionDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
+			int leftover = context.computeOnClient(client -> RegionRenderer.regionCount());
+			float sectionMs = measureFrameMs(context);
+			double regionDiff = imageDiff(regions, sectionsPath);
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] region renderer: {} draw calls ({}), vanilla path: {} draw calls, {} regions left, frame {} ms vs {} ms, image difference {}%",
+					regionDraws, arenaInfo, sectionDraws, leftover,
+					String.format(java.util.Locale.ROOT, "%.2f", regionMs), String.format(java.util.Locale.ROOT, "%.2f", sectionMs),
+					String.format(java.util.Locale.ROOT, "%.4f", regionDiff * 100));
+			if (regionDiff > 0.001) throw new AssertionError("Region renderer changed the image: " + regionDiff * 100 + "%");
+			if (regionDraws >= sectionDraws) throw new AssertionError("Region renderer saved no draw calls");
+			context.runOnClient(client -> {
+				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.REGIONS;
+				RegionRenderer.requestReload();
+			});
+			context.waitTicks(10);
+			waitForTerrain(context, "regions-again");
 			// experimental pooled chunk snapshots: rebuilt terrain must look exactly the same, also on
 			// the second rebuild, which reads copies made in arrays the first one handed back
 			context.runOnClient(client -> {

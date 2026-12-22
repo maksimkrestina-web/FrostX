@@ -34,6 +34,12 @@ public abstract class BuiltChunkUrgentUploadMixin {
 	@Final
 	BlockPos.MutableBlockPos origin;
 
+	/** The section moved to another place or is unloaded: its geometry leaves the old region. */
+	@Inject(method = "reset", at = @At("RETURN"))
+	private void nitrogenium$leaveRegions(CallbackInfo ci) {
+		dev.nitrogenium.render.region.RegionRenderer.dropSlices(buffers.values());
+	}
+
 	@Inject(method = "setDirty(Z)V", at = @At("HEAD"))
 	private void nitrogenium$markUrgent(boolean important, CallbackInfo ci) {
 		// blocks or light changed here: the light overlay rescans the section (cheap no-op when off)

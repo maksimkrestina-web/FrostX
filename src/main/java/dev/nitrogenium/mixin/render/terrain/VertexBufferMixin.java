@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** The face ranges and sprite mask of a section mesh move with it into its vertex buffer. */
 @Mixin(VertexBuffer.class)
-public abstract class VertexBufferMixin implements FaceRangeCarrier {
+public abstract class VertexBufferMixin implements FaceRangeCarrier, dev.nitrogenium.render.region.ArenaHolder {
 	@Shadow
 	private RenderSystem.AutoStorageIndexBuffer sequentialIndices;
 	@Shadow
@@ -35,6 +35,45 @@ public abstract class VertexBufferMixin implements FaceRangeCarrier {
 	/** Set on the render thread, taken by the build worker that queues the upload. */
 	@Unique
 	private volatile boolean nitrogenium$urgent;
+
+	@Unique
+	private dev.nitrogenium.render.region.ArenaSlice nitrogenium$slice;
+
+	@Override
+	public dev.nitrogenium.render.region.ArenaSlice nitrogenium$getSlice() {
+		return nitrogenium$slice;
+	}
+
+	@Override
+	public void nitrogenium$dropSlice() {
+		if (nitrogenium$slice == null) return;
+		nitrogenium$slice.close();
+		nitrogenium$slice = null;
+	}
+
+	@Shadow
+	public abstract boolean isInvalid();
+
+	@Inject(method = "close", at = @At("HEAD"))
+	private void nitrogenium$closeSlice(CallbackInfo ci) {
+		nitrogenium$dropSlice();
+	}
+
+	/** Region renderer: a mesh in region space goes to the region's buffer; this buffer only remembers where. */
+	@Inject(method = "upload", at = @At("HEAD"), cancellable = true)
+	private void nitrogenium$toArena(MeshData mesh, CallbackInfo ci) {
+		boolean shifted = ((FaceRangeHolder) (Object) mesh).nitrogenium$isRegionShifted();
+		if ((!shifted && nitrogenium$slice == null) || isInvalid()) return;
+		int hint = nitrogenium$slice == null ? -1 : dev.nitrogenium.render.region.RegionRenderer.hint(nitrogenium$slice, mesh);
+		nitrogenium$dropSlice();
+		if (!shifted) return;
+		nitrogenium$slice = dev.nitrogenium.render.region.RegionRenderer.upload(mesh, hint);
+		if (nitrogenium$slice == null) return; // back in section space: vanilla's path
+		nitrogenium$faceRanges = null;
+		nitrogenium$animMask = ((FaceRangeHolder) (Object) mesh).nitrogenium$getAnimMask();
+		mesh.close();
+		ci.cancel();
+	}
 
 	@Inject(method = "upload", at = @At("HEAD"))
 	private void nitrogenium$takeMeshInfo(MeshData mesh, CallbackInfo ci) {

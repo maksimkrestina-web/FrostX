@@ -25,9 +25,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(SectionCompiler.class)
 public abstract class SectionBuilderMixin {
+	@org.spongepowered.asm.mixin.Unique
+	private static final ThreadLocal<long[]> nitrogenium$section = ThreadLocal.withInitial(() -> new long[1]);
+
 	@Inject(method = "compile", at = @At("HEAD"))
 	private void nitrogenium$beginSection(SectionPos sectionPos, RenderChunkRegion region, VertexSorting sorter,
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
+		nitrogenium$section.get()[0] = sectionPos.asLong();
 		FaceSorter.beginSection(sectionPos.minBlockX(), sectionPos.minBlockY(), sectionPos.minBlockZ());
 	}
 
@@ -46,6 +50,11 @@ public abstract class SectionBuilderMixin {
 				FaceSorter.sortIfEligible(layer, built);
 			} catch (RuntimeException e) {
 				// never break chunk building; the section simply renders without face culling
+			}
+			try {
+				dev.nitrogenium.render.region.RegionRenderer.prepareOnWorker(layer, built, nitrogenium$section.get()[0]);
+			} catch (RuntimeException e) {
+				// not shifted: this layer takes vanilla's path
 			}
 		}
 		return original.call(map, key, value);

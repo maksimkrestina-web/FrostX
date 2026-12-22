@@ -5,8 +5,8 @@
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
 > **This branch is the Minecraft 1.21–1.21.1 build** (`Nitrogenium-1.21.1-<version>.jar`, Fabric API `0.116.19+1.21.1` or newer).
-> The renderer API the mod's own terrain renderer uses arrived in 1.21.5, so here terrain is drawn by vanilla.
-> Not available: region renderer, built-in shadows, waving plants and water waves, coloured light, volumetric light.
+> Terrain has its own region renderer here too (written for this version's older renderer API).
+> Not available: built-in shadows, waving plants and water waves, coloured light, volumetric light.
 > Everything else works, including back-face and leaves culling, budgeted chunk uploads, the post-processing
 > shaders, render scale, entity culling, HUD, map and utilities. The text below describes the 1.21.11 build.
 
