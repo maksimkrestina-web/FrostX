@@ -148,9 +148,7 @@ public final class ShadowRenderer {
 		locDepth01 = GL20.glGetUniformLocation(program, "Depth01");
 		vao = GL30.glGenVertexArrays();
 		quadIndices = GL15.glGenBuffers();
-		var caps = org.lwjgl.opengl.GL.getCapabilities();
-		depth01 = (caps.OpenGL45 || caps.GL_ARB_clip_control)
-				&& GL11.glGetInteger(org.lwjgl.opengl.ARBClipControl.GL_CLIP_DEPTH_MODE) == org.lwjgl.opengl.ARBClipControl.GL_ZERO_TO_ONE ? 1 : 0;
+		depth01 = dev.nitrogenium.compat.DepthConvention.zeroToOne() ? 1 : 0;
 		String faceVs = """
 				#version 330 core
 				// 26.4 terrain: 24-byte faces and the quad shapes they share, unpacked as core/terrain.vsh does
@@ -164,11 +162,11 @@ public final class ShadowRenderer {
 				const int CORNER[6] = int[6](0, 1, 2, 2, 3, 0);
 				void main() {
 				    int face = Start.x + (gl_VertexID / 6) * Step.x;
-				    int packed = int(texelFetch(Terrain, face).x);
+				    int bits = int(texelFetch(Terrain, face).x);
 				    int shape = Start.y + int(texelFetch(Terrain, face + 1).y) * Step.y + CORNER[gl_VertexID % 6] * Step.z;
 				    vec4 corner = uintBitsToFloat(texelFetch(Terrain, shape));
 				    uv = vec2(corner.w, uintBitsToFloat(texelFetch(Terrain, shape + 1).r));
-				    vec3 pos = vec3(ivec3(packed, packed >> 8, packed >> 16) & 0xFF) - 7.0;
+				    vec3 pos = vec3(ivec3(bits, bits >> 8, bits >> 16) & 0xFF) - 7.0;
 				    gl_Position = LightMat * vec4(pos / 15.0 + corner.xyz + Offset, 1.0);
 				    if (Depth01 == 1) gl_Position.z = gl_Position.z * 0.5 + 0.5;
 				}
