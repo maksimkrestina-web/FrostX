@@ -280,7 +280,7 @@ public class NitrogeniumClientGameTest {
 			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
 			context.takeScreenshot("nitrogenium-freelook");
 			context.getInput().releaseKey(Utilities.freelookKey());
-			context.waitTicks(5);
+			context.waitTicks(30); // the camera glides back first
 			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
 					third, yawBefore, yawDuring, camYaw, firstAgain);
