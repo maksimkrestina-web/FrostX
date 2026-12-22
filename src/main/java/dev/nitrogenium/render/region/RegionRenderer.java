@@ -64,11 +64,6 @@ public final class RegionRenderer {
 	private static int frame;
 
 	// per-frame collection state (render thread)
-	private static List<Object> uniformList;
-	private static DynamicUniforms.Transform sectionValue;
-	private static int sectionValueIndex = -1;
-	private static int fadeValueFor = -1;
-	private static int fadeValueIndex;
 	private static int maxQuadEnd;
 	private static ChunkSectionLayer currentLayer;
 
@@ -321,10 +316,6 @@ public final class RegionRenderer {
 	/** Start of {@code WorldRenderer#renderBlockLayers}. */
 	public static void beginFrame() {
 		frame++;
-		uniformList = null;
-		sectionValue = null;
-		sectionValueIndex = -1;
-		fadeValueFor = -1;
 		maxQuadEnd = 0;
 		for (ArrayList<RegionArena> v : VISIBLE) v.clear();
 		lastDrawCalls = drawCalls;
@@ -359,63 +350,54 @@ public final class RegionRenderer {
 	}
 
 	/**
-	 * {@code List.add} inside renderBlockLayers. Returns true if the element was consumed here:
-	 * the section uniform (remembered, then added) or a draw of a region-arena section.
+	 * A visible section layer whose geometry lies in an arena. Vanilla never sees it: no draw object, no
+	 * uniform block and no lookup per section, only the regions get those ({@link #emitUniforms}).
 	 */
-	@SuppressWarnings({"rawtypes", "unchecked"})
-	public static boolean tryHandle(List list, Object element) {
-		if (element instanceof DynamicUniforms.Transform value) {
-			uniformList = list;
-			sectionValue = value;
-			list.add(value);
-			sectionValueIndex = list.size() - 1;
-			return true;
-		}
-		if (!(element instanceof RenderPass.Draw<?> ro) || !(ro.vertexBuffer() instanceof ArenaSlice slice)) {
-			return false;
-		}
-		if (slice.isClosed() || uniformList == null || sectionValue == null) return true;
-		Region region = slice.arena.region;
-		int li = slice.arena.layerIndex;
-		if (region.dead) return true;
-
+	public static void collect(ArenaSlice slice) {
+		if (slice.isClosed() || slice.arena.region.dead) return;
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
 		if (ranges != null && ranges.totalQuads == slice.quads) {
 			long span = FaceCulling.visibleSpan(ranges);
-			if (span < 0) return true; // every face points away from the camera
+			if (span < 0) return; // every face points away from the camera
 			vs = (int) (span >>> 32);
 			ve = (int) span;
 		}
-
-		// 1.21.10 has no chunk fade-in: one uniform block per region and frame
-		if (region.uniformFrame != frame) {
-			region.uniformFrame = frame;
-			uniformList.add(regionValue(region));
-			region.uniformIndex = uniformList.size() - 1;
-		}
-		int uniform = region.uniformIndex;
-
+		dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(((dev.nitrogenium.render.terrain.FaceRangeCarrier) (Object) slice).nitrogenium$getAnimMask());
 		Region.DrawList dl = slice.arena.draws;
 		if (dl.frame != frame) {
 			dl.frame = frame;
 			dl.size = 0;
-			VISIBLE[li].add(slice.arena);
+			VISIBLE[slice.arena.layerIndex].add(slice.arena);
 		}
+		int uniform = 1;
 		dl.add(slice.offset, slice.offset + slice.quads, slice.offset + vs, slice.offset + ve, uniform);
 		maxQuadEnd = Math.max(maxQuadEnd, slice.offset + slice.quads);
 		sectionsBatched++;
-		return true;
 	}
 
-	private static DynamicUniforms.Transform regionValue(Region region) {
-		// the camera position travels in the terrain texture matrix (see TerrainTransformMixin)
-		org.joml.Vector3f offset = new org.joml.Vector3f((float) (region.originX - dev.nitrogenium.compat.TerrainData.cameraX),
-				(float) (region.originY - dev.nitrogenium.compat.TerrainData.cameraY),
-				(float) (region.originZ - dev.nitrogenium.compat.TerrainData.cameraZ));
-		return new DynamicUniforms.Transform(sectionValue.modelView(), sectionValue.colorModulator(), offset,
-				sectionValue.textureMatrix(), sectionValue.lineWidth());
+	private static final org.joml.Vector4f WHITE = new org.joml.Vector4f(1f, 1f, 1f, 1f);
+
+	/** End of the section loop: one uniform block per visible region. */
+	public static void emitUniforms(List<DynamicUniforms.Transform> infos, org.joml.Matrix4fc modelView) {
+		for (ArrayList<RegionArena> visible : VISIBLE) {
+			for (int a = 0, n = visible.size(); a < n; a++) {
+				RegionArena arena = visible.get(a);
+				Region region = arena.region;
+				if (region.uniformFrame != frame) {
+					region.uniformFrame = frame;
+					region.uniformIndex = infos.size();
+					// the camera position travels in the terrain texture matrix (see TerrainTransformMixin)
+					org.joml.Vector3f offset = new org.joml.Vector3f((float) (region.originX - dev.nitrogenium.compat.TerrainData.cameraX),
+							(float) (region.originY - dev.nitrogenium.compat.TerrainData.cameraY),
+							(float) (region.originZ - dev.nitrogenium.compat.TerrainData.cameraZ));
+					infos.add(new DynamicUniforms.Transform(modelView, WHITE, offset, dev.nitrogenium.compat.TerrainData.MATRIX, 1f));
+				}
+				java.util.Arrays.fill(arena.draws.uniform, 0, arena.draws.size, region.uniformIndex);
+			}
+		}
 	}
+
 	/**
 	 * End of renderBlockLayers: grow the shared quad index buffer now, before any render pass
 	 * holds on to it (growing it mid-pass would close the buffer vanilla is drawing with).
