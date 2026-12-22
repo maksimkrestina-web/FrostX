@@ -37,10 +37,12 @@ public final class DropGuard {
 	public static boolean refuses(Minecraft client) {
 		if (client.player == null) return false;
 		ItemStack held = client.player.getMainHandItem();
-		if (NitrogeniumConfig.get().dropGuard && valuable(held)
-				&& !GATE.press(Ui.selected(client.player.getInventory()), System.currentTimeMillis())) {
-			Ui.overlay(client, Component.translatable("nitrogenium.drop_guard.again", held.getHoverName()).withStyle(ChatFormatting.GOLD));
-			return true;
+		if (NitrogeniumConfig.get().dropGuard && valuable(held)) {
+			if (!GATE.press(Ui.selected(client.player.getInventory()), System.currentTimeMillis())) {
+				Ui.overlay(client, Component.translatable("nitrogenium.drop_guard.again", held.getHoverName()).withStyle(ChatFormatting.GOLD));
+				return true;
+			}
+			Ui.overlay(client, Component.empty()); // the question is answered
 		}
 		// thrown away on purpose: the hotbar refill must not put the next one into the hand
 		InventoryTweaks.onDrop();

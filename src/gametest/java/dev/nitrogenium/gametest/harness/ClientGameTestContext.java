@@ -123,6 +123,32 @@ public final class ClientGameTestContext {
 			runOnClient(c -> key.setDown(false));
 		}
 
+		/** One of the game's own keys, pressed as the player would: with a click and the mouse grabbed. */
+		public void holdKey(Function<net.minecraft.client.Options, KeyMapping> key) {
+			runOnClient(c -> {
+				c.setWindowActive(true);
+				c.mouseHandler.grabMouse();
+				KeyMapping k = key.apply(c.options);
+				k.setDown(true);
+				KeyMapping.click(k.getDefaultKey());
+			});
+		}
+
+		public void releaseKey(Function<net.minecraft.client.Options, KeyMapping> key) {
+			runOnClient(c -> key.apply(c.options).setDown(false));
+		}
+
+		/** A short press through the game's keyboard handler. */
+		public void pressKey(Function<net.minecraft.client.Options, KeyMapping> key) {
+			runOnClient(c -> {
+				int code = key.apply(c.options).getDefaultKey().getValue();
+				long window = c.getWindow().getWindow();
+				c.keyboardHandler.keyPress(window, code, 0, 1, 0);
+				c.keyboardHandler.keyPress(window, code, 0, 0, 0);
+			});
+			waitTicks(1);
+		}
+
 		public void scroll(double amount) {
 			runOnClient(c -> ((MouseHandlerInvoker) c.mouseHandler).nitrogeniumTest$scroll(c.getWindow().getWindow(), 0, amount));
 		}
