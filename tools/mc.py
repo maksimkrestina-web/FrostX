@@ -92,34 +92,60 @@ def locate(lines, old, want, after):
     return best
 
 
+def pieces(start, body):
+    """One hunk cut into its single changes, each with at most one line of context on either side."""
+    out, line, i = [], start, 0
+    while i < len(body):
+        if body[i][0] == ' ':
+            line += 1
+            i += 1
+            continue
+        j = i
+        while j < len(body) and body[j][0] != ' ':
+            j += 1
+        lead = body[i - 1:i] if i > 0 else []
+        out.append((line - len(lead), lead + body[i:j] + body[j:j + 1]))
+        line += sum(1 for k, _ in body[i:j] if k == '-')
+        i = j
+    return out
+
+
+def place(lines, start, body, done, shift, fuzz_limit):
+    """Applies one change in place; returns (end of the change, new shift) or None."""
+    # like patch(1): when the surroundings changed, try again with less context
+    for fuzz in range(fuzz_limit):
+        b, cut = list(body), 0
+        for _ in range(fuzz):
+            if b and b[0][0] == ' ':
+                b.pop(0)
+                cut += 1
+            if b and b[-1][0] == ' ':
+                b.pop()
+        old = [t for k, t in b if k in ' -']
+        new = [t for k, t in b if k in ' +']
+        if not old:
+            return None
+        i = locate(lines, old, start - 1 + cut + shift, done)
+        if i >= 0:
+            lines[i:i + len(old)] = new
+            return i + len(new) - sum(1 for _ in takewhile_context(b)), i - (start - 1 + cut) + len(new) - len(old)
+    return None
+
+
 def apply_patch(source, patch, name):
     lines, done, shift = source.split('\n'), 0, 0
     for start, body in parse_patch(patch):
-        placed = False
-        # like patch(1): when the surroundings changed, try again with less context
-        for fuzz in range(CONTEXT):
-            b = list(body)
-            cut = 0
-            for _ in range(fuzz):
-                if b and b[0][0] == ' ':
-                    b.pop(0)
-                    cut += 1
-                if b and b[-1][0] == ' ':
-                    b.pop()
-            old = [t for k, t in b if k in ' -']
-            new = [t for k, t in b if k in ' +']
-            if not old:
-                break
-            i = locate(lines, old, start - 1 + cut + shift, done)
-            if i >= 0:
-                lines[i:i + len(old)] = new
-                done = i + len(new) - sum(1 for _ in takewhile_context(b))
-                shift = i - (start - 1 + cut) + len(new) - len(old)
-                placed = True
-                break
-        if not placed:
-            shown = '\n'.join(k + t for k, t in body)
-            raise SystemExit(f'{name}: a change no longer fits, look at it by hand:\n{shown}')
+        r = place(lines, start, body, done, shift, CONTEXT)
+        if r:
+            done, shift = r
+            continue
+        # the parent changed between two changes of one hunk: put them in one by one
+        for at, piece in pieces(start, body):
+            r = place(lines, at, piece, done, shift, 2)
+            if not r:
+                shown = '\n'.join(k + t for k, t in piece)
+                raise SystemExit(f'{name}: a change no longer fits, look at it by hand:\n{shown}')
+            done, shift = r
     return '\n'.join(lines)
 
 
