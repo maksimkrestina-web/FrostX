@@ -48,9 +48,13 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudRenderCallback.EVENT.register(NitrogeniumHudOverlay::render);
-		HudRenderCallback.EVENT.register(dev.nitrogenium.util.InfoHud::render);
-		HudRenderCallback.EVENT.register(dev.nitrogenium.util.HudExtras::render);
+		HudRenderCallback.EVENT.register((c, tick) -> {
+			dev.nitrogenium.gui.hud.HudLayout.beginLayers(c);
+			NitrogeniumHudOverlay.render(c, tick);
+			dev.nitrogenium.util.InfoHud.render(c, tick);
+			dev.nitrogenium.util.HudExtras.render(c, tick);
+			dev.nitrogenium.gui.hud.HudLayout.endLayers(c);
+		});
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
