@@ -85,6 +85,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
 			context.waitTicks(60);
 			waitForTerrain(context, "spawn");
+			if (true) { probe(context, world); return; }
 			context.waitTicks(40);
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
@@ -859,6 +860,54 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	 * Waits until the chunk builder is idle, logging queue sizes every 5 s. If it is still busy after
 	 * 40 s with Nitrogenium upload budgeting on, budgeting is switched off to tell whether it is the cause.
 	 */
+	private static void graph(ClientGameTestContext context, String label) {
+		Nitrogenium.LOGGER.info("[probe] {}: {}", label, context.computeOnClient(client -> {
+			String r = client.levelRenderer.getSectionStatistics() + " " + client.level.gatherChunkSourceStats() + " pos=" + client.player.position()
+					+ " cam=" + client.gameRenderer.getMainCamera().rotation();
+			try {
+				var f = client.levelRenderer.getClass().getDeclaredField("sectionOcclusionGraph"); f.setAccessible(true);
+				Object g = f.get(client.levelRenderer);
+				for (String n : new String[]{"needsFullUpdate", "needsFrustumUpdate", "fullUpdateTask", "currentGraph"}) {
+					var x = g.getClass().getDeclaredField(n); x.setAccessible(true); r += "\n  " + n + "=" + x.get(g);
+					if (x.get(g) instanceof java.util.concurrent.CompletableFuture<?> cf && cf.isCompletedExceptionally()) {
+						java.io.StringWriter w = new java.io.StringWriter(); cf.exceptionNow().printStackTrace(new java.io.PrintWriter(w)); r += w;
+					}
+				}
+				var va = client.levelRenderer.getClass().getDeclaredField("viewArea"); va.setAccessible(true);
+				Object v = va.get(client.levelRenderer);
+				var cp = v.getClass().getDeclaredField("cameraSectionPos"); cp.setAccessible(true); r += "\n  viewArea=" + cp.get(v);
+				var ls = v.getClass().getMethod("getRenderSectionAt", net.minecraft.core.BlockPos.class).invoke(v, client.player.blockPosition());
+				r += "\n  own section=" + ls + (ls == null ? "" : " neighbors=" + ls.getClass().getMethod("hasAllNeighbors").invoke(ls) + " mesh=" + ls.getClass().getMethod("getSectionMesh").invoke(ls)
+						+ " origin=" + ls.getClass().getMethod("getRenderOrigin").invoke(ls));
+				r += "\n  own empty=" + client.level.getChunkSource().getLoadedEmptySections().contains(net.minecraft.core.SectionPos.asLong(client.player.blockPosition()));
+			} catch (Throwable t) { r += " !" + t; }
+			return r;
+		}));
+	}
+
+	private static void probe(ClientGameTestContext context, TestSingleplayerContext world) {
+		for (int fps : new int[]{10, 120, 15}) {
+			context.runOnClient(client -> client.options.framerateLimit().set(fps));
+			context.waitTicks(20);
+			for (int i = 1; i <= 4; i++) {
+				world.getServer().runCommand("tp @a " + (i * 600 + fps * 50) + " -50 " + (i * 300) + " " + (i * 70) + " 20");
+				context.waitTicks(100);
+				graph(context, "fps " + fps + " step " + i);
+			}
+			context.waitTicks(100);
+			graph(context, "fps " + fps + " waited");
+			context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 40));
+			context.waitTicks(40);
+			graph(context, "fps " + fps + " turned");
+			context.runOnClient(client -> client.levelRenderer.needsUpdate());
+			context.waitTicks(40);
+			graph(context, "fps " + fps + " invalidated");
+			context.runOnClient(client -> client.levelRenderer.allChanged());
+			context.waitTicks(100);
+			graph(context, "fps " + fps + " reloaded");
+		}
+	}
+
 	private static void waitForTerrain(ClientGameTestContext context, String label) {
 		if (dev.nitrogenium.compat.Compat.SODIUM) {
 			context.waitTicks(100); // Sodium has its own chunk pipeline; give it time instead
