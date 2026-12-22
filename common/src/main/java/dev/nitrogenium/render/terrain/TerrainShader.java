@@ -446,6 +446,7 @@ public final class TerrainShader {
 			p = vertex ? patchPair(src, otherStage, defs) : patchPair(otherStage, src, defs);
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not patch the terrain shader", t);
+			dev.nitrogenium.core.Faults.report("terrain_shader");
 			p = null;
 			defs = "";
 		}

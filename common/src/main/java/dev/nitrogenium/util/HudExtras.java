@@ -36,6 +36,7 @@ public final class HudExtras {
 		if (client.options.hideGui || client.level == null || client.player == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		DangerAlerts.render(c);
+		dev.nitrogenium.bench.Benchmark.render(c, client);
 		if (cfg.compassBar) dev.nitrogenium.util.hud.CompassBar.render(c, client);
 		String zoom = Zoom.levelText();
 		if (zoom != null) Ui.text(c, client.font, zoom, (c.guiWidth() - client.font.width(zoom)) / 2, c.guiHeight() / 2 + 14, 0xFFE0F2FE, true);

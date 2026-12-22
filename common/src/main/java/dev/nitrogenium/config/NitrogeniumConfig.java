@@ -186,6 +186,8 @@ public final class NitrogeniumConfig {
 	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
 
 	// Utilities
+	/** Settings screen: every option on nine pages instead of the short page. */
+	public boolean advancedMenu = false;
 	/** Compass strip with waypoints at the top of the screen. */
 	public boolean compassBar = false;
 	/** "+12 Cobblestone (140)" when something is picked up. */
@@ -198,10 +200,10 @@ public final class NitrogeniumConfig {
 	public int dangerHealth = 6;
 	public boolean dangerSound = true;
 	/** Stops digging before a good tool breaks (sneak to dig anyway). */
-	public boolean toolGuard = true;
+	public boolean toolGuard = false;
 	public int toolGuardUses = 5;
 	/** Valuable items are dropped only on a second press. */
-	public boolean dropGuard = true;
+	public boolean dropGuard = false;
 	/** Selects the best hotbar tool when digging, then goes back. */
 	public boolean autoTool = false;
 	public boolean autoToolReturn = true;
@@ -506,6 +508,7 @@ public final class NitrogeniumConfig {
 	 * when nothing changed since the last read or write.
 	 */
 	public static synchronized void save() {
+		if (saveHeld) return;
 		NitrogeniumConfig cfg = get();
 		String json = GSON.toJson(cfg);
 		if (json.equals(lastWritten)) return;
@@ -537,6 +540,13 @@ public final class NitrogeniumConfig {
 				// nothing more to do
 			}
 		}
+	}
+
+	private static volatile boolean saveHeld;
+
+	/** While a benchmark runs with other settings, nothing of them reaches the file. */
+	public static void holdSaving(boolean hold) {
+		saveHeld = hold;
 	}
 
 	private static int clamp(int v, int min, int max) {

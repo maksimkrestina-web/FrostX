@@ -33,6 +33,11 @@ public abstract class NitrogeniumOption<T> implements OptionControl {
 		return this;
 	}
 
+	/** Name of the option in the config file and the language keys. */
+	public String key() {
+		return key;
+	}
+
 	@Override
 	public boolean pending() {
 		return pending;

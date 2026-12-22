@@ -103,6 +103,7 @@ public final class Utilities {
 
 	/** Start of every frame (render thread). */
 	public static void onFrame(Minecraft client) {
+		dev.nitrogenium.bench.Benchmark.onFrame(client);
 		if (zoomKey == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		boolean inGame = client.player != null && client.screen == null;

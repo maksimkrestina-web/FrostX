@@ -439,6 +439,7 @@ public final class LightOverlay {
 		} catch (Throwable t) {
 			broken = true;
 			Nitrogenium.LOGGER.error("[Nitrogenium] Light overlay disabled", t);
+			dev.nitrogenium.core.Faults.report("light_overlay");
 		} finally {
 			PostProcessor.restore();
 		}

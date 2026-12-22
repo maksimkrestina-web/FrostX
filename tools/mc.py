@@ -14,6 +14,8 @@ version without being written again.
     python3 tools/mc.py list              versions, newest rules last
     python3 tools/mc.py assemble 26.2     full Gradle project in build/mc/26.2  (all: every version)
     python3 tools/mc.py save 26.2         after editing build/mc/26.2: write the differences back
+    python3 tools/mc.py refresh           after editing common/: patches written anew
+    python3 tools/mc.py rule 26.2 'a' 'b'  new rename rule (regular expression) for 26.2 and up
     python3 tools/mc.py check             every version assembles, and save would change nothing
 
 Needs only Python 3.8+. Then: cd build/mc/26.2 && ./gradlew build
@@ -257,9 +259,31 @@ def check():
     return bad
 
 
-def refresh():
+def add_rule(v, pattern, replacement):
+    """A new rename rule: applied to this version and the ones built on it, patches written anew."""
+    trees = {x: tree(x) for x in versions()}
+
+    def based_on(x):
+        while x != BASE:
+            if x == v:
+                return True
+            x = layer(x)['parent']
+        return False
+    for x in trees:
+        if based_on(x):
+            trees[x] = rename(trees[x], [[pattern, replacement]])
+    info = layer(v)
+    info['rules'].append([pattern, replacement])
+    with open(os.path.join(ROOT, 'versions', v, 'layer.json'), 'w', encoding='utf-8', newline='\n') as h:
+        json.dump(info, h, indent='\t', ensure_ascii=False)
+    refresh(trees)
+
+
+def refresh(trees=None):
     """Writes every patch anew against the current parents (after a change in common/)."""
-    trees = {v: tree(v) for v in versions()}
+    trees = trees or {v: tree(v) for v in versions()}
+    CACHE.clear()
+    CACHE.update(trees)  # parents as they shall be, whatever is on disk right now
     for v in versions():
         if v == BASE:
             continue
@@ -290,6 +314,8 @@ def main(args):
         save(rest[0], rest[1] if len(rest) > 1 else None)
     elif cmd == 'refresh':
         refresh()
+    elif cmd == 'rule':
+        add_rule(rest[0], rest[1], rest[2])
     elif cmd == 'check':
         sys.exit(1 if check() else 0)
     else:

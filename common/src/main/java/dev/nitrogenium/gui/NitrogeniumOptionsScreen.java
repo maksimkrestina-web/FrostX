@@ -59,11 +59,11 @@ import static dev.nitrogenium.gui.cryo.CryoTheme.*;
 public final class NitrogeniumOptionsScreen extends Screen {
 	private static final int M = 8;
 	private static final int CARD_GAP = 4;
-	private static Tab lastTab = Tab.GENERAL;
+	private static Tab lastTab = Tab.SIMPLE;
 	/** Folded state of section titles, by key; kept while the game runs. */
 	private static final java.util.Map<String, Boolean> FOLDED = new java.util.HashMap<>();
-	private static final int[] TAB_COLORS = {ICE, LIME, AMBER, VIOLET, EMERALD, CYAN, ROSE, YELLOW};
-	private static final Icons[] TAB_ICONS = {Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+	private static final int[] TAB_COLORS = {0xFF38BDF8, ICE, LIME, AMBER, VIOLET, EMERALD, CYAN, ROSE, YELLOW};
+	private static final Icons[] TAB_ICONS = {Icons.SNOWFLAKE, Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 	private static final float TOOLTIP_DELAY = 0.45f;
 
 	private final Screen parent;
@@ -252,22 +252,49 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		badges.add(new Badge(Icons.RAM, ram, AMBER));
 	}
 
+	/** All pages: chosen by the player, or a page outside the short one was opened directly. */
+	private boolean advanced() {
+		return NitrogeniumConfig.get().advancedMenu || tab != Tab.SIMPLE;
+	}
+
+	private Tab[] shownTabs() {
+		return advanced() ? Tab.values() : new Tab[]{Tab.SIMPLE};
+	}
+
+	private void showAdvanced(boolean on) {
+		NitrogeniumConfig.get().advancedMenu = on;
+		configAtOpen.advancedMenu = on; // a way of looking at the settings, not a change to undo
+		NitrogeniumConfig.save();
+		if (on) switchTab(Tab.GENERAL);
+		else switchTab(Tab.SIMPLE);
+		init();
+	}
+
 	/** Vertical category list on the left. */
 	private void initTabs() {
-		Tab[] tabs = Tab.values();
+		Tab[] tabs = shownTabs();
+		int count = tabs.length + 1;
 		int avail = footerY - S2 - tabsY;
 		// shrink the gaps first, then the rows (down to the 9px icon), so all categories stay above the footer
-		int gap = avail >= tabs.length * 12 + (tabs.length - 1) * 2 ? 2 : avail >= tabs.length * 10 + tabs.length - 1 ? 1 : 0;
-		int h = Math.max(9, Math.min(20, (avail - (tabs.length - 1) * gap) / tabs.length));
+		int gap = avail >= count * 12 + (count - 1) * 2 ? 2 : avail >= count * 10 + count - 1 ? 1 : 0;
+		int h = Math.max(9, Math.min(20, (avail - (count - 1) * gap) / count));
 		for (int i = 0; i < tabs.length; i++) {
 			Tab t = tabs[i];
-			Btn b = new Btn(sideX, tabsY + i * (h + gap), sideW, h, t.title(), TAB_ICONS[i], () -> switchTab(t));
+			Btn b = new Btn(sideX, tabsY + i * (h + gap), sideW, h, t.title(), TAB_ICONS[t.ordinal()], () -> switchTab(t));
 			b.tab = t;
 			b.side = true;
-			b.accent = TAB_COLORS[i];
+			b.accent = TAB_COLORS[t.ordinal()];
 			b.tooltip = t.title();
 			buttons.add(b);
 		}
+		// last entry: all pages, or back to the short one
+		boolean advanced = advanced();
+		Component label = Component.translatable(advanced ? "nitrogenium.menu.simple" : "nitrogenium.menu.advanced");
+		Btn more = new Btn(sideX, tabsY + tabs.length * (h + gap), sideW, h, label, advanced ? Icons.UNDO : Icons.LAYERS, () -> showAdvanced(!advanced));
+		more.side = true;
+		more.accent = ICE;
+		more.tooltip = label;
+		buttons.add(more);
 	}
 
 	private void initFooter() {
@@ -335,7 +362,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		if (query.isEmpty()) {
 			addTab(tab, null);
 		} else {
-			for (Tab t : Tab.values()) addTab(t, queryWords);
+			for (Tab t : Tab.values()) if (t != Tab.SIMPLE) addTab(t, queryWords);
 		}
 		for (Card c : cards) {
 			if (keepSelected != null && sameOption(keepSelected, c.control)) {
@@ -855,7 +882,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			return true;
 		}
 		if (input.isCycleFocus()) {
-			Tab[] tabs = Tab.values();
+			Tab[] tabs = shownTabs();
 			int i = Math.floorMod(tab.ordinal() + (input.hasShiftDown() ? -1 : 1), tabs.length);
 			switchTab(tabs[i]);
 			return true;

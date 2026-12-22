@@ -1,4 +1,4 @@
-@@ -159,15 +159,6 @@
+@@ -160,15 +160,6 @@
  				+ "." + e.name().toLowerCase(Locale.ROOT));
  	}
  
@@ -14,7 +14,7 @@
  	private static Component shaderStatus() {
  		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
  		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
-@@ -202,43 +193,6 @@
+@@ -203,43 +194,6 @@
  						() -> sh().look, v -> sh().applyLook(v), FREE),
  				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
  
@@ -58,7 +58,7 @@
  				new SectionOption("shader_color", true),
  				new CycleOption<>("shader_tonemap", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Tonemap.values()), OptionPages::shaderEnum,
  						() -> sh().tonemap, v -> {
-@@ -285,20 +239,7 @@
+@@ -286,20 +240,7 @@
  				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
  				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
  
@@ -79,7 +79,7 @@
  				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
  				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
  				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Component.literal(Integer.toString((int) Math.round(v))),
-@@ -362,7 +303,6 @@
+@@ -393,7 +334,6 @@
  					new VanillaOption("chunk_updates", Options::prioritizeChunkUpdates, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
  					new VanillaOption("smooth_lighting", Options::ambientOcclusion, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
  					new VanillaOption("clouds", Options::cloudStatus, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),

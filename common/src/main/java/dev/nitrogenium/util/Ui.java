@@ -32,6 +32,11 @@ public final class Ui {
 		if (client.gui != null) client.gui.setOverlayMessage(text, false);
 	}
 
+	/** A line in the chat that only this player sees. */
+	public static void chat(Minecraft client, Component text) {
+		client.gui.getChat().addMessage(text);
+	}
+
 	public static int selected(Inventory inv) {
 		return inv.getSelectedSlot();
 	}

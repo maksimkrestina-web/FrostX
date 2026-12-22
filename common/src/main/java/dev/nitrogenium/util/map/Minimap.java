@@ -89,6 +89,7 @@ public final class Minimap {
 		} catch (Throwable t) {
 			failed = true;
 			Nitrogenium.LOGGER.error("[Nitrogenium] Minimap disabled", t);
+			dev.nitrogenium.core.Faults.report("minimap");
 		}
 	}
 

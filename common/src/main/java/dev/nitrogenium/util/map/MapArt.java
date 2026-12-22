@@ -64,6 +64,7 @@ final class MapArt {
 		} catch (Throwable t) {
 			failed = true;
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Map sprites unavailable", t);
+			dev.nitrogenium.core.Faults.report("minimap");
 			return false;
 		}
 	}
@@ -194,6 +195,7 @@ final class MapArt {
 		} catch (Throwable t) {
 			failed = true;
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Minimap frame unavailable", t);
+			dev.nitrogenium.core.Faults.report("minimap");
 			return false;
 		}
 	}

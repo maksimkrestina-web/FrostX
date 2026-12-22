@@ -124,15 +124,6 @@
  			// 1b) Utilities: render scale, zoom, free look (still at viewpoint 2, HUD hidden).
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().renderScale = 0.5;
-@@ -373,7 +398,7 @@
- 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
- 			context.waitTicks(5);
- 			context.takeScreenshot("nitrogenium-util-inventory");
--			context.runOnClient(client -> client.gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
-+			context.runOnClient(client -> client.gui.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("Base at 120 64 -340, ask " + client.getUser().getName())));
- 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
- 			context.waitTicks(5);
- 			boolean chatButton = context.computeOnClient(client -> client.screen != null
 @@ -689,6 +714,7 @@
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
  					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),

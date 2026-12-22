@@ -25,7 +25,7 @@
  			}
  			tex.upload();
  			client.getTextureManager().register(SPRITES, tex);
-@@ -71,7 +71,7 @@
+@@ -72,7 +72,7 @@
  	/** Draws a sprite cell with its top-left at (x, y) GUI pixels, tinted by {@code color}. */
  	static void sprite(GuiGraphics c, int[] cell, int x, int y, int color) {
  		int s = spriteS;
@@ -34,7 +34,7 @@
  				cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
  	}
  
-@@ -153,7 +153,7 @@
+@@ -154,7 +154,7 @@
  		if (frameTex != null && box == frameBox && s == frameS && bg == frameBg) return true;
  		try {
  			int b = box * s;
@@ -43,7 +43,7 @@
  			NativeImage img = tex.getPixels();
  			if (img == null) return false;
  			float c = (pad + size / 2f) * s, r = size / 2f * s, one = s;
-@@ -167,7 +167,7 @@
+@@ -168,7 +168,7 @@
  					float sh = 1f - smooth(r - 2f * one, r + 4.5f * one, ds);
  					int under = alpha(0xFF000000, 0.5f * sh);
  					under = over(under, alpha(bg, aa(r + 0.6f * one - d)));
@@ -52,7 +52,7 @@
  					// over: inner vignette, inner highlight, glass rim with a light top, dark hairline outside
  					int top = 0;
  					if (d < r) {
-@@ -179,7 +179,7 @@
+@@ -180,7 +180,7 @@
  					int rim = 0xFF000000 | MapPainter.mix(0xE0F7FF, 0x2C7FB8, t);
  					top = over(top, alpha(rim, band(d, r - 1.2f * one, r + 0.9f * one)));
  					top = over(top, alpha(0xFF02060C, 0.7f * band(d, r + 0.9f * one, r + 1.8f * one)));
@@ -61,7 +61,7 @@
  				}
  			}
  			tex.upload();
-@@ -200,7 +200,7 @@
+@@ -202,7 +202,7 @@
  
  	static void drawFrame(GuiGraphics c, boolean overLayer) {
  		int box = frameBox, b = box * frameS;

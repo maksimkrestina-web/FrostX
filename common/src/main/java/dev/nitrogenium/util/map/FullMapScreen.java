@@ -94,6 +94,7 @@ public final class FullMapScreen extends CryoScreen {
 			} catch (Throwable t) {
 				failed = true;
 				Nitrogenium.LOGGER.warn("[Nitrogenium] Full map unavailable", t);
+				dev.nitrogenium.core.Faults.report("map");
 			}
 		}
 		int bw = 22, y = 1;

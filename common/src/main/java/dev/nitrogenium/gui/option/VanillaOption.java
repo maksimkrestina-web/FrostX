@@ -25,6 +25,10 @@ public final class VanillaOption implements OptionControl {
 		this.impact = impact;
 	}
 
+	public String key() {
+		return id;
+	}
+
 	public OptionInstance<?> option(Options options) {
 		return getter.apply(options);
 	}

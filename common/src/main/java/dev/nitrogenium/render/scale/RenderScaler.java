@@ -123,5 +123,6 @@ public final class RenderScaler {
 		active = false;
 		NitrogeniumRuntime.reportActiveRenderScale(1.0);
 		Nitrogenium.LOGGER.error("[Nitrogenium] Render scale disabled: {}", what, t);
+		dev.nitrogenium.core.Faults.report("render_scale");
 	}
 }

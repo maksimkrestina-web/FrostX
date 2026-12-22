@@ -29,7 +29,8 @@ import net.minecraft.network.chat.Component;
 /** Contents of the tabs of {@link NitrogeniumOptionsScreen}. */
 public final class OptionPages {
 	public enum Tab {
-		GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, GPU, CULLING, GOVERNOR;
+		/** The few settings most players need; the other pages hold everything. */
+		SIMPLE, GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, GPU, CULLING, GOVERNOR;
 
 		public Component title() {
 			return Component.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
@@ -339,8 +340,38 @@ public final class OptionPages {
 				sl("shader_outline_thickness", 1, 3, 0.5, OptionPages::decimal, () -> sh().outlineThickness, v -> sh().outlineThickness = v));
 	}
 
+	/** What the short page shows, in this order; "#" starts a section. */
+	private static final String[] SIMPLE_KEYS = {"perf_profile",
+			"#simple_speed", "view_distance", "max_fps", "render_scale", "benchmark",
+			"#simple_look", "shader_quality", "shader_shadows", "brightness", "fullbright",
+			"#simple_panels", "telemetry_hud", "info_hud", "minimap", "hud_editor"};
+
+	/** The same options as on the other pages, so a change here is a change there. */
+	private static List<OptionControl> simpleEntries() {
+		java.util.Map<String, OptionControl> all = new java.util.HashMap<>();
+		for (Tab t : Tab.values()) {
+			if (t == Tab.SIMPLE) continue;
+			for (OptionControl o : entries(t)) {
+				if (o instanceof NitrogeniumOption<?> n) all.putIfAbsent(n.key(), o);
+				else if (o instanceof VanillaOption v) all.putIfAbsent(v.key(), o);
+			}
+		}
+		List<OptionControl> out = new ArrayList<>();
+		for (String key : SIMPLE_KEYS) {
+			if (key.charAt(0) == '#') {
+				out.add(new SectionOption(key.substring(1)));
+				continue;
+			}
+			OptionControl o = all.get(key);
+			if (o == null) throw new IllegalStateException("No option " + key);
+			out.add(o);
+		}
+		return out;
+	}
+
 	private static List<OptionControl> baseEntries(Tab tab) {
 		return switch (tab) {
+			case SIMPLE -> simpleEntries();
 			case SHADERS -> shaderEntries();
 			case GENERAL -> List.of(
 					new ChoiceOption<>("perf_profile", Arrays.asList(dev.nitrogenium.config.Preset.values()),
@@ -573,6 +604,7 @@ public final class OptionPages {
 							Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)));
 
 			case GOVERNOR -> List.of(
+					new ActionOption("benchmark", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.bench.BenchmarkScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("auto_tuning"),
 					new BooleanOption("governor", () -> cfg().governorEnabled,
 							v -> cfg().governorEnabled = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),
@@ -615,6 +647,7 @@ public final class OptionPages {
 	public static List<OptionInstance<?>> allVanilla(Options options) {
 		List<OptionInstance<?>> out = new ArrayList<>();
 		for (Tab tab : Tab.values()) {
+			if (tab == Tab.SIMPLE) continue; // repeats options of the other pages
 			for (OptionControl entry : entries(tab)) {
 				if (entry instanceof VanillaOption v) {
 					out.add(v.option(options));
