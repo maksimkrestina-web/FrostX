@@ -43,15 +43,14 @@ public abstract class TerrainDrawListMixin {
 	}
 
 	@org.spongepowered.asm.mixin.Unique
-	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
-	@org.spongepowered.asm.mixin.Unique
 	private long nitrogenium$now;
 
+	/** Sections with nothing but arena layers never reach the game's loop. */
 	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
-	private SectionMesh nitrogenium$rememberSection(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original) {
-		nitrogenium$section = section;
-		return original.call(section);
+			target = "Lit/unimi/dsi/fastutil/objects/ObjectArrayList;listIterator(I)Lit/unimi/dsi/fastutil/objects/ObjectListIterator;"))
+	private it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> nitrogenium$loop(it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> sections, int start,
+			Operation<it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection>> original) {
+		return RegionRenderer.regionCount() == 0 && !RegionRenderer.enabled() ? original.call(sections, start) : new dev.nitrogenium.render.region.SectionLoop(sections, nitrogenium$now);
 	}
 
 	/** End of the section loop, before the uniform blocks are written: one draw group per layer for the region arenas. */
@@ -94,9 +93,7 @@ public abstract class TerrainDrawListMixin {
 		SectionMesh.SectionDraw draw = original.call(mesh, layer);
 		if (draw == null) return null;
 		if (((FaceRangeHolder) (Object) draw).nitrogenium$isRegionShifted()) {
-			// its geometry lies in a region arena: drawn together with its neighbours, not on its own
-			RegionRenderer.collect((dev.nitrogenium.render.region.ArenaHolder) (Object) draw, nitrogenium$section, nitrogenium$now);
-			return null;
+			return null; // lies in a region arena: noted by SectionLoop already
 		}
 		return FaceCulling.select((FaceRangeHolder) (Object) draw, draw.indexCount()) ? draw : null;
 	}

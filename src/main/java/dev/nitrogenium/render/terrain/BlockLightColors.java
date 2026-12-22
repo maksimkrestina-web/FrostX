@@ -80,6 +80,35 @@ public final class BlockLightColors {
 	public static volatile String consumerClass = "-";
 	public static final java.util.concurrent.atomic.AtomicInteger ENCODED = new java.util.concurrent.atomic.AtomicInteger();
 
+	private static final java.util.function.Predicate<BlockState> SHINES = s -> s.getLightEmission() > 0;
+
+	/**
+	 * Which of the 27 chunk sections around a section can hold a light source (bit (dy+1)*9 + (dz+1)*3 + dx+1),
+	 * by their block palettes. The scan visits 32768 blocks; most sections have no source at all.
+	 */
+	private static int litSections(int ox, int oy, int oz) {
+		net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+		if (level == null) return -1;
+		int bits = 0;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				try {
+					net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunk((ox >> 4) + dx, (oz >> 4) + dz);
+					for (int dy = -1; dy <= 1; dy++) {
+						int i = chunk.getSectionIndexFromSectionY((oy >> 4) + dy);
+						if (i < 0 || i >= chunk.getSectionsCount()) continue;
+						net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(i);
+						if (!section.hasOnlyAir() && section.maybeHas(SHINES)) bits |= 1 << ((dy + 1) * 9 + (dz + 1) * 3 + dx + 1);
+					}
+				} catch (RuntimeException e) {
+					// the chunk changes right now: look at all its blocks
+					for (int dy = 0; dy < 3; dy++) bits |= 1 << (dy * 9 + (dz + 1) * 3 + dx + 1);
+				}
+			}
+		}
+		return bits;
+	}
+
 	/** Called at the start of a section build. */
 	public static void scan(BlockAndTintGetter world, int ox, int oy, int oz) {
 		int[] count = COUNT.get();
@@ -93,10 +122,17 @@ public final class BlockLightColors {
 		float[] e = EMITTERS.get();
 		BlockPos.MutableBlockPos p = memo.cursor;
 		int n = 0;
+		int lit = litSections(ox, oy, oz);
+		if (lit == 0) return;
 		scan:
 		for (int y = oy - 8; y < oy + 24; y++) {
 			for (int z = oz - 8; z < oz + 24; z++) {
+				int row = (((y - oy) >> 4) + 1) * 9 + (((z - oz) >> 4) + 1) * 3;
 				for (int x = ox - 8; x < ox + 24; x++) {
+					if ((lit >> (row + ((x - ox) >> 4) + 1) & 1) == 0) {
+						x |= 15; // nothing in this chunk section shines: on to the next one
+						continue;
+					}
 					BlockState s;
 					try {
 						s = world.getBlockState(p.set(x, y, z));

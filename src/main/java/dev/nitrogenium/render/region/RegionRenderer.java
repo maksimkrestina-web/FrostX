@@ -297,6 +297,8 @@ public final class RegionRenderer {
 				ArenaSlice slice = arena.allocate(p.node, local, quads, ((FaceRangeHolder) (Object) draw).nitrogenium$getFaceRanges(), hint);
 				((ArenaHolder) (Object) draw).nitrogenium$setSlice(slice);
 				arena.write(slice, data);
+				slice.animMask = ((FaceRangeHolder) (Object) draw).nitrogenium$getAnimMask();
+				((ArenaMesh) p.mesh).nitrogenium$setArenaSlice(li, slice);
 				p.mesh.setVertexBufferUploaded(layer);
 				p.mesh.setIndexBufferUploaded(layer);
 			}
@@ -427,10 +429,22 @@ public final class RegionRenderer {
 		VISIBLE[1].clear();
 	}
 
-	/** A visible section layer whose geometry lies in an arena. */
-	public static void collect(ArenaHolder holder, SectionRenderDispatcher.RenderSection section, long now) {
-		ArenaSlice slice = holder.nitrogenium$getSlice();
-		if (slice == null || slice.isClosed() || slice.arena.region.dead) return;
+	/**
+	 * A visible section: its arena layers are noted for the draw list. True if it also has layers the game's
+	 * own loop has to draw.
+	 */
+	static boolean visit(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section, long now) {
+		if (!(section.getSectionMesh() instanceof ArenaMesh mesh)) return true;
+		ArenaSlice[] slices = mesh.nitrogenium$arenaSlices();
+		if (slices != null) {
+			float visibility = section.getVisibility(now);
+			for (ArenaSlice slice : slices) if (slice != null) collect(slice, visibility);
+		}
+		return mesh.nitrogenium$hasOtherLayers();
+	}
+
+	private static void collect(ArenaSlice slice, float visibility) {
+		if (slice.isClosed() || slice.arena.region.dead) return;
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
 		if (ranges != null && ranges.totalQuads == slice.quads) {
@@ -439,7 +453,7 @@ public final class RegionRenderer {
 			vs = (int) (span >>> 32);
 			ve = (int) span;
 		}
-		AnimationVisibility.markDrawn(((FaceRangeHolder) holder).nitrogenium$getAnimMask());
+		AnimationVisibility.markDrawn(slice.animMask);
 		RegionArena arena = slice.arena;
 		Region.DrawList dl = arena.draws;
 		if (dl.frame != frame) {
@@ -448,7 +462,6 @@ public final class RegionRenderer {
 			VISIBLE[arena.layerIndex].add(arena);
 		}
 		// fully visible sections share the region's uniform block; fading ones need their own (negative: percent)
-		float visibility = section.getVisibility(now);
 		int uniform = visibility >= 1f ? 1 : -1 - Float.floatToIntBits(Math.max(0f, visibility));
 		dl.add(slice.offset, slice.offset + slice.quads, slice.offset + vs, slice.offset + ve, uniform);
 		arenaSections++;
