@@ -196,7 +196,7 @@ public final class NitrogeniumHudOverlay {
 			SectionRenderDispatcher builder = wr.getSectionRenderDispatcher();
 			if (builder != null) {
 				upload = builder.getToUpload();
-				build = builder.getCompileQueueSize();
+				build = builder.getToBatchCount();
 			}
 		}
 		line2 = I18n.get("nitrogenium.hud.line2", upload, build, EnvironmentDetector.get().backend().displayName())

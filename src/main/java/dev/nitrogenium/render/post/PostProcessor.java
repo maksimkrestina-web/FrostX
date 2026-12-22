@@ -1,6 +1,5 @@
 package dev.nitrogenium.render.post;
 
-import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
@@ -186,10 +185,6 @@ public final class PostProcessor {
 		return failure;
 	}
 
-	public static int capturedEntityVertices() {
-		return EntityCapture.vertexCount();
-	}
-
 	public static boolean shadowsValid() {
 		return shadowsValid;
 	}
@@ -232,7 +227,7 @@ public final class PostProcessor {
 		target.ensure(fb.width, fb.height);
 		target.bindAsOutput();
 		GL20.glUseProgram(copyProg.id);
-		bindTex(0, ((GlTexture) fb.getDepthTexture()).glId());
+		bindTex(0, fb.getDepthTextureId());
 		copyProg.set("DepthTex", 0);
 		draw();
 	}
@@ -243,7 +238,7 @@ public final class PostProcessor {
 		if (!active() || !reflectionsWanted(client)) return;
 		if (!ensurePrograms()) return;
 		RenderTarget fb = client.getMainRenderTarget();
-		if (fb.getDepthTexture() == null) return;
+		if (fb.getDepthTextureId() <= 0) return;
 		save(1);
 		try {
 			copyDepth(fb, solidDepth);
@@ -538,6 +533,7 @@ public final class PostProcessor {
 		s.polyUnits = GlStateCache.polygonOffsetUnits();
 		s.depthFunc = GlStateCache.depthFunc();
 		GlStateCache.colorMask(s.colorMask);
+		GlStateCache.viewport(s.viewport);
 	}
 
 	private static void saveFromDriver(Saved s, int units) {
@@ -643,14 +639,10 @@ public final class PostProcessor {
 		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
 		GL11.glDepthFunc(s.depthFunc);
 		if (s.fromCache) {
-			// GL now matches GlStateManager again; Blaze3D re-applies viewport, VAO, buffers, samplers
-			// and clear values for every render pass, and binds its program again after this:
-			try {
-				GlStateCache.invalidateProgram();
-			} catch (Throwable t) {
-				GlStateCache.disable(t);
-				GL20.glUseProgram(0);
-			}
+			// GL matches GlStateManager again; 1.21.1 sets the viewport only when it changes target, so it
+			// goes back here, and the program and vertex array caches are cleared (vanilla binds its own)
+			GL11.glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
+			GlStateCache.afterPasses();
 			return;
 		}
 		GL20.glUseProgram(s.program);
@@ -690,7 +682,6 @@ public final class PostProcessor {
 	public static void afterWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
 		depthValid = false;
 		finalValid = false;
-		EntityCapture.end();
 		if (!active()) return;
 		if (fog != null) {
 			fogColor[0] = fog.x;
@@ -716,10 +707,10 @@ public final class PostProcessor {
 		if (!ensurePrograms()) return;
 
 		RenderTarget fb = client.getMainRenderTarget();
-		if (fb.getDepthTexture() == null) return;
+		if (fb.getDepthTextureId() <= 0) return;
 		shadowsValid = false;
 		far = Math.max(32f, client.options.getEffectiveRenderDistance() * 16f);
-		camY = (float) client.gameRenderer.getMainCamera().position().y;
+		camY = (float) client.gameRenderer.getMainCamera().getPosition().y;
 		// shadow map and depth pass share one save/restore; both use texture unit 0 only
 		save(1);
 		try {
@@ -729,7 +720,7 @@ public final class PostProcessor {
 				capsChanged = true;
 				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
 						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves,
-						s.entityShadows ? EntityCapture.data() : null, s.entityShadows ? EntityCapture.vertexCount() : 0);
+						null, 0);
 				baseline(); // the shadow pass leaves depth test, polygon offset and its own VAO set
 			}
 			if (solidValid || Taa.active()) {
@@ -739,7 +730,7 @@ public final class PostProcessor {
 			depthTarget.ensure(fb.width, fb.height);
 			depthTarget.bindAsOutput();
 			GL20.glUseProgram(depthProg.id);
-			bindTex(0, ((GlTexture) fb.getDepthTexture()).glId());
+			bindTex(0, fb.getDepthTextureId());
 			depthProg.set("DepthTex", 0);
 			depthProg.set("InvProj", invProj);
 			depthProg.set("InvViewRot", invViewRot);
@@ -774,7 +765,7 @@ public final class PostProcessor {
 		boolean reduced = reduced();
 		RenderTarget fb = client.getMainRenderTarget();
 		int w = fb.width, h = fb.height;
-		int scene = ((GlTexture) fb.getColorTexture()).glId();
+		int scene = fb.getColorTextureId();
 		save(UNITS);
 		try {
 			boolean bloom = s.bloom && s.bloomIntensity > 0 && !reduced;
@@ -806,7 +797,7 @@ public final class PostProcessor {
 				cp.set("DepthInfo", 0);
 				cp.set("UseDepth", depthValid ? 1 : 0);
 				setRay(cp);
-				var cpos = client.gameRenderer.getMainCamera().position();
+				var cpos = client.gameRenderer.getMainCamera().getPosition();
 				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
 				cp.set("Far", far);
 				cp.set("CloudBase", (float) s.cloudHeight);
@@ -837,7 +828,7 @@ public final class PostProcessor {
 				vp.set("ShadowMap", 1);
 				setRay(vp);
 				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
-				var vcam = client.gameRenderer.getMainCamera().position();
+				var vcam = client.gameRenderer.getMainCamera().getPosition();
 				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
 						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
@@ -849,7 +840,7 @@ public final class PostProcessor {
 			}
 			boolean refl = solidValid && finalValid && depthValid;
 			boolean shadows = shadowsValid && depthValid;
-			boolean handMask = depthValid && fb.getDepthTexture() != null;
+			boolean handMask = depthValid && fb.getDepthTextureId() > 0;
 			boolean sharpen = !reduced && s.sharpen > 0;
 			boolean aberration = !reduced && s.chromaticAberration > 0;
 			boolean outline = depthValid && s.outline > 0;
@@ -880,7 +871,7 @@ public final class PostProcessor {
 			p.set("FinalDepth", 6);
 			p.set("UseReflections", refl ? 1 : 0);
 			if (refl) {
-				var camPos = client.gameRenderer.getMainCamera().position();
+				var camPos = client.gameRenderer.getMainCamera().getPosition();
 				p.set("ReflectStrength", (float) s.reflectionStrength);
 				p.set("ReflectSteps", s.reflectionSteps);
 				p.set("ViewProj", viewProj);
@@ -891,7 +882,7 @@ public final class PostProcessor {
 			p.set("ShadowMap", 4);
 			p.set("UseShadows", shadows ? 1 : 0);
 			if (shadows) {
-				var cam = client.gameRenderer.getMainCamera().position();
+				var cam = client.gameRenderer.getMainCamera().getPosition();
 				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
 				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
 						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
@@ -910,7 +901,7 @@ public final class PostProcessor {
 			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
 			p.set("UseDepth", depthValid ? 1 : 0);
 			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
-			bindTex(9, handMask ? ((GlTexture) fb.getDepthTexture()).glId() : 0);
+			bindTex(9, handMask ? fb.getDepthTextureId() : 0);
 			p.set("HandDepth", 9);
 			p.set("UseHand", handMask ? 1 : 0);
 			p.set("UseSharpen", sharpen ? 1 : 0);
@@ -924,7 +915,7 @@ public final class PostProcessor {
 
 			// temporal anti-aliasing
 			int resultFbo = outTarget.fbo;
-			var camNow = client.gameRenderer.getMainCamera().position();
+			var camNow = client.gameRenderer.getMainCamera().getPosition();
 			// view direction at the screen centre, from the corner rays of this frame
 			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
 			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
@@ -956,7 +947,7 @@ public final class PostProcessor {
 				bindTex(0, outTarget.tex);
 				bindTex(1, prev.tex);
 				bindTex(2, depthTarget.tex);
-				bindTex(3, ((GlTexture) fb.getDepthTexture()).glId());
+				bindTex(3, fb.getDepthTextureId());
 				bindTex(4, finalDepth.tex);
 				tp.set("Current", 0);
 				tp.set("History", 1);
@@ -1148,7 +1139,7 @@ public final class PostProcessor {
 			var key = client.level.dimension();
 			dimension = key == net.minecraft.world.level.Level.OVERWORLD ? 0 : key == net.minecraft.world.level.Level.NETHER ? 1
 					: key == net.minecraft.world.level.Level.END ? 2 : 3;
-			var bp = net.minecraft.core.BlockPos.containing(client.gameRenderer.getMainCamera().position());
+			var bp = net.minecraft.core.BlockPos.containing(client.gameRenderer.getMainCamera().getPosition());
 			// -1: the dimension has no sky light (Nether, End), so the shader must not treat it as a cave
 			camSky = client.level.dimensionType().hasSkyLight()
 					? client.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, bp) / 15f : -1f;

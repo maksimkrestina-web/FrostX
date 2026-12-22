@@ -1,31 +1,42 @@
 package dev.nitrogenium.mixin.cull;
 
+import dev.nitrogenium.compat.Leaves;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Leaves culling: faces between two leaf blocks are not meshed. 1.21.10 keeps every inner leaf face,
- * fast (opaque) leaves included; a forest canopy is mostly such faces. This is the face check every
- * mesher ends in (vanilla's and Fabric's Indigo renderer); {@link LeavesBlockDepthMixin} decides first
- * on vanilla's path and keeps the first inner layer of see-through leaves. Runs on the meshing threads.
+ * Leaves culling, in the face check every mesher ends in (vanilla's and Fabric's Indigo renderer).
+ * Fast (opaque) leaves: every face between two leaf blocks is dropped. Fancy leaves, with depth: such
+ * a face stays only if what lies behind the neighbour is neither leaves nor a solid block, so a canopy
+ * keeps its look from outside while the inside of a forest is not meshed. Runs on the meshing threads.
  */
 @Mixin(Block.class)
 public abstract class LeavesBlockMixin {
-	@Inject(method = "shouldRenderFace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
-			at = @At("HEAD"), cancellable = true)
-	private static void nitrogenium$cullInnerLeaves(BlockState state, BlockState neighbor, Direction side,
-			CallbackInfoReturnable<Boolean> cir) {
-		if (state.getBlock() instanceof LeavesBlock && neighbor.getBlock() instanceof LeavesBlock) {
-			boolean cull = NitrogeniumConfig.get().leavesCulling;
-			dev.nitrogenium.compat.Leaves.count(cull);
-			if (cull) cir.setReturnValue(false);
+	@Unique
+	private static final ThreadLocal<BlockPos.MutableBlockPos> NITROGENIUM$BEYOND = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+
+	@Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true)
+	private static void nitrogenium$cullInnerLeaves(BlockState state, BlockGetter world, BlockPos pos, Direction side,
+			BlockPos neighborPos, CallbackInfoReturnable<Boolean> cir) {
+		if (!(state.getBlock() instanceof LeavesBlock) || !(world.getBlockState(neighborPos).getBlock() instanceof LeavesBlock)) return;
+		boolean on = NitrogeniumConfig.get().leavesCulling;
+		boolean keep = !on;
+		if (on && Leaves.cutout()) {
+			BlockPos.MutableBlockPos behind = NITROGENIUM$BEYOND.get().setWithOffset(neighborPos, side);
+			BlockState beyond = world.getBlockState(behind);
+			keep = !(beyond.getBlock() instanceof LeavesBlock || beyond.isSolidRender(world, behind));
 		}
+		Leaves.count(!keep);
+		if (on) cir.setReturnValue(keep);
 	}
 }

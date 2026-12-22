@@ -6,11 +6,6 @@ public interface FaceRangeHolder {
 
 	void nitrogenium$setFaceRanges(FaceRanges ranges);
 
-	/** True when vertex positions were moved from section-relative to region-relative. */
-	boolean nitrogenium$isRegionShifted();
-
-	void nitrogenium$setRegionShifted(boolean shifted);
-
 	/** Animated-sprite mask of the mesh (see AnimationVisibility; 0 = unknown). */
 	int nitrogenium$getAnimMask();
 

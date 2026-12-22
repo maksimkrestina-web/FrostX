@@ -1,13 +1,9 @@
 package dev.nitrogenium.render.terrain;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.systems.RenderPass;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 
-import java.util.List;
 
 /**
  * Draw-time half of directional face culling (render thread only).
@@ -38,20 +34,7 @@ public final class FaceCulling {
 	private FaceCulling() {
 	}
 
-	/**
-	 * Face ranges live in a field on the vertex buffer itself ({@link FaceRangeCarrier} on
-	 * GpuBuffer): one field read per section and frame instead of a WeakHashMap lookup, which
-	 * also had to drain its reference queue on every call.
-	 */
-	public static void register(GpuBuffer vertexBuffer, FaceRanges ranges) {
-		if (vertexBuffer instanceof FaceRangeCarrier c) c.nitrogenium$setBufferFaceRanges(ranges);
-	}
-
-	private static FaceRanges ranges(GpuBuffer vertexBuffer) {
-		return vertexBuffer instanceof FaceRangeCarrier c ? c.nitrogenium$getBufferFaceRanges() : null;
-	}
-
-	/** Start of {@code WorldRenderer#renderBlockLayers}: camera position for this frame. */
+	/** Start of the terrain pass: camera position for this frame. */
 	public static void beginFrame(double x, double y, double z) {
 		camX = x;
 		camY = y;
@@ -65,23 +48,18 @@ public final class FaceCulling {
 	}
 
 	/**
-	 * Replacement for {@code list.add(element)} inside renderBlockLayers. Allocation-free except for
-	 * the replacement draw objects themselves.
+	 * Draws the bound section buffer without the quad groups that face away from the camera. Returns
+	 * the number of draw calls issued, or -1 if the caller should draw the whole buffer itself.
 	 * <p>
 	 * On GL translators (MobileGlues, GL4ES, ANGLE...) every extra draw call is expensive, so the
 	 * section is always drawn with ONE draw covering the smallest contiguous range of visible face
 	 * groups (groups at either end that face away are dropped for free). Splitting into several
 	 * draws is only allowed where multi-draw is cheap (desktop GL, Zink).
 	 */
-	@SuppressWarnings({"unchecked", "rawtypes"})
-	public static boolean add(List list, Object element, Operation<Boolean> passThrough) {
-		if (!enabled || !(element instanceof RenderPass.Draw<?> ro) || ro.indexBuffer() != null) {
-			return passThrough.call(list, element);
-		}
-		FaceRanges r = ranges(ro.vertexBuffer());
-		if (r == null || r.totalQuads * 6 != ro.indexCount()) {
-			return passThrough.call(list, element);
-		}
+	public static int draw(FaceRangeCarrier buffer) {
+		if (!enabled) return -1;
+		FaceRanges r = buffer.nitrogenium$getBufferFaceRanges();
+		if (r == null || !buffer.nitrogenium$sharedQuadIndices(r.totalQuads)) return -1;
 
 		computeVisible(r);
 		int culled = 0;
@@ -97,11 +75,11 @@ public final class FaceCulling {
 		}
 		if (first < 0) {
 			quadsCulled += r.totalQuads; // every face of this layer points away from the camera
-			return true;
+			return 0;
 		}
 		if (culled < MIN_SAVED_QUADS) {
 			quadsSubmitted += r.totalQuads;
-			return passThrough.call(list, element);
+			return -1;
 		}
 
 		if (!allowSplit) {
@@ -110,12 +88,12 @@ public final class FaceCulling {
 			int drawn = e - s;
 			if (r.totalQuads - drawn < MIN_SAVED_QUADS) {
 				quadsSubmitted += r.totalQuads;
-				return passThrough.call(list, element);
+				return -1;
 			}
 			quadsSubmitted += drawn;
 			quadsCulled += r.totalQuads - drawn;
-			return list.add(new RenderPass.Draw(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
-					ro.firstIndex() + s * 6, drawn * 6, ro.uniformUploaderConsumer()));
+			buffer.nitrogenium$drawQuads(s, drawn);
+			return 1;
 		}
 
 		// merge visible groups into contiguous ranges
@@ -133,43 +111,12 @@ public final class FaceCulling {
 		}
 		if (n > 1 && culled < QUADS_PER_EXTRA_DRAW * (n - 1)) {
 			quadsSubmitted += r.totalQuads;
-			return passThrough.call(list, element);
+			return -1;
 		}
 		quadsCulled += culled;
 		quadsSubmitted += r.totalQuads - culled;
-		for (int i = 0; i < n; i++) {
-			list.add(new RenderPass.Draw(ro.slot(), ro.vertexBuffer(), ro.indexBuffer(), ro.indexType(),
-					ro.firstIndex() + RANGE_START[i] * 6, (RANGE_END[i] - RANGE_START[i]) * 6, ro.uniformUploaderConsumer()));
-		}
-		return true;
-	}
-
-	/**
-	 * Region renderer: the smallest contiguous quad span that contains every face group facing the
-	 * camera, packed as {@code start << 32 | end}; -1 if nothing faces the camera.
-	 */
-	public static long visibleSpan(FaceRanges r) {
-		if (!enabled) {
-			quadsSubmitted += r.totalQuads;
-			return r.totalQuads;
-		}
-		computeVisible(r);
-		int first = -1, last = -1;
-		for (int g = 0; g < FaceRanges.GROUPS; g++) {
-			if (VISIBLE[g] && r.count[g] > 0) {
-				if (first < 0) first = g;
-				last = g;
-			}
-		}
-		if (first < 0) {
-			quadsCulled += r.totalQuads;
-			return -1;
-		}
-		int s = r.start[first];
-		int e = r.start[last] + r.count[last];
-		quadsSubmitted += e - s;
-		quadsCulled += r.totalQuads - (e - s);
-		return ((long) s << 32) | e;
+		for (int i = 0; i < n; i++) buffer.nitrogenium$drawQuads(RANGE_START[i], RANGE_END[i] - RANGE_START[i]);
+		return n;
 	}
 
 	private static void computeVisible(FaceRanges r) {

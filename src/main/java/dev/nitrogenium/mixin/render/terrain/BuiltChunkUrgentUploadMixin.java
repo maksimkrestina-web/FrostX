@@ -2,43 +2,54 @@ package dev.nitrogenium.mixin.render.terrain;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.render.terrain.ChunkStreaming;
+import dev.nitrogenium.render.terrain.FaceRangeCarrier;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-
 /**
- * Sections the player changed (a block placed or broken: {@code scheduleRebuild(true)}) mark their
- * next mesh upload as urgent, so the time-budgeted upload queue does not leave a hole in the world
- * for many frames while chunks stream in. Written on the render thread, read on the build worker.
+ * Sections the player changed (a block placed or broken: {@code setDirty(true)}) mark their buffers, so
+ * the next mesh upload does not wait behind the time-budgeted queue while chunks stream in. Rebuilds are
+ * also ordered by view direction instead of plain distance.
  */
 @Mixin(SectionRenderDispatcher.RenderSection.class)
 public abstract class BuiltChunkUrgentUploadMixin {
-	@Unique
-	private volatile boolean nitrogenium$urgentUpload;
+	@Shadow
+	@Final
+	private Map<RenderType, VertexBuffer> buffers;
+	@Shadow
+	@Final
+	BlockPos.MutableBlockPos origin;
 
 	@Inject(method = "setDirty(Z)V", at = @At("HEAD"))
 	private void nitrogenium$markUrgent(boolean important, CallbackInfo ci) {
+		// blocks or light changed here: the light overlay rescans the section (cheap no-op when off)
+		dev.nitrogenium.render.post.LightOverlay.markSectionDirty(SectionPos.asLong(origin));
 		if (important) {
-			nitrogenium$urgentUpload = true;
+			for (VertexBuffer b : buffers.values()) ((FaceRangeCarrier) b).nitrogenium$markUrgent();
 			// a block next to the player changed: occlusion results behind it are no longer trusted
 			dev.nitrogenium.render.cull.OcclusionCuller.onBlockChanged();
 		}
 	}
 
-	@WrapOperation(method = "upload", at = @At(value = "INVOKE",
-			target = "Ljava/util/concurrent/CompletableFuture;runAsync(Ljava/lang/Runnable;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"))
-	private CompletableFuture<Void> nitrogenium$urgentUpload(Runnable upload, Executor executor, Operation<CompletableFuture<Void>> original) {
-		if (nitrogenium$urgentUpload) {
-			nitrogenium$urgentUpload = false;
-			upload = ChunkStreaming.urgent(upload);
-		}
-		return original.call(upload, executor);
+	@WrapOperation(method = "createCompileTask", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getDistToPlayerSqr()D"))
+	private double nitrogenium$cameraPriority(SectionRenderDispatcher.RenderSection self, Operation<Double> original) {
+		if (!NitrogeniumConfig.get().cameraPriorityRebuilds) return original.call(self);
+		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		return ChunkStreaming.priorityScore(origin.getX(), origin.getY(), origin.getZ(), cam.x, cam.y, cam.z);
 	}
 }

@@ -159,15 +159,6 @@ public final class OptionPages {
 				+ "." + e.name().toLowerCase(Locale.ROOT));
 	}
 
-	private static Component shadowStatus() {
-		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
-		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
-		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
-			return Component.translatable("nitrogenium.status.shadows_need_regions").withStyle(net.minecraft.ChatFormatting.GOLD);
-		}
-		return Component.empty();
-	}
-
 	private static Component shaderStatus() {
 		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
 		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
@@ -201,43 +192,6 @@ public final class OptionPages {
 				new CycleOption<>("shader_look", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Look.values()), OptionPages::shaderEnum,
 						() -> sh().look, v -> sh().applyLook(v), FREE),
 				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
-
-				new SectionOption("shader_light", true),
-				sl("shader_sun_lighting", 0, 1, 0.05, OptionPages::percent, () -> sh().sunLighting, v -> sh().sunLighting = v)
-						.withStatus(OptionPages::sodiumStatus),
-				sl("shader_torch_warmth", 0, 1, 0.05, OptionPages::percent, () -> sh().torchWarmth, v -> sh().torchWarmth = v)
-						.withStatus(OptionPages::sodiumStatus),
-				tg("shader_colored_light", () -> sh().coloredLight, v -> sh().coloredLight = v),
-				new SectionOption("shader_shadows", true),
-				new BooleanOption("shader_shadows", () -> sh().shadows, v -> {
-					sh().shadows = v;
-					touched();
-				}, FREE).withStatus(OptionPages::shadowStatus),
-				sl("shader_shadow_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowStrength, v -> sh().shadowStrength = v),
-				sl("shader_shadow_distance", 24, 160, 8, v -> Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
-						() -> sh().shadowDistance, v -> sh().shadowDistance = v),
-				new CycleOption<>("shader_shadow_resolution", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.ShadowRes.values()),
-						r -> Component.literal(r.size + "×" + r.size), () -> sh().shadowResolution, v -> {
-							sh().shadowResolution = v;
-							touched();
-						}, FREE),
-				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
-				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Component.translatable("nitrogenium.value.every_frame")
-								: Component.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
-						() -> sh().shadowInterval, v -> {
-							sh().shadowInterval = v;
-							touched();
-						}, FREE),
-				tg("shader_shadow_leaves", () -> sh().shadowLeaves, v -> sh().shadowLeaves = v),
-				tg("shader_entity_shadows", () -> sh().entityShadows, v -> sh().entityShadows = v),
-				tg("shader_own_shadow", () -> sh().ownShadow, v -> sh().ownShadow = v),
-				tg("shader_volumetric", () -> sh().volumetricLight, v -> sh().volumetricLight = v),
-				sl("shader_volumetric_strength", 0, 2, 0.05, OptionPages::percent, () -> sh().volumetricStrength, v -> sh().volumetricStrength = v),
-				SliderOption.ofInt("shader_volumetric_steps", 8, 32, 2, v -> Component.literal(Integer.toString((int) Math.round(v))),
-						() -> sh().volumetricSteps, v -> {
-							sh().volumetricSteps = v;
-							touched();
-						}, FREE),
 
 				new SectionOption("shader_color", true),
 				new CycleOption<>("shader_tonemap", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Tonemap.values()), OptionPages::shaderEnum,
@@ -285,20 +239,7 @@ public final class OptionPages {
 				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
 				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
 
-				new SectionOption("shader_plants", true),
-				((NitrogeniumOption<Boolean>) tg("shader_waving", () -> sh().waving, v -> sh().waving = v)).withStatus(OptionPages::sodiumStatus),
-				sl("shader_waving_leaves", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingLeaves, v -> sh().wavingLeaves = v),
-				sl("shader_waving_plants", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingPlants, v -> sh().wavingPlants = v),
-				sl("shader_wind", 0.2, 3, 0.1, OptionPages::times, () -> sh().windSpeed, v -> sh().windSpeed = v),
 				new SectionOption("shader_water", true),
-				((NitrogeniumOption<Boolean>) tg("shader_water", () -> sh().water, v -> sh().water = v)).withStatus(OptionPages::sodiumStatus),
-				sl("shader_water_waves", 0, 1, 0.05, OptionPages::percent, () -> sh().waterWaves, v -> sh().waterWaves = v),
-				sl("shader_water_ripples", 0, 1, 0.05, OptionPages::percent, () -> sh().waterRipples, v -> sh().waterRipples = v),
-				sl("shader_water_reflection", 0, 1, 0.05, OptionPages::percent, () -> sh().waterReflection, v -> sh().waterReflection = v),
-				sl("shader_water_clarity", 0, 1, 0.05, OptionPages::percent, () -> sh().waterClarity, v -> sh().waterClarity = v),
-				sl("shader_water_tint_hue", 0, 360, 5, OptionPages::hue, () -> sh().waterTintHue, v -> sh().waterTintHue = v),
-				sl("shader_water_tint", 0, 1, 0.05, OptionPages::percent, () -> sh().waterTintStrength, v -> sh().waterTintStrength = v),
-
 				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
 				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
 				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Component.literal(Integer.toString((int) Math.round(v))),
@@ -467,11 +408,6 @@ public final class OptionPages {
 
 			case TERRAIN -> List.of(
 					new SectionOption("renderer"),
-					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
-							() -> cfg().drawBackend, v -> {
-								if (cfg().drawBackend != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
-								cfg().drawBackend = v;
-							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
 							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new SectionOption("chunks"),

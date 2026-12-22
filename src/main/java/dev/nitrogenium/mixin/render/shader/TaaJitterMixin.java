@@ -17,13 +17,13 @@ public abstract class TaaJitterMixin {
 
 	/** The hand is not part of the temporal history, so it must not jitter. */
 	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("HEAD"))
-	private void nitrogenium$handStart(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
+	private void nitrogenium$handStart(net.minecraft.client.Camera camera, float tickProgress, Matrix4f positionMatrix,
 			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
 		Taa.inHand = true;
 	}
 
 	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("RETURN"))
-	private void nitrogenium$handEnd(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
+	private void nitrogenium$handEnd(net.minecraft.client.Camera camera, float tickProgress, Matrix4f positionMatrix,
 			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
 		Taa.inHand = false;
 	}

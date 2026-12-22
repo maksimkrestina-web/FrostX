@@ -27,7 +27,6 @@ public abstract class MinecraftClientMixin {
 		dev.nitrogenium.util.Utilities.onFrame(self);
 		dev.nitrogenium.render.region.RegionRenderer.onFrameStart(self);
 		dev.nitrogenium.render.cull.OcclusionCuller.onFrameStart(self);
-		dev.nitrogenium.render.terrain.TerrainShader.onFrame(self);
 		dev.nitrogenium.render.post.Taa.nextFrame();
 	}
 

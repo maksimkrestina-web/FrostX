@@ -3,62 +3,48 @@ package dev.nitrogenium.mixin.render.terrain;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.FrameProfiler;
-import dev.nitrogenium.render.terrain.FaceCulling;
+import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.region.RegionRenderer;
-import org.joml.Matrix4fc;
+import dev.nitrogenium.render.terrain.FaceCulling;
+import dev.nitrogenium.render.terrain.FaceRangeCarrier;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.PrioritizeChunkUpdates;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.List;
-import net.minecraft.client.Camera;
-import net.minecraft.client.PrioritizeChunkUpdates;
-import net.minecraft.client.renderer.LevelRenderer;
 
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
-	@Inject(method = "prepareChunkRenders", at = @At("HEAD"))
-	private void nitrogenium$beginDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
-			CallbackInfoReturnable<?> cir) {
+	@Inject(method = "renderSectionLayer", at = @At("HEAD"))
+	private void nitrogenium$beginLayer(RenderType layer, double x, double y, double z, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
 		FrameProfiler.begin(FrameProfiler.DRAW);
-		FaceCulling.beginFrame(cameraX, cameraY, cameraZ);
-		RegionRenderer.beginFrame();
-		dev.nitrogenium.render.anim.AnimationVisibility.beginFrame(net.minecraft.client.Minecraft.getInstance());
 	}
 
-	@Inject(method = "prepareChunkRenders", at = @At("RETURN"))
-	private void nitrogenium$endDrawList(Matrix4fc matrix, double cameraX, double cameraY, double cameraZ,
-			CallbackInfoReturnable<?> cir) {
-		RegionRenderer.endCollect();
+	@Inject(method = "renderSectionLayer", at = @At("RETURN"))
+	private void nitrogenium$endLayer(RenderType layer, double x, double y, double z, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
 		FrameProfiler.end(FrameProfiler.DRAW);
 	}
 
-	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */
-	@Unique
-	private static final net.minecraft.client.renderer.chunk.ChunkSectionLayer[] NITROGENIUM$LAYERS = net.minecraft.client.renderer.chunk.ChunkSectionLayer.values();
-
-	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;values()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;"))
-	private net.minecraft.client.renderer.chunk.ChunkSectionLayer[] nitrogenium$sharedLayers(Operation<net.minecraft.client.renderer.chunk.ChunkSectionLayer[]> original) {
-		return NITROGENIUM$LAYERS;
-	}
-
-	/** Splits each section draw into the ranges that face the camera. */
-	@WrapOperation(method = "prepareChunkRenders",
-			at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
-	@SuppressWarnings("rawtypes")
-	private boolean nitrogenium$cullFaces(List list, Object element, Operation<Boolean> original) {
-		if (element instanceof com.mojang.blaze3d.systems.RenderPass.Draw<?> ro
-				&& ro.vertexBuffer() instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) {
-			dev.nitrogenium.render.anim.AnimationVisibility.markDrawn(c.nitrogenium$getAnimMask());
+	/** Draws only the quad ranges of the section that face the camera. */
+	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexBuffer;draw()V"))
+	private void nitrogenium$cullFaces(VertexBuffer buffer, Operation<Void> original) {
+		FaceRangeCarrier carrier = (FaceRangeCarrier) buffer;
+		AnimationVisibility.markDrawn(carrier.nitrogenium$getAnimMask());
+		int n = FaceCulling.draw(carrier);
+		if (n < 0) {
+			original.call(buffer);
+			n = 1;
 		}
-		if (RegionRenderer.tryHandle(list, element)) return true;
-		return FaceCulling.add(list, element, original);
+		RegionRenderer.countDraws(n);
 	}
 
 	/**
@@ -104,5 +90,10 @@ public abstract class WorldRendererMixin {
 	private void nitrogenium$endChunks(Camera camera, CallbackInfo ci) {
 		dev.nitrogenium.render.terrain.SnapshotPool.endFrame();
 		FrameProfiler.end(FrameProfiler.CHUNKS);
+		// the terrain layers are drawn right after this
+		net.minecraft.world.phys.Vec3 cam = camera.getPosition();
+		FaceCulling.beginFrame(cam.x, cam.y, cam.z);
+		RegionRenderer.beginFrame();
+		AnimationVisibility.beginFrame(Minecraft.getInstance());
 	}
 }
