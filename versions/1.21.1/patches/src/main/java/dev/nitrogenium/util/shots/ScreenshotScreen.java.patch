@@ -1,0 +1,24 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.util.shots;
+ 
++import dev.nitrogenium.compat.Gfx;
+ import dev.nitrogenium.core.detect.EnvironmentDetector;
+ import dev.nitrogenium.gui.cryo.CryoButton;
+ import dev.nitrogenium.gui.cryo.CryoScreen;
+@@ -10,7 +11,6 @@
+ import net.minecraft.client.gui.screens.Screen;
+ import dev.nitrogenium.compat.input.KeyEvent;
+ import dev.nitrogenium.compat.input.MouseButtonEvent;
+-import net.minecraft.client.renderer.RenderPipelines;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.Util;
+ import org.lwjgl.glfw.GLFW;
+@@ -210,7 +210,7 @@
+ 				// fit inside the cell, keeping the aspect ratio
+ 				float k = Math.min((cell - 2) / (float) t.width(), (ch - 2) / (float) t.height());
+ 				int dw = Math.max(1, Math.round(t.width() * k)), dh = Math.max(1, Math.round(t.height() * k));
+-				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
++				Gfx.blit(c, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
+ 						t.width(), t.height(), t.width(), t.height());
+ 			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
+ 				Gfx.centered(c, font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);

@@ -1,0 +1,9 @@
+@@ -13,7 +13,7 @@
+ /** Ping in milliseconds (coloured green to red) in place of the five signal bars. */
+ @Mixin(PlayerTabOverlay.class)
+ public abstract class PlayerListHudMixin {
+-	@Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true, require = 0)
++	@Inject(method = "extractPingIcon", at = @At("HEAD"), cancellable = true, require = 0)
+ 	private void nitrogenium$pingNumber(GuiGraphicsExtractor context, int width, int x, int y, PlayerInfo entry, CallbackInfo ci) {
+ 		if (!NitrogeniumConfig.get().pingNumbers) return;
+ 		int ms = entry.getLatency();

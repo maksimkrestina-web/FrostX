@@ -1,0 +1,9 @@
+@@ -63,7 +63,7 @@
+ 		Map<Item, Integer> totals = new LinkedHashMap<>();
+ 		Map<Item, ItemStack> first = new LinkedHashMap<>();
+ 		int slots = 0;
+-		for (ItemStack s : container.nonEmptyItems()) {
++		for (ItemStack s : (Iterable<ItemStack>) container.nonEmptyItemCopyStream()::iterator) {
+ 			slots++;
+ 			totals.merge(s.getItem(), s.getCount(), Integer::sum);
+ 			first.putIfAbsent(s.getItem(), s);

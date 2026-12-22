@@ -1,0 +1,114 @@
+@@ -166,7 +166,7 @@
+ 			vec3 nitroWave(vec3 world, float tag) {
+ 			    vec3 d = vec3(0.0);
+ 			#ifdef NITRO_WAVING
+-			    float t = GameTime * 1200.0 * NITRO_WIND;
++			    float t = NITRO_TIME * 1200.0 * NITRO_WIND;
+ 			    if (tag > 253.5 && tag < 254.5) {
+ 			        float ph = world.x * 0.7 + world.z * 0.5 + world.y * 0.3;
+ 			        d.x = sin(t * 1.7 + ph) * 0.6 + sin(t * 2.9 + ph * 1.3) * 0.4;
+@@ -190,11 +190,11 @@
+ 	private static final String VSH_AFTER_POS = """
+ 
+ 			    float nitroT = floor(Color.a * 255.0 + 0.5);
+-			    vec3 nitroW = vec3(ChunkPosition) + Position;
++			    vec3 nitroW = pos + NITRO_CAMERA;
+ 			    pos += nitroWave(nitroW, nitroT);
+ 			#ifdef NITRO_WATER
+ 			    if (abs(nitroT - 252.0) < 0.5 && fract(nitroW.y) > 0.01) {
+-			        float wt = GameTime * 1200.0;
++			        float wt = NITRO_TIME * 1200.0;
+ 			        float w = sin(nitroW.x * 0.8 + wt * 1.6) * 0.5 + sin(nitroW.z * 0.6 + wt * 1.3 + nitroW.x * 0.3) * 0.5;
+ 			        pos.y += (w - 1.0) * 0.04 * NITRO_WATER_WAVES;
+ 			    }
+@@ -240,10 +240,10 @@
+ 
+ 			// sun from the spare Globals bytes: xyz = direction to the light, w = strength; moon flag
+ 			vec4 nitroSun(out bool moon) {
+-			    float x = NitroSunX;
++			    float x = NITRO_SUN_X;
+ 			    moon = x > 2.0;
+ 			    if (moon) x -= 4.0;
+-			    vec2 p = vec2(x, NitroSunY);
++			    vec2 p = vec2(x, NITRO_SUN_Y);
+ 			    float s = length(p);
+ 			    if (s < 1e-4) return vec4(0.0, 1.0, 0.0, 0.0);
+ 			    return vec4(normalize(vec3(p / s, 0.08)), s);
+@@ -310,7 +310,7 @@
+ 
+ 			#ifdef NITRO_WATER
+ 			    if (abs(nitroTag - 252.0) < 0.5) {
+-			        float t = GameTime * 1200.0;
++			        float t = NITRO_TIME * 1200.0;
+ 			        vec2 p = nitroWorld.xz;
+ 			        float e = 0.04;
+ 			        float h0 = nitroWaterHeight(p, t);
+@@ -353,15 +353,13 @@
+ 			#endif
+ 			""";
+ 
+-	/** Declares the two spare Globals floats that carry the sun (see GlobalSettingsMixin); null if absent. */
+-	private static String globals(String src) {
+-		java.util.regex.Matcher m = java.util.regex.Pattern
+-				.compile("ivec3 CameraBlockPos;(\\s*)vec3 CameraOffset;").matcher(src);
+-		if (!m.find()) return null;
+-		String ws = m.group(1);
+-		return src.substring(0, m.start()) + "ivec3 CameraBlockPos;" + ws + "float NitroSunX;" + ws + "vec3 CameraOffset;" + ws
+-				+ "float NitroSunY;" + src.substring(m.end());
+-	}
++	/**
++	 * 1.21.10 terrain has no Globals block and no world-space chunk position. Terrain draws leave their
++	 * texture matrix unused (identity), so {@code TerrainTransformMixin} puts the camera position in its translation column and the
++	 * game time and sun direction in the spare bottom row; both stages read them from DynamicTransforms.
++	 */
++	private static final String MATRIX_DEFINES = "#define NITRO_CAMERA TextureMat[3].xyz\n#define NITRO_TIME TextureMat[0].w\n"
++			+ "#define NITRO_SUN_X TextureMat[1].w\n#define NITRO_SUN_Y TextureMat[2].w\n";
+ 
+ 	private static String insertDefines(String src, String defs) {
+ 		if (defs.isEmpty()) return src;
+@@ -400,7 +398,7 @@
+ 	}
+ 
+ 	private static String patchVertex(String src, String defs) {
+-		String posLine = "vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;";
++		String posLine = "vec3 pos = Position + ModelOffset;";
+ 		String colorLine = "vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);";
+ 		// block light carries a colored-light code in its high byte: decode before the lightmap lookup
+ 		String decodedLine = "ivec2 nitroUV2 = ivec2(UV2.x & 255, UV2.y); int nitroCode = (UV2.x >> 8) & 127;\n"
+@@ -408,26 +406,27 @@
+ 		int main = src.lastIndexOf("void main()");
+ 		int pos = src.indexOf(posLine);
+ 		int col = src.indexOf(colorLine);
+-		if (main < 0 || pos < main || col < main) return null;
++		if (main < 0 || pos < main || col < main || !src.contains("TextureMat")) return null;
+ 		String out = src.substring(0, main) + VSH_HELPERS + src.substring(main, pos + posLine.length()) + VSH_AFTER_POS
+ 				+ src.substring(pos + posLine.length(), col) + decodedLine + VSH_AFTER_COLOR
+ 				+ src.substring(col + colorLine.length());
+-		String withGlobals = globals(out);
+-		return withGlobals == null ? null : insertDefines(withGlobals, defs);
++		return insertDefines(out, defs + MATRIX_DEFINES);
+ 	}
+ 
+ 	private static String patchFragment(String src, String defs) {
+ 		int main = src.lastIndexOf("void main()");
+-		if (main < 0) return null;
+-		int colorEnd = src.indexOf("* vertexColor;", main);
+-		if (colorEnd < 0) return null;
+-		colorEnd += "* vertexColor;".length();
++		if (main < 0 || !src.contains("TextureMat")) return null;
++		// 1.21.10: "texture(Sampler0, texCoord0) * vertexColor * ColorModulator;"
++		int colorAt = src.indexOf("* vertexColor", main);
++		if (colorAt < 0) return null;
++		int colorEnd = src.indexOf(';', colorAt);
++		if (colorEnd < 0 || src.substring(colorAt, colorEnd).contains("\n")) return null;
++		colorEnd += 1;
+ 		String out = src.substring(0, main) + FSH_HELPERS + src.substring(main, colorEnd) + FSH_AFTER_COLOR + src.substring(colorEnd);
+ 		int end = out.lastIndexOf('}');
+ 		if (end < colorEnd) return null;
+ 		out = out.substring(0, end) + FSH_END + out.substring(end);
+-		String withGlobals = globals(out);
+-		return withGlobals == null ? null : insertDefines(withGlobals, defs);
++		return insertDefines(out, defs + MATRIX_DEFINES);
+ 	}
+ 
+ 	/**

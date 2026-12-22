@@ -1,0 +1,27 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.gui;
+ 
++import dev.nitrogenium.compat.Gfx;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import dev.nitrogenium.config.Preset;
+@@ -1187,8 +1188,8 @@
+ 		c.enableScissor(bodyX, bodyY, bodyX + bodyW, bodyY + bodyH);
+ 		float slide = (1f - easeOutCubic(pageAnim)) * 10f;
+ 		var m = c.pose();
+-		m.pushMatrix();
+-		m.translate(slide, 0f);
++		m.pushPose();
++		m.translate(slide, 0f, 0f);
+ 		for (Card card : cards) {
+ 			if (card.hidden) continue;
+ 			int y = card.y();
+@@ -1199,7 +1200,7 @@
+ 			card.render(c, mouseX, mouseY);
+ 			if (card.resetHover > 0.5f && card.inReset(mouseX, mouseY)) tip = card;
+ 		}
+-		m.popMatrix();
++		m.popPose();
+ 		if (cards.isEmpty()) {
+ 			String msg = query.isEmpty() ? "" : I18n.get("nitrogenium.search.none");
+ 			for (FormattedCharSequence line : font.split(Component.literal(msg), bodyW - 2 * S4)) {

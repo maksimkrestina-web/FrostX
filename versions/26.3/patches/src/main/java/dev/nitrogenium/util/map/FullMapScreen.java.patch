@@ -1,0 +1,35 @@
+@@ -1,12 +1,12 @@
+ package dev.nitrogenium.util.map;
+ 
++import com.mojang.blaze3d.platform.InputConstants;
+ import com.mojang.blaze3d.platform.NativeImage;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.core.detect.EnvironmentDetector;
+ import dev.nitrogenium.gui.cryo.CryoButton;
+ import dev.nitrogenium.gui.cryo.CryoScreen;
+ import dev.nitrogenium.gui.cryo.CryoTheme;
+-import org.lwjgl.glfw.GLFW;
+ 
+ import java.util.HashMap;
+ import java.util.Map;
+@@ -397,13 +397,13 @@
+ 	public boolean keyPressed(KeyEvent input) {
+ 		int key = input.input();
+ 		double step = 48 / zoom;
+-		if (input.isLeft() || key == GLFW.GLFW_KEY_A) camX -= step;
+-		else if (input.isRight() || key == GLFW.GLFW_KEY_D) camX += step;
+-		else if (input.isUp() || key == GLFW.GLFW_KEY_W) camZ -= step;
+-		else if (input.isDown() || key == GLFW.GLFW_KEY_S) camZ += step;
+-		else if (key == GLFW.GLFW_KEY_EQUAL || key == GLFW.GLFW_KEY_KP_ADD) zoomAround(1.5f, width / 2.0, midY());
+-		else if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) zoomAround(1 / 1.5f, width / 2.0, midY());
+-		else if (key == GLFW.GLFW_KEY_C) centering = true;
++		if (input.isLeft() || key == InputConstants.KEY_A) camX -= step;
++		else if (input.isRight() || key == InputConstants.KEY_D) camX += step;
++		else if (input.isUp() || key == InputConstants.KEY_W) camZ -= step;
++		else if (input.isDown() || key == InputConstants.KEY_S) camZ += step;
++		else if (key == InputConstants.KEY_EQUALS || key == InputConstants.KEY_ADD) zoomAround(1.5f, width / 2.0, midY());
++		else if (key == InputConstants.KEY_MINUS || key == org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_KP_MINUS) zoomAround(1 / 1.5f, width / 2.0, midY());
++		else if (key == InputConstants.KEY_C) centering = true;
+ 		else return super.keyPressed(input);
+ 		velX = velZ = 0;
+ 		return true;

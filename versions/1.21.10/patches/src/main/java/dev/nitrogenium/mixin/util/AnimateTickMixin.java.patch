@@ -1,0 +1,23 @@
+@@ -39,14 +39,15 @@
+ 	}
+ 
+ 	@WrapOperation(method = "doAnimateTick", at = @At(value = "INVOKE",
+-			target = "Lnet/minecraft/world/attribute/EnvironmentAttributeSystem;getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/core/BlockPos;)Ljava/lang/Object;"))
+-	private Object nitrogenium$ambientParticles(net.minecraft.world.attribute.EnvironmentAttributeSystem system,
+-			net.minecraft.world.attribute.EnvironmentAttribute<?> attribute, BlockPos pos, Operation<Object> original) {
++			target = "Lnet/minecraft/client/multiplayer/ClientLevel;getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;"))
++	@SuppressWarnings("unchecked")
++	private net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> nitrogenium$ambientBiome(ClientLevel self, BlockPos pos,
++			Operation<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> original) {
+ 		Object known = AmbientBiomes.known();
+-		if (known != null) return known;
+-		Object value = original.call(system, attribute, pos);
+-		AmbientBiomes.remember(value);
+-		return value;
++		if (known != null) return (net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>) known;
++		net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome = original.call(self, pos);
++		AmbientBiomes.remember(biome);
++		return biome;
+ 	}
+ }
+ 

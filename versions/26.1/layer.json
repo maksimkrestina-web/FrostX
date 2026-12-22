@@ -1,0 +1,53 @@
+{
+	"parent": "1.21.11",
+	"rules": [
+		[
+			"\\bGuiGraphics\\b",
+			"GuiGraphicsExtractor"
+		],
+		[
+			"\\b(c|context)\\.drawString\\(",
+			"\\1.text("
+		],
+		[
+			"\\bc\\.renderItem\\(",
+			"c.item("
+		],
+		[
+			"\\bc\\.drawCenteredString\\(",
+			"c.centeredText("
+		],
+		[
+			"client\\.keybinding\\.v1\\.KeyBindingHelper",
+			"client.keymapping.v1.KeyMappingHelper"
+		],
+		[
+			"\\bKeyBindingHelper\\.registerKeyBinding\\b",
+			"KeyMappingHelper.registerKeyMapping"
+		],
+		[
+			"\\bScreens\\.getButtons\\(",
+			"Screens.getWidgets("
+		],
+		[
+			"\\binventory\\.ClickType\\b",
+			"inventory.ContainerInput"
+		],
+		[
+			"(?<![\\w.])ClickType\\b",
+			"ContainerInput"
+		],
+		[
+			"\\bhandleInventoryMouseClick\\(",
+			"handleContainerInput("
+		]
+	],
+	"without": [
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/BuiltChunkUrgentUploadMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/ChunkRenderDataMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/ChunkUploadBudgetMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/GpuBufferFaceRangesMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/SectionRenderStateMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/WorldRendererMixin.java"
+	]
+}

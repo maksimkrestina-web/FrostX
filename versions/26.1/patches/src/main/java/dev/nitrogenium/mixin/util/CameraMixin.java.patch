@@ -1,0 +1,15 @@
+@@ -13,12 +13,12 @@
+  */
+ @Mixin(Camera.class)
+ public abstract class CameraMixin {
+-	@ModifyExpressionValue(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"), require = 0)
++	@ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"), require = 0)
+ 	private float nitrogenium$yaw(float yaw) {
+ 		return FreeLook.overridesCamera() ? FreeLook.yaw() : yaw;
+ 	}
+ 
+-	@ModifyExpressionValue(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"), require = 0)
++	@ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"), require = 0)
+ 	private float nitrogenium$pitch(float pitch) {
+ 		return FreeLook.overridesCamera() ? FreeLook.pitch() : pitch;
+ 	}

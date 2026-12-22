@@ -1,0 +1,9 @@
+@@ -54,7 +54,7 @@
+ 		boolean renderThread = RenderSystem.isOnRenderThread();
+ 		int result = RegionRenderer.stage((SectionRenderDispatcher.RenderSection) (Object) this, mesh, layer, vertices, renderThread);
+ 		if (result == RegionRenderer.NOT_MINE) return original.call(layer, mesh, vertices, indices);
+-		if (result == RegionRenderer.QUEUED && renderThread) this$0.uploadGlobalGeomBuffersToGPU();
++		if (result == RegionRenderer.QUEUED && renderThread) this$0.uploadTerrainBuffersToGpu();
+ 		return result == RegionRenderer.QUEUED;
+ 	}
+ 

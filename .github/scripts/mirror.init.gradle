@@ -1,0 +1,18 @@
+// CI: Maven Central answers 429 (too many requests) when a dozen jobs start together. Google's public
+// mirror of it holds the same files; only the address of that one repository is replaced.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def mirror = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+def swap = { repositories ->
+	repositories.all { r ->
+		if (r instanceof MavenArtifactRepository && r.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) r.url = mirror
+	}
+}
+beforeSettings { settings ->
+	swap(settings.pluginManagement.repositories)
+	swap(settings.buildscript.repositories)
+}
+allprojects { p ->
+	swap(p.buildscript.repositories)
+	swap(p.repositories)
+}

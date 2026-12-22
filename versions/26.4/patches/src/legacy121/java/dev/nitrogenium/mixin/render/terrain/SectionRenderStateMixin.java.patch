@@ -1,0 +1,18 @@
+@@ -5,7 +5,7 @@
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.mojang.renderpearl.api.buffers.GpuBuffer;
+ import com.mojang.renderpearl.api.commands.RenderPass;
+-import com.mojang.renderpearl.api.vertex.VertexFormat;
++import com.mojang.blaze3d.vertex.VertexFormat;
+ import dev.nitrogenium.render.region.RegionRenderer;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -34,7 +34,7 @@
+ 	}
+ 
+ 	@WrapOperation(method = "renderGroup", at = @At(value = "INVOKE",
+-			target = "Lcom/mojang/renderpearl/api/commands/RenderPass;drawMultipleIndexed(Ljava/util/Collection;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/vertex/VertexFormat$IndexType;Ljava/util/Collection;Ljava/lang/Object;)V"))
++			target = "Lcom/mojang/renderpearl/api/commands/RenderPass;drawMultipleIndexed(Ljava/util/Collection;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;Ljava/util/Collection;Ljava/lang/Object;)V"))
+ 	@SuppressWarnings({"rawtypes", "unchecked"})
+ 	private void nitrogenium$drawWithRegions(RenderPass pass, Collection objects, GpuBuffer indexBuffer,
+ 			VertexFormat.IndexType indexType, Collection uniformNames, Object userData, Operation<Void> original) {

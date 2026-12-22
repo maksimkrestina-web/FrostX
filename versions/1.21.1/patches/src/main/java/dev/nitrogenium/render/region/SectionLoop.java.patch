@@ -1,0 +1,27 @@
+@@ -12,20 +12,22 @@
+  */
+ public final class SectionLoop implements ObjectListIterator<SectionRenderDispatcher.RenderSection> {
+ 	private final ObjectArrayList<SectionRenderDispatcher.RenderSection> sections;
+-	private final long now;
++	private final net.minecraft.client.renderer.RenderType layer;
++	private final int index;
+ 	private int cursor;
+ 	private SectionRenderDispatcher.RenderSection next;
+ 
+-	public SectionLoop(ObjectArrayList<SectionRenderDispatcher.RenderSection> sections, long now) {
++	public SectionLoop(ObjectArrayList<SectionRenderDispatcher.RenderSection> sections, net.minecraft.client.renderer.RenderType layer, int index) {
+ 		this.sections = sections;
+-		this.now = now;
++		this.layer = layer;
++		this.index = index;
+ 	}
+ 
+ 	@Override
+ 	public boolean hasNext() {
+ 		while (next == null && cursor < sections.size()) {
+ 			SectionRenderDispatcher.RenderSection s = sections.get(cursor++);
+-			if (RegionRenderer.visit(s, now)) next = s;
++			if (RegionRenderer.visit(s, layer, index)) next = s;
+ 		}
+ 		return next != null;
+ 	}

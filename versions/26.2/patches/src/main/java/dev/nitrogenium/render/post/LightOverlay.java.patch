@@ -1,0 +1,38 @@
+@@ -299,7 +299,7 @@
+ 				below.set(pos.getX(), y - 1, pos.getZ());
+ 				BlockState ground = world.getBlockState(below);
+ 				if (!ground.isFaceSturdy(world, below, Direction.UP)) continue;
+-				if (!ground.isValidSpawn(world, below, EntityType.ZOMBIE)) continue;
++				if (!ground.isValidSpawn(world, below, net.minecraft.world.entity.EntityTypes.ZOMBIE)) continue;
+ 				if (world.getBrightness(LightLayer.BLOCK, pos) > 0) continue;
+ 				boolean yellow = world.getBrightness(LightLayer.SKY, pos) > 0;
+ 				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
+@@ -390,8 +390,8 @@
+ 
+ 	/** Right after the world is drawn. */
+ 	public static void render(Minecraft client, Matrix4f[] matrices) {
+-		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
+-		RenderTarget fb = client.getMainRenderTarget();
++		if (broken || !dev.nitrogenium.compat.GlContext.available() || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
++		RenderTarget fb = client.gameRenderer.mainRenderTarget();
+ 		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
+ 		Matrix4f proj = null, viewRot = null;
+ 		for (Matrix4f m : matrices) {
+@@ -402,7 +402,7 @@
+ 		if (proj == null) return;
+ 		Matrix4f vp = VIEW_PROJ.set(proj);
+ 		if (viewRot != null) vp.mul(viewRot);
+-		var cam = client.gameRenderer.getMainCamera().position();
++		var cam = client.gameRenderer.mainCamera().position();
+ 		PostProcessor.save(1);
+ 		try {
+ 			if (program == null) init();
+@@ -415,7 +415,7 @@
+ 			GL11.glViewport(0, 0, fb.width, fb.height);
+ 			PostProcessor.markCapsChanged();
+ 			GL11.glEnable(GL11.GL_DEPTH_TEST);
+-			GL11.glDepthFunc(GL11.GL_LEQUAL);
++			GL11.glDepthFunc(dev.nitrogenium.compat.DepthConvention.NEARER_OR_EQUAL);
+ 			GL20.glUseProgram(program.id);
+ 			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
+ 			program.set("Offset", (float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z));

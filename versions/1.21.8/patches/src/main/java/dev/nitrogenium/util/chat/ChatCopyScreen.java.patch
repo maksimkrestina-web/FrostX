@@ -1,0 +1,62 @@
+@@ -8,11 +8,11 @@
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.MouseButtonEvent;
++import dev.nitrogenium.compat.input.MouseButtonEvent;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.util.FormattedCharSequence;
+ 
+-/** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom; the field on top filters. */
++/** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom. */
+ public final class ChatCopyScreen extends CryoScreen {
+ 	private static final int LINE = 10, PAD = 4, GAP = 3;
+ 	private final List<ChatCopy.Entry> all = ChatCopy.snapshot();
+@@ -147,22 +147,34 @@
+ 	}
+ 
+ 	@Override
+-	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+-		if (super.mouseClicked(click, doubled)) return true;
++	public boolean mouseClicked(double mouseX, double mouseY, int button) {
++		return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
++	}
++
++	private boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
++		if (super.mouseClicked(click.x(), click.y(), click.button())) return true;
+ 		pressY = click.y();
+ 		moved = false;
+ 		return true;
+ 	}
+ 
+ 	@Override
+-	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
++	public boolean mouseDragged(double mouseX, double mouseY, int button, double offsetX, double offsetY) {
++		return mouseDragged(new MouseButtonEvent(mouseX, mouseY, button), offsetX, offsetY);
++	}
++
++	private boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+ 		if (Math.abs(click.y() - pressY) > 4) moved = true;
+ 		scrollBy(-offsetY);
+ 		return true;
+ 	}
+ 
+ 	@Override
+-	public boolean mouseReleased(MouseButtonEvent click) {
++	public boolean mouseReleased(double mouseX, double mouseY, int button) {
++		return mouseReleased(new MouseButtonEvent(mouseX, mouseY, button));
++	}
++
++	private boolean mouseReleased(MouseButtonEvent click) {
+ 		if (!moved && click.y() >= top() && click.y() < bottom()) {
+ 			int i = entryAt(click.y());
+ 			if (i >= 0 && minecraft != null) {
+@@ -171,7 +183,7 @@
+ 				copiedAt = System.currentTimeMillis();
+ 			}
+ 		}
+-		return super.mouseReleased(click);
++		return super.mouseReleased(click.x(), click.y(), click.button());
+ 	}
+ 
+ 	@Override

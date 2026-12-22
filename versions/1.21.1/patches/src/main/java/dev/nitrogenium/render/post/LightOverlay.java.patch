@@ -1,0 +1,33 @@
+@@ -1,6 +1,5 @@
+ package dev.nitrogenium.render.post;
+ 
+-import com.mojang.blaze3d.opengl.GlTexture;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+@@ -392,7 +391,7 @@
+ 	public static void render(Minecraft client, Matrix4f[] matrices) {
+ 		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
+ 		RenderTarget fb = client.getMainRenderTarget();
+-		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
++		if (fb.getColorTextureId() <= 0 || fb.getDepthTextureId() <= 0) return;
+ 		Matrix4f proj = null, viewRot = null;
+ 		for (Matrix4f m : matrices) {
+ 			if (m == null) continue;
+@@ -402,13 +401,13 @@
+ 		if (proj == null) return;
+ 		Matrix4f vp = VIEW_PROJ.set(proj);
+ 		if (viewRot != null) vp.mul(viewRot);
+-		var cam = client.gameRenderer.getMainCamera().position();
++		var cam = client.gameRenderer.getMainCamera().getPosition();
+ 		PostProcessor.save(1);
+ 		try {
+ 			if (program == null) init();
+ 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getColorTexture()).glId(), 0);
+-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getDepthTexture()).glId(), 0);
++			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, fb.getColorTextureId(), 0);
++			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, fb.getDepthTextureId(), 0);
+ 			if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+ 				throw new IllegalStateException("light overlay framebuffer incomplete");
+ 			}

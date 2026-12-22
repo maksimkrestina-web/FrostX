@@ -1,0 +1,9 @@
+@@ -10,7 +10,7 @@
+ /** Region renderer: its upload queue is emptied right after vanilla's, outside of any render pass. */
+ @Mixin(SectionRenderDispatcher.class)
+ public abstract class SectionDispatcherMixin {
+-	@Inject(method = "uploadGlobalGeomBuffersToGPU", at = @At("RETURN"))
++	@Inject(method = "uploadTerrainBuffersToGpu", at = @At("RETURN"))
+ 	private void nitrogenium$drainArenas(CallbackInfo ci) {
+ 		RegionRenderer.drain();
+ 	}

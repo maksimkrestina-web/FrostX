@@ -1,0 +1,20 @@
+@@ -72,7 +72,7 @@
+ 	}
+ 
+ 	static boolean blend() {
+-		return GlStateManager.BLEND.mode.enabled;
++		return GlStateManager.BLEND[0].mode.enabled;
+ 	}
+ 
+ 	static boolean depthTest() {
+@@ -108,8 +108,8 @@
+ 	}
+ 
+ 	static void colorMask(boolean[] out) {
+-		// 26.1: the cached color mask is one int, red/green/blue/alpha in bits 0..3
+-		int m = GlStateManager.COLOR_MASK;
++		// 26.1+: the cached color mask is one int (26.2: one per color target, [0] = the main one), red/green/blue/alpha in bits 0..3
++		int m = GlStateManager.COLOR_MASK[0];
+ 		out[0] = (m & 1) != 0;
+ 		out[1] = (m & 2) != 0;
+ 		out[2] = (m & 4) != 0;

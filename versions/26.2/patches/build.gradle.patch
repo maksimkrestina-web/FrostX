@@ -1,0 +1,8 @@
+@@ -93,5 +93,7 @@
+ 	jvmArgs '-XX:StartFlightRecording=filename=nitrogenium.jfr,settings=profile,dumponexit=true'
+ 	// the allocation monitor is opt-in; CI keeps its per-thread MB/s lines in the log
+ 	jvmArgs '-Dnitrogenium.allocMonitor=true'
++	// Vulkan variant of the CI game test
++	if (System.getenv('NITROGENIUM_TEST_BACKEND') == 'vulkan') args '--graphicsBackend', 'vulkan'
+ }
+ 

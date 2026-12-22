@@ -1,0 +1,18 @@
+@@ -218,7 +218,7 @@
+ 		ShaderSettings s = settings();
+ 		if (!s.reflections || s.reflectionStrength <= 0) return false;
+ 		var cam = client.gameRenderer.mainCamera();
+-		return cam.getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE;
++		return cam.getFogType() == net.minecraft.world.level.material.FogType.NONE;
+ 	}
+ 
+ 	/** Built-in clouds replace the vanilla ones while they are on. */
+@@ -1137,7 +1137,7 @@
+ 		computeZenith();
+ 		float proc = 0f, rain = 0f, night = 0f;
+ 		if (client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD
+-				&& client.gameRenderer.mainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
++				&& client.gameRenderer.mainCamera().getFogType() == net.minecraft.world.level.material.FogType.NONE
+ 				&& fogCaptured) {
+ 			rain = client.level.getRainLevel(1f);
+ 			if (SunState.moon) {

@@ -1,0 +1,151 @@
+@@ -1,9 +1,7 @@
+ package dev.nitrogenium.render.region;
+ 
+-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+-import com.mojang.blaze3d.systems.RenderPass;
+ import com.mojang.blaze3d.vertex.MeshData;
+-import com.mojang.blaze3d.vertex.VertexFormat;
++import com.mojang.renderpearl.api.vertex.VertexFormat;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+@@ -12,25 +10,20 @@
+ import dev.nitrogenium.render.terrain.FaceCulling;
+ import dev.nitrogenium.render.terrain.FaceRangeHolder;
+ import dev.nitrogenium.render.terrain.FaceRanges;
+-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
+ import java.util.ArrayList;
+-import java.util.EnumMap;
+ import java.util.IdentityHashMap;
+ import java.util.List;
+ import java.util.Map;
+-import java.util.function.BiConsumer;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.DynamicUniforms;
++import net.minecraft.client.renderer.DynamicGpuData;
+ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+ import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+ import net.minecraft.client.renderer.chunk.SectionMesh;
+ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+ import net.minecraft.core.SectionPos;
+-import org.joml.Matrix4f;
+-import org.joml.Matrix4fc;
+ import org.lwjgl.system.MemoryUtil;
+ 
+ /**
+@@ -68,6 +61,7 @@
+ 	private static volatile boolean failed;
+ 	private static volatile boolean reloadRequested;
+ 	private static int frame;
++	private static long fadeMillis;
+ 	private static int arenaDraws, arenaSections, maxIndices;
+ 
+ 	static int repacks;
+@@ -80,6 +74,9 @@
+ 	public static boolean enabled() {
+ 		if (failed || !dev.nitrogenium.compat.Compat.ownTerrain()
+ 				|| NitrogeniumConfig.get().drawBackend == NitrogeniumConfig.DrawBackend.VANILLA) return false;
++		// with multi-draw indirect vanilla already draws a whole layer with one call
++		Minecraft client = Minecraft.getInstance();
++		if (client.multiDrawIndirect && client.levelRenderer != null && client.levelRenderer.isChunkRenderingUsingMultiDrawIndirect()) return false;
+ 		return true;
+ 	}
+ 
+@@ -401,6 +398,9 @@
+ 
+ 	/** Start of every client frame (outside any render pass). */
+ 	public static void onFrameStart(Minecraft client) {
++		// translators that advertise multi-draw indirect but emulate or break it: the regions do its work there
++		if (client.multiDrawIndirect && !dev.nitrogenium.core.detect.EnvironmentDetector.get().driver().allowMultiDrawIndirect()
++				&& NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA) client.multiDrawIndirect = false;
+ 		if (!MAINTENANCE.isEmpty() || !ZERO_QUEUE.isEmpty()) {
+ 			try {
+ 				maintain();
+@@ -424,6 +424,7 @@
+ 	/** Start of the terrain draw list. */
+ 	public static void beginFrame() {
+ 		frame++;
++		fadeMillis = net.minecraft.util.Util.toMillis(Minecraft.getInstance().options.chunkSectionFadeInTime().get());
+ 		arenaDraws = arenaSections = maxIndices = 0;
+ 		VISIBLE[0].clear();
+ 		VISIBLE[1].clear();
+@@ -437,7 +438,7 @@
+ 		if (!(section.getSectionMesh() instanceof ArenaMesh mesh)) return true;
+ 		ArenaSlice[] slices = mesh.nitrogenium$arenaSlices();
+ 		if (slices != null) {
+-			float visibility = section.getVisibility(now);
++			float visibility = section.getVisibility(now, fadeMillis);
+ 			for (ArenaSlice slice : slices) if (slice != null) collect(slice, visibility);
+ 		}
+ 		return mesh.nitrogenium$hasOtherLayers();
+@@ -467,52 +468,39 @@
+ 		arenaSections++;
+ 	}
+ 
+-	@SuppressWarnings("unchecked")
+-	private static BiConsumer<GpuBufferSlice[], RenderPass.UniformUploader>[] consumers = new BiConsumer[256];
+-
+-	/** Adds the visible regions to vanilla's draw list: uniform blocks to {@code infos}, draws to one group per layer. */
+-	public static void emit(List<DynamicUniforms.ChunkSectionInfo> infos,
+-			EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> groups, Matrix4fc modelView) {
+-		if (arenaSections == 0) return;
+-		var atlas = Minecraft.getInstance().getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).getTextureView();
+-		int width = atlas.getWidth(0), height = atlas.getHeight(0);
+-		Matrix4f matrix = new Matrix4f(modelView);
++	/**
++	 * Adds the visible regions to vanilla's draw list: their uniform blocks to {@code infos}, one draw group per
++	 * arena to {@code groups}. Returns the longest draw in indices.
++	 */
++	public static int emit(List<DynamicGpuData.ChunkSectionInfo> infos,
++			Map<ChunkSectionLayer, List<net.minecraft.client.renderer.LevelRenderer.ChunkDrawGroup>> groups) {
++		if (arenaSections == 0) return 0;
+ 		for (int li = 0; li < ARENA_LAYERS; li++) {
+ 			ArrayList<RegionArena> visible = VISIBLE[li];
+-			if (visible.isEmpty()) continue;
+-			ArrayList<RenderPass.Draw<GpuBufferSlice[]>> draws = new ArrayList<>();
+ 			for (int a = 0, n = visible.size(); a < n; a++) {
+ 				RegionArena arena = visible.get(a);
+ 				Region region = arena.region;
+ 				if (arena.buffer == null || arena.draws.size == 0) continue;
++				ArrayList<DynamicGpuData.IndexedDraw> draws = new ArrayList<>();
+ 				merge(arena, (first, quads, uniform) -> {
+ 					int index;
+ 					if (uniform > 0) {
+ 						if (region.uniformFrame != frame) {
+ 							region.uniformFrame = frame;
+ 							region.uniformIndex = infos.size();
+-							infos.add(new DynamicUniforms.ChunkSectionInfo(matrix, region.originX, region.originY, region.originZ, 1f, width, height));
++							infos.add(new DynamicGpuData.ChunkSectionInfo(region.originX, region.originY, region.originZ, 1f));
+ 						}
+ 						index = region.uniformIndex;
+ 					} else {
+ 						index = infos.size();
+-						infos.add(new DynamicUniforms.ChunkSectionInfo(matrix, region.originX, region.originY, region.originZ, visibility(uniform), width, height));
++						infos.add(new DynamicGpuData.ChunkSectionInfo(region.originX, region.originY, region.originZ, visibility(uniform)));
+ 					}
+-					draws.add(new RenderPass.Draw<>(0, arena.buffer, null, null, 0, quads * 6, first * 4, consumer(index)));
++					draws.add(new DynamicGpuData.IndexedDraw(quads * 6, 1, 0, first * 4, index));
+ 				});
+-			}
+-			if (!draws.isEmpty()) groups.get(LAYERS[li]).put(0x4E54524F + li, draws);
+-		}
+-	}
+-
+-	private static BiConsumer<GpuBufferSlice[], RenderPass.UniformUploader> consumer(int index) {
+-		if (index >= consumers.length) consumers = java.util.Arrays.copyOf(consumers, Math.max(index + 1, consumers.length * 2));
+-		BiConsumer<GpuBufferSlice[], RenderPass.UniformUploader> c = consumers[index];
+-		if (c == null) {
+-			c = (slices, uploader) -> uploader.upload("ChunkSection", slices[index]);
+-			consumers[index] = c;
+-		}
+-		return c;
++				groups.get(LAYERS[li]).add(new net.minecraft.client.renderer.LevelRenderer.ChunkDrawGroup(arena.buffer.slice(), null, null, draws));
++			}
++		}
++		return maxIndices;
+ 	}
+ 
+ 	private interface Sink {

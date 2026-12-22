@@ -1,0 +1,9 @@
+@@ -415,7 +415,7 @@
+         // the world's, this pixel is the hand and gets no sky, clouds, fog or shadows
+         if (UseHand == 1) {
+             ivec2 hs = textureSize(HandDepth, 0);
+-            float hd = texelFetch(HandDepth, clamp(ivec2(uv * vec2(hs)), ivec2(0), hs - 1), 0).r;
++            float hd = 1.0 - texelFetch(HandDepth, clamp(ivec2(uv * vec2(hs)), ivec2(0), hs - 1), 0).r; // 26.2+: reversed depth buffer, see DepthConvention
+             if (hd < 0.99999) hand = viewDistance(uv, hd) < dist - 0.08;
+         }
+         sky = d.x >= 0.9999 && !hand;

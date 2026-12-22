@@ -1,0 +1,9 @@
+@@ -105,7 +105,7 @@
+     }
+     // the hand is drawn after the world: wherever depth got closer than the world's, it is the hand
+     ivec2 hs = textureSize(HandDepth, 0);
+-    float hand = texelFetch(HandDepth, clamp(px, ivec2(0), hs - 1), 0).r;
++    float hand = 1.0 - texelFetch(HandDepth, clamp(px, ivec2(0), hs - 1), 0).r; // 26.2+: reversed depth buffer, see DepthConvention
+     ivec2 fs = textureSize(FinalDepth, 0);
+     float world = unpack24(texelFetch(FinalDepth, clamp(px, ivec2(0), fs - 1), 0));
+     if (hand < world - 2e-5) {

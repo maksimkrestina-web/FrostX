@@ -1,7 +1,7 @@
 name: Release Nitrogenium
 
-# Pushing a version tag (vX.Y.Z) builds the mod with that version and publishes a GitHub Release
-# with the jar attached. The tag must match mod_version in gradle.properties, so a release can
+# Pushing a version tag (vX.Y.Z) builds the mod for every Minecraft version and publishes one GitHub
+# Release with all jars. The tag must match mod_version in common/gradle.properties, so a release can
 # never carry a different version number than the code it was built from.
 #
 # From a phone: Actions -> Release Nitrogenium -> Run workflow, pick the branch (main) and enter the
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version tag to release, e.g. v1.1.0 (created on the selected branch if missing)'
+        description: 'Version tag to release, e.g. v2.1.0 (created on the selected branch if missing)'
         required: true
 
 permissions:
@@ -23,27 +23,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  prepare:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      all: ${{ steps.list.outputs.all }}
     steps:
       - name: Resolve tag
         id: tag
         shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::'$tag' is not a version tag (vX.Y.Z)"; exit 1
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$TAG' is not a version tag (vX.Y.Z)"; exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout
-        uses: actions/checkout@v4
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
         with:
           # tag push: the tag itself; manual run: the selected branch (the tag may not exist yet)
           ref: ${{ github.event_name == 'push' && steps.tag.outputs.tag || github.ref }}
           fetch-depth: 0
-
+      - name: Check version matches gradle.properties
+        shell: bash
+        run: |
+          declared=$(grep -E '^mod_version=' common/gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          if [ "$declared" != "${{ steps.tag.outputs.version }}" ]; then
+            echo "::error::tag ${{ steps.tag.outputs.tag }} but common/gradle.properties has mod_version=$declared"; exit 1
+          fi
+          python3 tools/mc.py check
       - name: Create the tag if it does not exist (manual run)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
@@ -51,89 +61,96 @@ jobs:
           tag="${{ steps.tag.outputs.tag }}"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "Tag $tag exists: releasing that commit"
-            git checkout -q "$tag"
           else
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               tag -a "$tag" -m "Nitrogenium ${{ steps.tag.outputs.version }}"
             git push origin "refs/tags/$tag"
-            echo "Created $tag at $(git rev-parse --short HEAD)"
           fi
+      - id: list
+        run: echo "all=$(python3 tools/mc.py list | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
 
-      - name: Check version matches gradle.properties
+  build:
+    needs: prepare
+    name: build ${{ matrix.mc }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        mc: ${{ fromJSON(needs.prepare.outputs.all) }}
+    defaults:
+      run:
         shell: bash
+        working-directory: build/mc/${{ matrix.mc }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Assemble the project of this version
+        working-directory: .
         run: |
-          declared=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          if [ "$declared" != "${{ steps.tag.outputs.version }}" ]; then
-            echo "::error::tag ${{ steps.tag.outputs.tag }} but gradle.properties has mod_version=$declared"
-            exit 1
-          fi
-
-      - name: Set up Temurin JDK 21
-        uses: actions/setup-java@v4
+          python3 tools/mc.py assemble ${{ matrix.mc }}
+          mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - name: Read versions
+        id: props
+        run: |
+          for k in minecraft java; do echo "$k=$(grep "^${k}_version=" gradle.properties | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"; done
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
-
-      - name: Set up Gradle (wrapper validation + cache)
-        uses: gradle/actions/setup-gradle@v4
-
+          java-version: ${{ steps.props.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
       - name: Build and test
-        id: build
-        shell: bash
         run: |
-          chmod +x ./gradlew
           set -o pipefail
-          ./gradlew build --stacktrace -Pmod_version=${{ steps.tag.outputs.version }} 2>&1 | tee build.log
-
-      - name: Report build errors
-        if: failure() && steps.build.outcome == 'failure'
-        shell: bash
+          for wait in 60 120 180 0; do
+            if ./gradlew build --stacktrace 2>&1 | tee build.log; then exit 0; fi
+            grep -qE "status code 429|Could not (GET|HEAD)" build.log || exit 1
+            echo "Download refused, waiting $wait s"; sleep $wait
+          done
+          exit 1
+      - name: Check the jar
         run: |
-          {
-            echo '## Release build failed'
-            echo '```'
-            grep -nE "error:|FAILURE|What went wrong|Could not|Exception|\.java:[0-9]+" build.log | head -200
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Collect jars
-        id: jars
-        shell: bash
-        run: |
-          v="${{ steps.tag.outputs.version }}"
-          main="build/libs/Nitrogenium-1.21.11-$v.jar"
-          sources="build/libs/Nitrogenium-1.21.11-$v-sources.jar"
-          test -f "$main" || { echo "::error::$main was not built"; ls -l build/libs; exit 1; }
+          v="${{ needs.prepare.outputs.version }}"
+          jar="build/libs/Nitrogenium-${{ steps.props.outputs.minecraft }}-$v.jar"
+          test -f "$jar" || { echo "::error::$jar was not built"; ls -l build/libs; exit 1; }
           # a jar that does not open would make every download useless
-          unzip -tq "$main"
-          unzip -p "$main" fabric.mod.json | grep -q "\"version\": \"$v\"" || { echo "::error::fabric.mod.json does not say $v"; exit 1; }
-          mkdir -p dist && cp "$main" dist/
-          [ -f "$sources" ] && cp "$sources" dist/
-          ls -l dist
-          echo "sha256<<EOF" >> "$GITHUB_OUTPUT"
-          (cd dist && sha256sum *.jar) >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          unzip -tq "$jar"
+          unzip -p "$jar" fabric.mod.json | grep -q "\"version\": \"$v\"" || { echo "::error::fabric.mod.json does not say $v"; exit 1; }
+          mkdir -p dist && cp "$jar" dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.mc }}
+          path: build/mc/${{ matrix.mc }}/dist/*.jar
+          if-no-files-found: error
 
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
       - name: Release notes
         shell: bash
         run: |
           {
-            notes="docs/releases/${{ steps.tag.outputs.tag }}.md"
+            notes="docs/releases/${{ needs.prepare.outputs.tag }}.md"
             if [ -f "$notes" ]; then cat "$notes"; echo; fi
-            echo "Requires Fabric Loader 0.18.4+, Fabric API and Java 21. Install \`Nitrogenium-1.21.11-${{ steps.tag.outputs.version }}.jar\`; the \`-sources.jar\` is only for developers."
-            echo
             echo "SHA-256:"
             echo '```'
             (cd dist && sha256sum *.jar)
             echo '```'
           } > release-notes.md
-
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: Nitrogenium ${{ steps.tag.outputs.version }} for Minecraft 1.21.11 (Fabric)
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Nitrogenium ${{ needs.prepare.outputs.version }}
           files: dist/*.jar
-          generate_release_notes: true
-          make_latest: 'true'
+          prerelease: ${{ contains(needs.prepare.outputs.version, '-') }}
+          make_latest: ${{ contains(needs.prepare.outputs.version, '-') && 'false' || 'true' }}
           body_path: release-notes.md

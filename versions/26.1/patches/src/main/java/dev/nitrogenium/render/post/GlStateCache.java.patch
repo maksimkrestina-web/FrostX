@@ -1,0 +1,63 @@
+@@ -38,12 +38,31 @@
+ 		if (broken || !NitrogeniumConfig.get().cachedGlState) return false;
+ 		if (encoderPatched == null) {
+ 			try {
+-				encoderPatched = RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor;
++				encoderPatched = glEncoder() != null;
+ 			} catch (Throwable t) {
+ 				encoderPatched = false;
+ 			}
++			if (!encoderPatched) {
++				Nitrogenium.LOGGER.warn("[Nitrogenium] GL command encoder not found: built-in shaders query the driver for GL state (slower)");
++			}
+ 		}
+ 		return encoderPatched;
++	}
++
++	/**
++	 * The OpenGL command encoder. Newer versions hand out a validating wrapper whose private field holds
++	 * the real one, under a name that changes between versions, so the field is found by its value.
++	 * Null if it is not there (Vulkan backend, mixin left out).
++	 */
++	private static GlCommandEncoderAccessor glEncoder() throws IllegalAccessException {
++		Object e = RenderSystem.getDevice().createCommandEncoder();
++		if (e instanceof GlCommandEncoderAccessor a) return a;
++		for (java.lang.reflect.Field f : e.getClass().getDeclaredFields()) {
++			if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
++			f.setAccessible(true);
++			if (f.get(e) instanceof GlCommandEncoderAccessor a) return a;
++		}
++		return null;
+ 	}
+ 
+ 	static void disable(Throwable t) {
+@@ -89,10 +108,12 @@
+ 	}
+ 
+ 	static void colorMask(boolean[] out) {
+-		out[0] = GlStateManager.COLOR_MASK.red;
+-		out[1] = GlStateManager.COLOR_MASK.green;
+-		out[2] = GlStateManager.COLOR_MASK.blue;
+-		out[3] = GlStateManager.COLOR_MASK.alpha;
++		// 26.1: the cached color mask is one int, red/green/blue/alpha in bits 0..3
++		int m = GlStateManager.COLOR_MASK;
++		out[0] = (m & 1) != 0;
++		out[1] = (m & 2) != 0;
++		out[2] = (m & 4) != 0;
++		out[3] = (m & 8) != 0;
+ 	}
+ 
+ 	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */
+@@ -114,10 +135,10 @@
+ 	}
+ 
+ 	/** The next render pass binds its program again (we bound ours with raw GL). */
+-	static void invalidateProgram() {
++	static void invalidateProgram() throws IllegalAccessException {
+ 		var device = RenderSystem.getDevice();
+ 		if (device != encoderDevice || encoder == null) {
+-			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();
++			encoder = glEncoder();
+ 			encoderDevice = device;
+ 		}
+ 		encoder.nitrogenium$setCurrentProgram(null);

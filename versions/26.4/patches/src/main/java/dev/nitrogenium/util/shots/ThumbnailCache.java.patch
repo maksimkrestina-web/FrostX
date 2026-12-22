@@ -1,0 +1,43 @@
+@@ -13,7 +13,7 @@
+ import java.util.Set;
+ import java.util.concurrent.ConcurrentLinkedQueue;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.DynamicTexture;
++import dev.nitrogenium.compat.DynamicTexture;
+ import net.minecraft.resources.Identifier;
+ 
+ /**
+@@ -88,7 +88,7 @@
+ 				Identifier id = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "shot/" + (serial++));
+ 				NativeImage img = d.image();
+ 				Thumb thumb = new Thumb(id, img.getWidth(), img.getHeight());
+-				client.getTextureManager().register(id, new DynamicTexture(() -> "nitrogenium screenshot thumbnail", img));
++				new DynamicTexture(() -> "nitrogenium screenshot thumbnail", img).register(client, id);
+ 				CACHE.put(d.key(), thumb);
+ 			} catch (Throwable t) {
+ 				d.image().close();
+@@ -104,7 +104,7 @@
+ 		while (CACHE.size() > MAX && it.hasNext()) {
+ 			Thumb t = it.next().getValue();
+ 			it.remove();
+-			client.getTextureManager().release(t.id());
++			DynamicTexture.release(client, t.id());
+ 		}
+ 	}
+ 
+@@ -112,13 +112,13 @@
+ 	public static void forget(Minecraft client, Path file, long modified) {
+ 		String key = key(file, modified);
+ 		Thumb t = CACHE.remove(key);
+-		if (t != null) client.getTextureManager().release(t.id());
++		if (t != null) DynamicTexture.release(client, t.id());
+ 		FAILED.remove(key);
+ 	}
+ 
+ 	/** Frees every thumbnail texture (gallery closed for good, resource reload). */
+ 	public static void clear(Minecraft client) {
+-		for (Thumb t : CACHE.values()) client.getTextureManager().release(t.id());
++		for (Thumb t : CACHE.values()) DynamicTexture.release(client, t.id());
+ 		CACHE.clear();
+ 		FAILED.clear();
+ 		// images still being decoded are freed when they arrive

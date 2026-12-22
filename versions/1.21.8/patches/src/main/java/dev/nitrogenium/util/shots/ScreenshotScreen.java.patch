@@ -1,0 +1,58 @@
+@@ -8,8 +8,8 @@
+ import dev.nitrogenium.util.ScreenshotGallery;
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.KeyEvent;
+-import net.minecraft.client.input.MouseButtonEvent;
++import dev.nitrogenium.compat.input.KeyEvent;
++import dev.nitrogenium.compat.input.MouseButtonEvent;
+ import net.minecraft.client.renderer.RenderPipelines;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.Util;
+@@ -228,8 +228,12 @@
+ 	}
+ 
+ 	@Override
+-	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+-		if (super.mouseClicked(click, doubled)) return true;
++	public boolean mouseClicked(double mouseX, double mouseY, int button) {
++		return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
++	}
++
++	private boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
++		if (super.mouseClicked(click.x(), click.y(), click.button())) return true;
+ 		List<Shot> list = shots;
+ 		if (list == null || click.y() < top() || click.y() >= bottom()) return false;
+ 		int cell = cell(), ch = cell * 9 / 16, cols = columns(), rh = rowH();
+@@ -255,19 +259,27 @@
+ 	}
+ 
+ 	@Override
+-	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+-		if (super.mouseDragged(click, offsetX, offsetY)) return true;
++	public boolean mouseDragged(double mouseX, double mouseY, int button, double offsetX, double offsetY) {
++		return mouseDragged(new MouseButtonEvent(mouseX, mouseY, button), offsetX, offsetY);
++	}
++
++	private boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
++		if (super.mouseDragged(click.x(), click.y(), click.button(), offsetX, offsetY)) return true;
+ 		scrollBy(-offsetY);
+ 		return true;
+ 	}
+ 
+ 	@Override
+-	public boolean keyPressed(KeyEvent input) {
++	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
++		return keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
++	}
++
++	private boolean keyPressed(KeyEvent input) {
+ 		if (input.input() == GLFW.GLFW_KEY_DELETE) {
+ 			deleteSelected();
+ 			return true;
+ 		}
+-		return super.keyPressed(input);
++		return super.keyPressed(input.key(), input.scancode(), input.modifiers());
+ 	}
+ 
+ 	private void scrollBy(double d) {

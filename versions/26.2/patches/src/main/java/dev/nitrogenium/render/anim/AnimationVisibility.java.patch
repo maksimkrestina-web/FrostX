@@ -1,0 +1,30 @@
+@@ -1,8 +1,8 @@
+ package dev.nitrogenium.render.anim;
+ 
++import dev.nitrogenium.compat.VertexLayout;
+ import com.mojang.blaze3d.vertex.MeshData;
+ import com.mojang.blaze3d.vertex.VertexFormat;
+-import com.mojang.blaze3d.vertex.VertexFormatElement;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
+@@ -108,15 +108,16 @@
+ 		float[] r = rects;
+ 		if (r == null) return 0;
+ 		MeshData.DrawState params = built.drawState();
+-		if (params.mode() != VertexFormat.Mode.QUADS) return 0;
++		if (!VertexLayout.isQuads(params)) return 0;
+ 		VertexFormat format = params.format();
+-		if (!format.contains(VertexFormatElement.UV0) || VertexFormatElement.UV0.type() != VertexFormatElement.Type.FLOAT) return 0;
++		int uvOffset = VertexLayout.offset(format, VertexLayout.Attr.UV0);
++		if (uvOffset < 0) return 0;
+ 		int stride = format.getVertexSize();
+ 		int quads = params.vertexCount() / 4;
+ 		ByteBuffer buf = built.vertexBuffer();
+ 		if (quads <= 0 || buf.remaining() < quads * 4 * stride) return 0;
+ 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
+-		int at = buf.position() + format.getOffset(VertexFormatElement.UV0);
++		int at = buf.position() + uvOffset;
+ 		int quadBytes = stride * 4;
+ 		int mask = 0;
+ 		for (int q = 0; q < quads && mask != ALL; q++, at += quadBytes) {

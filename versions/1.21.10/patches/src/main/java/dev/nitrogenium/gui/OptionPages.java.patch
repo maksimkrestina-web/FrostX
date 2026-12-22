@@ -1,0 +1,29 @@
+@@ -359,7 +359,7 @@
+ 					new SectionOption("graphics"),
+ 					new VanillaOption("brightness", Options::gamma, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+ 					new VanillaOption("biome_blend", Options::biomeBlendRadius, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
+-					new VanillaOption("chunk_fade", Options::chunkSectionFadeInTime, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
++					new VanillaOption("chunk_updates", Options::prioritizeChunkUpdates, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
+ 					new VanillaOption("smooth_lighting", Options::ambientOcclusion, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
+ 					new VanillaOption("clouds", Options::cloudStatus, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+ 					new VanillaOption("cloud_distance", Options::cloudRange, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+@@ -367,8 +367,6 @@
+ 					new VanillaOption("entity_shadows", Options::entityShadows, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+ 					new SectionOption("textures"),
+ 					new VanillaOption("mipmaps", Options::mipmapLevels, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)),
+-					new VanillaOption("texture_filtering", Options::textureFiltering, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+-					new VanillaOption("anisotropy", Options::maxAnisotropyBit, Impact.of(Level.MEDIUM, Target.MEMORY, Level.MEDIUM)),
+ 					new SectionOption("frames"),
+ 					new VanillaOption("max_fps", Options::framerateLimit, Impact.of(Level.NONE, Target.NONE, Level.HIGH)),
+ 					new VanillaOption("vsync", Options::enableVsync, Impact.of(Level.NONE, Target.NONE, Level.MEDIUM)));
+@@ -524,9 +522,7 @@
+ 			case GPU -> List.of(
+ 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
+ 							v -> cfg().autoDriverWorkarounds = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+-					new VanillaOption("improved_transparency", Options::improvedTransparency, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+-					new VanillaOption("cutout_leaves", Options::cutoutLeaves, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+-					new VanillaOption("weather_radius", Options::weatherRadius, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
++					new VanillaOption("graphics_mode", Options::graphicsMode, Impact.of(Level.HIGH, Target.GPU, Level.HIGH)),
+ 					new BooleanOption("cached_gl_state", () -> cfg().cachedGlState,
+ 							v -> cfg().cachedGlState = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)),
+ 					new SectionOption("animations"),

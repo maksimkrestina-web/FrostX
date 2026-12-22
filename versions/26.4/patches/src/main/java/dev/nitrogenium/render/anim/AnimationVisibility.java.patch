@@ -1,0 +1,58 @@
+@@ -1,13 +1,11 @@
+ package dev.nitrogenium.render.anim;
+ 
+-import dev.nitrogenium.compat.VertexLayout;
+ import com.mojang.blaze3d.vertex.MeshData;
+-import com.mojang.renderpearl.api.vertex.VertexFormat;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.AbstractTexture;
++import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+ import net.minecraft.client.renderer.texture.TextureAtlas;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.resources.Identifier;
+@@ -80,8 +78,7 @@
+ 	private static void refreshRects(Minecraft client) {
+ 		TextureAtlas atlas;
+ 		try {
+-			AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+-			atlas = t instanceof TextureAtlas a ? a : null;
++			atlas = client.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.BLOCKS);
+ 		} catch (Throwable e) {
+ 			atlas = null;
+ 		}
+@@ -104,23 +101,20 @@
+ 	 * Build worker: which tracked sprites the mesh uses ({@link #COMPUTED} set), or 0 if that cannot
+ 	 * be told (no table yet, unusual vertex format).
+ 	 */
+-	public static int scan(MeshData built) {
++	public static int scan(ChunkSectionLayer layer, MeshData built) {
+ 		float[] r = rects;
+ 		if (r == null) return 0;
+-		MeshData.DrawState params = built.drawState();
+-		if (!VertexLayout.isQuads(params)) return 0;
+-		VertexFormat format = params.format();
+-		int uvOffset = VertexLayout.offset(format, VertexLayout.Attr.UV0);
+-		if (uvOffset < 0) return 0;
+-		int stride = format.getVertexSize();
+-		int quads = params.vertexCount() / 4;
++		int faces = built.drawState().vertexCount() / 4;
++		int shapeSize = layer.vertexBufferBakedFaceSize();
+ 		ByteBuffer buf = built.vertexBuffer();
+-		if (quads <= 0 || buf.remaining() < quads * 4 * stride) return 0;
++		// 26.4: the texture coordinates are in the quad shapes that follow the faces
++		int shapesBytes = buf.remaining() - faces * layer.vertexBufferFaceSize();
++		if (faces <= 0 || shapesBytes < shapeSize || shapesBytes % shapeSize != 0) return 0;
+ 		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
+-		int at = buf.position() + uvOffset;
+-		int quadBytes = stride * 4;
++		int at = buf.position() + faces * layer.vertexBufferFaceSize() + 12;
++		int shapes = shapesBytes / shapeSize;
+ 		int mask = 0;
+-		for (int q = 0; q < quads && mask != ALL; q++, at += quadBytes) {
++		for (int q = 0; q < shapes && mask != ALL; q++, at += shapeSize) {
+ 			float u = b.getFloat(at), v = b.getFloat(at + 4);
+ 			for (int i = 0; i < TRACKED.length; i++) {
+ 				int k = i * 4;

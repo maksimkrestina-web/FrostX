@@ -1,0 +1,225 @@
+@@ -85,6 +85,14 @@
+ 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
+ 			context.waitTicks(60);
+ 			waitForTerrain(context, "spawn");
++			boolean vulkan = !context.computeOnClient(client -> dev.nitrogenium.compat.GlContext.available());
++			if (vulkan != "vulkan".equals(System.getenv("NITROGENIUM_TEST_BACKEND"))) {
++				throw new AssertionError("Unexpected graphics backend, Vulkan: " + vulkan);
++			}
++			if (vulkan) {
++				vulkanTest(context);
++				return;
++			}
+ 			context.waitTicks(40);
+ 			world.getServer().runCommand("tick freeze");
+ 			context.waitTicks(5);
+@@ -93,7 +101,7 @@
+ 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion mode {}, iris {}, shaders active {}", companion,
+ 					dev.nitrogenium.compat.Compat.IRIS, context.computeOnClient(client -> dev.nitrogenium.compat.Compat.shadersActive()));
+ 			if (companion) {
+-				context.runOnClient(client -> client.options.hideGui = true);
++				context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
+ 				context.waitTicks(40);
+ 				context.takeScreenshot("nitrogenium-iris-world");
+ 				float irisMs = measureFrameMs(context);
+@@ -104,7 +112,7 @@
+ 			context.runOnClient(client -> {
+ 				RegionRenderer.requestReload();
+ 				NitrogeniumConfig.get().telemetryHud = false;
+-				client.options.hideGui = true;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true);
+ 			});
+ 			context.waitTicks(10);
+ 			waitForTerrain(context, "regions");
+@@ -308,6 +316,16 @@
+ 			Path half = context.takeScreenshot("nitrogenium-scale-50");
+ 			double active = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
+ 			double scaleDiff = imageDiff(off2, half);
++			// the plain (nearest) stretch, without the bicubic shader, must look the same
++			context.runOnClient(client -> NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.NEAREST);
++			context.waitTicks(3);
++			Path halfNearest = context.takeScreenshot("nitrogenium-scale-50-nearest");
++			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50% nearest: brightness {}",
++					String.format(java.util.Locale.ROOT, "%.1f", brightness(halfNearest)));
++			if (Math.abs(brightness(off2) - brightness(halfNearest)) > 12) {
++				throw new AssertionError("Scaled world (nearest) looks wrong (brightness changed)");
++			}
++			context.runOnClient(client -> NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.BILINEAR);
+ 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50%: active {}, difference to native {}%, brightness native {} / scaled {}",
+ 					active, String.format(java.util.Locale.ROOT, "%.2f", scaleDiff * 100),
+ 					String.format(java.util.Locale.ROOT, "%.1f", brightness(off2)),
+@@ -370,7 +388,7 @@
+ 			// 2) HUD and options screen.
+ 			context.runOnClient(client -> {
+ 				NitrogeniumConfig.get().telemetryHud = true;
+-				client.options.hideGui = false;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 			});
+ 			context.waitTicks(10);
+ 			context.takeScreenshot("nitrogenium-hud");
+@@ -392,7 +410,7 @@
+ 			});
+ 			context.waitTicks(10);
+ 			boolean sortButton = context.computeOnClient(client -> client.gui.screen() != null
+-					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
++					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
+ 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
+ 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
+ 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen()));
+@@ -402,7 +420,7 @@
+ 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
+ 			context.waitTicks(5);
+ 			boolean chatButton = context.computeOnClient(client -> client.gui.screen() != null
+-					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
++					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
+ 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
+ 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
+ 			context.waitTicks(5);
+@@ -498,7 +516,7 @@
+ 			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
+ 			world.getServer().runCommand("setblock 4 -44 0 glowstone");
+ 			world.getServer().runCommand("setblock 4 -43 0 lava");
+-			context.runOnClient(client -> client.options.hideGui = true);
++			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
+ 			context.waitTicks(40);
+ 			waitForTerrain(context, "shaders");
+ 			Path plain = context.takeScreenshot("nitrogenium-shader-off");
+@@ -704,7 +722,7 @@
+ 				sh.shadows = true;
+ 				sh.entityShadows = true;
+ 				sh.ownShadow = true;
+-				client.options.hideGui = true;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true);
+ 			});
+ 			context.waitTicks(30);
+ 			Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
+@@ -754,7 +772,7 @@
+ 			context.takeScreenshot("nitrogenium-shader-taa-off");
+ 			context.runOnClient(client -> {
+ 				NitrogeniumConfig.get().shaders.taa = true;
+-				client.options.hideGui = false;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 			});
+ 
+ 			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
+@@ -765,7 +783,7 @@
+ 				world.getServer().runCommand(cmd);
+ 			}
+ 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
+-			context.runOnClient(client -> client.options.hideGui = true);
++			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
+ 			String[] times = {"6000", "12250"};
+ 			String[] timeNames = {"noon", "sunset"};
+ 			for (int ti = 0; ti < times.length; ti++) {
+@@ -793,7 +811,7 @@
+ 					NitrogeniumConfig.get().shaders.apply(preset);
+ 					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
+ 					NitrogeniumConfig.get().shaders.autoReduce = false;
+-					client.options.hideGui = false;
++					((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 				});
+ 				context.waitTicks(30);
+ 				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
+@@ -802,13 +820,13 @@
+ 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
+ 			context.runOnClient(client -> {
+ 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
+-				client.options.hideGui = false;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 			});
+ 			world.getServer().runCommand("time set 6000");
+ 			world.getServer().runCommand("tick freeze");
+ 			context.runOnClient(client -> {
+ 				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
+-				client.options.hideGui = false;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 			});
+ 			context.waitTicks(4);
+ 			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
+@@ -821,7 +839,7 @@
+ 
+ 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
+ 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
+-			context.runOnClient(client -> client.options.hideGui = true);
++			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
+ 			context.waitTicks(40);
+ 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
+ 			Path wallOn = context.takeScreenshot("nitrogenium-entity-culling-wall");
+@@ -849,7 +867,7 @@
+ 
+ 			// 2b) Full bright at night, info panel.
+ 			world.getServer().runCommand("time set 18000");
+-			context.runOnClient(client -> client.options.hideGui = true);
++			context.runOnClient(client -> ((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(true));
+ 			context.waitTicks(20);
+ 			Path night = context.takeScreenshot("nitrogenium-night");
+ 			context.runOnClient(client -> NitrogeniumConfig.get().fullbright = true);
+@@ -864,7 +882,7 @@
+ 				NitrogeniumConfig.get().infoHud = true;
+ 				NitrogeniumConfig.get().lookAtHud = true;
+ 				NitrogeniumConfig.get().durabilityHud = true;
+-				client.options.hideGui = false;
++				((dev.nitrogenium.mixin.client.HudAccessor) client.gui.hud).nitrogenium$setHidden(false);
+ 			});
+ 			world.getServer().runCommand("time set 6000");
+ 			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
+@@ -886,6 +904,40 @@
+ 			waitForTerrain(context, "streamed");
+ 			context.takeScreenshot("nitrogenium-terrain-streamed");
+ 		}
++	}
++
++	/** Vulkan backend: nothing may call OpenGL (that aborts the process), the rest of the mod keeps working. */
++	private static void vulkanTest(ClientGameTestContext context) {
++		Path plain = context.takeScreenshot("nitrogenium-vulkan-world");
++		context.runOnClient(client -> {
++			NitrogeniumConfig cfg = NitrogeniumConfig.get();
++			cfg.shaders.enabled = true;
++			cfg.renderScale = 0.5;
++			cfg.lightOverlay = true;
++			cfg.minimap = true;
++			cfg.infoHud = true;
++			cfg.durabilityHud = true;
++		});
++		context.waitTicks(60);
++		Path all = context.takeScreenshot("nitrogenium-vulkan-everything-on");
++		boolean active = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.active());
++		double scale = context.computeOnClient(client -> dev.nitrogenium.render.scale.RenderScaler.wantedScale());
++		Nitrogenium.LOGGER.info("[Nitrogenium-Test] vulkan: shaders active {}, render scale {}, brightness {} -> {}", active, scale,
++				brightness(plain), brightness(all));
++		if (active || scale != 1.0) throw new AssertionError("OpenGL-only features ran on Vulkan");
++		for (OptionPages.Tab tab : OptionPages.Tab.values()) {
++			context.setScreen(() -> NitrogeniumOptionsScreen.openOn(null, tab));
++			context.waitTicks(10);
++			context.takeScreenshot("nitrogenium-vulkan-menu-" + tab.name().toLowerCase(java.util.Locale.ROOT));
++		}
++		context.setScreen(() -> null);
++		context.runOnClient(client -> {
++			NitrogeniumConfig cfg = NitrogeniumConfig.get();
++			cfg.shaders.enabled = false;
++			cfg.renderScale = 1.0;
++			cfg.lightOverlay = false;
++		});
++		context.waitTicks(20);
+ 	}
+ 
+ 	/** The utilities that act on the game, each used once for real in survival mode. */
+@@ -1001,15 +1053,15 @@
+ 		}
+ 		for (int second = 0; second <= 90; second += 5) {
+ 			String state = context.computeOnClient(client -> {
+-				var builder = client.levelRenderer.getSectionRenderDispatcher();
++				var builder = client.levelRenderer.sectionRenderDispatcher();
+ 				return "upload=0 scheduled=" + builder.getCompileQueueSize()
+ 						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
+-						+ " built=" + client.levelRenderer.countRenderedSections()
++						+ " built=" + client.levelExtractor.countRenderedSections()
+ 						+ " budget=" + NitrogeniumConfig.get().budgetedChunkUploads;
+ 			});
+ 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} t={}s {}", label, second, state);
+ 			if (second >= 5 && context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()
+-					&& client.levelRenderer.countRenderedSections() > 50)) return;
++					&& client.levelExtractor.countRenderedSections() > 50)) return;
+ 			if (second == 40) {
+ 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] still loading after 40 s, disabling upload budget");
+ 				context.runOnClient(client -> NitrogeniumConfig.get().budgetedChunkUploads = false);

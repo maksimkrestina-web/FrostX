@@ -1,0 +1,20 @@
+@@ -2,7 +2,7 @@
+ 
+ import dev.nitrogenium.compat.VertexLayout;
+ import com.mojang.blaze3d.vertex.BufferBuilder;
+-import com.mojang.renderpearl.api.vertex.VertexFormat;
++import com.mojang.blaze3d.vertex.VertexFormat;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -11,9 +11,7 @@
+ 
+ /**
+  * Entity shadows: copies entity geometry for the shadow pass while {@link dev.nitrogenium.render.post.EntityCapture}
+- * is capturing (between opaque and translucent terrain, render thread only). Chunk material tags are
+- * written after meshing instead ({@link dev.nitrogenium.render.terrain.MaterialTagger}), so nothing
+- * else runs per vertex.
++ * is capturing (between opaque and translucent terrain, render thread only).
+  */
+ @Mixin(BufferBuilder.class)
+ public abstract class BufferBuilderMaterialMixin {

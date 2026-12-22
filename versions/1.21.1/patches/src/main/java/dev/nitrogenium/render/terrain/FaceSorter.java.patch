@@ -1,0 +1,22 @@
+@@ -6,7 +6,7 @@
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
+-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
++import net.minecraft.client.renderer.RenderType;
+ 
+ /**
+  * Runs on chunk build worker threads right after a section layer mesh is finished: classifies every
+@@ -42,9 +42,10 @@
+ 		o[2] = originZ;
+ 	}
+ 
+-	public static void sortIfEligible(ChunkSectionLayer layer, MeshData built) {
++	public static void sortIfEligible(RenderType layer, MeshData built) {
+ 		if (!NitrogeniumConfig.get().directionalFaceCulling) return;
+-		if (layer.sortOnUpload() || !layer.pipeline().isCull()) return;
++		// the layers vanilla draws unsorted and with back-face culling on
++		if (layer != RenderType.solid() && layer != RenderType.cutoutMipped() && layer != RenderType.cutout()) return;
+ 		MeshData.DrawState params = built.drawState();
+ 		if (params.mode() != VertexFormat.Mode.QUADS) return;
+ 		VertexFormat format = params.format();

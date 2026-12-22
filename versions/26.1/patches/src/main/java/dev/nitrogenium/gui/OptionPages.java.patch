@@ -1,0 +1,23 @@
+@@ -162,9 +162,6 @@
+ 	private static Component shadowStatus() {
+ 		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
+ 		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
+-		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
+-			return Component.translatable("nitrogenium.status.shadows_need_regions").withStyle(net.minecraft.ChatFormatting.GOLD);
+-		}
+ 		return Component.empty();
+ 	}
+ 
+@@ -493,8 +490,10 @@
+ 								if (cfg().drawBackend != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
+ 								cfg().drawBackend = v;
+ 							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
+-					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
+-							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
++					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling, v -> {
++						if (cfg().directionalFaceCulling != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
++						cfg().directionalFaceCulling = v;
++					}, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
+ 					new SectionOption("chunks"),
+ 					new BooleanOption("memory_guard", () -> cfg().memoryGuard, v -> cfg().memoryGuard = v,
+ 							Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),
