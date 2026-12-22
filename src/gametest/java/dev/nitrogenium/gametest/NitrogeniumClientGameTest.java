@@ -947,7 +947,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		boolean dropped = context.computeOnClient(client -> client.player.getInventory().getItem(0).isEmpty());
 
 		// danger alerts
-		server.runCommand("damage @a 15 generic");
+		server.runCommand("damage @p 15 generic");
 		context.waitTicks(15);
 		boolean danger = context.computeOnClient(client -> dev.nitrogenium.util.DangerAlerts.active());
 		context.takeScreenshot("nitrogenium-util-danger");
