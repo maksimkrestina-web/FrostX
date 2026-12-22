@@ -391,6 +391,32 @@ public final class TerrainShader {
 				+ "float NitroSunY;" + src.substring(m.end());
 	}
 
+	/**
+	 * Minecraft 26.3+: replaces the include of the Globals block with the same block plus the sun
+	 * (GlobalSettingsMixin fills it). The include guard keeps the original out. Null if there is no include.
+	 */
+	private static String globalsWithSun(String src) {
+		String include = "#include <minecraft:globals.glsl>";
+		if (!src.contains(include)) return null;
+		return src.replace(include, """
+				#ifndef MINECRAFT_GLOBALS_GLSL
+				#define MINECRAFT_GLOBALS_GLSL
+				layout(std140) uniform Globals {
+				    ivec3 CameraBlockPos;
+				    float GlintAlpha;
+				    vec3 CameraOffset;
+				    float GameTime;
+				    vec2 ScreenSize;
+				    int MenuBlurRadius;
+				    int UseRgss;
+				    float NitroSunX;
+				    float NitroSunY;
+				    float NitroPad0;
+				    float NitroPad1;
+				};
+				#endif""");
+	}
+
 	private static String insertDefines(String src, String defs) {
 		if (defs.isEmpty()) return src;
 		int nl = src.indexOf('\n');
@@ -429,8 +455,14 @@ public final class TerrainShader {
 		// 26.3+: shaderc/SPIR-V (explicit varying locations, Globals comes from an #include patched separately)
 		boolean spirv = vertexSrc.contains("GL_ARB_separate_shader_objects");
 		if (spirv) {
-			// 26.3 filled the Globals padding that carried the sun (GlintAlpha, GameTime): no sun term here yet
-			defs = defs + "#define NitroSunX 0.0\n#define NitroSunY 0.0\n";
+			// the sun rides at the end of the Globals block: both stages declare the longer block themselves
+			String vs = globalsWithSun(vertexSrc), fs = globalsWithSun(fragmentSrc);
+			if (vs != null && fs != null) {
+				vertexSrc = vs;
+				fragmentSrc = fs;
+			} else {
+				defs = defs + "#define NitroSunX 0.0\n#define NitroSunY 0.0\n";
+			}
 		}
 		String v = patchVertex(vertexSrc, defs, spirv);
 		String f = v == null ? null : patchFragment(fragmentSrc, defs, spirv);
