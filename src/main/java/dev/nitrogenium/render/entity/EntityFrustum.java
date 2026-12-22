@@ -3,7 +3,6 @@ package dev.nitrogenium.render.entity;
 import dev.nitrogenium.mixin.render.entity.FrustumInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.AABB;
-import org.joml.FrustumIntersection;
 
 /**
  * Hand-over between the three hooks in {@code EntityRenderer#shouldRender} (render thread only):
@@ -54,8 +53,7 @@ public final class EntityFrustum {
 	}
 
 	public static boolean visible(FrustumInvoker frustum, AABB box, double m) {
-		int r = frustum.nitrogenium$intersectAab(box.minX - m, box.minY - m, box.minZ - m,
+		return frustum.nitrogenium$intersectAab(box.minX - m, box.minY - m, box.minZ - m,
 				box.maxX + m, box.maxY + m, box.maxZ + m);
-		return r == FrustumIntersection.INSIDE || r == FrustumIntersection.INTERSECT;
 	}
 }

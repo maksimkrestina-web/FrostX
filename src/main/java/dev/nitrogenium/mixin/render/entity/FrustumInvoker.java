@@ -8,5 +8,5 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(Frustum.class)
 public interface FrustumInvoker {
 	@Invoker("cubeInFrustum")
-	int nitrogenium$intersectAab(double minX, double minY, double minZ, double maxX, double maxY, double maxZ);
+	boolean nitrogenium$intersectAab(double minX, double minY, double minZ, double maxX, double maxY, double maxZ);
 }
