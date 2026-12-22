@@ -17,6 +17,8 @@ public final class ArenaSlice {
 	final FaceRanges ranges;
 	/** Offset in quads inside the arena buffer; changes when the arena is repacked. */
 	int offset;
+	/** Animated sprites in this layer (see AnimationVisibility). */
+	int animMask;
 	private boolean closed;
 
 	ArenaSlice(RegionArena arena, long sectionPos, int localIndex, int offset, int quads, @Nullable FaceRanges ranges) {
