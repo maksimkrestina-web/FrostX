@@ -48,15 +48,22 @@ public abstract class WorldRendererMixin {
 		return NITROGENIUM$LAYERS;
 	}
 
-	/** Layers in a region arena are noted for the region renderer; for vanilla's loop they do not exist. */
+	/** Sections with nothing but arena layers never reach the game's loop. */
+	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lit/unimi/dsi/fastutil/objects/ObjectArrayList;listIterator(I)Lit/unimi/dsi/fastutil/objects/ObjectListIterator;"))
+	private it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> nitrogenium$loop(it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> sections, int start,
+			Operation<it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection>> original) {
+		return RegionRenderer.regionCount() == 0 && !RegionRenderer.enabled() ? original.call(sections, start) : new dev.nitrogenium.render.region.SectionLoop(sections, 0L);
+	}
+
+	/** For vanilla's loop, layers in a region arena do not exist. */
 	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/SectionMesh;getBuffers(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lnet/minecraft/client/renderer/chunk/SectionBuffers;"))
 	private net.minecraft.client.renderer.chunk.SectionBuffers nitrogenium$collect(net.minecraft.client.renderer.chunk.SectionMesh mesh,
 			net.minecraft.client.renderer.chunk.ChunkSectionLayer layer, Operation<net.minecraft.client.renderer.chunk.SectionBuffers> original) {
 		net.minecraft.client.renderer.chunk.SectionBuffers buffers = original.call(mesh, layer);
-		if (buffers == null || !(buffers.getVertexBuffer() instanceof dev.nitrogenium.render.region.ArenaSlice slice)) return buffers;
-		RegionRenderer.collect(slice);
-		return null;
+		if (buffers == null || !(buffers.getVertexBuffer() instanceof dev.nitrogenium.render.region.ArenaSlice)) return buffers;
+		return null; // noted by SectionLoop already
 	}
 
 	/** After the section loop, before the uniform blocks are written. */
