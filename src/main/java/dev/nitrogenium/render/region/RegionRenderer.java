@@ -408,7 +408,7 @@ public final class RegionRenderer {
 		}
 		if (reloadRequested) {
 			reloadRequested = false;
-			dev.nitrogenium.compat.Terrain.rebuildAll(client);
+			if (client.levelRenderer != null && client.level != null) client.levelRenderer.allChanged();
 		}
 	}
 
