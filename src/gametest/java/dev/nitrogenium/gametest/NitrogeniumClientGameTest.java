@@ -74,6 +74,19 @@ public class NitrogeniumClientGameTest {
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
 			context.waitTicks(60);
 			waitForTerrain(context, "spawn");
+			if (true) {
+				for (int fps : new int[]{10, 15}) {
+					context.runOnClient(client -> client.options.framerateLimit().set(fps));
+					for (int i = 1; i <= 4; i++) {
+						world.getServer().runCommand("tp @a " + (i * 600 + fps * 50) + " -50 " + (i * 300) + " " + (i * 70) + " 20");
+						context.waitTicks(100);
+						int step = i;
+						Nitrogenium.LOGGER.info("[probe] fps {} step {}: {}", fps, step, context.computeOnClient(client ->
+								client.getFps() + " fps " + client.levelRenderer.getSectionStatistics() + " " + client.level.gatherChunkSourceStats()));
+					}
+				}
+				return;
+			}
 			context.waitTicks(40);
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
