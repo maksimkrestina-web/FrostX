@@ -187,6 +187,7 @@ public final class RegionRenderer {
 			int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
 			ArenaSlice slice = arena.allocate(sectionPos, local, quads, holder.nitrogenium$getFaceRanges(), hint);
 			arena.write(slice, data);
+			ShadowRenderer.terrainChanged(sectionPos);
 			if ((Object) slice instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) c.nitrogenium$setAnimMask(holder.nitrogenium$getAnimMask());
 
 			if (existing != null) {
@@ -237,6 +238,7 @@ public final class RegionRenderer {
 		}
 		RegionArena arena = slice.arena;
 		arena.free(slice);
+		ShadowRenderer.terrainChanged(slice.sectionPos);
 		// an arena of a world that was left: its buffer is already gone, nothing to queue
 		if (arena.region.dead) return;
 		if (!arena.pendingMaintenance) {
