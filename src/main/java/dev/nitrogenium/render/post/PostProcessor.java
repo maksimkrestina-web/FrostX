@@ -244,7 +244,7 @@ public final class PostProcessor {
 		if (!ensurePrograms()) return;
 		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getDepthTexture() == null) return;
-		save(1);
+		save(1, true);
 		try {
 			copyDepth(fb, solidDepth);
 			solidValid = true;
@@ -503,11 +503,20 @@ public final class PostProcessor {
 	 * binds on the active unit, which is unit 0 after this.
 	 */
 	static void save(int units) {
+		save(units, false);
+	}
+
+	/**
+	 * @param insidePass between two draws of an open Blaze3D render pass: the pass has bound its vertex
+	 *                   array, samplers and viewport already and will not do it again, and the cache does
+	 *                   not hold them, so they are read from the driver
+	 */
+	private static void save(int units, boolean insidePass) {
 		Saved s = SAVED;
 		s.units = units;
 		s.fromCache = false;
 		touchedUnits = 0;
-		if (GlStateCache.usable()) {
+		if (!insidePass && GlStateCache.usable()) {
 			try {
 				saveFromCache(s, units);
 				s.fromCache = true;
