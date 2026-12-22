@@ -87,7 +87,7 @@ public final class CompassBar {
 				if (dx * dx + dz * dz < 4) continue;
 				float d = Mth.wrapDegrees(headingTo(dx, dz) - head);
 				// out of the strip: a mark at the edge on the side to turn to
-				int x = Math.round(Mth.clamp(W / 2f + d * perDegree, 5, W - 6));
+				int x = Math.round(Math.max(5f, Math.min(W - 6f, W / 2f + d * perDegree)));
 				int col = w.color | 0xFF000000;
 				for (int i = 0; i <= 2; i++) {
 					c.fill(x - i, 11 + i, x + i + 1, 12 + i, col);
