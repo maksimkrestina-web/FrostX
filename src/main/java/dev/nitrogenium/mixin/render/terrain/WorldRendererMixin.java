@@ -40,12 +40,14 @@ public abstract class WorldRendererMixin {
 
 	/** {@code BlockRenderLayer.values()} clones the enum array on every call; the loop only reads it. */
 	@Unique
-	private static final net.minecraft.client.renderer.chunk.ChunkSectionLayer[] NITROGENIUM$LAYERS = net.minecraft.client.renderer.chunk.ChunkSectionLayer.values();
+	private static net.minecraft.client.renderer.chunk.ChunkSectionLayer[] nitrogenium$layers;
 
 	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;values()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;"))
 	private net.minecraft.client.renderer.chunk.ChunkSectionLayer[] nitrogenium$sharedLayers(Operation<net.minecraft.client.renderer.chunk.ChunkSectionLayer[]> original) {
-		return NITROGENIUM$LAYERS;
+		// Filled on first use, not while the class loads: the layers need finished render pipelines.
+		if (nitrogenium$layers == null) nitrogenium$layers = original.call();
+		return nitrogenium$layers;
 	}
 
 	/** Sections with nothing but arena layers never reach the game's loop. */
