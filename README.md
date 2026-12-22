@@ -4,6 +4,12 @@
 
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
+> **This branch is the Minecraft 26.4.1 build** (`Nitrogenium-26.4.1-<version>.jar`, accepts Minecraft `~26.4`, Fabric API `0.170.0+26.4.1` or newer).
+> Terrain is drawn by vanilla here: the region renderer, back-face culling and built-in shadows are not ported to 26.x yet.
+> Post-processing shaders, render scale and the light overlay need the OpenGL backend; on Vulkan they stay off and the rest of the mod works.
+> Minecraft 26.4 tries Vulkan first: choose OpenGL in the video settings (Graphics API) to use them.
+> The text below describes the 1.21.11 build.
+
 | | |
 |---|---|
 | Minecraft | 1.21.11 "Mounts of Mayhem" |
