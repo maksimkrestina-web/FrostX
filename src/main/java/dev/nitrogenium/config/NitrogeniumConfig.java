@@ -209,8 +209,6 @@ public final class NitrogeniumConfig {
 	public boolean zoomRemember = false;
 	/** Strength of full bright, 0.2-1. */
 	public double fullbrightStrength = 1.0;
-	/** Auto-walk stops before drops and lava and when hurt. */
-	public boolean autoWalkStop = true;
 	/** Minimap magnification: 1, 2 or 4. */
 	public int minimapZoom = 1;
 	/** Overworld waypoints in the Nether at 1:8 and the other way round. */
