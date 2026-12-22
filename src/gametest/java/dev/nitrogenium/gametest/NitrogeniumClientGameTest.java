@@ -975,8 +975,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 		// pickup log: the cobblestone just dug and a stack thrown at the player
 		server.runCommand("execute at @a run summon item ~ ~0.5 ~ {Item:{id:\"minecraft:emerald\",count:7}}");
-		context.waitTicks(30);
-		int pickups = context.computeOnClient(client -> dev.nitrogenium.util.hud.PickupLog.size());
+		// look every tick: with slow shaders 30 ticks take longer than a row stays on screen
+		int pickups = 0;
+		for (int i = 0; i < 60 && pickups == 0; i++) {
+			context.waitTicks(1);
+			pickups = context.computeOnClient(client -> dev.nitrogenium.util.hud.PickupLog.size());
+		}
 		context.takeScreenshot("nitrogenium-util-new-panels");
 
 		// tool saver: a diamond pickaxe with three uses left does not dig
