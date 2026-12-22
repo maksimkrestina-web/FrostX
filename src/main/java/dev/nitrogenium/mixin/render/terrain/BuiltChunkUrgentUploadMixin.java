@@ -26,7 +26,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * also ordered by view direction instead of plain distance.
  */
 @Mixin(SectionRenderDispatcher.RenderSection.class)
-public abstract class BuiltChunkUrgentUploadMixin {
+public abstract class BuiltChunkUrgentUploadMixin implements dev.nitrogenium.render.region.ArenaSection {
+	@org.spongepowered.asm.mixin.Unique
+	private final VertexBuffer[] nitrogenium$arenaBuffers = new VertexBuffer[3];
+
+	@Override
+	public VertexBuffer nitrogenium$arenaBuffer(int layer) {
+		VertexBuffer b = nitrogenium$arenaBuffers[layer];
+		if (b == null) b = nitrogenium$arenaBuffers[layer] = buffers.get(dev.nitrogenium.render.region.RegionRenderer.arenaLayer(layer));
+		return b;
+	}
+
 	@Shadow
 	@Final
 	private Map<RenderType, VertexBuffer> buffers;

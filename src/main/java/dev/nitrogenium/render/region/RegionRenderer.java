@@ -76,7 +76,13 @@ public final class RegionRenderer {
 				&& NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
 	}
 
-	static int arenaIndex(RenderType layer) {
+	static final RenderType[] LAYERS = {RenderType.solid(), RenderType.cutoutMipped(), RenderType.cutout()};
+
+	public static RenderType arenaLayer(int i) {
+		return LAYERS[i];
+	}
+
+	public static int arenaIndex(RenderType layer) {
 		if (layer == RenderType.solid()) return 0;
 		if (layer == RenderType.cutoutMipped()) return 1;
 		if (layer == RenderType.cutout()) return 2;
@@ -261,28 +267,33 @@ public final class RegionRenderer {
 	}
 
 	/**
-	 * A visible section in the loop of a layer. True if its geometry for this layer lies in an arena (it is
-	 * drawn by {@link #drawLayer}, vanilla skips the section).
+	 * A visible section in a layer the arenas hold. Its geometry is noted for {@link #drawLayer}; true if the
+	 * section has to be drawn the game's way instead.
 	 */
-	public static boolean collect(SectionRenderDispatcher.RenderSection section, RenderType layer, boolean empty) {
-		if (REGION_LIST.isEmpty() || arenaIndex(layer) < 0) return false;
-		VertexBuffer buffer = section.getBuffer(layer);
+	static boolean visit(SectionRenderDispatcher.RenderSection section, RenderType layer, int index) {
+		boolean empty = section.getCompiled().isEmpty(layer);
+		VertexBuffer buffer = ((ArenaSection) section).nitrogenium$arenaBuffer(index);
 		ArenaHolder holder = (ArenaHolder) buffer;
 		ArenaSlice slice = holder.nitrogenium$getSlice();
-		if (slice == null) return false;
+		if (slice == null) return !empty;
+		collect(buffer, holder, slice, empty);
+		return false;
+	}
+
+	private static void collect(VertexBuffer buffer, ArenaHolder holder, ArenaSlice slice, boolean empty) {
 		if (empty) {
 			// normal for a moment between an upload and the switch to the new mesh; for good, it is a layer
 			// the section no longer has
 			if (++slice.emptyPasses > EMPTY_PASSES) holder.nitrogenium$dropSlice();
-			return true;
+			return;
 		}
 		slice.emptyPasses = 0;
-		if (slice.isClosed() || slice.arena.region.dead) return true;
+		if (slice.isClosed() || slice.arena.region.dead) return;
 		int vs = 0, ve = slice.quads;
 		FaceRanges ranges = slice.ranges;
 		if (ranges != null && ranges.totalQuads == slice.quads) {
 			long span = FaceCulling.visibleSpan(ranges);
-			if (span < 0) return true; // every face points away from the camera
+			if (span < 0) return; // every face points away from the camera
 			vs = (int) (span >>> 32);
 			ve = (int) span;
 		}
@@ -295,7 +306,6 @@ public final class RegionRenderer {
 		}
 		dl.add(slice.offset, slice.offset + slice.quads, slice.offset + vs, slice.offset + ve, 0);
 		sections++;
-		return true;
 	}
 
 	/** After vanilla's section loop, with the layer's render state and shader applied: the visible regions. */

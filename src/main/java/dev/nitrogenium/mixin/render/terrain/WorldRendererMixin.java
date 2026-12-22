@@ -34,25 +34,16 @@ public abstract class WorldRendererMixin {
 		FrameProfiler.end(FrameProfiler.DRAW);
 	}
 
-	@Unique
-	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection nitrogenium$section;
-
+	/** Layers in region arenas are noted for {@link #nitrogenium$drawRegions}; the loop gets what is left. */
 	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getCompiled()Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;"))
-	private net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection nitrogenium$rememberSection(
-			net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section,
-			Operation<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection> original) {
-		nitrogenium$section = section;
-		return original.call(section);
-	}
-
-	/** A layer whose geometry lies in a region arena is noted for {@link #nitrogenium$drawRegions} and skipped here. */
-	@WrapOperation(method = "renderSectionLayer", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;isEmpty(Lnet/minecraft/client/renderer/RenderType;)Z"))
-	private boolean nitrogenium$collect(net.minecraft.client.renderer.chunk.SectionRenderDispatcher.CompiledSection compiled, RenderType layer,
-			Operation<Boolean> original) {
-		boolean empty = original.call(compiled, layer);
-		return RegionRenderer.collect(nitrogenium$section, layer, empty) || empty;
+			target = "Lit/unimi/dsi/fastutil/objects/ObjectArrayList;listIterator(I)Lit/unimi/dsi/fastutil/objects/ObjectListIterator;"))
+	private it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> nitrogenium$loop(
+			it.unimi.dsi.fastutil.objects.ObjectArrayList<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> sections, int start,
+			Operation<it.unimi.dsi.fastutil.objects.ObjectListIterator<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection>> original,
+			@com.llamalad7.mixinextras.sugar.Local(argsOnly = true) RenderType layer) {
+		int index = RegionRenderer.arenaIndex(layer);
+		return index < 0 || RegionRenderer.regionCount() == 0 ? original.call(sections, start)
+				: new dev.nitrogenium.render.region.SectionLoop(sections, layer, index);
 	}
 
 	/** After the section loop, with the layer's shader still applied. */
