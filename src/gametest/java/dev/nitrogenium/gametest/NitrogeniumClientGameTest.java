@@ -85,6 +85,14 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
 			context.waitTicks(60);
 			waitForTerrain(context, "spawn");
+			boolean vulkan = !context.computeOnClient(client -> dev.nitrogenium.compat.GlContext.available());
+			if (vulkan != "vulkan".equals(System.getenv("NITROGENIUM_TEST_BACKEND"))) {
+				throw new AssertionError("Unexpected graphics backend, Vulkan: " + vulkan);
+			}
+			if (vulkan) {
+				vulkanTest(context);
+				return;
+			}
 			context.waitTicks(40);
 			world.getServer().runCommand("tick freeze");
 			context.waitTicks(5);
@@ -876,6 +884,41 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			waitForTerrain(context, "streamed");
 			context.takeScreenshot("nitrogenium-terrain-streamed");
 		}
+	}
+
+	/** Vulkan backend: nothing may call OpenGL (that aborts the process), the rest of the mod keeps working. */
+	private static void vulkanTest(ClientGameTestContext context) {
+		Path plain = context.takeScreenshot("nitrogenium-vulkan-world");
+		context.runOnClient(client -> {
+			NitrogeniumConfig cfg = NitrogeniumConfig.get();
+			cfg.shaders.enabled = true;
+			cfg.renderScale = 0.5;
+			cfg.lightOverlay = true;
+			cfg.minimap = true;
+			cfg.infoHud = true;
+			cfg.durabilityHud = true;
+		});
+		context.waitTicks(60);
+		Path all = context.takeScreenshot("nitrogenium-vulkan-everything-on");
+		boolean active = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.active());
+		double scale = context.computeOnClient(client -> dev.nitrogenium.render.scale.RenderScaler.wantedScale());
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] vulkan: shaders active {}, render scale {}, brightness {} -> {}", active, scale,
+				brightness(plain), brightness(all));
+		if (active || scale != 1.0) throw new AssertionError("OpenGL-only features ran on Vulkan");
+		for (int tab = 0; tab < 4; tab++) {
+			int t = tab;
+			context.setScreen(() -> NitrogeniumOptionsScreen.openOn(null, t));
+			context.waitTicks(10);
+			context.takeScreenshot("nitrogenium-vulkan-menu-" + tab);
+		}
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			NitrogeniumConfig cfg = NitrogeniumConfig.get();
+			cfg.shaders.enabled = false;
+			cfg.renderScale = 1.0;
+			cfg.lightOverlay = false;
+		});
+		context.waitTicks(20);
 	}
 
 	/**

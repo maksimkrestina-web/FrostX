@@ -4,8 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.api.pipeline.SpvModule;
+import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.blaze3d.pipeline.GlslCompiler;
+import java.nio.ByteBuffer;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.render.terrain.TerrainShader;
 import net.minecraft.client.renderer.ShaderDefines;
@@ -23,8 +24,8 @@ public abstract class ShaderLoaderMixin {
 	private static final Identifier NITROGENIUM$TERRAIN = Identifier.withDefaultNamespace("core/terrain");
 
 	@WrapMethod(method = "compileToSpv")
-	private SpvModule nitrogenium$patchTerrain(String name, String source, ShaderType type, ShaderDefines defines, ShaderSource shaders,
-			Operation<SpvModule> original) {
+	private ByteBuffer nitrogenium$patchTerrain(String name, String source, ShaderType type, ShaderDefines defines, ShaderSource shaders,
+			DeviceInfo device, Operation<ByteBuffer> original) {
 		if (source != null && source.contains("terrainglobals.glsl") && source.contains("void main()")) {
 			boolean vertex = type == ShaderType.VERTEX;
 			String other;
@@ -35,6 +36,6 @@ public abstract class ShaderLoaderMixin {
 			}
 			source = TerrainShader.patch(source, vertex, other);
 		}
-		return original.call(name, source, type, defines, shaders);
+		return original.call(name, source, type, defines, shaders, device);
 	}
 }

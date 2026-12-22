@@ -127,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, iris]
+        variant: [plain, iris, vulkan]
     permissions:
       contents: write
     steps:
@@ -166,6 +166,13 @@ jobs:
           done < .github/compat-mods.txt
           curl -sSfL -o build/run/clientGameTest/shaderpacks/MakeUp-UltraFast-9.6b.zip https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip
           printf 'enableShaders=true\nshaderPack=MakeUp-UltraFast-9.6b.zip\n' > build/run/clientGameTest/config/iris.properties
+      - name: Select Vulkan (vulkan variant)
+        if: matrix.variant == 'vulkan'
+        run: |
+          mkdir -p build/run/clientGameTest
+          printf 'preferredGraphicsBackend:"vulkan"\n' > build/run/clientGameTest/options.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 vulkan-tools >/dev/null
+          vulkaninfo --summary 2>&1 | tail -20 || true
       - name: Install Mesa / Xvfb
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils libegl1 libegl-mesa0 >/dev/null
       - name: Run client game test
@@ -177,13 +184,14 @@ jobs:
           SDL_VIDEO_X11_FORCE_EGL: '1'
           SDL_VIDEO_FORCE_EGL: '1'
           LP_NUM_THREADS: '2'
+          NITROGENIUM_TEST_BACKEND: ${{ matrix.variant == 'vulkan' && 'vulkan' || 'opengl' }}
         run: |
           if [ -f no-compat ]; then echo "Iris variant skipped: no Sodium/Iris for this version"; exit 0; fi
           chmod +x ./gradlew
           set -o pipefail
           for attempt in 1 2; do
             rm -rf build/run/clientGameTest/screenshots
-            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest -PkeepRunDir=${{ matrix.variant == 'iris' }} --stacktrace 2>&1 | tee gametest.log; then
+            if timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest -PkeepRunDir=${{ matrix.variant != 'plain' }} --stacktrace 2>&1 | tee gametest.log; then
               exit 0
             fi
             # the integrated server sometimes stalls at "Preparing spawn area" on CI runners: retry only that
@@ -197,7 +205,7 @@ jobs:
         run: |
           set +e
           branch="ci-results/gametest-${GITHUB_REF_NAME//\//-}"
-          [ "${{ matrix.variant }}" = "iris" ] && branch="$branch-iris"
+          [ "${{ matrix.variant }}" != "plain" ] && branch="$branch-${{ matrix.variant }}"
           mkdir -p /tmp/gt && cd /tmp/gt
           git init -q -b "$branch"
           cp "$GITHUB_WORKSPACE"/build/run/clientGameTest/screenshots/*.png . 2>/dev/null
