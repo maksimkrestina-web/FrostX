@@ -804,6 +804,10 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(4);
 			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
+			// every glGet stalls a threaded driver or GL translator: the state must come from Blaze3D's cache
+			if (!dev.nitrogenium.compat.Compat.SODIUM && !context.computeOnClient(client -> dev.nitrogenium.render.post.GlStateCache.usable())) {
+				throw new AssertionError("Built-in shaders query the driver for GL state");
+			}
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shaders off again: difference to plain {}%",
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(plain, back) * 100));
 
