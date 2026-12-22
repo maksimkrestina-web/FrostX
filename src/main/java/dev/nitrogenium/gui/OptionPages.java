@@ -356,7 +356,6 @@ public final class OptionPages {
 					new BooleanOption("drop_guard", () -> cfg().dropGuard, v -> cfg().dropGuard = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("movement"),
 					new BooleanOption("auto_sprint", () -> cfg().autoSprint, v -> cfg().autoSprint = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
-					new BooleanOption("auto_walk_stop", () -> cfg().autoWalkStop, v -> cfg().autoWalkStop = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new VanillaOption("sprint_toggled", Options::toggleSprint, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new VanillaOption("sneak_toggled", Options::toggleCrouch, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("chat_net"),
