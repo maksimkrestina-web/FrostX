@@ -34,6 +34,10 @@ jobs:
 
       - name: Set up Gradle (wrapper validation + cache)
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # by default only the main branch saves its cache, so every dev run downloaded all libraries
+          # again and Maven Central answered 429 (too many requests)
+          cache-read-only: false
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -43,7 +47,12 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew build --stacktrace 2>&1 | tee build.log
+          for wait in 60 120 180 0; do
+            if ./gradlew build --stacktrace 2>&1 | tee build.log; then exit 0; fi
+            grep -qE "status code 429|Could not (GET|HEAD)" build.log || exit 1
+            echo "Download refused, waiting $wait s"; sleep $wait
+          done
+          exit 1
 
       # On failure, put the compiler/mixin errors on the run page so they can be read without logs.
       - name: Report build errors
@@ -133,6 +142,16 @@ jobs:
           distribution: 'temurin'
           java-version: ${{ steps.props.outputs.java }}
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Download libraries (with pauses when the server asks to slow down)
+        run: |
+          chmod +x ./gradlew
+          for wait in 60 120 180 0; do
+            ./gradlew compileGametestJava > deps.log 2>&1 && break
+            grep -qE "status code 429|Could not resolve|Could not (GET|HEAD)" deps.log || break
+            echo "Download refused, waiting $wait s"; sleep $wait
+          done
       - name: Prepare shader pack (iris variant)
         if: matrix.variant == 'iris'
         run: |
