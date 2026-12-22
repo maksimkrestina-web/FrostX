@@ -132,6 +132,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.HudExtras.reset();
 		dev.nitrogenium.util.InfoHud.reset();
 		dev.nitrogenium.util.Zoom.reset();
+		dev.nitrogenium.util.DangerAlerts.reset();
+		dev.nitrogenium.util.tool.AutoTool.reset();
+		dev.nitrogenium.util.hud.PickupLog.reset();
+		dev.nitrogenium.util.hud.FlightPanel.reset();
 		dev.nitrogenium.util.FreeLook.reset(client);
 		dev.nitrogenium.util.inv.InventoryTweaks.reset();
 		dev.nitrogenium.util.inv.ContainerTooltip.reset();
@@ -145,6 +149,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	private static void onEndTick(Minecraft client) {
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
+		dev.nitrogenium.util.DangerAlerts.onTick(client);
+		dev.nitrogenium.util.tool.AutoTool.onTick(client);
+		dev.nitrogenium.util.tool.DropGuard.onTick(client);
+		dev.nitrogenium.util.hud.PickupLog.onTick(client);
 		dev.nitrogenium.util.MemoryGuard.onTick(client);
 		dev.nitrogenium.util.inv.InventoryTweaks.onTick(client);
 		dev.nitrogenium.util.AutoSprint.onTick(client);

@@ -38,7 +38,7 @@ public abstract class MouseMixin {
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nitrogenium$zoomScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
-		if (minecraft.screen == null && minecraft.player != null && Zoom.onScroll(vertical)) {
+		if (minecraft.screen == null && minecraft.player != null && (Zoom.onScroll(vertical) || FreeLook.onScroll(vertical))) {
 			ci.cancel();
 		}
 	}
