@@ -84,6 +84,19 @@ public final class EnvironmentDetector {
 		String version = "";
 		boolean mdi = false;
 		boolean bufferStorage = false;
+		if (!dev.nitrogenium.compat.GlContext.detect()) {
+			try {
+				renderer = nullToEmpty(com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().name());
+			} catch (Throwable t) {
+				// the name is only used for the vendor and the log
+			}
+			GpuVendor vk = GpuVendor.match(renderer);
+			current = early.withGl(GraphicsBackend.VULKAN, vk, renderer, vendor, version,
+					DriverProfile.derive(early.android(), GraphicsBackend.VULKAN, vk, false, false));
+			Nitrogenium.LOGGER.info("[Nitrogenium] Rendering with Vulkan ('{}'): built-in shaders, render scale and light overlay need OpenGL and stay off",
+					renderer);
+			return current;
+		}
 		try {
 			renderer = nullToEmpty(GL11.glGetString(GL11.GL_RENDERER));
 			vendor = nullToEmpty(GL11.glGetString(GL11.GL_VENDOR));
