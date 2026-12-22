@@ -28,6 +28,7 @@ public abstract class SectionBuilderMixin {
 	private void nitrogenium$beginSection(SectionPos sectionPos, RenderSectionRegion region, VertexSorting sorter,
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
 		BlockPos min = sectionPos.origin();
+		dev.nitrogenium.render.terrain.FaceSorter.beginSection(min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.BlockLightColors.scan(region, min.getX(), min.getY(), min.getZ());
 		dev.nitrogenium.render.terrain.SectionContext.begin(region, min.getX(), min.getY(), min.getZ());
 	}
@@ -42,6 +43,18 @@ public abstract class SectionBuilderMixin {
 				dev.nitrogenium.render.terrain.FaceTagger.tag(layer, built, dev.nitrogenium.render.terrain.SectionContext.current());
 			} catch (RuntimeException e) {
 				// never break chunk building; the section simply renders without terrain effects
+			}
+			try {
+				// which animated terrain sprites this layer uses (water, lava, portal)
+				((dev.nitrogenium.render.terrain.FaceRangeHolder) (Object) built)
+						.nitrogenium$setAnimMask(dev.nitrogenium.render.anim.AnimationVisibility.scan(layer, built));
+			} catch (RuntimeException e) {
+				// unknown mask: those sprites keep animating
+			}
+			try {
+				dev.nitrogenium.render.terrain.FaceSorter.sortIfEligible(layer, built);
+			} catch (RuntimeException e) {
+				// never break chunk building; the section simply renders without face culling
 			}
 		}
 		return original.call(map, key, value);
