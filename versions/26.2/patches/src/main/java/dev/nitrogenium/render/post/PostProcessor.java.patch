@@ -33,7 +33,7 @@
  		if (fb.getDepthTexture() == null) return;
  		save(1);
  		try {
-@@ -707,6 +708,7 @@
+@@ -709,6 +710,7 @@
  		}
  		if (proj == null) return;
  		if (viewRot == null) viewRot = IDENTITY;
@@ -41,7 +41,7 @@
  		SCRATCH.set(proj).invert().get(invProj);
  		SCRATCH.set(viewRot).invert().get(invViewRot);
  		SCRATCH.set(proj).mul(viewRot).get(viewProj);
-@@ -715,11 +717,11 @@
+@@ -717,11 +719,11 @@
  		if (!needsDepth(s) && !solidValid) return;
  		if (!ensurePrograms()) return;
  
@@ -55,7 +55,7 @@
  		// shadow map and depth pass share one save/restore; both use texture unit 0 only
  		save(1);
  		try {
-@@ -772,7 +774,7 @@
+@@ -774,7 +776,7 @@
  		long t0 = System.nanoTime();
  		ShaderSettings s = settings();
  		boolean reduced = reduced();
@@ -64,7 +64,7 @@
  		int w = fb.width, h = fb.height;
  		int scene = ((GlTexture) fb.getColorTexture()).glId();
  		save(UNITS);
-@@ -806,7 +808,7 @@
+@@ -808,7 +810,7 @@
  				cp.set("DepthInfo", 0);
  				cp.set("UseDepth", depthValid ? 1 : 0);
  				setRay(cp);
@@ -73,7 +73,7 @@
  				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
  				cp.set("Far", far);
  				cp.set("CloudBase", (float) s.cloudHeight);
-@@ -837,7 +839,7 @@
+@@ -839,7 +841,7 @@
  				vp.set("ShadowMap", 1);
  				setRay(vp);
  				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
@@ -82,7 +82,7 @@
  				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
  						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
  						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
-@@ -880,7 +882,7 @@
+@@ -882,7 +884,7 @@
  			p.set("FinalDepth", 6);
  			p.set("UseReflections", refl ? 1 : 0);
  			if (refl) {
@@ -91,7 +91,7 @@
  				p.set("ReflectStrength", (float) s.reflectionStrength);
  				p.set("ReflectSteps", s.reflectionSteps);
  				p.set("ViewProj", viewProj);
-@@ -891,7 +893,7 @@
+@@ -893,7 +895,7 @@
  			p.set("ShadowMap", 4);
  			p.set("UseShadows", shadows ? 1 : 0);
  			if (shadows) {
@@ -100,7 +100,7 @@
  				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
  				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
  						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
-@@ -924,7 +926,7 @@
+@@ -926,7 +928,7 @@
  
  			// temporal anti-aliasing
  			int resultFbo = outTarget.fbo;
@@ -109,7 +109,7 @@
  			// view direction at the screen centre, from the corner rays of this frame
  			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
  			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
-@@ -1126,7 +1128,7 @@
+@@ -1128,7 +1130,7 @@
  		computeZenith();
  		float proc = 0f, rain = 0f, night = 0f;
  		if (client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD
@@ -118,7 +118,7 @@
  				&& fogCaptured) {
  			rain = client.level.getRainLevel(1f);
  			if (SunState.moon) {
-@@ -1148,7 +1150,7 @@
+@@ -1150,7 +1152,7 @@
  			var key = client.level.dimension();
  			dimension = key == net.minecraft.world.level.Level.OVERWORLD ? 0 : key == net.minecraft.world.level.Level.NETHER ? 1
  					: key == net.minecraft.world.level.Level.END ? 2 : 3;

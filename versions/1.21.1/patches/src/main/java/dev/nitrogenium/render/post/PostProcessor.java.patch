@@ -34,7 +34,7 @@
  		save(1);
  		try {
  			copyDepth(fb, solidDepth);
-@@ -538,6 +533,7 @@
+@@ -539,6 +534,7 @@
  		s.polyUnits = GlStateCache.polygonOffsetUnits();
  		s.depthFunc = GlStateCache.depthFunc();
  		GlStateCache.colorMask(s.colorMask);
@@ -42,7 +42,7 @@
  	}
  
  	private static void saveFromDriver(Saved s, int units) {
-@@ -643,14 +639,10 @@
+@@ -644,14 +640,10 @@
  		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
  		GL11.glDepthFunc(s.depthFunc);
  		if (s.fromCache) {
@@ -61,7 +61,7 @@
  			return;
  		}
  		GL20.glUseProgram(s.program);
-@@ -690,7 +682,6 @@
+@@ -692,7 +684,6 @@
  	public static void afterWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
  		depthValid = false;
  		finalValid = false;
@@ -69,7 +69,7 @@
  		if (!active()) return;
  		if (fog != null) {
  			fogColor[0] = fog.x;
-@@ -716,10 +707,10 @@
+@@ -718,10 +709,10 @@
  		if (!ensurePrograms()) return;
  
  		RenderTarget fb = client.getMainRenderTarget();
@@ -82,7 +82,7 @@
  		// shadow map and depth pass share one save/restore; both use texture unit 0 only
  		save(1);
  		try {
-@@ -729,7 +720,7 @@
+@@ -731,7 +722,7 @@
  				capsChanged = true;
  				shadowsValid = dev.nitrogenium.render.region.ShadowRenderer.render(client, lightDir, s.shadowResolution.size,
  						(float) s.shadowDistance, s.shadowInterval, s.shadowLeaves,
@@ -91,7 +91,7 @@
  				baseline(); // the shadow pass leaves depth test, polygon offset and its own VAO set
  			}
  			if (solidValid || Taa.active()) {
-@@ -739,7 +730,7 @@
+@@ -741,7 +732,7 @@
  			depthTarget.ensure(fb.width, fb.height);
  			depthTarget.bindAsOutput();
  			GL20.glUseProgram(depthProg.id);
@@ -100,7 +100,7 @@
  			depthProg.set("DepthTex", 0);
  			depthProg.set("InvProj", invProj);
  			depthProg.set("InvViewRot", invViewRot);
-@@ -774,7 +765,7 @@
+@@ -776,7 +767,7 @@
  		boolean reduced = reduced();
  		RenderTarget fb = client.getMainRenderTarget();
  		int w = fb.width, h = fb.height;
@@ -109,7 +109,7 @@
  		save(UNITS);
  		try {
  			boolean bloom = s.bloom && s.bloomIntensity > 0 && !reduced;
-@@ -806,7 +797,7 @@
+@@ -808,7 +799,7 @@
  				cp.set("DepthInfo", 0);
  				cp.set("UseDepth", depthValid ? 1 : 0);
  				setRay(cp);
@@ -118,7 +118,7 @@
  				cp.set("CamPos", (float) (cpos.x % 65536.0), (float) cpos.y, (float) (cpos.z % 65536.0));
  				cp.set("Far", far);
  				cp.set("CloudBase", (float) s.cloudHeight);
-@@ -837,7 +828,7 @@
+@@ -839,7 +830,7 @@
  				vp.set("ShadowMap", 1);
  				setRay(vp);
  				vp.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
@@ -127,7 +127,7 @@
  				vp.set("CamRel", (float) (vcam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
  						(float) (vcam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
  						(float) (vcam.z - dev.nitrogenium.render.region.ShadowRenderer.originZ()));
-@@ -849,7 +840,7 @@
+@@ -851,7 +842,7 @@
  			}
  			boolean refl = solidValid && finalValid && depthValid;
  			boolean shadows = shadowsValid && depthValid;
@@ -136,7 +136,7 @@
  			boolean sharpen = !reduced && s.sharpen > 0;
  			boolean aberration = !reduced && s.chromaticAberration > 0;
  			boolean outline = depthValid && s.outline > 0;
-@@ -880,7 +871,7 @@
+@@ -882,7 +873,7 @@
  			p.set("FinalDepth", 6);
  			p.set("UseReflections", refl ? 1 : 0);
  			if (refl) {
@@ -145,7 +145,7 @@
  				p.set("ReflectStrength", (float) s.reflectionStrength);
  				p.set("ReflectSteps", s.reflectionSteps);
  				p.set("ViewProj", viewProj);
-@@ -891,7 +882,7 @@
+@@ -893,7 +884,7 @@
  			p.set("ShadowMap", 4);
  			p.set("UseShadows", shadows ? 1 : 0);
  			if (shadows) {
@@ -154,7 +154,7 @@
  				p.set("ShadowMat", dev.nitrogenium.render.region.ShadowRenderer.matrix().get(shadowMat));
  				p.set("CamRel", (float) (cam.x - dev.nitrogenium.render.region.ShadowRenderer.originX()),
  						(float) (cam.y - dev.nitrogenium.render.region.ShadowRenderer.originY()),
-@@ -910,7 +901,7 @@
+@@ -912,7 +903,7 @@
  			p.set("UseBloom", bloomTex != 0 ? 1 : 0);
  			p.set("UseDepth", depthValid ? 1 : 0);
  			p.set("Time", (System.nanoTime() % 100_000_000_000L) / 1e9f);
@@ -163,7 +163,7 @@
  			p.set("HandDepth", 9);
  			p.set("UseHand", handMask ? 1 : 0);
  			p.set("UseSharpen", sharpen ? 1 : 0);
-@@ -924,7 +915,7 @@
+@@ -926,7 +917,7 @@
  
  			// temporal anti-aliasing
  			int resultFbo = outTarget.fbo;
@@ -172,7 +172,7 @@
  			// view direction at the screen centre, from the corner rays of this frame
  			float fwdX = rayBase[0] + 0.5f * (rayDx[0] + rayDy[0]);
  			float fwdY = rayBase[1] + 0.5f * (rayDx[1] + rayDy[1]);
-@@ -956,7 +947,7 @@
+@@ -958,7 +949,7 @@
  				bindTex(0, outTarget.tex);
  				bindTex(1, prev.tex);
  				bindTex(2, depthTarget.tex);
@@ -181,7 +181,7 @@
  				bindTex(4, finalDepth.tex);
  				tp.set("Current", 0);
  				tp.set("History", 1);
-@@ -1148,7 +1139,7 @@
+@@ -1150,7 +1141,7 @@
  			var key = client.level.dimension();
  			dimension = key == net.minecraft.world.level.Level.OVERWORLD ? 0 : key == net.minecraft.world.level.Level.NETHER ? 1
  					: key == net.minecraft.world.level.Level.END ? 2 : 3;

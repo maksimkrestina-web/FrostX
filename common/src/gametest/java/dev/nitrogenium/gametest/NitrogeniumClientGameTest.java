@@ -842,6 +842,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("nitrogenium-info-hud");
 			context.runOnClient(client -> NitrogeniumConfig.get().infoHud = false);
 
+			testBenchmark(context, companion);
 			testUtilities(context, world);
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
@@ -858,6 +859,35 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		}
 	}
 
+	/** The benchmark with short turns: it ends by itself, has four runs and gives the settings back. */
+	private static void testBenchmark(ClientGameTestContext context, boolean companion) {
+		context.setScreen(() -> new dev.nitrogenium.bench.BenchmarkScreen(null));
+		context.waitTicks(5);
+		context.takeScreenshot("nitrogenium-bench-start");
+		String before = context.computeOnClient(client -> state(client));
+		context.runOnClient(dev.nitrogenium.bench.Benchmark::start);
+		context.waitTicks(10);
+		context.takeScreenshot("nitrogenium-bench-running");
+		for (int i = 0; i < 400 && context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.running()); i++) context.waitTicks(10);
+		context.waitTicks(5);
+		context.takeScreenshot("nitrogenium-bench-result");
+		var r = context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.last());
+		if (r == null) throw new AssertionError("The benchmark did not finish");
+		String after = context.computeOnClient(client -> state(client));
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] benchmark: runs {} fps, off {} on {}, 1% low {} -> {}, work {} -> {} ms, {}; settings {}",
+				java.util.Arrays.toString(r.runs), r.fpsOff, r.fpsOn, r.lowOff, r.lowOn, r.workOff, r.workOn, r.verdict(), before.equals(after) ? "restored" : "CHANGED");
+		for (double fps : r.runs) if (!(fps > 0)) throw new AssertionError("A benchmark run is empty");
+		if (!before.equals(after)) throw new AssertionError("The benchmark changed the settings: " + before + " / " + after);
+		context.setScreen(() -> null);
+		context.waitTicks(20);
+	}
+
+	private static String state(net.minecraft.client.Minecraft client) {
+		NitrogeniumConfig c = NitrogeniumConfig.get();
+		return c.drawBackend + " " + c.entityCulling + " " + c.maxParticles + " " + c.governorEnabled + " " + c.backgroundFpsLimit + " "
+				+ client.options.framerateLimit().get() + " " + client.options.enableVsync().get();
+	}
+
 	/** The utilities that act on the game, each used once for real in survival mode. */
 	private static void testUtilities(ClientGameTestContext context, TestSingleplayerContext world) {
 		var server = world.getServer();
@@ -865,6 +895,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			NitrogeniumConfig c = NitrogeniumConfig.get();
 			c.compassBar = true;
 			c.autoTool = true;
+			c.toolGuard = true;
+			c.dropGuard = true;
 			c.lookAtHud = true;
 			c.infoHud = true;
 			c.durabilityHud = false;

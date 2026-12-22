@@ -397,6 +397,7 @@ public final class PostProcessor {
 			releasePrograms();
 			failure = t.getMessage() == null ? t.toString() : t.getMessage();
 			Nitrogenium.LOGGER.error("[Nitrogenium] Built-in shaders disabled: {}", failure);
+			dev.nitrogenium.core.Faults.report("shaders");
 		}
 	}
 
@@ -679,6 +680,7 @@ public final class PostProcessor {
 	private static void fail(String what, Throwable t) {
 		failure = what + ": " + (t.getMessage() == null ? t.toString() : t.getMessage());
 		Nitrogenium.LOGGER.error("[Nitrogenium] Built-in shaders disabled ({})", what, t);
+		dev.nitrogenium.core.Faults.report("shaders");
 	}
 
 	// ---------------------------------------------------------------- hooks

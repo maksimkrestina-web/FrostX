@@ -1,0 +1,78 @@
+package dev.nitrogenium.bench;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+import dev.nitrogenium.Nitrogenium;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** One finished benchmark: averages, the single runs behind them and where it was measured. */
+public final class BenchResult {
+	public String date, minecraft, mod, device, renderer, screen;
+	public boolean sodium;
+	public int renderDistance;
+	public double fpsOff, fpsOn, lowOff, lowOn, medianOff, medianOn, workOff, workOn;
+	/** Average FPS of the four runs in the order they were made: off, on, on, off. */
+	public double[] runs = new double[4];
+	/** Hottest CPU temperature seen before and after, or -1. */
+	public int tempBefore = -1, tempAfter = -1;
+	/** Parts of the mod that had switched themselves off. */
+	public String faults = "";
+
+	private static final int KEEP = 20;
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	private static List<BenchResult> history;
+
+	public double change() {
+		return BenchStats.change(fpsOff, fpsOn);
+	}
+
+	public double noise() {
+		return BenchStats.noise(runs[0], runs[3], runs[1], runs[2]);
+	}
+
+	public BenchStats.Verdict verdict() {
+		return BenchStats.verdict(runs[0], runs[3], runs[1], runs[2]);
+	}
+
+	private static Path file() {
+		return FabricLoader.getInstance().getConfigDir().resolve("nitrogenium").resolve("benchmarks.json");
+	}
+
+	/** Earlier results, newest first. */
+	public static List<BenchResult> history() {
+		if (history != null) return history;
+		history = new ArrayList<>();
+		Path f = file();
+		if (!Files.isRegularFile(f)) return history;
+		try {
+			List<BenchResult> read = GSON.fromJson(Files.readString(f, StandardCharsets.UTF_8), new TypeToken<List<BenchResult>>() {
+			}.getType());
+			if (read != null) for (BenchResult r : read) if (r != null && r.runs != null && r.runs.length == 4) history.add(r);
+		} catch (Exception e) {
+			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not read {}: {}", f, e.toString());
+		}
+		return history;
+	}
+
+	static void add(BenchResult r) {
+		List<BenchResult> list = history();
+		list.add(0, r);
+		while (list.size() > KEEP) list.remove(list.size() - 1);
+		String json = GSON.toJson(list);
+		dev.nitrogenium.util.IoExecutor.submit(() -> {
+			Path f = file();
+			try {
+				Files.createDirectories(f.getParent());
+				Files.writeString(f, json, StandardCharsets.UTF_8);
+			} catch (java.io.IOException e) {
+				Nitrogenium.LOGGER.warn("[Nitrogenium] Could not save {}: {}", f, e.toString());
+			}
+		});
+	}
+}

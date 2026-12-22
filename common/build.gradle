@@ -92,4 +92,6 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 	jvmArgs '-XX:StartFlightRecording=filename=nitrogenium.jfr,settings=profile,dumponexit=true'
 	// the allocation monitor is opt-in; CI keeps its per-thread MB/s lines in the log
 	jvmArgs '-Dnitrogenium.allocMonitor=true'
+	// short benchmark runs: the test checks that it works, not how fast a CI machine is
+	jvmArgs '-Dnitrogenium.benchTurn=2'
 }

@@ -385,6 +385,7 @@ public final class RegionRenderer {
 	private static void fail(String where, Throwable t) {
 		if (failed) return;
 		failed = true;
+		dev.nitrogenium.core.Faults.report("regions");
 		reloadRequested = true;
 		Nitrogenium.LOGGER.error("[Nitrogenium] Region renderer disabled after an error in {}; falling back to vanilla terrain", where, t);
 	}

@@ -382,6 +382,7 @@ public final class ShadowRenderer {
 			failure = t.getMessage() == null ? t.toString() : t.getMessage();
 			valid = false;
 			Nitrogenium.LOGGER.error("[Nitrogenium] Shadows disabled", t);
+			dev.nitrogenium.core.Faults.report("shadows");
 			return false;
 		}
 	}
