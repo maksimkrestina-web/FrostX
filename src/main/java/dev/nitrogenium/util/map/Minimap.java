@@ -6,6 +6,7 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
+import dev.nitrogenium.util.hud.CompassBar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,6 +40,8 @@ public final class Minimap {
 	private static int shownX, shownZ; // centre of the finished image on screen
 	private static int composedRevision = -1;
 	private static TileStore composedStore;
+	private static int composedZoom;
+	private static final double[] AT = new double[3];
 
 	static {
 		float half = SIZE / 2f, r2 = (half + 1f) * (half + 1f);
@@ -71,16 +74,18 @@ public final class Minimap {
 			MapTiles.update(client, RADIUS_CHUNKS, SAMPLE_BUDGET_NANOS);
 			TileStore store = MapTiles.current(client);
 			int px = client.player.getBlockX(), pz = client.player.getBlockZ();
-			if (store == null || (store == composedStore && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
-			store.compose(PIXELS, px - SIZE / 2, pz - SIZE / 2, SIZE, SIZE);
+			int zoom = NitrogeniumConfig.get().minimapZoom, region = SIZE / zoom;
+			if (store == null || (store == composedStore && zoom == composedZoom && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
+			store.compose(PIXELS, px - region / 2, pz - region / 2, region, region);
 			for (int row = 0, i = 0; row < SIZE; row++) {
-				for (int col = 0; col < SIZE; col++, i++) Gfx.setPixel(img, col, row, MASK[i] ? PIXELS[i] : 0);
+				for (int col = 0; col < SIZE; col++, i++) Gfx.setPixel(img, col, row, MASK[i] ? PIXELS[row / zoom * region + col / zoom] : 0);
 			}
 			texture.upload();
 			shownX = px;
 			shownZ = pz;
 			composedRevision = store.revision;
 			composedStore = store;
+			composedZoom = zoom;
 		} catch (Throwable t) {
 			failed = true;
 			Nitrogenium.LOGGER.error("[Nitrogenium] Minimap disabled", t);
@@ -107,7 +112,7 @@ public final class Minimap {
 		HudLayout.begin(c, HudLayout.Panel.MINIMAP, defX, defY, box, boxH);
 		float cx = PAD + size / 2f, cy = PAD + size / 2f;
 		float radius = size / 2f;
-		float scale = size / (float) SIZE;
+		float scale = size / (float) SIZE * composedZoom;
 		float yaw = client.player.getYRot();
 		boolean rotate = cfg.minimapRotate;
 		// map rotation: with "rotate", the player's heading points up
@@ -128,7 +133,7 @@ public final class Minimap {
 		double ox = shownX + 0.5, oz = shownZ + 0.5;
 
 		// entities: soft-shadowed dots, faded when far above or below
-		double range = SIZE / 2.0 - 3;
+		double range = (SIZE / 2.0 - 3) / composedZoom;
 		for (Entity e : client.level.entitiesForRendering()) {
 			if (e == client.player) continue;
 			double dx = e.getX() - ox, dz = e.getZ() - oz;
@@ -149,8 +154,8 @@ public final class Minimap {
 		if (cfg.waypoints) {
 			String dim = Waypoints.dimension(client);
 			for (Waypoints.Waypoint w : Waypoints.all()) {
-				if (!w.visible || !w.dimension.equals(dim)) continue;
-				float dx = (float) ((w.x + 0.5 - ox) * scale), dz = (float) ((w.z + 0.5 - oz) * scale);
+				if (!w.visible || !Waypoints.place(w, dim, AT)) continue;
+				float dx = (float) ((AT[0] + 0.5 - ox) * scale), dz = (float) ((AT[2] + 0.5 - oz) * scale);
 				float d = (float) Math.sqrt(dx * dx + dz * dz), max = radius - 4;
 				if (d > max) {
 					dx *= max / d;
@@ -165,10 +170,10 @@ public final class Minimap {
 		MapArt.drawFrame(c, true);
 
 		// compass: badges riding on the rim; N in red
-		compass(c, tr, cx, cy, radius, 0f, -1f, cos, sin, "N", 0xFFE11D48, 0xFFFFFFFF);
-		compass(c, tr, cx, cy, radius, 1f, 0f, cos, sin, "E", 0xF0101822, CryoTheme.TEXT_DIM);
-		compass(c, tr, cx, cy, radius, 0f, 1f, cos, sin, "S", 0xF0101822, CryoTheme.TEXT_DIM);
-		compass(c, tr, cx, cy, radius, -1f, 0f, cos, sin, "W", 0xF0101822, CryoTheme.TEXT_DIM);
+		compass(c, tr, cx, cy, radius, 0f, -1f, cos, sin, CompassBar.side(client, 0), 0xFFE11D48, 0xFFFFFFFF);
+		compass(c, tr, cx, cy, radius, 1f, 0f, cos, sin, CompassBar.side(client, 2), 0xF0101822, CryoTheme.TEXT_DIM);
+		compass(c, tr, cx, cy, radius, 0f, 1f, cos, sin, CompassBar.side(client, 4), 0xF0101822, CryoTheme.TEXT_DIM);
+		compass(c, tr, cx, cy, radius, -1f, 0f, cos, sin, CompassBar.side(client, 6), 0xF0101822, CryoTheme.TEXT_DIM);
 
 		// player arrow, off-centre by the distance walked since the last finished pass
 		float ax = (float) ((px - ox) * scale), az = (float) ((pz - oz) * scale);

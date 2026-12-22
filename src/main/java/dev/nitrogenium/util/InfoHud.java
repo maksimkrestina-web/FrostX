@@ -28,6 +28,7 @@ import java.util.Locale;
  */
 public final class InfoHud {
 	private static final int PAD = 4;
+	private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
 	private static final List<Component> lines = new ArrayList<>(4);
 	/** Layout of {@link #lines}, made once per rebuild: no text reordering or width pass per frame. */
 	private static FormattedCharSequence[] laidOut = new FormattedCharSequence[8];
@@ -97,8 +98,7 @@ public final class InfoHud {
 			if (cfg.infoHudTime) h = mix(h, world.getDayTime() / 17 + (world.isThundering() ? 1L << 40 : 0));
 		}
 		if (cfg.infoHudSpeed) {
-			var v = cam.getDeltaMovement();
-			h = mix(h, Math.round(Math.sqrt(v.x * v.x + v.z * v.z) * 200.0));
+			h = mix(h, Math.round(speed(cam) * 10.0));
 		}
 		if (cfg.infoHudFps) {
 			h = mix(h, client.getFps());
@@ -106,6 +106,10 @@ public final class InfoHud {
 				var entry = client.getConnection().getPlayerInfo(client.player.getUUID());
 				if (entry != null) h = mix(h, entry.getLatency());
 			}
+		}
+		if (cfg.infoHudClock) {
+			h = mix(h, System.currentTimeMillis() / 60_000L);
+			h = mix(h, dev.nitrogenium.governor.ThermalProbe.batteryPercent());
 		}
 		if (cfg.infoHudTemperature) {
 			h = mix(h, Math.round(dev.nitrogenium.governor.ThermalProbe.cpuTemperature()));
@@ -115,13 +119,20 @@ public final class InfoHud {
 		}
 		h = mix(h, (cfg.infoHudCoords ? 1 : 0) | (cfg.infoHudNether ? 2 : 0) | (cfg.infoHudSpeed ? 4 : 0) | (cfg.infoHudFacing ? 8 : 0)
 				| (cfg.infoHudBiome ? 16 : 0) | (cfg.infoHudLight ? 32 : 0) | (cfg.infoHudFps ? 64 : 0) | (cfg.deathCoordinates ? 128 : 0)
-				| (cfg.infoHudTemperature ? 256 : 0) | (cfg.infoHudTime ? 512 : 0));
+				| (cfg.infoHudTemperature ? 256 : 0) | (cfg.infoHudTime ? 512 : 0) | (cfg.infoHudClock ? 1024 : 0));
 		if (cfg.deathCoordinates && cfg.lastDeathDimension != null) {
 			h = mix(h, cfg.lastDeathDimension.hashCode());
 			h = mix(h, ((long) cfg.lastDeathX * 31 + cfg.lastDeathY) * 31 + cfg.lastDeathZ);
 		}
 		h = mix(h, client.getLanguageManager().getSelected().hashCode());
 		return h;
+	}
+
+	/** Blocks per second over the ground, from the distance really covered: also right in a boat, on a horse or on ice. */
+	private static double speed(Entity cam) {
+		Entity e = cam.getRootVehicle();
+		double dx = e.getX() - e.xo, dz = e.getZ() - e.zo;
+		return Math.sqrt(dx * dx + dz * dz) * 20.0;
 	}
 
 	private static long mix(long h, long v) {
@@ -169,9 +180,7 @@ public final class InfoHud {
 			}
 		}
 		if (cfg.infoHudSpeed && cam != null) {
-			var v = cam.getDeltaMovement();
-			double bps = Math.sqrt(v.x * v.x + v.z * v.z) * 20.0;
-			lines.add(Component.translatable("nitrogenium.info.speed", String.format(Locale.ROOT, "%.1f", bps)));
+			lines.add(Component.translatable("nitrogenium.info.speed", String.format(Locale.ROOT, "%.1f", speed(cam))));
 		}
 
 		Direction facing = cam.getDirection();
@@ -216,6 +225,12 @@ public final class InfoHud {
 		if (cfg.infoHudTemperature) {
 			Component t = dev.nitrogenium.gui.hud.Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
 			if (t != null) lines.add(t);
+		}
+		if (cfg.infoHudClock) {
+			String clock = java.time.LocalTime.now().format(CLOCK);
+			int battery = dev.nitrogenium.governor.ThermalProbe.batteryPercent();
+			lines.add(battery >= 0 ? Component.translatable("nitrogenium.info.clock_battery", clock, battery)
+					: Component.translatable("nitrogenium.info.clock", clock));
 		}
 		if (cfg.infoHudTime && world != null) {
 			long time = world.getDayTime();

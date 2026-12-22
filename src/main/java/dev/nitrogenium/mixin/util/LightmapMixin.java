@@ -26,7 +26,7 @@ public abstract class LightmapMixin {
 	@WrapOperation(method = "updateLightTexture", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/GameRenderer;getNightVisionScale(Lnet/minecraft/world/entity/LivingEntity;F)F"))
 	private float nitrogenium$nightVisionStrength(LivingEntity entity, float tickProgress, Operation<Float> original) {
-		if (NitrogeniumConfig.get().fullbright) return 1.0f;
+		if (NitrogeniumConfig.get().fullbright) return (float) NitrogeniumConfig.get().fullbrightStrength;
 		return original.call(entity, tickProgress);
 	}
 }

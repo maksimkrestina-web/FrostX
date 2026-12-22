@@ -44,11 +44,15 @@ public final class Waypoints {
 		public String dimension;
 		public int color;
 		public boolean visible = true;
+		/** Made by a death: goes away once visited, only the last few are kept. */
+		public boolean death;
 		// on-screen label cache (not saved): rebuilt when the shown distance or the name changes
 		transient String label;
 		transient String labelName;
 		transient long labelKey = Long.MIN_VALUE;
 		transient int labelWidth;
+		transient String distance;
+		transient int distanceWidth;
 
 		Waypoint(String name, int x, int y, int z, String dimension, int color) {
 			this.name = name;
@@ -237,6 +241,47 @@ public final class Waypoints {
 		return Component.translatable("nitrogenium.waypoint.default_name", LIST.size() + 1).getString();
 	}
 
+	private static final int MAX_DEATHS = 3;
+	private static int aliveTicks;
+
+	/** Back at the place of a death: its waypoint has done its job. */
+	private static void forgetVisitedDeath(Minecraft client) {
+		String dim = dimension(client);
+		for (int i = 0; i < LIST.size(); i++) {
+			Waypoint w = LIST.get(i);
+			if (!w.death || !dim.equals(w.dimension) || client.player.distanceToSqr(w.x + 0.5, w.y, w.z + 0.5) > 16) continue;
+			LIST.remove(i);
+			save();
+			dev.nitrogenium.util.Ui.overlay(client, Component.translatable("nitrogenium.waypoint.death_reached"));
+			return;
+		}
+	}
+
+	private static final String OVERWORLD = "minecraft:overworld", NETHER = "minecraft:the_nether";
+
+	/**
+	 * Where a waypoint is in the given dimension: its own place, or with "linked dimensions" the
+	 * matching place between Overworld and Nether (1:8). False when it has none there. A linked
+	 * waypoint has no height of its own: y is NaN.
+	 */
+	public static boolean place(Waypoint w, String dimension, double[] out) {
+		double k;
+		if (dimension.equals(w.dimension)) {
+			out[0] = w.x;
+			out[1] = w.y;
+			out[2] = w.z;
+			return true;
+		}
+		if (!NitrogeniumConfig.get().waypointsLinked) return false;
+		if (w.dimension.equals(OVERWORLD) && dimension.equals(NETHER)) k = 1 / 8.0;
+		else if (w.dimension.equals(NETHER) && dimension.equals(OVERWORLD)) k = 8;
+		else return false;
+		out[0] = Math.floor(w.x * k);
+		out[1] = Double.NaN;
+		out[2] = Math.floor(w.z * k);
+		return true;
+	}
+
 	/** Client tick: death waypoint. */
 	public static void onTick(Minecraft client) {
 		if (client.player == null) {
@@ -244,10 +289,17 @@ public final class Waypoints {
 			return;
 		}
 		boolean dead = client.player.isDeadOrDying();
+		aliveTicks = dead ? 0 : aliveTicks + 1;
+		if (aliveTicks > 40 && aliveTicks % 10 == 0) forgetVisitedDeath(client);
 		if (dead && !wasDead && NitrogeniumConfig.get().deathWaypoint) {
 			Waypoint w = addHere(client, Component.translatable("nitrogenium.waypoint.death",
 					java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))).getString());
-			if (w != null) w.color = 0xFFF87171;
+			if (w != null) {
+				w.color = 0xFFF87171;
+				w.death = true;
+				int deaths = 0;
+				for (int i = LIST.size() - 1; i >= 0; i--) if (LIST.get(i).death && ++deaths > MAX_DEATHS) LIST.remove(i);
+			}
 			save();
 		}
 		wasDead = dead;
@@ -274,45 +326,62 @@ public final class Waypoints {
 		haveMatrices = true;
 	}
 
-	/** HUD: a diamond, the name and the distance over every visible waypoint in front of the camera. */
+	private static final double[] AT = new double[3];
+
+	/**
+	 * HUD: a diamond over every visible waypoint in front of the camera. The one looked at has its
+	 * name and distance; the others only a small distance, so many waypoints do not cover the view.
+	 */
 	public static void renderMarkers(GuiGraphics c, Minecraft client) {
 		if (!haveMatrices || LIST.isEmpty() || client.player == null) return;
 		String dim = dimension(client);
-		Font tr = client.font;
-		int sw = c.guiWidth(), sh = c.guiHeight();
-		for (Waypoint w : LIST) {
-			if (!w.visible || !dim.equals(w.dimension)) continue;
-			double dx = w.x + 0.5 - camX, dy = w.y + 1.2 - camY, dz = w.z + 0.5 - camZ;
-			VIEW_PROJ.transform(V.set((float) dx, (float) dy, (float) dz, 1f));
-			if (V.w <= 0.05f) continue;
-			float nx = V.x / V.w, ny = V.y / V.w;
-			if (nx < -1.2f || nx > 1.2f || ny < -1.2f || ny > 1.2f) continue;
-			int sx = Math.round((nx * 0.5f + 0.5f) * sw);
-			int sy = Math.round((0.5f - ny * 0.5f) * sh);
-			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			// what the label shows: whole metres below 1 km, tenths of a km above (sign keeps the two apart)
-			long key = dist < 1000 ? Math.round(dist) : -1L - Math.round(dist / 100.0);
-			if (w.label == null || key != w.labelKey || w.name != w.labelName) {
-				w.label = w.name + "  " + (dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000));
-				w.labelKey = key;
-				w.labelName = w.name;
-				w.labelWidth = tr.width(w.label);
+		// first the plain ones, then the ones with a name on top
+		for (int pass = 0; pass < 2; pass++) {
+			for (Waypoint w : LIST) {
+				if (w.visible && place(w, dim, AT)) marker(c, client.font, w, pass == 1);
 			}
-			String label = w.label;
-			int lw = w.labelWidth;
-			// diamond marker with a dark 1px rim (readable on snow and in caves alike), then a glass label
-			for (int i = 0; i <= 4; i++) {
-				c.fill(sx - i, sy - 4 + i, sx + i + 1, sy - 3 + i, 0xB0000000);
-				c.fill(sx - i, sy + 4 - i, sx + i + 1, sy + 5 - i, 0xB0000000);
-			}
-			for (int i = 0; i <= 3; i++) {
-				c.fill(sx - i, sy - 3 + i, sx + i + 1, sy - 2 + i, w.color);
-				c.fill(sx - i, sy + 3 - i, sx + i + 1, sy + 4 - i, w.color);
-			}
-			int bx = sx - lw / 2 - 4, by = sy - 18;
-			dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
-					dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
-			Gfx.text(c, tr, label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 		}
+	}
+
+	private static void marker(GuiGraphics c, Font tr, Waypoint w, boolean named) {
+		int sw = c.guiWidth(), sh = c.guiHeight();
+		double dx = AT[0] + 0.5 - camX, dy = Double.isNaN(AT[1]) ? 0 : AT[1] + 1.2 - camY, dz = AT[2] + 0.5 - camZ;
+		VIEW_PROJ.transform(V.set((float) dx, (float) dy, (float) dz, 1f));
+		if (V.w <= 0.05f) return;
+		float nx = V.x / V.w, ny = V.y / V.w;
+		if (nx < -1.2f || nx > 1.2f || ny < -1.2f || ny > 1.2f) return;
+		if (named != (Math.abs(nx) < 0.3f && Math.abs(ny) < 0.5f)) return;
+		int sx = Math.round((nx * 0.5f + 0.5f) * sw);
+		int sy = Math.round((0.5f - ny * 0.5f) * sh);
+		double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		// what the label shows: whole metres below 1 km, tenths of a km above (sign keeps the two apart)
+		long key = dist < 1000 ? Math.round(dist) : -1L - Math.round(dist / 100.0);
+		if (w.label == null || key != w.labelKey || w.name != w.labelName) {
+			w.distance = dist < 1000 ? String.format(Locale.ROOT, "%.0f m", dist) : String.format(Locale.ROOT, "%.1f km", dist / 1000);
+			w.label = w.name + "  " + w.distance;
+			w.labelKey = key;
+			w.labelName = w.name;
+			w.labelWidth = tr.width(w.label);
+			w.distanceWidth = tr.width(w.distance);
+		}
+		// diamond marker with a dark 1px rim (readable on snow and in caves alike)
+		int r = named ? 3 : 2;
+		int fill = dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, named ? 0xFF : 0xC0);
+		for (int i = 0; i <= r + 1; i++) {
+			c.fill(sx - i, sy - r - 1 + i, sx + i + 1, sy - r + i, 0xB0000000);
+			c.fill(sx - i, sy + r + 1 - i, sx + i + 1, sy + r + 2 - i, 0xB0000000);
+		}
+		for (int i = 0; i <= r; i++) {
+			c.fill(sx - i, sy - r + i, sx + i + 1, sy - r + 1 + i, fill);
+			c.fill(sx - i, sy + r - i, sx + i + 1, sy + r + 1 - i, fill);
+		}
+		if (!named) {
+			dev.nitrogenium.util.Ui.text(c, tr, w.distance, sx - w.distanceWidth / 2, sy - 13, 0xB0E0F2FE, true);
+			return;
+		}
+		int lw = w.labelWidth, bx = sx - lw / 2 - 4, by = sy - 18;
+		dev.nitrogenium.gui.cryo.CryoTheme.glass(c, bx, by, lw + 8, 12, 0xC00B1017,
+				dev.nitrogenium.gui.cryo.CryoTheme.alpha(w.color, 0xB0));
+		dev.nitrogenium.util.Ui.text(c, tr, w.label, sx - lw / 2, by + 2, dev.nitrogenium.gui.cryo.CryoTheme.TEXT, false);
 	}
 }
