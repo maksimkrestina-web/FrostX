@@ -5,7 +5,7 @@
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
 > **This branch is the Minecraft 26.3 build** (`Nitrogenium-26.3-<version>.jar`, accepts Minecraft `~26.3`, Fabric API `0.170.0+26.3` or newer).
-> Terrain is drawn by vanilla's renderer here (one GL call per layer where the driver has multi-draw indirect, one per chunk section elsewhere), with this mod's back-face culling, shaders and shadows on top. The region renderer that merges draw calls is not ported to 26.x.
+> Where the driver has multi-draw indirect, vanilla already draws a terrain layer in one GL call and is left alone. Elsewhere, as on most phones, this mod's region renderer merges neighbouring chunk sections into shared draws (154 draw calls became 8 in the CI test scene, with an identical image). Not measured on a phone yet.
 > Post-processing shaders, render scale and the light overlay need the OpenGL backend; on Vulkan they stay off and the rest of the mod works.
 > The text below describes the 1.21.11 build.
 
