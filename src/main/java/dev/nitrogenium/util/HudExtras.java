@@ -35,10 +35,16 @@ public final class HudExtras {
 		Minecraft client = Minecraft.getInstance();
 		if (client.options.hideGui || client.level == null || client.player == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+		DangerAlerts.render(c);
+		if (cfg.compassBar) dev.nitrogenium.util.hud.CompassBar.render(c, client);
+		String zoom = Zoom.levelText();
+		if (zoom != null) Ui.text(c, client.font, zoom, (c.guiWidth() - client.font.width(zoom)) / 2, c.guiHeight() / 2 + 14, 0xFFE0F2FE, true);
 		if (cfg.lookAtHud) renderLookAt(c, client);
 		if (cfg.durabilityHud) renderDurability(c, client);
 		if (cfg.effectsHud) renderEffects(c, client);
 		if (cfg.foodInfo) renderFood(c, client);
+		if (cfg.pickupLog) dev.nitrogenium.util.hud.PickupLog.render(c, client);
+		if (cfg.flightHud) dev.nitrogenium.util.hud.FlightPanel.render(c, client);
 		if (cfg.minimap || cfg.waypoints) dev.nitrogenium.util.map.Minimap.render(c, client);
 	}
 
@@ -80,7 +86,7 @@ public final class HudExtras {
 	// effect rows, reused every frame (no lists or boxed colors per frame)
 	private static final java.util.ArrayList<Component> EFFECT_NAMES = new java.util.ArrayList<>();
 	private static final java.util.ArrayList<Component> EFFECT_TIMES = new java.util.ArrayList<>();
-	private static int[] effectColors = new int[8];
+	private static int[] effectColors = new int[8], effectTimeColors = new int[8];
 
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
@@ -115,14 +121,21 @@ public final class HudExtras {
 		times.clear();
 		EFFECT_TIME_W.clear();
 		int w = 40;
-		for (net.minecraft.world.effect.MobEffectInstance e : effects) {
+		// what runs out first stands on top
+		java.util.ArrayList<net.minecraft.world.effect.MobEffectInstance> order = new java.util.ArrayList<>(effects);
+		order.sort(java.util.Comparator.comparingInt(e -> e.isInfiniteDuration() ? Integer.MAX_VALUE : e.getDuration()));
+		for (net.minecraft.world.effect.MobEffectInstance e : order) {
 			if (!e.showIcon()) continue;
 			var type = e.getEffect().value();
 			int amp = e.getAmplifier();
 			Component name = Component.empty().append(type.getDisplayName()).append(amp > 0 && amp < ROMAN.length ? ROMAN[amp] : amp > 0 ? " " + (amp + 1) : "");
 			Component time = net.minecraft.world.effect.MobEffectUtil.formatDuration(e, 1.0f, tickRate);
 			int idx = names.size();
-			if (idx == effectColors.length) effectColors = java.util.Arrays.copyOf(effectColors, idx * 2);
+			if (idx == effectColors.length) {
+				effectColors = java.util.Arrays.copyOf(effectColors, idx * 2);
+				effectTimeColors = java.util.Arrays.copyOf(effectTimeColors, idx * 2);
+			}
+			effectTimeColors[idx] = !e.isInfiniteDuration() && e.getDuration() < 200 ? 0xFFF2C14E : 0xFFE0F2FE;
 			effectColors[idx] = type.isBeneficial() ? 0xFF7CE38B : 0xFFFF7A7A;
 			names.add(name);
 			times.add(time);
@@ -148,13 +161,24 @@ public final class HudExtras {
 		for (int i = 0; i < names.size(); i++) {
 			int y = 3 + i * 11;
 			c.drawString(tr, names.get(i), 4, y, effectColors[i], true);
-			c.drawString(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, 0xFFE0F2FE, true);
+			c.drawString(tr, times.get(i), w - 4 - EFFECT_TIME_W.get(i), y, effectTimeColors[i], true);
 		}
 		HudLayout.end(c);
 	}
 
 	/** How many of the held item the inventory holds in total; arrows for a bow or crossbow. */
 	private static int heldTotal(Minecraft client, ItemStack held) {
+		if (client.player.tickCount == totalTick && held == totalFor) return total;
+		totalTick = client.player.tickCount;
+		totalFor = held;
+		return total = countHeld(client, held);
+	}
+
+	// counted once per tick, not every frame
+	private static int totalTick = -1, total;
+	private static ItemStack totalFor = ItemStack.EMPTY;
+
+	private static int countHeld(Minecraft client, ItemStack held) {
 		var inv = client.player.getInventory();
 		boolean ranged = held.is(net.minecraft.world.item.Items.BOW) || held.is(net.minecraft.world.item.Items.CROSSBOW);
 		int total = 0;
@@ -189,7 +213,12 @@ public final class HudExtras {
 			BlockState state = client.level.getBlockState(bhr.getBlockPos());
 			if (state.isAir()) return;
 			Block block = state.getBlock();
-			if (lookKey != block) setLook(tr, block, Integer.MIN_VALUE, block.getName(), null, false);
+			// 0 = no tool needed, 1 = the held item gets the drop, 2 = it does not
+			int tool = !state.requiresCorrectToolForDrops() || client.player.getAbilities().instabuild ? 0 : client.player.hasCorrectToolForDrops(state) ? 1 : 2;
+			if (lookKey != state || lookTool != tool) {
+				setLook(tr, state, Integer.MIN_VALUE, block.getName(), blockDetail(state, tool), false);
+				lookTool = tool;
+			}
 			if (block != iconBlock) {
 				iconBlock = block;
 				iconStack = new ItemStack(block.asItem());
@@ -220,8 +249,8 @@ public final class HudExtras {
 		int h = hasIcon || detail != null ? 22 : 14;
 		int pw = HudLayout.scaled(w);
 		int defX = (c.guiWidth() - pw) / 2;
-		int below = HudLayout.bottomOfTopPanel(HudLayout.Panel.TELEMETRY, defX, defX + pw);
-		int defY = below > 0 ? below + 3 : 3;
+		int below = Math.max(HudLayout.bottomOfTopPanel(HudLayout.Panel.TELEMETRY, defX, defX + pw), HudLayout.bottomOfTopPanel(HudLayout.Panel.COMPASS, defX, defX + pw));
+		int defY = below > 0 ? below + 9 : 3;
 		HudLayout.begin(c, HudLayout.Panel.LOOK_AT, defX, defY, w, h);
 		CryoTheme.glass(c, 0, 0, w, h, HudLayout.bg(0xA60B1017), HudLayout.border(CryoTheme.BORDER));
 		int tx = 5;
@@ -236,6 +265,30 @@ public final class HudExtras {
 			c.drawString(tr, detail, tx, 12, 0xFFFFFFFF, true);
 		}
 		HudLayout.end(c);
+	}
+
+	private static int lookTool;
+
+	/** Second line for a block: how far a crop has grown, honey, or whether the held tool gets the drop. */
+	private static Component blockDetail(BlockState state, int tool) {
+		Block b = state.getBlock();
+		boolean crop = b instanceof net.minecraft.world.level.block.CropBlock || b instanceof net.minecraft.world.level.block.NetherWartBlock
+				|| b instanceof net.minecraft.world.level.block.CocoaBlock || b instanceof net.minecraft.world.level.block.StemBlock
+				|| b instanceof net.minecraft.world.level.block.SweetBerryBushBlock;
+		boolean hive = b instanceof net.minecraft.world.level.block.BeehiveBlock;
+		if (crop || hive) {
+			for (var p : state.getProperties()) {
+				if (!(p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty ip)) continue;
+				if (!p.getName().equals(crop ? "age" : "honey_level")) continue;
+				int v = state.getValue(ip), max = java.util.Collections.max(ip.getPossibleValues());
+				if (hive) return Component.translatable("nitrogenium.look.honey", v, max).withStyle(v == max ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+				return v == max ? Component.translatable("nitrogenium.look.ripe").withStyle(ChatFormatting.GREEN)
+						: Component.translatable("nitrogenium.look.growth", v * 100 / max).withStyle(ChatFormatting.YELLOW);
+			}
+		}
+		if (tool == 0) return null;
+		return tool == 1 ? Component.translatable("nitrogenium.look.tool_ok").withStyle(ChatFormatting.GREEN)
+				: Component.translatable("nitrogenium.look.tool_wrong").withStyle(ChatFormatting.RED);
 	}
 
 	private static void setLook(Font tr, Object key, int entityId, Component title, Component detail, boolean living) {
@@ -254,6 +307,8 @@ public final class HudExtras {
 	/** Leaving the world: forget everything that was laid out for it. */
 	public static void reset() {
 		lookKey = null;
+		totalTick = -1;
+		totalFor = ItemStack.EMPTY;
 		lookEntityId = Integer.MIN_VALUE;
 		lookHealth = Float.NaN;
 		lookMaxHealth = Float.NaN;

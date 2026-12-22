@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  * (0, 0); {@link #begin} moves and scales them, {@link #end} restores the matrix.
  */
 public final class HudLayout {
-	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY, EFFECTS, MINIMAP }
+	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY, EFFECTS, MINIMAP, COMPASS, PICKUPS, FLIGHT }
 
 	/** True while the panel editor is open: empty panels show sample content. */
 	public static boolean editing;
