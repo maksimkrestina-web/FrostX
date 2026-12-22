@@ -390,7 +390,7 @@ public final class LightOverlay {
 
 	/** Right after the world is drawn. */
 	public static void render(Minecraft client, Matrix4f[] matrices) {
-		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
+		if (broken || !dev.nitrogenium.compat.GlContext.available() || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
 		RenderTarget fb = client.gameRenderer.mainRenderTarget();
 		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
 		Matrix4f proj = null, viewRot = null;

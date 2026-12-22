@@ -178,7 +178,7 @@ public final class PostProcessor {
 	/** Shaders requested and possible this frame. */
 	public static boolean active() {
 		ShaderSettings s = settings();
-		return s.enabled && failure == null && !Compat.shadersActive();
+		return s.enabled && failure == null && !Compat.shadersActive() && dev.nitrogenium.compat.GlContext.available();
 	}
 
 	/** Why the chain is off, or null. */
