@@ -7,7 +7,7 @@ public final class BenchStats {
 	/** What the comparison is worth. */
 	public enum Verdict { FASTER, SLOWER, SAME, CAPPED }
 
-	private static final int[] REFRESH = {60, 90, 120, 144, 165, 240};
+	private static final int[] REFRESH = {30, 60, 90, 120, 144, 165, 240};
 
 	private BenchStats() {
 	}

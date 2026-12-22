@@ -873,6 +873,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("nitrogenium-bench-result");
 		var r = context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.last());
 		if (r == null) throw new AssertionError("The benchmark did not finish");
+		int simple = context.computeOnClient(client -> OptionPages.entries(OptionPages.Tab.SIMPLE).size());
+		if (simple < 15) throw new AssertionError("Options missing on the short page: " + simple);
 		String after = context.computeOnClient(client -> state(client));
 		Nitrogenium.LOGGER.info("[Nitrogenium-Test] benchmark: runs {} fps, off {} on {}, 1% low {} -> {}, work {} -> {} ms, {}; settings {}",
 				java.util.Arrays.toString(r.runs), r.fpsOff, r.fpsOn, r.lowOff, r.lowOn, r.workOff, r.workOn, r.verdict(), before.equals(after) ? "restored" : "CHANGED");

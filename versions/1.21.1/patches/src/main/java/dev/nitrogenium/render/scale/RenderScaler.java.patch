@@ -1,0 +1,85 @@
+@@ -1,7 +1,6 @@
+ package dev.nitrogenium.render.scale;
+ 
+-import com.mojang.blaze3d.opengl.GlStateManager;
+-import com.mojang.blaze3d.opengl.GlTexture;
++import com.mojang.blaze3d.platform.GlStateManager;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+ import com.mojang.blaze3d.pipeline.TextureTarget;
+ import dev.nitrogenium.Nitrogenium;
+@@ -29,8 +28,6 @@
+ 	@Nullable
+ 	private static TextureTarget target;
+ 	private static boolean active;
+-	private static int readFbo;
+-	private static int drawFbo;
+ 	private static boolean failed;
+ 
+ 	private RenderScaler() {
+@@ -39,6 +36,8 @@
+ 	/** Scale the world should use this frame. */
+ 	public static double wantedScale() {
+ 		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
++		// Fabulous graphics composes window-sized layers into the real framebuffer in this version
++		if (Minecraft.useShaderTransparency()) return 1.0;
+ 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+ 		double scale = cfg.renderScale;
+ 		if (cfg.dynamicResolution && cfg.governorEnabled) {
+@@ -60,15 +59,17 @@
+ 		int h = Math.max(1, (int) Math.round(main.height * scale));
+ 		try {
+ 			if (target == null) {
+-				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
++				target = new TextureTarget(w, h, true, Minecraft.ON_OSX);
+ 			} else if (target.width != w || target.height != h) {
+-				target.resize(w, h);
++				target.resize(w, h, Minecraft.ON_OSX);
+ 			}
+ 		} catch (Throwable t) {
+ 			disable("could not create the scaled framebuffer", t);
+ 			return;
+ 		}
+ 		active = true;
++		// 1.21.1 draws into whatever framebuffer is bound: bind ours, with its viewport
++		target.bindWrite(true);
+ 		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
+ 	}
+ 
+@@ -80,31 +81,23 @@
+ 		RenderTarget dst = client.getMainRenderTarget();
+ 		if (src == null) return;
+ 		try {
+-			int srcTex = ((GlTexture) src.getColorTexture()).glId();
+-			int dstTex = ((GlTexture) dst.getColorTexture()).glId();
+ 			GlStateManager._disableScissorTest();
+ 			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
+ 			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
+ 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
+-					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
+-					dstTex, dst.width, dst.height)) {
+-				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
++					&& dev.nitrogenium.render.post.Upscaler.upscale(src.getColorTextureId(), src.width, src.height,
++					dst.getColorTextureId(), dst.width, dst.height)) {
+ 				return;
+ 			}
+-			if (readFbo == 0) {
+-				readFbo = GL30.glGenFramebuffers();
+-				drawFbo = GL30.glGenFramebuffers();
+-			}
+-			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+-			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, srcTex, 0);
+-			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+-			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, dstTex, 0);
++			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, src.frameBufferId);
++			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, dst.frameBufferId);
+ 			int filter = NitrogeniumConfig.get().upscaleFilter == UpscaleFilter.NEAREST ? GL11.GL_NEAREST : GL11.GL_LINEAR;
+ 			GL30.glBlitFramebuffer(0, 0, src.width, src.height,
+ 					0, 0, dst.width, dst.height, GL11.GL_COLOR_BUFFER_BIT, filter);
+-			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+ 		} catch (Throwable t) {
+ 			disable("upscaling failed", t);
++		} finally {
++			dst.bindWrite(true); // the GUI goes to the real framebuffer at full size
+ 		}
+ 	}
+ 

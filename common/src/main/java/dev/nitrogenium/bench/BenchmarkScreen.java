@@ -58,7 +58,7 @@ public final class BenchmarkScreen extends CryoScreen {
 	}
 
 	private static String percent(double v) {
-		return String.format(Locale.ROOT, "%+.0f%%", v);
+		return Math.abs(v) < 0.5 ? "0%" : String.format(Locale.ROOT, "%+.0f%%", v);
 	}
 
 	/** Label, without, with, change in percent, and whether more is better. */
@@ -98,6 +98,7 @@ public final class BenchmarkScreen extends CryoScreen {
 		}
 		int c1 = x + w * 56 / 100, c2 = x + w * 80 / 100, c3 = x + w - 8;
 		panel(c, x, y, w, 20 + 4 * ROW);
+		Ui.text(c, font, Component.translatable("nitrogenium.bench.optimizations"), x + 8, y + 5, CryoTheme.TEXT_DIM, false);
 		right(c, I18n.get("nitrogenium.bench.off"), c1, y + 5, CryoTheme.TEXT_DIM);
 		right(c, I18n.get("nitrogenium.bench.on"), c2, y + 5, CryoTheme.ICE);
 		int ly = y + 18;

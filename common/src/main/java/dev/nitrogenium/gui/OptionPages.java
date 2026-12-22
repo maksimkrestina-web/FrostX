@@ -363,8 +363,7 @@ public final class OptionPages {
 				continue;
 			}
 			OptionControl o = all.get(key);
-			if (o == null) throw new IllegalStateException("No option " + key);
-			out.add(o);
+			if (o != null) out.add(o); // e.g. no shadows on 1.21.1
 		}
 		return out;
 	}

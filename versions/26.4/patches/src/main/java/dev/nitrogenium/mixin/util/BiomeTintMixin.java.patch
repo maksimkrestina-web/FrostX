@@ -1,0 +1,22 @@
+@@ -12,9 +12,9 @@
+ import org.spongepowered.asm.mixin.Mixin;
+ 
+ /**
+- * Grass, leaves and water take the average colour of the biomes around each block (25 biome searches per
+- * block column with the default blend radius). In a CI profile that was a quarter of all worker thread time.
+- * Away from biome borders all of them give the same biome, which {@link BiomeArea} finds out much faster.
++ * Grass, leaves and water take the average colour of the biomes around each block (25 biome lookups per
++ * block column with the default blend radius). Away from
++ * biome borders all of them give the same biome, which {@link BiomeArea} finds out once per chunk section.
+  */
+ @Mixin(ClientLevel.class)
+ public abstract class BiomeTintMixin {
+@@ -23,7 +23,7 @@
+ 		int radius = Minecraft.getInstance().options.biomeBlendRadius().get();
+ 		int x = pos.getX(), z = pos.getZ();
+ 		Holder<Biome> holder = radius <= 0 ? null
+-				: BiomeArea.single(((ClientLevel) (Object) this).getBiomeManager(), x - radius, x + radius, pos.getY(), z - radius, z + radius);
++				: BiomeArea.single((ClientLevel) (Object) this, x - radius, x + radius, pos.getY(), z - radius, z + radius);
+ 		if (holder == null) return original.call(pos, resolver);
+ 		Biome biome = holder.value();
+ 		// a biome may still colour blocks by position (swamp grass): every block is asked, as in the original

@@ -16,6 +16,7 @@ version without being written again.
     python3 tools/mc.py save 26.2         after editing build/mc/26.2: write the differences back
     python3 tools/mc.py refresh           after editing common/: patches written anew
     python3 tools/mc.py rule 26.2 'a' 'b'  new rename rule (regular expression) for 26.2 and up
+    python3 tools/mc.py overrides         files a version replaces whole (edit those by hand)
     python3 tools/mc.py check             every version assembles, and save would change nothing
 
 Needs only Python 3.8+. Then: cd build/mc/26.2 && ./gradlew build
@@ -211,7 +212,8 @@ def difference(v, want):
         a, b = text(have[path]) if path in have else None, text(data)
         if a is not None and b is not None:
             patch = make_patch(a, b)
-            if len(patch) < len(b) * 0.7:
+            # a patch lets later changes of the parent through, a copy hides them: a copy only as the last resort
+            if len(patch) < len(b) * 1.2:
                 patches[path + '.patch'] = patch.encode('utf-8')
                 continue
         own[path] = data
@@ -241,6 +243,12 @@ def save(v, source=None):
             h.write('\n')
         print(f'{v}: {len(patches)} patches, {len(own)} own files, {len(without)} files less than {info["parent"]}')
     CACHE.clear()
+
+
+def overrides(v):
+    """Own files that replace one of the parent: changes made in the parent do not reach them."""
+    parent = tree(layer(v)['parent'])
+    return sorted(p for p in read_tree(os.path.join(ROOT, 'versions', v, 'files')) if p in parent)
 
 
 def check():
@@ -316,6 +324,10 @@ def main(args):
         refresh()
     elif cmd == 'rule':
         add_rule(rest[0], rest[1], rest[2])
+    elif cmd == 'overrides':
+        for v in versions():
+            for p in overrides(v) if v != BASE else []:
+                print(v, p)
     elif cmd == 'check':
         sys.exit(1 if check() else 0)
     else:
