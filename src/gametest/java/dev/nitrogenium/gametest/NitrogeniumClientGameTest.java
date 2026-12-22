@@ -733,7 +733,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
 					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
 			// also proves that the depth buffer is read the right way round: with a wrong distance nothing lands in the map
-			if (!companion && imageDiff(ownOn, ownOff) < 0.02) throw new AssertionError("The own shadow is not visible");
+			if (!companion && imageDiff(ownOn, ownOff) < 0.1) throw new AssertionError("The own shadow is missing or full of holes");
 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
 
 			// colored block light: a closed stone room at night with different light sources
