@@ -4,6 +4,9 @@
 
 **Mobile-first performance engine for Minecraft Java Edition 1.21.11 (Fabric), built as a full Sodium replacement for Android Java launchers.**
 
+> **This branch is the Minecraft 1.21.8 build** (`Nitrogenium-1.21.8-<version>.jar`, accepts Minecraft `>=1.21.6 <1.21.9`, Fabric API `0.136.1+1.21.8` or newer).
+> The text below describes the 1.21.11 build.
+
 | | |
 |---|---|
 | Minecraft | 1.21.11 "Mounts of Mayhem" |
