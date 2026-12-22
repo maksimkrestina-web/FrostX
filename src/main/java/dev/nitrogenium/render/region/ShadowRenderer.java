@@ -24,9 +24,13 @@ import org.lwjgl.opengl.GL32;
  * an orthographic depth render from the sun around the camera. The post chain then reconstructs
  * each pixel's position from depth and compares it with this map (deferred shadows), so the
  * game's own shaders stay untouched. Caller saves and restores GL state.
+ * <p>
+ * The world hardly changes from frame to frame, so its part of the map is kept: it is drawn again only when
+ * the camera moved a few blocks, the light turned or blocks nearby changed. Entities move all the time; they
+ * are drawn into a copy of the kept map, of which only the part they covered before is refreshed.
  */
 public final class ShadowRenderer {
-	private static int program, vao, fbo, depthTex, size, sampler, entityVao, entityVbo, quadIndices, quadIndexCapacity;
+	private static int program, vao, fbo, liveFbo, depthTex, liveTex, size, sampler, entityVao, entityVbo, quadIndices, quadIndexCapacity;
 	private static int locLight, locOffset, locAtlas, locAlpha, locDepth01;
 	/** 1 when the game set clip space depth to 0..1 (26.2+ with ARB_clip_control); the map holds the same values either way. */
 	private static int depth01;
@@ -67,7 +71,33 @@ public final class ShadowRenderer {
 	}
 
 	public static int texture() {
-		return depthTex;
+		return liveUsed ? liveTex : depthTex;
+	}
+
+	// what the kept terrain map was drawn for
+	private static double mapX, mapY, mapZ;
+	private static float mapDistance;
+	private static boolean mapLeaves, mapValid;
+	private static int mapWorld, mapRevision, mapAge;
+	/** The map the shaders read has entities in it: {@link #liveTex} instead of {@link #depthTex}. */
+	private static boolean liveUsed, liveSynced;
+	/** Part of the live map that differs from the kept one (pixels: x0, y0, x1, y1). */
+	private static final int[] LIVE_DIRTY = new int[4], ENTITY_RECT = new int[4];
+	/**
+	 * How far the camera may move from where the map was drawn, as a share of the shadow distance. The shaders
+	 * fade shadows out at 95 % of the distance, so nothing visible ever leaves the kept map.
+	 */
+	private static final double KEEP_SHARE = 0.04;
+	/** While chunks nearby are being rebuilt, the kept map follows every this many shadow frames. */
+	private static final int REBUILD_FRAMES = 4;
+	private static volatile int terrainRevision;
+
+	/** Any thread: the mesh of a section changed. Only sections that can cast a shadow into the map count. */
+	public static void terrainChanged(long section) {
+		double reach = mapDistance + 48;
+		double dx = net.minecraft.core.SectionPos.sectionToBlockCoord(net.minecraft.core.SectionPos.x(section), 8) - mapX;
+		double dz = net.minecraft.core.SectionPos.sectionToBlockCoord(net.minecraft.core.SectionPos.z(section), 8) - mapZ;
+		if (Math.abs(dx) < reach && Math.abs(dz) < reach) terrainRevision++;
 	}
 
 	private static int lastEntityQuads;
@@ -99,7 +129,7 @@ public final class ShadowRenderer {
 	}
 
 	public static void invalidate() {
-		valid = false;
+		valid = mapValid = false;
 	}
 
 	/**
@@ -110,12 +140,13 @@ public final class ShadowRenderer {
 		if (depthTex == 0) return;
 		try {
 			GL11.glDeleteTextures(depthTex);
+			if (liveTex != 0) GL11.glDeleteTextures(liveTex);
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.debug("[Nitrogenium] shadow map release failed", t);
 		}
-		depthTex = 0;
+		depthTex = liveTex = 0;
 		size = 0;
-		valid = false;
+		valid = mapValid = liveUsed = liveSynced = false;
 	}
 
 	private static void init() {
@@ -168,6 +199,7 @@ public final class ShadowRenderer {
 			sampler = 0;
 		}
 		fbo = GL30.glGenFramebuffers();
+		liveFbo = GL30.glGenFramebuffers();
 	}
 
 	private static int link(String vs, String fs) {
@@ -199,17 +231,25 @@ public final class ShadowRenderer {
 
 	private static void ensureSize(int res) {
 		if (size == res && depthTex != 0) return;
-		if (depthTex == 0) depthTex = GL11.glGenTextures();
 		size = res;
-		GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTex);
+		mapValid = liveSynced = liveUsed = false;
+		if (depthTex == 0) depthTex = GL11.glGenTextures();
+		attach(depthTex, fbo, res);
+		// the second map is made when there are entities to draw
+		if (liveTex != 0) GL11.glDeleteTextures(liveTex);
+		liveTex = 0;
+	}
+
+	private static void attach(int texture, int framebuffer, int res) {
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, res, res, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL30.GL_CLAMP_TO_EDGE);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL30.GL_CLAMP_TO_EDGE);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
-		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-		GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTex, 0);
+		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+		GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, texture, 0);
 		GL20.glDrawBuffers(GL11.GL_NONE);
 		GL11.glReadBuffer(GL11.GL_NONE);
 		int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
@@ -231,64 +271,100 @@ public final class ShadowRenderer {
 			ensureSize(resolution);
 
 			var cam = client.gameRenderer.mainCamera().position();
-			originX = (int) Math.floor(cam.x);
-			originY = (int) Math.floor(cam.y);
-			originZ = (int) Math.floor(cam.z);
-			Vector3f center = CENTER.set((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
-
 			Vector3f want = DIR.set(lightDir).normalize();
 			if (!stableDirSet || want.dot(STABLE_DIR) < TURN_STEP_COS) {
 				STABLE_DIR.set(want);
 				stableDirSet = true;
+				mapValid = false;
 			}
-			Vector3f dir = STABLE_DIR;
-			Vector3f up = Math.abs(dir.y) > 0.99f ? UP.set(1, 0, 0) : UP.set(0, 0, 1);
-			Matrix4f view = VIEW.identity().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
-			// Snap the centre to whole shadow texels so the map does not shimmer while moving. The grid
-			// is anchored to the world, not to the block origin: snapping relative to the origin moved
-			// the whole grid by a fraction of a texel every time the camera crossed a block boundary,
-			// which made every shadow edge flicker while walking. Done in double precision.
-			Vector4f c = view.transform(C4.set(center, 1f));
-			double texel = 2.0 * distance / resolution;
-			double ax = view.m00() * cam.x + view.m10() * cam.y + view.m20() * cam.z;
-			double ay = view.m01() * cam.x + view.m11() * cam.y + view.m21() * cam.z;
-			double ox = view.m00() * (double) originX + view.m10() * (double) originY + view.m20() * (double) originZ;
-			double oy = view.m01() * (double) originX + view.m11() * (double) originY + view.m21() * (double) originZ;
-			c.x = (float) (Math.floor(ax / texel) * texel - ox + view.m30());
-			c.y = (float) (Math.floor(ay / texel) * texel - oy + view.m31());
-			float depthRange = Math.max(256f, distance * 3f);
-			lightMat.identity()
-					.ortho(-distance, distance, -distance, distance, -depthRange, depthRange)
-					.translate(-c.x, -c.y, -c.z)
-					.mul(view);
-
-			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-			GL11.glViewport(0, 0, resolution, resolution);
-			GL11.glEnable(GL11.GL_DEPTH_TEST);
-			GL11.glDepthFunc(GL11.GL_LESS);
-			GL11.glDepthMask(true);
-			GL11.glColorMask(false, false, false, false);
-			GL11.glClearDepth(1.0);
-			GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
-			GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-			GL11.glPolygonOffset(1.5f, 3.0f);
-			GL11.glDisable(GL11.GL_CULL_FACE);
-
-			float[] m = lightMat.get(MATRIX);
-			int atlas = atlasTexture(client);
-			GL13.glActiveTexture(GL13.GL_TEXTURE0);
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
-			if (sampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, sampler);
+			int world = System.identityHashCode(client.level), revision = terrainRevision;
+			double mx = cam.x - mapX, my = cam.y - mapY, mz = cam.z - mapZ, keep = distance * KEEP_SHARE;
+			mapAge++;
+			boolean redraw = !mapValid || mapWorld != world || mapDistance != distance || mapLeaves != leaves
+					|| mx * mx + my * my + mz * mz > keep * keep || (revision != mapRevision && mapAge >= REBUILD_FRAMES);
 			int draws = 0;
-			GL30.glBindVertexArray(vao);
-			drawTerrain(client, ChunkSectionLayer.SOLID, false, m, distance);
-			draws += terrainDraws;
-			drawTerrain(client, ChunkSectionLayer.CUTOUT, leaves && atlas != 0, m, distance);
-			draws += terrainDraws;
+			float[] m;
+			if (redraw) {
+				originX = (int) Math.floor(cam.x);
+				originY = (int) Math.floor(cam.y);
+				originZ = (int) Math.floor(cam.z);
+				mapX = cam.x;
+				mapY = cam.y;
+				mapZ = cam.z;
+				mapWorld = world;
+				mapDistance = distance;
+				mapLeaves = leaves;
+				mapRevision = revision;
+				mapAge = 0;
+				liveSynced = false;
+				Vector3f center = CENTER.set((float) (cam.x - originX), (float) (cam.y - originY), (float) (cam.z - originZ));
+				Vector3f dir = STABLE_DIR;
+				Vector3f up = Math.abs(dir.y) > 0.99f ? UP.set(1, 0, 0) : UP.set(0, 0, 1);
+				Matrix4f view = VIEW.identity().lookAt(dir.x, dir.y, dir.z, 0, 0, 0, up.x, up.y, up.z);
+				// Snap the centre to whole shadow texels so the map does not shimmer while moving. The grid
+				// is anchored to the world, not to the block origin: snapping relative to the origin moved
+				// the whole grid by a fraction of a texel every time the camera crossed a block boundary,
+				// which made every shadow edge flicker while walking. Done in double precision.
+				Vector4f c = view.transform(C4.set(center, 1f));
+				double texel = 2.0 * distance / resolution;
+				double ax = view.m00() * cam.x + view.m10() * cam.y + view.m20() * cam.z;
+				double ay = view.m01() * cam.x + view.m11() * cam.y + view.m21() * cam.z;
+				double ox = view.m00() * (double) originX + view.m10() * (double) originY + view.m20() * (double) originZ;
+				double oy = view.m01() * (double) originX + view.m11() * (double) originY + view.m21() * (double) originZ;
+				c.x = (float) (Math.floor(ax / texel) * texel - ox + view.m30());
+				c.y = (float) (Math.floor(ay / texel) * texel - oy + view.m31());
+				float depthRange = Math.max(256f, distance * 3f);
+				lightMat.identity()
+						.ortho(-distance, distance, -distance, distance, -depthRange, depthRange)
+						.translate(-c.x, -c.y, -c.z)
+						.mul(view);
+
+				GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+				drawState(resolution);
+				GL11.glClearDepth(1.0);
+				GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+
+				m = lightMat.get(MATRIX);
+				int atlas = atlasTexture(client);
+				GL13.glActiveTexture(GL13.GL_TEXTURE0);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
+				if (sampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, sampler);
+				GL30.glBindVertexArray(vao);
+				drawTerrain(client, ChunkSectionLayer.SOLID, false, m, distance);
+				draws += terrainDraws;
+				drawTerrain(client, ChunkSectionLayer.CUTOUT, leaves && atlas != 0, m, distance);
+				draws += terrainDraws;
+
+				mapValid = true;
+			} else {
+				m = lightMat.get(MATRIX);
+			}
 
 			// entities, players and block entities captured during this frame (camera-relative)
 			lastEntityQuads = 0;
-			if (entityVerts != null && entityCount >= 4) {
+			liveUsed = false;
+			float ex = (float) (cam.x - originX), ey = (float) (cam.y - originY), ez = (float) (cam.z - originZ);
+			if (entityVerts != null && entityCount >= 4 && entityRect(entityVerts, entityCount, ex, ey, ez, m, resolution)) {
+				if (liveTex == 0) {
+					liveTex = GL11.glGenTextures();
+					attach(liveTex, liveFbo, resolution);
+					liveSynced = false;
+				}
+				// back to terrain only: the whole map after the terrain was drawn, else where entities were before
+				if (!liveSynced) {
+					LIVE_DIRTY[0] = LIVE_DIRTY[1] = 0;
+					LIVE_DIRTY[2] = LIVE_DIRTY[3] = resolution;
+				}
+				GL11.glDepthMask(true);
+				GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, liveFbo);
+				GL30.glBlitFramebuffer(LIVE_DIRTY[0], LIVE_DIRTY[1], LIVE_DIRTY[2], LIVE_DIRTY[3],
+						LIVE_DIRTY[0], LIVE_DIRTY[1], LIVE_DIRTY[2], LIVE_DIRTY[3], GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+				System.arraycopy(ENTITY_RECT, 0, LIVE_DIRTY, 0, 4);
+				liveSynced = liveUsed = true;
+
+				GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, liveFbo);
+				drawState(resolution);
 				GL20.glUseProgram(program);
 				GL20.glUniformMatrix4fv(locLight, false, m);
 				GL20.glUniform1i(locAtlas, 0);
@@ -303,7 +379,7 @@ public final class ShadowRenderer {
 				GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
 				GL20.glDisableVertexAttribArray(1);
 				GL20.glUniform1i(locAlpha, 0);
-				GL20.glUniform3f(locOffset, center.x, center.y, center.z);
+				GL20.glUniform3f(locOffset, ex, ey, ez);
 				int quads = entityCount / 4;
 				GL11.glDrawElements(GL11.GL_TRIANGLES, quads * 6, GL11.GL_UNSIGNED_INT, 0L);
 				lastEntityQuads = quads;
@@ -318,6 +394,38 @@ public final class ShadowRenderer {
 			Nitrogenium.LOGGER.error("[Nitrogenium] Shadows disabled", t);
 			return false;
 		}
+	}
+
+	private static void drawState(int resolution) {
+		GL11.glViewport(0, 0, resolution, resolution);
+		GL11.glEnable(GL11.GL_DEPTH_TEST);
+		GL11.glDepthFunc(GL11.GL_LESS);
+		GL11.glDepthMask(true);
+		GL11.glColorMask(false, false, false, false);
+		GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+		GL11.glPolygonOffset(1.5f, 3.0f);
+		GL11.glDisable(GL11.GL_CULL_FACE);
+	}
+
+	/** Pixels of the map the captured entities touch, into {@link #ENTITY_RECT}. False if they are all outside. */
+	private static boolean entityRect(float[] v, int count, float ox, float oy, float oz, float[] m, int resolution) {
+		float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+		float m0 = m[0], m4 = m[4], m8 = m[8], m1 = m[1], m5 = m[5], m9 = m[9];
+		for (int i = 0, n = count * 3; i < n; i += 3) {
+			float x = v[i], y = v[i + 1], z = v[i + 2];
+			float lx = m0 * x + m4 * y + m8 * z, ly = m1 * x + m5 * y + m9 * z;
+			if (lx < x0) x0 = lx;
+			if (lx > x1) x1 = lx;
+			if (ly < y0) y0 = ly;
+			if (ly > y1) y1 = ly;
+		}
+		float cx = m0 * ox + m4 * oy + m8 * oz + m[12], cy = m1 * ox + m5 * oy + m9 * oz + m[13];
+		float half = resolution * 0.5f;
+		ENTITY_RECT[0] = (int) Math.max(0, Math.floor((x0 + cx + 1f) * half) - 2);
+		ENTITY_RECT[1] = (int) Math.max(0, Math.floor((y0 + cy + 1f) * half) - 2);
+		ENTITY_RECT[2] = (int) Math.min(resolution, Math.ceil((x1 + cx + 1f) * half) + 2);
+		ENTITY_RECT[3] = (int) Math.min(resolution, Math.ceil((y1 + cy + 1f) * half) + 2);
+		return ENTITY_RECT[0] < ENTITY_RECT[2] && ENTITY_RECT[1] < ENTITY_RECT[3];
 	}
 
 	/** One layer of every section the light sees. */
