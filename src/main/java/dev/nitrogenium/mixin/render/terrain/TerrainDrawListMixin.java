@@ -30,7 +30,7 @@ public abstract class TerrainDrawListMixin {
 		FrameProfiler.begin(FrameProfiler.DRAW);
 		Minecraft client = Minecraft.getInstance();
 		var camera = client.gameRenderer.mainCamera().position();
-		FaceCulling.beginFrame(camera.x, camera.y, camera.z);
+		FaceCulling.beginFrame(camera.x, camera.y, camera.z, false);
 		AnimationVisibility.beginFrame(client);
 	}
 

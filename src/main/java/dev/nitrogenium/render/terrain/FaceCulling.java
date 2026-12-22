@@ -17,6 +17,9 @@ public final class FaceCulling {
 	private static final double MARGIN = 1.0;
 	private static final int MIN_SAVED_QUADS = 48;
 	private static final int QUADS_PER_EXTRA_DRAW = 128;
+	/** With multi-draw indirect a further range is 20 bytes in a buffer, not a driver call. */
+	private static final int INDIRECT_MIN_SAVED_QUADS = 16;
+	private static int minSaved = MIN_SAVED_QUADS, perExtraDraw = QUADS_PER_EXTRA_DRAW;
 
 	private static double camX, camY, camZ;
 	private static boolean enabled;
@@ -36,8 +39,10 @@ public final class FaceCulling {
 	}
 
 	/** Start of the terrain draw list: camera position for this frame. */
-	public static void beginFrame(double x, double y, double z) {
-		beginFrame(x, y, z, NitrogeniumConfig.get().directionalFaceCulling, EnvironmentDetector.get().driver().allowMultiDrawIndirect());
+	public static void beginFrame(double x, double y, double z, boolean indirect) {
+		minSaved = indirect ? INDIRECT_MIN_SAVED_QUADS : MIN_SAVED_QUADS;
+		perExtraDraw = indirect ? INDIRECT_MIN_SAVED_QUADS : QUADS_PER_EXTRA_DRAW;
+		beginFrame(x, y, z, NitrogeniumConfig.get().directionalFaceCulling, indirect || EnvironmentDetector.get().driver().allowMultiDrawIndirect());
 	}
 
 	static void beginFrame(double x, double y, double z, boolean on, boolean split) {
@@ -82,7 +87,7 @@ public final class FaceCulling {
 			quadsCulled += r.totalQuads;
 			return false;
 		}
-		if (culled >= MIN_SAVED_QUADS) {
+		if (culled >= minSaved) {
 			int n = 0;
 			if (allowSplit) {
 				// visible groups merged into contiguous ranges
@@ -97,7 +102,7 @@ public final class FaceCulling {
 					}
 				}
 			}
-			if (n == 0 || (n > 1 && culled < QUADS_PER_EXTRA_DRAW * (n - 1))) {
+			if (n == 0 || (n > 1 && culled < perExtraDraw * (n - 1))) {
 				RANGE_START[0] = r.start[first];
 				RANGE_END[0] = r.start[last] + r.count[last];
 				n = 1;
