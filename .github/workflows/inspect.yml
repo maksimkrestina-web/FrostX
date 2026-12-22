@@ -52,6 +52,25 @@ jobs:
               line = line.strip()
               if not line or line.startswith('#'): continue
               cls, _, method = line.partition(' ')
+              if method == '@dump':
+                  # "<regex> @dump": declarations and call listings of every class whose path matches,
+                  # written to decl.txt.gz / calls.txt.gz next to the text output
+                  import zipfile, gzip
+                  with zipfile.ZipFile(jar) as z:
+                      names = sorted(n[:-6] for n in z.namelist() if n.endswith('.class') and re.search(cls, n))
+                  print(f'===== dump {cls}: {len(names)} classes')
+                  def pick(l):
+                      return re.search(r'invoke|getfield|putfield|getstatic|putstatic|return|athrow|monitor| new |ldc|checkcast|instanceof', l)
+                  with gzip.open('decl.txt.gz', 'at') as d, gzip.open('calls.txt.gz', 'at') as c:
+                      for i in range(0, len(names), 200):
+                          part = [n.replace('/', '.') for n in names[i:i + 200]]
+                          for flags, f in (([], d), (['-c'], c)):
+                              out = subprocess.run(['javap', '-p', *flags, '-cp', jar, *part], capture_output=True, text=True).stdout
+                              for l in out.splitlines():
+                                  if l.startswith('Compiled from'): continue
+                                  if flags and l.startswith('    ') and not pick(l): continue
+                                  f.write(l + '\n')
+                  continue
               if method.startswith('@grepjar'):
                   # "@grepjar": classes whose bytes contain the string cls (constant pool search)
                   import zipfile
@@ -100,7 +119,7 @@ jobs:
         shell: bash
         run: |
           branch="inspect-results/${GITHUB_REF_NAME//\//-}"
-          mkdir -p /tmp/out && cp inspect-output.txt /tmp/out/ && cd /tmp/out
+          mkdir -p /tmp/out && cp inspect-output.txt *.txt.gz /tmp/out/ 2>/dev/null; cp inspect-output.txt /tmp/out/ && cd /tmp/out
           git init -q -b "$branch" && git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m inspect
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
