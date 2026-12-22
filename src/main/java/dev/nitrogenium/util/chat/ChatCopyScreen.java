@@ -6,15 +6,19 @@ import dev.nitrogenium.gui.cryo.CryoTheme;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom. */
+/** Chat history in the menu style: one glass card per message, a tap copies it. Newest at the bottom; the field on top filters. */
 public final class ChatCopyScreen extends CryoScreen {
 	private static final int LINE = 10, PAD = 4, GAP = 3;
-	private final List<ChatCopy.Entry> entries = ChatCopy.snapshot();
+	private final List<ChatCopy.Entry> all = ChatCopy.snapshot();
+	private List<ChatCopy.Entry> entries = all;
+	private EditBox search;
+	private String query = "";
 	private final List<List<FormattedCharSequence>> wrapped = new ArrayList<>();
 	private final List<Integer> tops = new ArrayList<>();
 	private int contentH;
@@ -37,7 +41,7 @@ public final class ChatCopyScreen extends CryoScreen {
 	}
 
 	private int top() {
-		return HEADER + 18;
+		return HEADER + 28;
 	}
 
 	private int bottom() {
@@ -46,6 +50,29 @@ public final class ChatCopyScreen extends CryoScreen {
 
 	@Override
 	protected void init() {
+		int fw = Math.min(150, (right() - left()) / 2);
+		search = field(right() - fw, HEADER + 4, fw, 20, Component.translatable("nitrogenium.chat.search"));
+		search.setMaxLength(40);
+		search.setHint(Component.translatable("nitrogenium.chat.search").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+		search.setValue(query);
+		addRenderableWidget(search);
+		wrap();
+		addRenderableWidget(new CryoButton(width / 2 - 60, height - 26, 120, 20, Component.translatable("gui.done"), b -> onClose()).primary());
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (search == null || search.getValue().equals(query)) return;
+		query = search.getValue();
+		String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+		entries = q.isEmpty() ? all : all.stream().filter(e -> e.plain().toLowerCase(java.util.Locale.ROOT).contains(q)).toList();
+		copied = -1;
+		wrap();
+	}
+
+	/** Lays the shown messages out and scrolls to the newest. */
+	private void wrap() {
 		wrapped.clear();
 		tops.clear();
 		int w = right() - left() - 2 * PAD - 10;
@@ -58,7 +85,6 @@ public final class ChatCopyScreen extends CryoScreen {
 		}
 		contentH = y;
 		scroll = Math.max(0, contentH - (bottom() - top()));
-		addRenderableWidget(new CryoButton(width / 2 - 60, height - 26, 120, 20, Component.translatable("gui.done"), b -> onClose()).primary());
 	}
 
 	private int entryAt(double y) {
@@ -72,11 +98,13 @@ public final class ChatCopyScreen extends CryoScreen {
 
 	@Override
 	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		c.drawString(font, Component.translatable("nitrogenium.chat.copy_hint"), left(), HEADER + 5, CryoTheme.TEXT_DIM, false);
+		fieldFrame(c, search);
+		String hint = Component.translatable("nitrogenium.chat.copy_hint").getString();
+		c.drawString(font, CryoTheme.fit(font, hint, search.getX() - 12 - left()), left(), HEADER + 10, CryoTheme.TEXT_DIM, false);
 		int top = top(), bottom = bottom();
 		if (entries.isEmpty()) {
 			panel(c, left(), top, right() - left(), 30);
-			c.drawCenteredString(font, Component.translatable("nitrogenium.chat.copy_empty"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			c.drawCenteredString(font, Component.translatable(all.isEmpty() ? "nitrogenium.chat.copy_empty" : "nitrogenium.chat.search_none"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		c.enableScissor(left(), top, right(), bottom);
