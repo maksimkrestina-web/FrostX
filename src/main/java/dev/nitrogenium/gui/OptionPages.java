@@ -162,9 +162,6 @@ public final class OptionPages {
 	private static Component shadowStatus() {
 		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
 		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
-		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
-			return Component.translatable("nitrogenium.status.shadows_need_regions").withStyle(net.minecraft.ChatFormatting.GOLD);
-		}
 		return Component.empty();
 	}
 
