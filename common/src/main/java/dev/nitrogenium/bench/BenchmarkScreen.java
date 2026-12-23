@@ -68,6 +68,12 @@ public final class BenchmarkScreen extends CryoScreen {
 		rebuildWidgets();
 	}
 
+	/** A paused game sends no chunks, and the way back from a flight needs them. */
+	@Override
+	public boolean isPauseScreen() {
+		return super.isPauseScreen() && !Flight.open();
+	}
+
 	@Override
 	public void tick() {
 		super.tick();

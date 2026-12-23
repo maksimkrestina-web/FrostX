@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
@@ -37,7 +36,7 @@ public final class Flight {
 
 	/** Everything needed to put the player back. */
 	private static final class Return {
-		String world, dimension, mode;
+		String dimension, mode;
 		double x, y, z;
 		float yaw, pitch;
 		boolean flying;
@@ -47,16 +46,23 @@ public final class Flight {
 	private static Lane lane;
 	private static double height;
 	private static int chunks;
-	private static boolean fileRead;
+	/** The world whose file has been looked at. */
+	private static IntegratedServer visited;
 	/** Set from the start of a flight until the server has put the player back. */
 	private static volatile Return back;
-	private static volatile boolean returning;
+	/** A step of the way back is running on the server. */
+	private static volatile boolean busy;
+	/** Who is on the way back, whether they were sent off, and for how many ticks their land is awaited. */
+	private static LocalPlayer traveller;
+	private static boolean sent;
+	private static int waited;
 
 	private Flight() {
 	}
 
-	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("nitrogenium").resolve("flight-return.json");
+	/** In the folder of the world: another world is not concerned, and a copy of this one knows it too. */
+	private static Path file(IntegratedServer server) {
+		return server.getWorldPath(LevelResource.ROOT).resolve("nitrogenium-flight-return.json");
 	}
 
 	/** Why a flight cannot start here (a translation key), or null. */
@@ -89,7 +95,6 @@ public final class Flight {
 		height = level.dimensionType().hasSkyLight() ? ground + 80 : 90;
 
 		Return r = new Return();
-		r.world = id(server);
 		r.dimension = level.dimension().toString();
 		r.mode = client.gameMode.getPlayerMode().name();
 		r.x = p.getX();
@@ -99,13 +104,14 @@ public final class Flight {
 		r.pitch = p.getXRot();
 		r.flying = p.getAbilities().flying;
 		try {
-			Files.createDirectories(file().getParent());
-			Files.writeString(file(), GSON.toJson(r), StandardCharsets.UTF_8);
+			Files.writeString(file(server), GSON.toJson(r), StandardCharsets.UTF_8);
 		} catch (java.io.IOException e) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not note where the player stands: {}", e.toString());
 			return "nitrogenium.bench.flight.no_land";
 		}
 		back = r;
+		sent = false;
+		waited = 0;
 		UUID who = p.getUUID();
 		double x = lane.x() + 0.5, y = height, z = lane.z() + 0.5;
 		server.execute(() -> {
@@ -120,10 +126,6 @@ public final class Flight {
 
 	private static boolean inside(Minecraft client, double way) {
 		return client.level.getWorldBorder().isWithinBounds(lane.x() + lane.dx() * way, lane.z() + lane.dz() * way);
-	}
-
-	private static String id(IntegratedServer server) {
-		return server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().toString();
 	}
 
 	private static long key(int rx, int rz) {
@@ -185,46 +187,93 @@ public final class Flight {
 
 	/** Every client tick: finishes a way back that a closed or killed game left open. */
 	public static void onTick(Minecraft client) {
-		if (!fileRead) {
-			fileRead = true;
-			try {
-				if (Files.isRegularFile(file())) back = GSON.fromJson(Files.readString(file(), StandardCharsets.UTF_8), Return.class);
-			} catch (Exception e) {
-				Nitrogenium.LOGGER.warn("[Nitrogenium] Could not read {}: {}", file(), e.toString());
+		IntegratedServer server = client.getSingleplayerServer();
+		if (server != visited) {
+			visited = server;
+			back = null;
+			if (server != null) {
+				Path f = file(server);
+				try {
+					if (Files.isRegularFile(f)) back = GSON.fromJson(Files.readString(f, StandardCharsets.UTF_8), Return.class);
+				} catch (Exception e) {
+					Nitrogenium.LOGGER.warn("[Nitrogenium] Could not read {}: {}", f, e.toString());
+				}
 			}
 		}
 		if (back != null && !Benchmark.running()) goBack(client);
 	}
 
-	/** Position and game mode from before the flight. Without a world this waits for the next visit. */
+	/**
+	 * Position and game mode from before the flight, in two steps: first the place, still as a spectator,
+	 * and the game mode only when the land there has arrived. A player in survival mode would otherwise
+	 * fall through ground the client does not have yet, and the server accepts that until its next tick.
+	 * Called every tick until done. Without a world this waits for the next visit.
+	 */
 	static void goBack(Minecraft client) {
 		Return r = back;
 		IntegratedServer server = client.getSingleplayerServer();
 		LocalPlayer p = client.player;
-		if (r == null || returning || server == null || p == null || !id(server).equals(r.world)) return;
-		returning = true;
-		UUID who = p.getUUID();
-		p.setYRot(r.yaw);
-		p.setXRot(r.pitch);
+		if (r == null || busy || server == null || p == null || client.level == null) return;
+		if (p != traveller) { // a new visit to the world starts over
+			traveller = p;
+			sent = false;
+			waited = 0;
+		}
+		if (!sent) {
+			sent = true;
+			p.setYRot(r.yaw);
+			p.setXRot(r.pitch);
+			onServer(server, p.getUUID(), r, sp -> {
+				sp.setGameMode(GameType.SPECTATOR);
+				move(sp, r);
+			});
+			return;
+		}
+		if (client.isPaused()) return; // no chunks come in a paused game
+		boolean there = !p.level().dimension().toString().equals(r.dimension)
+				|| Math.abs(p.getX() - r.x) < 16 && Math.abs(p.getZ() - r.z) < 16 && landAt(client, r);
+		if (!there && ++waited < 400) return;
+		onServer(server, p.getUUID(), r, sp -> {
+			move(sp, r);
+			sp.noPhysics = false; // otherwise walls let the player through until the next tick
+			sp.resetFallDistance();
+			GameType mode = GameType.valueOf(r.mode);
+			sp.setGameMode(mode);
+			if (mode == GameType.CREATIVE) sp.getAbilities().flying = r.flying;
+			sp.onUpdateAbilities();
+			server.getPlayerList().saveAll();
+			Files.deleteIfExists(file(server));
+			if (back == r) back = null;
+			Nitrogenium.LOGGER.info("[Nitrogenium] Player is back at {} {} {} in {} mode", r.x, r.y, r.z, r.mode);
+		});
+	}
+
+	/** The chunk the player stood in and its neighbours are on the client. */
+	private static boolean landAt(Minecraft client, Return r) {
+		int x = (int) Math.floor(r.x) >> 4, z = (int) Math.floor(r.z) >> 4;
+		for (int i = 0; i < 9; i++) if (!client.level.getChunkSource().hasChunk(x + i % 3 - 1, z + i / 3 - 1)) return false;
+		return true;
+	}
+
+	private static void move(ServerPlayer sp, Return r) {
+		if (sp.level().dimension().toString().equals(r.dimension)) sp.teleportTo(r.x, r.y, r.z);
+	}
+
+	private interface Step {
+		void on(ServerPlayer sp) throws Exception;
+	}
+
+	private static void onServer(IntegratedServer server, UUID who, Return r, Step step) {
+		busy = true;
 		server.execute(() -> {
 			try {
 				ServerPlayer sp = server.getPlayerList().getPlayer(who);
-				if (sp == null) return; // leaving the world just now: again on the next visit
-				if (sp.level().dimension().toString().equals(r.dimension)) sp.teleportTo(r.x, r.y, r.z);
-				sp.resetFallDistance();
-				GameType mode = GameType.valueOf(r.mode);
-				sp.setGameMode(mode);
-				if (mode == GameType.CREATIVE) sp.getAbilities().flying = r.flying;
-				sp.onUpdateAbilities();
-				server.getPlayerList().saveAll();
-				Files.deleteIfExists(file());
-				back = null;
-				Nitrogenium.LOGGER.info("[Nitrogenium] Player is back at {} {} {} in {} mode", r.x, r.y, r.z, r.mode);
+				if (sp != null) step.on(sp); // else leaving the world just now: again on the next visit
 			} catch (Exception e) {
 				Nitrogenium.LOGGER.error("[Nitrogenium] Could not bring the player back", e);
-				back = null; // the file stays for the next start of the game
+				if (back == r) back = null; // the file stays for the next visit
 			} finally {
-				returning = false;
+				busy = false;
 			}
 		});
 	}
