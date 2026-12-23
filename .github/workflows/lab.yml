@@ -1,0 +1,26 @@
+name: Menu pictures
+on: { push: { branches: [ 'lab/shots' ] } }
+permissions: { contents: write }
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults: { run: { working-directory: build/mc/1.21.11 } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: python3 tools/mc.py assemble 1.21.11 && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1' }
+        run: for i in 1 2; do timeout 15m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; grep -q "BUILD SUCCESSFUL" gametest.log && break; done
+      - if: always()
+        shell: bash
+        run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; git init -q -b s
+          { echo "commit: $GITHUB_SHA"; grep -n "error:\|Exception\|AssertionError\|BUILD" "$P/gametest.log" | head -40; } > result.txt
+          find "$P/build/run" -path "*screenshots*" -name "*.png" -exec cp {} . \;
+          git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/shots"
