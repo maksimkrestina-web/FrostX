@@ -45,7 +45,7 @@ void main() {
     if (tag > TAG_LAMP && tag < TAG_LAMP + 15.5) {
         // the bright part of the texture is the flame, the rest is wood or metal
         float level = (tag - TAG_LAMP) / 15.0, bright = max(tex.r, max(tex.g, tex.b));
-        s.glow = smoothstep(0.42, 0.92, bright) * level * level * 5.0 * nfLook.x;
+        s.glow = smoothstep(0.42, 0.92, bright) * level * level * (tag > TAG_LAMP + 14.5 ? 2.4 : 3.6) * nfLook.x;
     }
     if (nfWind.w > 0.0 && n.y > 0.5 && s.leaf < 0.5) {
         // rain: wet stone and earth are darker

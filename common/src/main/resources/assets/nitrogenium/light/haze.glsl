@@ -17,7 +17,7 @@ vec4 haze(vec3 rel) {
             vec3 tint = nfFogColor.rgb / max(max(nfFogColor.r, max(nfFogColor.g, nfFogColor.b)), 1e-3);
             tint = mix(tint, vec3(0.25, 0.62, 0.8), 0.5);
             vec3 left = exp(-dist * waterDim(tint) * 0.55);
-            vec3 glow = waterGlow(tint, max(nfMedium.w, 0.25)) * 1.6 * (1.0 + 1.5 * max(0.0, dir.y));
+            vec3 glow = waterGlow(tint, max(nfMedium.w, 0.25)) * 0.8 * (1.0 + 1.5 * max(0.0, dir.y));
             return vec4(glow * (1.0 - left), dot(left, vec3(0.3, 0.4, 0.3)));
         }
         float thick = sat((dist - nfMedium.y) / max(nfMedium.z - nfMedium.y, 0.01));

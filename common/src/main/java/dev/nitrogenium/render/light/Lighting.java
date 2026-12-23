@@ -492,7 +492,7 @@ public final class Lighting {
 				PASSES.dropHistory();
 				averaged = 0;
 			}
-			int glow = PASSES.glow(light, fresh ? 1f : 1f - (float) Math.exp(-dt * 1.7f), (float) s.adaptation);
+			int glow = PASSES.glow(light, fresh ? 1f : 1f - (float) Math.exp(-dt * 1.7f), (float) s.adaptation * (SKY.dimension == 0 ? 1f : 0.45f));
 			set(GRADE, (float) Math.pow(2, s.exposure), (float) s.contrast, (float) s.saturation, (float) s.warmth);
 			set(LENS, (float) s.glow, (float) s.vignette, (float) s.sharpness, (float) s.grain);
 			tint(TONES, s.shadowHue, s.shadowTone);
