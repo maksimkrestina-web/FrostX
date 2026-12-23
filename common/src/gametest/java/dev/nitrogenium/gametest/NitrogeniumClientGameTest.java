@@ -639,6 +639,12 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
+			if (companion) {
+				// few frames with a shader pack: the server may still be loading the chunks around
+				for (int i = 0; i < 60 && !context.computeOnClient(client -> client.level.getChunkSource().hasChunk(-4, 2)
+						&& client.level.getChunkSource().getLoadedChunksCount() > 300); i++) context.waitTicks(20);
+				context.waitTicks(40);
+			}
 			context.runOnClient(client -> client.options.hideGui = true);
 			context.waitTicks(40);
 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
