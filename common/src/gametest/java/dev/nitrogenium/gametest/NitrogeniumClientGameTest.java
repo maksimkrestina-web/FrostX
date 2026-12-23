@@ -920,9 +920,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	/** The benchmark in motion: takes the player over new land and back, also when it is cancelled half way. */
 	private static void testFlight(ClientGameTestContext context, TestSingleplayerContext world) {
 		world.getServer().runCommand("gamemode spectator @a");
-		world.getServer().runCommand("tp @a -40 -60 60 -90 30");
-		for (int i = 0; i < 100 && !context.computeOnClient(client -> client.player.getBlockX() == -40
-				&& client.level.getChunkSource().hasChunk(-3, 3) && client.level.getBlockState(client.player.blockPosition().below()).canOcclude()); i++) {
+		world.getServer().runCommand("tp @a -24 -60 31 -90 30");
+		for (int i = 0; i < 100 && !context.computeOnClient(client -> client.player.getBlockX() == -24
+				&& client.level.getChunkSource().hasChunk(-2, 1) && client.level.getBlockState(client.player.blockPosition().below()).canOcclude()); i++) {
 			context.waitTicks(10);
 		}
 		context.runOnClient(client -> client.setScreen(null));
