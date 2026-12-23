@@ -286,7 +286,7 @@ public final class Benchmark {
 				beginRun(client, run + 1);
 				t = 0;
 			}
-		} else if (moving ? hovered(now, t) : t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
+		} else if (moving ? hovered(client, now, t) : t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
 			// whole turns only, so every run is measured over the same views
 			measuring = true;
 			Flight.takeChunks();
@@ -311,9 +311,9 @@ public final class Benchmark {
 	}
 
 	/** Between two stretches of the flight: the land in sight has arrived and is built. */
-	private static boolean hovered(long now, double t) {
-		double longest = (run == 0 ? 4 : 4 / 3.0) * Flight.SECONDS;
-		return t >= Flight.SECONDS / 10 && now - quietSince >= Flight.SECONDS / 10 * 1e9 || t >= longest;
+	private static boolean hovered(Minecraft client, long now, double t) {
+		double longest = (run == 0 ? 4 : 4 / 3.0) * Flight.SECONDS, quiet = Math.max(1, Flight.SECONDS / 10);
+		return t >= quiet && now - quietSince >= quiet * 1e9 && Flight.landThere(client) || t >= longest;
 	}
 
 	private static void endRun(Minecraft client) {

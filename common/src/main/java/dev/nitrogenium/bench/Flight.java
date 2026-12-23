@@ -15,6 +15,7 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -83,7 +84,9 @@ public final class Flight {
 				// chunks around the player may not have been saved yet
 				|| Math.abs(rx * 512 + 256 - px) < 256 + margin && Math.abs(rz * 512 + 256 - pz) < 256 + margin);
 		if (lane == null || !inside(client, 0) || !inside(client, 4 * SECONDS * SPEED)) return "nitrogenium.bench.flight.no_land";
-		height = level.dimensionType().hasSkyLight() ? level.getSeaLevel() + 80 : 90;
+		// a flat world may name a sea level far above its ground
+		int ground = server.overworld().isFlat() ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz) : level.getSeaLevel();
+		height = level.dimensionType().hasSkyLight() ? ground + 80 : 90;
 
 		Return r = new Return();
 		r.world = id(server);
@@ -146,6 +149,13 @@ public final class Flight {
 	static boolean arrived(Minecraft client) {
 		LocalPlayer p = client.player;
 		return client.gameMode.getPlayerMode() == GameType.SPECTATOR && Math.abs(p.getX() - lane.x()) < 8 && Math.abs(p.getZ() - lane.z()) < 8;
+	}
+
+	/** The land around the player is there up to nearly the render distance. */
+	static boolean landThere(Minecraft client) {
+		int x = client.player.getBlockX() >> 4, z = client.player.getBlockZ() >> 4, r = Math.max(2, client.options.getEffectiveRenderDistance() - 2);
+		var land = client.level.getChunkSource();
+		return land.hasChunk(x, z) && land.hasChunk(x + r, z) && land.hasChunk(x - r, z) && land.hasChunk(x, z + r) && land.hasChunk(x, z - r);
 	}
 
 	/** Puts the player {@code seconds} of flight away from the start, looking ahead and slightly down. */
