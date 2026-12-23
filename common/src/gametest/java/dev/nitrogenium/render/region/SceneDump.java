@@ -113,7 +113,15 @@ public class SceneDump implements FabricClientGameTest {
 		return r;
 	}
 
-	private static void dump(Minecraft c, String name, int[] at) throws IOException {
+	private static void dump(Minecraft c, String name, int[] at) {
+		try {
+			dump0(c, name, at);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private static void dump0(Minecraft c, String name, int[] at) throws IOException {
 		StringBuilder head = new StringBuilder();
 		ByteArrayOutputStream body = new ByteArrayOutputStream(1 << 26);
 		for (int li = 0; li < 2; li++) {
