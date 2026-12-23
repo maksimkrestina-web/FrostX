@@ -14,7 +14,7 @@ It draws the world with fewer commands, removes hitches while chunks load, watch
 | 26.1.2 · 26.2 · 26.3 | 25 | the same; on 26.3 only where the driver cannot do it itself |
 | 26.4.1 | 25 | vanilla with face culling; shaders and shadows need OpenGL |
 
-No shadows on 1.21.1. The built-in shaders do not run on Vulkan.
+The built-in shaders do not run on Vulkan.
 
 ## Installation
 
@@ -45,7 +45,7 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 - A governor lowers heavy effects when FPS drops or the phone gets hot, and brings them back later.
 - On Pojav-family launchers the mod writes Java memory settings into the profile (can be switched off).
 
-**Shaders without Iris:** sun shadows, water, waving leaves, sun rays, bloom, fog, colour grading. Off by default: on weak phones they cost a noticeable share of the FPS.
+**Shaders without Iris:** a real sun with shadows of blocks and creatures, sky and air, volumetric clouds, water with waves and reflections, coloured light, moving leaves and grass, beams of light, soft edges. The same on every version. Made for PCs with a graphics card. Off by default: on phones they cost most of the FPS.
 
 **Handy:** zoom (Z), free look (left Alt), full brightness, minimap and waypoints (M, J, B), chest sorting, chat search and copying, info panel, flight panel, pickup log, low-health alert.
 
