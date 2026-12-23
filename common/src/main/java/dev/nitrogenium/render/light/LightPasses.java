@@ -103,6 +103,8 @@ public final class LightPasses {
 	private final Image small = new Image(GL11.GL_RGBA8, true);
 	/** One white texel: no corners, nothing in front of the picture. */
 	private final Image white = new Image(GL11.GL_RGBA8, false);
+	/** One texel that adds nothing and hides nothing: a sky without clouds. */
+	private final Image noClouds = new Image(GL11.GL_RGBA8, false);
 
 	private int noise, noDepth, targetFbo, atlasSampler, testSampler, plainSampler;
 	private int historyAt, exposureAt;
@@ -167,6 +169,11 @@ public final class LightPasses {
 	private void tables() {
 		white.ensure(1, 1);
 		GL11.glClearColor(1f, 1f, 1f, 1f);
+		GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+		GL11.glClearColor(0f, 0f, 0f, 0f);
+
+		noClouds.ensure(1, 1);
+		GL11.glClearColor(0f, 0f, 0f, 1f);
 		GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
 		GL11.glClearColor(0f, 0f, 0f, 0f);
 
@@ -350,7 +357,7 @@ public final class LightPasses {
 		input(p, "Color", 0, color);
 		input(p, "Depth", 1, depth.id);
 		input(p, "Corners", 2, withCorners ? corners.id : white.id);
-		input(p, "Clouds", 3, clouds.id);
+		input(p, "Clouds", 3, withClouds ? clouds.id : noClouds.id);
 		p.set("HalfTexel", 1f / clouds.w, 1f / clouds.h);
 		scene.output();
 		GlState.draw();
@@ -484,7 +491,7 @@ public final class LightPasses {
 		programs.clear();
 		map = null;
 		for (Image i : new Image[]{transmittance, multi, sky, table, cloudShadow, depth, lastDepth, rawCorners, corners, clouds, beams, scene,
-				history[0], history[1], exposure[0], exposure[1], white, small}) i.delete();
+				history[0], history[1], exposure[0], exposure[1], white, noClouds, small}) i.delete();
 		for (Image i : down) i.delete();
 		for (Image i : up) i.delete();
 		down = new Image[0];

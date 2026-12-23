@@ -349,7 +349,7 @@ public final class Lighting {
 				SunShadows.release();
 			}
 			PASSES.share();
-			float moon = 0.13f * (float) Math.PI * (0.35f + 0.65f * Math.abs(4f - SKY.moonPhase) / 4f), sun = 2.75f * (float) Math.PI * (1f - 0.35f * SKY.thunder);
+			float moon = 0.17f * (float) Math.PI * (0.35f + 0.65f * Math.abs(4f - SKY.moonPhase) / 4f), sun = 2.75f * (float) Math.PI * (1f - 0.35f * SKY.thunder);
 			for (int i = 0; i < 3; i++) {
 				SUN[i] = SUN_POWER[i] * sun;
 				MOON[i] = MOON_POWER[i] * moon;

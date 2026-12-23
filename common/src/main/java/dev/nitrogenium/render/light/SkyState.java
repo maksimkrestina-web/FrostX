@@ -113,7 +113,7 @@ final class SkyState {
 		// as lampTint() in lamp.glsl does it
 		float[] c = BlockLightColors.of(block);
 		float peak = Math.max(1e-3f, Math.max(c[0], Math.max(c[1], c[2])));
-		float r = (float) Math.pow(c[0] / peak, 1.35), g = (float) Math.pow(c[1] / peak, 1.35), b = (float) Math.pow(c[2] / peak, 1.35);
+		float r = (float) Math.pow(c[0] / peak, 1.1), g = (float) Math.pow(c[1] / peak, 1.1), b = (float) Math.pow(c[2] / peak, 1.1);
 		float k = 1f / Math.max(0.2126f * r + 0.7152f * g + 0.0722f * b, 0.28f);
 		heldColor[0] = r * k;
 		heldColor[1] = g * k;
