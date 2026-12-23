@@ -16,6 +16,11 @@ public final class TestSingleplayerContext implements AutoCloseable {
 	}
 
 	public final class Server {
+		public void runOnServer(java.util.function.Consumer<IntegratedServer> work) {
+			IntegratedServer s = context.computeOnClient(c -> c.getSingleplayerServer());
+			s.submit(() -> work.accept(s)).join();
+		}
+
 		/** Runs a command as the server and returns when it is done. */
 		public void runCommand(String command) {
 			IntegratedServer s = context.computeOnClient(c -> c.getSingleplayerServer());

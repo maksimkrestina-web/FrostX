@@ -639,12 +639,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
-			if (companion) {
-				// few frames with a shader pack: the server may still be loading the chunks around
-				for (int i = 0; i < 60 && !context.computeOnClient(client -> client.level.getChunkSource().hasChunk(-4, 2)
-						&& client.level.getChunkSource().getLoadedChunksCount() > 300); i++) context.waitTicks(20);
-				context.waitTicks(40);
-			}
+			if (companion) allChunks(context, world);
 			context.runOnClient(client -> client.options.hideGui = true);
 			context.waitTicks(40);
 			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
@@ -945,6 +940,32 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Changes the shader settings; they take effect with the next frame. */
+	/** With a shader pack on a software GPU the client is slow, and the game sends slow clients hardly any chunks. */
+	private static void allChunks(ClientGameTestContext context, TestSingleplayerContext world) {
+		int last = -1, same = 0;
+		for (int i = 0; i < 60 && same < 3; i++) {
+			world.getServer().runOnServer(server -> {
+				for (var player : server.getPlayerList().getPlayers()) {
+					try {
+						for (String f : new String[]{"desiredChunksPerTick", "batchQuota"}) {
+							var field = player.connection.chunkSender.getClass().getDeclaredField(f);
+							field.setAccessible(true);
+							field.setFloat(player.connection.chunkSender, 64f);
+						}
+					} catch (ReflectiveOperationException e) {
+						throw new AssertionError(e);
+					}
+				}
+			});
+			context.waitTicks(10);
+			int n = context.computeOnClient(client -> client.level.getChunkSource().getLoadedChunksCount());
+			same = n == last ? same + 1 : 0;
+			last = n;
+		}
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] {} chunks on the client", last);
+		context.waitTicks(40);
+	}
+
 	private static void shaders(ClientGameTestContext context, java.util.function.Consumer<LightSettings> change) {
 		context.runOnClient(client -> change.accept(NitrogeniumConfig.get().shaders));
 	}
