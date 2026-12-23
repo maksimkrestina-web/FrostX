@@ -1,5 +1,4 @@
 // The world's pixels. The game's own declarations stand above; NITRO_TEXTURE reads the block atlas its way.
-#include "frame.glsl"
 #include "common.glsl"
 #include "sky.glsl"
 #include "haze.glsl"
@@ -58,12 +57,12 @@ void main() {
 #ifdef NITRO_WET
     if (nfWind.w > 0.0 && n.y > 0.5 && s.leaf < 0.5) {
         vec2 q = nitroRel.xz + nfCamera.xz;
-        float pool = smoothstep(0.42, 0.62, noiseSlope(q * 0.23).x * 0.65 + noiseSlope(q * 0.9).x * 0.35) * nfWind.w * smoothstep(0.9, 0.97, s.sky);
+        float pool = smoothstep(0.46, 0.70, noiseSlope(q * 0.23).x * 0.65 + noiseSlope(q * 0.9).x * 0.35) * nfWind.w * smoothstep(0.9, 0.97, s.sky);
         float t = nfCamera.w * 5.0;
         vec2 drops = noiseSlope(q * 5.0 + t).yz * noiseSlope(q * 4.3 - t).x * 0.02 * nfState.z;
         vec3 wn = normalize(vec3(drops.x, 1.0, drops.y));
         float f = (0.02 + 0.98 * pow(1.0 - sat(-dot(v, wn)), 5.0)) * pool;
-        light = mix(light, mirrorSky(reflect(v, wn), 1.0), f);
+        light = mix(light, mirrorSky(reflect(v, wn), 1.0) * 0.6, f * 0.65);
     }
 #endif
     if (abs(tag - TAG_GLASS) < 0.5) {

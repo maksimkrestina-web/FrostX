@@ -33,7 +33,9 @@ vec3 surfaceLight(Surface s, float noise, out float directShare) {
     float shaded = 1.0;
     if (nfLight.w > 0.0 && s.sky > 0.02 && nfState.y < 0.5) {
         float outdoors = smoothstep(0.90, 0.97, s.sky);
-        shaded = (facing > 0.0 || s.leaf > 0.5) ? sunShadow(s.rel, n, noise, s.leaf > 0.5 ? 0.03 : 0.0) : 0.0;
+        // the hand is shaded by the world, not by the body it belongs to
+        vec3 at = nfState.x > 2.5 ? s.rel + l * 1.6 : s.rel;
+        shaded = (facing > 0.0 || s.leaf > 0.5) ? sunShadow(at, n, noise, s.leaf > 0.5 ? 0.03 : 0.0) : 0.0;
         float range = length(s.rel) / nfRange.y;
         shaded = shaded < 0.0 ? outdoors : mix(shaded, outdoors * shaded + outdoors * (1.0 - shaded) * 0.35, smoothstep(0.85, 1.0, range));
         shaded *= smoothstep(0.02, 0.3, s.sky) * cloudShadow(s.rel);

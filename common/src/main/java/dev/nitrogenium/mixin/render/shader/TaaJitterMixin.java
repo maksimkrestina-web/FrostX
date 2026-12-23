@@ -1,30 +1,29 @@
 package dev.nitrogenium.mixin.render.shader;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import dev.nitrogenium.render.post.Taa;
+import dev.nitrogenium.render.light.Lighting;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Sub-pixel camera jitter for temporal anti-aliasing. */
+/** Shifts the camera by a part of a pixel, another one every frame: averaged, the frames have smooth edges. */
 @Mixin(GameRenderer.class)
 public abstract class TaaJitterMixin {
 	@ModifyReturnValue(method = "getProjectionMatrix", at = @At("RETURN"))
 	private Matrix4f nitrogenium$jitter(Matrix4f m) {
-		return Taa.inHand ? m : Taa.jitter(m);
+		return Lighting.jitter(m);
 	}
 
-	/** The hand is not part of the temporal history, so it must not jitter. */
-	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("HEAD"))
-	private void nitrogenium$handStart(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
-			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-		Taa.inHand = true;
+	@Inject(method = "renderItemInHand", at = @At("HEAD"))
+	private void nitrogenium$handStart(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
+		Lighting.inHand = true;
 	}
 
-	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("RETURN"))
-	private void nitrogenium$handEnd(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
-			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-		Taa.inHand = false;
+	@Inject(method = "renderItemInHand", at = @At("RETURN"))
+	private void nitrogenium$handEnd(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
+		Lighting.inHand = false;
 	}
 }

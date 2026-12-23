@@ -8,6 +8,7 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
 import dev.nitrogenium.governor.NitrogeniumRuntime;
+import dev.nitrogenium.render.light.Lighting;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -29,6 +30,8 @@ public final class RenderScaler {
 	@Nullable
 	private static TextureTarget target;
 	private static boolean active;
+	/** The target holds light for the built-in shaders, not screen colours. */
+	private static boolean bright;
 	private static int readFbo;
 	private static int drawFbo;
 	private static boolean failed;
@@ -50,8 +53,9 @@ public final class RenderScaler {
 	/** Called at the start of {@code GameRenderer.renderWorld}, before anything reads the framebuffer. */
 	public static void beginWorld(Minecraft client) {
 		active = false;
+		boolean light = Lighting.prepare(client);
 		double scale = failed ? 1.0 : wantedScale();
-		if (scale >= 0.999) {
+		if (scale >= 0.999 && !light) {
 			NitrogeniumRuntime.reportActiveRenderScale(1.0);
 			return;
 		}
@@ -59,13 +63,18 @@ public final class RenderScaler {
 		int w = Math.max(1, (int) Math.round(main.width * scale));
 		int h = Math.max(1, (int) Math.round(main.height * scale));
 		try {
-			if (target == null) {
-				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
-			} else if (target.width != w || target.height != h) {
-				target.resize(w, h);
+			if (target != null && bright != light) {
+				target.destroyBuffers();
+				target = null;
 			}
+			boolean made = target == null || target.width != w || target.height != h;
+			if (target == null) target = new TextureTarget("Nitrogenium world", w, h, true);
+			else if (made) target.resize(w, h);
+			if (made && light) Lighting.makeBright(target);
+			bright = light;
 		} catch (Throwable t) {
-			disable("could not create the scaled framebuffer", t);
+			if (light) Lighting.abort("target of the world", t);
+			else disable("could not create the scaled framebuffer", t);
 			return;
 		}
 		active = true;
@@ -79,6 +88,10 @@ public final class RenderScaler {
 		TextureTarget src = target;
 		RenderTarget dst = client.getMainRenderTarget();
 		if (src == null) return;
+		if (bright && Lighting.finish(dst)) {
+			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+			return;
+		}
 		try {
 			int srcTex = ((GlTexture) src.getColorTexture()).glId();
 			int dstTex = ((GlTexture) dst.getColorTexture()).glId();

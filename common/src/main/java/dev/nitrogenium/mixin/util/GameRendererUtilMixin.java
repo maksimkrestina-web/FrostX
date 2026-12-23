@@ -32,6 +32,8 @@ public abstract class GameRendererUtilMixin {
 	/** Render thread only: the three world matrices handed to the built-in shaders without a new array per frame. */
 	@Unique
 	private static final Matrix4f[] NITROGENIUM$MATRICES = new Matrix4f[3];
+	@Unique
+	private static final Vector4f NITROGENIUM$NOTHING = new Vector4f(0f, 0f, 0f, 0f);
 
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"), require = 0)
 	private float nitrogenium$zoomFov(float fov) {
@@ -51,22 +53,23 @@ public abstract class GameRendererUtilMixin {
 	@Inject(method = "renderLevel", at = @At("RETURN"))
 	private void nitrogenium$endScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
 		RenderScaler.endWorld(minecraft);
-		dev.nitrogenium.render.post.PostProcessor.endWorld(minecraft);
 	}
 
-	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
+	/** Built-in shaders: sky and shadows right before the world, beams of light right after it, before the hand. */
 	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
 	private void nitrogenium$afterWorld(LevelRenderer renderer, GraphicsResourceAllocator allocator, DeltaTracker counter, boolean outline,
 			Camera camera, Matrix4f m1, Matrix4f m2, Matrix4f m3, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
 			Operation<Void> original) {
-		original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, fogColor, thickFog);
 		Matrix4f[] scratch = NITROGENIUM$MATRICES;
 		scratch[0] = m1;
 		scratch[1] = m2;
 		scratch[2] = m3;
 		try {
-			dev.nitrogenium.render.post.PostProcessor.afterWorld(minecraft, scratch, fogColor);
+			// with light the world starts from nothing: the sky comes when the solid blocks are drawn
+			boolean light = dev.nitrogenium.render.light.Lighting.beginWorld(minecraft, scratch, fogColor);
+			original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, light ? NITROGENIUM$NOTHING : fogColor, thickFog);
+			dev.nitrogenium.render.light.Lighting.worldDone();
 			dev.nitrogenium.render.post.LightOverlay.render(minecraft, scratch);
 			dev.nitrogenium.util.map.Waypoints.capture(minecraft, scratch);
 		} finally {

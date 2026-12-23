@@ -2,8 +2,7 @@
 // Render-scale upscale ("Smooth" filter): the world rendered below 100 % is stretched to the screen
 // with a Catmull-Rom bicubic (5 bilinear taps) instead of plain bilinear, so edges and textures stay
 // crisp. The result is limited to the range of the 2x2 source texels around it: no ringing or halos
-// on hard edges (the overshoot of the bicubic). Alpha is copied from the nearest texel untouched: it
-// carries the terrain tags the built-in shaders read later, and filtering would corrupt them.
+// on hard edges (the overshoot of the bicubic). Alpha is copied from the nearest texel.
 // Src must be read through a LINEAR sampler (the CPU binds one); SrcSize is the source size in texels.
 uniform sampler2D Src;
 uniform vec2 SrcSize;

@@ -129,7 +129,7 @@ public final class PerformanceGovernor {
 		frames.compute(windowFrames, Float.MAX_VALUE);
 		float target = targetFrameMs(client, cfg);
 		boolean thermal = cfg.thermalAware;
-		policy.gpuUseful = cfg.dynamicResolution || dev.nitrogenium.render.post.PostProcessor.autoReduceAvailable();
+		policy.gpuUseful = cfg.dynamicResolution || dev.nitrogenium.render.light.Lighting.canReduce();
 		boolean changed = policy.window(now, frames.avgMs(), frames.p99Ms(), target, lastGcFraction,
 				FrameProfiler.swapShare(), thermal && ThermalProbe.isHot(), thermal && ThermalProbe.isWarm());
 		if (changed || appliedCpu != policy.cpu || appliedGpu != policy.gpu) apply(client, cfg);
@@ -183,10 +183,10 @@ public final class PerformanceGovernor {
 			setEntityDistance = entityDistance.get();
 		}
 
-		// GPU step 1 only switches the shaders' heavy effects off (see PostProcessor); steps 2..4 lower
+		// GPU step 1 only switches the shaders' heavy effects off (see Lighting); steps 2..4 lower
 		// the render scale 0.08 each, never below the configured minimum.
 		int scaleSteps = Math.max(0, gpu - 1);
-		if (!dev.nitrogenium.render.post.PostProcessor.autoReduceAvailable()) scaleSteps = gpu;
+		if (!dev.nitrogenium.render.light.Lighting.canReduce()) scaleSteps = gpu;
 		double scale = cfg.dynamicResolution && scaleSteps > 0
 				? Math.max(Math.min(cfg.minRenderScale, cfg.renderScale), cfg.renderScale - 0.08 * scaleSteps)
 				: cfg.renderScale;

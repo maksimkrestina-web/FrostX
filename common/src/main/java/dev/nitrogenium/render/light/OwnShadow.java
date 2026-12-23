@@ -1,4 +1,4 @@
-package dev.nitrogenium.render.post;
+package dev.nitrogenium.render.light;
 
 import net.minecraft.client.Minecraft;
 
@@ -15,8 +15,8 @@ public final class OwnShadow {
 	}
 
 	public static boolean wanted(Minecraft client) {
-		ShaderSettings s = PostProcessor.settings();
-		return PostProcessor.active() && s.shadows && s.entityShadows && s.ownShadow
+		LightSettings s = Lighting.settings();
+		return EntityCapture.wanted() && s.ownShadow
 				&& client.gameRenderer != null && !client.gameRenderer.getMainCamera().isDetached();
 	}
 }

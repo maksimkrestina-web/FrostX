@@ -1,5 +1,4 @@
 // The world's vertices. The game's own declarations stand above; NITRO_POSITION is its position of the vertex.
-#include "frame.glsl"
 #include "wind.glsl"
 #include "lamp.glsl"
 out vec3 nitroRel;

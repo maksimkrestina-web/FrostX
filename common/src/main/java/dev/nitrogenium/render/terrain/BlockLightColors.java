@@ -45,6 +45,11 @@ public final class BlockLightColors {
 	private BlockLightColors() {
 	}
 
+	/** Colour of the light of a block that shines, red, green, blue, 0..1. Not a copy. */
+	public static float[] of(Block block) {
+		return COLORS.getOrDefault(block, UNKNOWN);
+	}
+
 	/** Most emitters one section considers; lava lakes and the Nether reach it, a normal base does not. */
 	static final int MAX_EMITTERS = 512;
 	/** Emitters found for the section being built on this thread: x, y, z, luminance, r, g, b. */

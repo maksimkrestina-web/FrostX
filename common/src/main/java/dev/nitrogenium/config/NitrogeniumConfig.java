@@ -182,8 +182,8 @@ public final class NitrogeniumConfig {
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
 	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
-	/** Built-in shaders (post-processing). */
-	public dev.nitrogenium.render.post.ShaderSettings shaders = new dev.nitrogenium.render.post.ShaderSettings();
+	/** Built-in shaders. */
+	public dev.nitrogenium.render.light.LightSettings shaders = new dev.nitrogenium.render.light.LightSettings();
 
 	// Utilities
 	/** Settings screen: every option on nine pages instead of the short page. */
@@ -299,7 +299,7 @@ public final class NitrogeniumConfig {
 	}
 
 	public void sanitize() {
-		if (shaders == null) shaders = new dev.nitrogenium.render.post.ShaderSettings();
+		if (shaders == null) shaders = new dev.nitrogenium.render.light.LightSettings();
 		shaders.sanitize();
 		if (lastPreset == null) lastPreset = "";
 		if (drawBackend == null) drawBackend = DrawBackend.REGIONS;

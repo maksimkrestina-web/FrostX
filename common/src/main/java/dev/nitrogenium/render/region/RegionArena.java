@@ -33,8 +33,8 @@ final class RegionArena {
 	final int layerIndex;
 	final int quadBytes;
 	final int vertexStride;
-	/** Byte offsets of position and texture coordinates in a vertex (-1 if missing), for the shadow pass. */
-	int positionOffset = 0, uvOffset = -1;
+	/** Byte offsets of position, colour and texture coordinates in a vertex (-1 if missing), for the shadow maps. */
+	int positionOffset = 0, colorOffset = -1, uvOffset = -1;
 	@Nullable
 	GpuBuffer buffer;
 	int capacity;

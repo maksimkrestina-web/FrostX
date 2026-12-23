@@ -23,7 +23,7 @@ public final class SectionContext {
 	}
 
 	public static void begin(BlockAndTintGetter world, int ox, int oy, int oz) {
-		boolean tags = TerrainShader.tagging();
+		boolean tags = dev.nitrogenium.render.light.Lighting.running();
 		boolean colors = tags && BlockLightColors.enabled;
 		CURRENT.set(tags ? new SectionContext(world, ox, oy, oz, true, colors) : null);
 	}

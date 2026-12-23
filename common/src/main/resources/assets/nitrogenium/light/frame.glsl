@@ -13,7 +13,7 @@ layout(std140) uniform NitroFrame {
     vec4 nfScreen;        // width, height, 1/width, 1/height
     vec4 nfState;         // x: 0 interface, 1 solid world, 2 world behind which the air is drawn, 3 hand; y: dimension; z: rain; w: moon phase
     vec4 nfRange;         // x: render distance in blocks, y: shadow distance, z: haze, w: border fog on/off
-    vec4 nfMedium;        // x: camera in 0 air 1 water 2 lava 3 snow; y, z: the game's own fog start and end; w: sky light at the eye
+    vec4 nfMedium;        // x: camera in 0 air 1 water 2 lava 3 snow 4 blindness; y, z: the game's own fog start and end; w: sky light at the eye
     vec4 nfFogColor;      // the game's fog colour, linear; w: night vision
     vec4 nfHeld;          // colour of the light in the player's hand, w: its level 0..1
     vec4 nfLook;          // x: lamp light, y: light in full darkness, z: light through leaves, w: corner shading

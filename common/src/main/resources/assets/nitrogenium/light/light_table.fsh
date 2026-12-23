@@ -7,6 +7,7 @@ uniform sampler2D Transmittance;
 uniform vec3 SunPower;
 uniform vec3 MoonPower;
 uniform float Overcast;
+uniform sampler2D Exposure; // of the last frame
 in vec2 uv;
 out vec4 result;
 
@@ -23,6 +24,10 @@ void main() {
     int i = int(gl_FragCoord.x);
     if (i == 6) {
         result = vec4(direct() * nfSunLook.x, 1.0);
+        return;
+    }
+    if (i == 8) {
+        result = vec4(clamp(texelFetch(Exposure, ivec2(0), 0).r, 0.3, 8.0));
         return;
     }
     if (i == 7) { // average of the sky, for exposure and for clouds

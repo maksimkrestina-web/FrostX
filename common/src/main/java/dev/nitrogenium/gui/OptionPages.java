@@ -1,6 +1,8 @@
 package dev.nitrogenium.gui;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.render.light.LightSettings;
+import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.config.NitrogeniumConfig.DrawBackend;
 import dev.nitrogenium.config.NitrogeniumConfig.HudPosition;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
@@ -88,26 +90,23 @@ public final class OptionPages {
 
 	// ---------------------------------------------------------------- built-in shaders
 
-	private static dev.nitrogenium.render.post.ShaderSettings sh() {
+	private static LightSettings sh() {
 		return cfg().shaders;
 	}
 
 	private static final Impact FREE = Impact.of(Level.NONE, Target.NONE, Level.NONE);
 
-	private static final java.util.Set<String> LOOK_KEYS = java.util.Set.of("shader_tonemap", "shader_exposure", "shader_white_point",
-			"shader_brightness", "shader_contrast", "shader_saturation", "shader_vibrance", "shader_gamma", "shader_temperature", "shader_tint",
-			"shader_shadow_hue", "shader_shadow_tone", "shader_highlight_hue", "shader_highlight_tone", "shader_vignette",
-			"shader_vignette_radius", "shader_vignette_softness", "shader_aberration", "shader_grain", "shader_outline",
-			"shader_outline_thickness", "shader_water_tint_hue", "shader_water_tint");
+	private static final java.util.Set<String> LOOK_KEYS = java.util.Set.of("shader_exposure", "shader_contrast", "shader_saturation",
+			"shader_warmth", "shader_shadow_hue", "shader_shadow_tone", "shader_highlight_hue", "shader_highlight_tone", "shader_vignette", "shader_grain");
+	/** What a quality level decides; the rest is taste and leaves its name alone. */
+	private static final java.util.Set<String> QUALITY_KEYS = java.util.Set.of("shader_shadows", "shader_shadow_distance", "shader_entity_shadows",
+			"shader_own_shadow", "shader_corners", "shader_clouds", "shader_beams", "shader_mirror", "shader_wet", "shader_detail", "shader_smooth",
+			"shader_colored_light", "shader_hand_light");
 
-	/** A manual change turns the quality level (or the colour look) into "Custom". */
+	/** A manual change turns the quality level or the look into "Custom". */
 	private static void touched(String key) {
-		if (LOOK_KEYS.contains(key)) sh().look = dev.nitrogenium.render.post.ShaderSettings.Look.CUSTOM;
-		else sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
-	}
-
-	private static void touched() {
-		sh().preset = dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM;
+		if (LOOK_KEYS.contains(key)) sh().look = LightSettings.Look.CUSTOM;
+		else if (QUALITY_KEYS.contains(key)) sh().preset = LightSettings.Preset.CUSTOM;
 	}
 
 	private static SliderOption sl(String key, double min, double max, double step, java.util.function.DoubleFunction<Component> fmt,
@@ -125,6 +124,13 @@ public final class OptionPages {
 		}, FREE);
 	}
 
+	private static <E extends Enum<E>> CycleOption<E> pick(String key, E[] values, java.util.function.Supplier<E> get, java.util.function.Consumer<E> set) {
+		return new CycleOption<>(key, Arrays.asList(values), OptionPages::shaderEnum, get, v -> {
+			set.accept(v);
+			touched(key);
+		}, FREE);
+	}
+
 	private static Component signed(double v) {
 		long p = Math.round(v * 100);
 		return Component.literal((p > 0 ? "+" : "") + p + "%");
@@ -134,12 +140,12 @@ public final class OptionPages {
 		return Component.literal(String.format(Locale.ROOT, "%+.1f EV", v));
 	}
 
-	private static Component decimal(double v) {
-		return Component.literal(String.format(Locale.ROOT, "%.2f", v));
-	}
-
 	private static Component times(double v) {
 		return Component.literal(String.format(Locale.ROOT, "×%.2f", v));
+	}
+
+	private static Component blocks(double v) {
+		return Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v));
 	}
 
 	private static Component hue(double v) {
@@ -160,184 +166,78 @@ public final class OptionPages {
 				+ "." + e.name().toLowerCase(Locale.ROOT));
 	}
 
-	private static Component shadowStatus() {
-		String fail = dev.nitrogenium.render.region.ShadowRenderer.failure();
-		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
-		if (!dev.nitrogenium.render.region.RegionRenderer.enabled()) {
-			return Component.translatable("nitrogenium.status.shadows_need_regions").withStyle(net.minecraft.ChatFormatting.GOLD);
-		}
-		return Component.empty();
-	}
-
+	/** Why the shaders are not running although they are switched on. */
 	private static Component shaderStatus() {
-		String fail = dev.nitrogenium.render.post.PostProcessor.failure();
+		String fail = Lighting.failure();
 		if (fail != null) return Component.translatable("nitrogenium.status.shader_failed", fail).withStyle(net.minecraft.ChatFormatting.RED);
-		if (dev.nitrogenium.compat.Compat.shadersActive()) return Component.translatable("nitrogenium.status.shader_iris").withStyle(net.minecraft.ChatFormatting.GOLD);
-		if (dev.nitrogenium.render.post.PostProcessor.active()) {
-			return Component.translatable("nitrogenium.status.shader_cost",
-					String.format(Locale.ROOT, "%.2f", dev.nitrogenium.render.post.PostProcessor.lastPassMs())).withStyle(net.minecraft.ChatFormatting.AQUA);
-		}
-		return Component.empty();
+		String obstacle = Lighting.obstacle();
+		return obstacle == null ? Component.empty() : Component.translatable(obstacle).withStyle(net.minecraft.ChatFormatting.GOLD);
 	}
 
 	private static List<OptionControl> shaderEntries() {
-		List<dev.nitrogenium.render.post.ShaderSettings.Preset> presets = new java.util.ArrayList<>(
-				Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Preset.values()));
-		presets.remove(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
 		return List.of(
-				new ChoiceOption<>("shader_quality", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF,
-						dev.nitrogenium.render.post.ShaderSettings.Preset.LOW, dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM,
-						dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH, dev.nitrogenium.render.post.ShaderSettings.Preset.ULTRA),
-						OptionPages::shaderEnum,
-						() -> !sh().enabled ? dev.nitrogenium.render.post.ShaderSettings.Preset.OFF : sh().preset,
+				new ChoiceOption<>("shader_quality", Arrays.asList(LightSettings.Preset.OFF, LightSettings.Preset.LOW, LightSettings.Preset.MEDIUM,
+						LightSettings.Preset.HIGH, LightSettings.Preset.ULTRA), OptionPages::shaderEnum,
+						() -> sh().enabled ? sh().preset : LightSettings.Preset.OFF,
 						v -> {
-							if (v == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF) {
-								sh().enabled = false;
-							} else {
-								sh().apply(v);
-								sh().enabled = true;
-								dev.nitrogenium.render.post.PostProcessor.resetFailure();
-							}
+							sh().apply(v);
+							if (sh().enabled) Lighting.retry();
 						}, FREE, () -> Component.translatable("nitrogenium.shader.preset.custom")).withStatus(OptionPages::shaderStatus),
-				new CycleOption<>("shader_look", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Look.values()), OptionPages::shaderEnum,
+				new CycleOption<>("shader_look", Arrays.asList(LightSettings.Look.values()), OptionPages::shaderEnum,
 						() -> sh().look, v -> sh().applyLook(v), FREE),
 				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
 
 				new SectionOption("shader_light", true),
-				sl("shader_sun_lighting", 0, 1, 0.05, OptionPages::percent, () -> sh().sunLighting, v -> sh().sunLighting = v)
-						.withStatus(OptionPages::sodiumStatus),
-				sl("shader_torch_warmth", 0, 1, 0.05, OptionPages::percent, () -> sh().torchWarmth, v -> sh().torchWarmth = v)
-						.withStatus(OptionPages::sodiumStatus),
+				sl("shader_sun_light", 0.4, 1.8, 0.05, OptionPages::percent, () -> sh().sunLight, v -> sh().sunLight = v),
+				sl("shader_sky_light", 0.4, 1.8, 0.05, OptionPages::percent, () -> sh().skyLight, v -> sh().skyLight = v),
+				sl("shader_lamp_light", 0.3, 2, 0.05, OptionPages::percent, () -> sh().lampLight, v -> sh().lampLight = v),
+				sl("shader_cave_light", 0, 4, 0.1, OptionPages::percent, () -> sh().caveLight, v -> sh().caveLight = v),
 				tg("shader_colored_light", () -> sh().coloredLight, v -> sh().coloredLight = v),
+				tg("shader_hand_light", () -> sh().handLight, v -> sh().handLight = v),
+
 				new SectionOption("shader_shadows", true),
-				new BooleanOption("shader_shadows", () -> sh().shadows, v -> {
-					sh().shadows = v;
-					touched();
-				}, FREE).withStatus(OptionPages::shadowStatus),
-				sl("shader_shadow_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowStrength, v -> sh().shadowStrength = v),
-				sl("shader_shadow_distance", 24, 160, 8, v -> Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
-						() -> sh().shadowDistance, v -> sh().shadowDistance = v),
-				new CycleOption<>("shader_shadow_resolution", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.ShadowRes.values()),
-						r -> Component.literal(r.size + "×" + r.size), () -> sh().shadowResolution, v -> {
-							sh().shadowResolution = v;
-							touched();
-						}, FREE),
+				pick("shader_shadows", LightSettings.Shadows.values(), () -> sh().shadows, v -> sh().shadows = v),
+				sl("shader_shadow_distance", 48, 256, 16, OptionPages::blocks, () -> sh().shadowDistance, v -> sh().shadowDistance = v),
 				sl("shader_shadow_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowSoftness, v -> sh().shadowSoftness = v),
-				SliderOption.ofInt("shader_shadow_interval", 1, 4, 1, v -> Math.round(v) <= 1 ? Component.translatable("nitrogenium.value.every_frame")
-								: Component.translatable("nitrogenium.value.every_frames", (int) Math.round(v)),
-						() -> sh().shadowInterval, v -> {
-							sh().shadowInterval = v;
-							touched();
-						}, FREE),
-				tg("shader_shadow_leaves", () -> sh().shadowLeaves, v -> sh().shadowLeaves = v),
 				tg("shader_entity_shadows", () -> sh().entityShadows, v -> sh().entityShadows = v),
 				tg("shader_own_shadow", () -> sh().ownShadow, v -> sh().ownShadow = v),
-				tg("shader_volumetric", () -> sh().volumetricLight, v -> sh().volumetricLight = v),
-				sl("shader_volumetric_strength", 0, 2, 0.05, OptionPages::percent, () -> sh().volumetricStrength, v -> sh().volumetricStrength = v),
-				SliderOption.ofInt("shader_volumetric_steps", 8, 32, 2, v -> Component.literal(Integer.toString((int) Math.round(v))),
-						() -> sh().volumetricSteps, v -> {
-							sh().volumetricSteps = v;
-							touched();
-						}, FREE),
+				sl("shader_corners", 0, 1, 0.05, OptionPages::percent, () -> sh().corners, v -> sh().corners = v),
+
+				new SectionOption("shader_sky", true),
+				tg("shader_clouds", () -> sh().clouds, v -> sh().clouds = v),
+				sl("shader_cloud_cover", 0, 1, 0.02, OptionPages::percent, () -> sh().cloudCover, v -> sh().cloudCover = v),
+				sl("shader_cloud_height", 160, 400, 8, v -> Component.literal("Y " + (int) Math.round(v)), () -> sh().cloudHeight, v -> sh().cloudHeight = v),
+				sl("shader_haze", 0, 3, 0.1, OptionPages::percent, () -> sh().haze, v -> sh().haze = v),
+				sl("shader_beams", 0, 2, 0.1, OptionPages::percent, () -> sh().beams, v -> sh().beams = v),
+
+				new SectionOption("shader_water", true),
+				tg("shader_mirror", () -> sh().mirror, v -> sh().mirror = v),
+				sl("shader_waves", 0, 2, 0.1, OptionPages::percent, () -> sh().waves, v -> sh().waves = v),
+				sl("shader_clarity", 0, 1, 0.05, OptionPages::percent, () -> sh().clarity, v -> sh().clarity = v),
+
+				new SectionOption("shader_plants", true),
+				sl("shader_wind_leaves", 0, 2, 0.1, OptionPages::percent, () -> sh().windLeaves, v -> sh().windLeaves = v),
+				sl("shader_wind_plants", 0, 2, 0.1, OptionPages::percent, () -> sh().windPlants, v -> sh().windPlants = v),
+				tg("shader_wet", () -> sh().wetGround, v -> sh().wetGround = v),
+
+				new SectionOption("shader_camera", true),
+				pick("shader_detail", LightSettings.Detail.values(), () -> sh().detail, v -> sh().detail = v),
+				tg("shader_smooth", () -> sh().smoothEdges, v -> sh().smoothEdges = v),
+				sl("shader_sharpness", 0, 1, 0.05, OptionPages::percent, () -> sh().sharpness, v -> sh().sharpness = v),
+				sl("shader_glow", 0, 2, 0.1, OptionPages::percent, () -> sh().glow, v -> sh().glow = v),
+				sl("shader_adaptation", 0, 1, 0.05, OptionPages::percent, () -> sh().adaptation, v -> sh().adaptation = v),
 
 				new SectionOption("shader_color", true),
-				new CycleOption<>("shader_tonemap", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.Tonemap.values()), OptionPages::shaderEnum,
-						() -> sh().tonemap, v -> {
-							sh().tonemap = v;
-							touched("shader_tonemap");
-						}, FREE),
 				sl("shader_exposure", -2, 2, 0.1, OptionPages::stops, () -> sh().exposure, v -> sh().exposure = v),
-				sl("shader_white_point", 1, 4, 0.1, OptionPages::decimal, () -> sh().whitePoint, v -> sh().whitePoint = v),
-				sl("shader_brightness", -0.3, 0.3, 0.01, OptionPages::signed, () -> sh().brightness, v -> sh().brightness = v),
-				sl("shader_contrast", 0.5, 1.6, 0.01, OptionPages::times, () -> sh().contrast, v -> sh().contrast = v),
-				sl("shader_saturation", 0, 2, 0.05, OptionPages::percent, () -> sh().saturation, v -> sh().saturation = v),
-				sl("shader_vibrance", -1, 1, 0.05, OptionPages::signed, () -> sh().vibrance, v -> sh().vibrance = v),
-				sl("shader_gamma", 0.6, 1.6, 0.02, OptionPages::decimal, () -> sh().gamma, v -> sh().gamma = v),
-				sl("shader_temperature", -1, 1, 0.05, OptionPages::signed, () -> sh().temperature, v -> sh().temperature = v),
-				sl("shader_tint", -1, 1, 0.05, OptionPages::signed, () -> sh().tint, v -> sh().tint = v),
+				sl("shader_contrast", 0.7, 1.4, 0.02, OptionPages::times, () -> sh().contrast, v -> sh().contrast = v),
+				sl("shader_saturation", 0, 1.6, 0.02, OptionPages::percent, () -> sh().saturation, v -> sh().saturation = v),
+				sl("shader_warmth", -1, 1, 0.05, OptionPages::signed, () -> sh().warmth, v -> sh().warmth = v),
 				sl("shader_shadow_hue", 0, 360, 5, OptionPages::hue, () -> sh().shadowHue, v -> sh().shadowHue = v),
 				sl("shader_shadow_tone", 0, 1, 0.05, OptionPages::percent, () -> sh().shadowTone, v -> sh().shadowTone = v),
 				sl("shader_highlight_hue", 0, 360, 5, OptionPages::hue, () -> sh().highlightHue, v -> sh().highlightHue = v),
 				sl("shader_highlight_tone", 0, 1, 0.05, OptionPages::percent, () -> sh().highlightTone, v -> sh().highlightTone = v),
-
-				new SectionOption("shader_bloom", true),
-				tg("shader_bloom", () -> sh().bloom, v -> sh().bloom = v),
-				sl("shader_bloom_intensity", 0, 2, 0.05, OptionPages::percent, () -> sh().bloomIntensity, v -> sh().bloomIntensity = v),
-				sl("shader_bloom_threshold", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomThreshold, v -> sh().bloomThreshold = v),
-				sl("shader_bloom_softness", 0, 1, 0.05, OptionPages::percent, () -> sh().bloomSoftness, v -> sh().bloomSoftness = v),
-				SliderOption.ofInt("shader_bloom_radius", 2, 7, 1, v -> Component.literal(Integer.toString((int) Math.round(v))),
-						() -> sh().bloomRadius, v -> {
-							sh().bloomRadius = v;
-							touched();
-						}, FREE),
-
-				new SectionOption("shader_fog", true),
-				tg("shader_fog", () -> sh().fog, v -> sh().fog = v),
-				sl("shader_fog_density", 0, 1, 0.05, OptionPages::percent, () -> sh().fogDensity, v -> sh().fogDensity = v),
-				sl("shader_fog_start", 0, 1, 0.05, OptionPages::percent, () -> sh().fogStart, v -> sh().fogStart = v),
-				sl("shader_fog_height", 0, 1, 0.05, OptionPages::percent, () -> sh().fogHeight, v -> sh().fogHeight = v),
-				sl("shader_fog_sky", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSky, v -> sh().fogSky = v),
-				new CycleOption<>("shader_fog_color_mode", Arrays.asList(dev.nitrogenium.render.post.ShaderSettings.FogColorMode.values()), OptionPages::shaderEnum,
-						() -> sh().fogColorMode, v -> {
-							sh().fogColorMode = v;
-							touched();
-						}, FREE),
-				sl("shader_fog_hue", 0, 360, 5, OptionPages::hue, () -> sh().fogHue, v -> sh().fogHue = v),
-				sl("shader_fog_saturation", 0, 1, 0.05, OptionPages::percent, () -> sh().fogSaturation, v -> sh().fogSaturation = v),
-				sl("shader_fog_brightness", 0, 1, 0.05, OptionPages::percent, () -> sh().fogBrightness, v -> sh().fogBrightness = v),
-
-				new SectionOption("shader_plants", true),
-				((NitrogeniumOption<Boolean>) tg("shader_waving", () -> sh().waving, v -> sh().waving = v)).withStatus(OptionPages::sodiumStatus),
-				sl("shader_waving_leaves", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingLeaves, v -> sh().wavingLeaves = v),
-				sl("shader_waving_plants", 0, 1, 0.05, OptionPages::percent, () -> sh().wavingPlants, v -> sh().wavingPlants = v),
-				sl("shader_wind", 0.2, 3, 0.1, OptionPages::times, () -> sh().windSpeed, v -> sh().windSpeed = v),
-				new SectionOption("shader_water", true),
-				((NitrogeniumOption<Boolean>) tg("shader_water", () -> sh().water, v -> sh().water = v)).withStatus(OptionPages::sodiumStatus),
-				sl("shader_water_waves", 0, 1, 0.05, OptionPages::percent, () -> sh().waterWaves, v -> sh().waterWaves = v),
-				sl("shader_water_ripples", 0, 1, 0.05, OptionPages::percent, () -> sh().waterRipples, v -> sh().waterRipples = v),
-				sl("shader_water_reflection", 0, 1, 0.05, OptionPages::percent, () -> sh().waterReflection, v -> sh().waterReflection = v),
-				sl("shader_water_clarity", 0, 1, 0.05, OptionPages::percent, () -> sh().waterClarity, v -> sh().waterClarity = v),
-				sl("shader_water_tint_hue", 0, 360, 5, OptionPages::hue, () -> sh().waterTintHue, v -> sh().waterTintHue = v),
-				sl("shader_water_tint", 0, 1, 0.05, OptionPages::percent, () -> sh().waterTintStrength, v -> sh().waterTintStrength = v),
-
-				tg("shader_reflections", () -> sh().reflections, v -> sh().reflections = v),
-				sl("shader_reflection_strength", 0, 1, 0.05, OptionPages::percent, () -> sh().reflectionStrength, v -> sh().reflectionStrength = v),
-				SliderOption.ofInt("shader_reflection_steps", 8, 48, 4, v -> Component.literal(Integer.toString((int) Math.round(v))),
-						() -> sh().reflectionSteps, v -> {
-							sh().reflectionSteps = v;
-							touched();
-						}, FREE),
-
-				new SectionOption("shader_sky", true),
-				tg("shader_sun_rays", () -> sh().sunRays, v -> sh().sunRays = v),
-				sl("shader_sun_rays_intensity", 0, 2, 0.05, OptionPages::percent, () -> sh().sunRaysIntensity, v -> sh().sunRaysIntensity = v),
-				sl("shader_sun_rays_length", 0.2, 1, 0.05, OptionPages::percent, () -> sh().sunRaysLength, v -> sh().sunRaysLength = v),
-				sl("shader_sun_glow", 0, 1, 0.05, OptionPages::percent, () -> sh().sunGlow, v -> sh().sunGlow = v),
-				sl("shader_sky", 0, 1, 0.05, OptionPages::percent, () -> sh().skyEnhance, v -> sh().skyEnhance = v),
-				tg("shader_clouds", () -> sh().clouds, v -> sh().clouds = v),
-				sl("shader_cloud_coverage", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudCoverage, v -> sh().cloudCoverage = v),
-				sl("shader_cloud_density", 0, 1, 0.05, OptionPages::percent, () -> sh().cloudDensity, v -> sh().cloudDensity = v),
-				sl("shader_cloud_height", 96, 320, 8, v -> Component.literal("Y " + (int) Math.round(v)), () -> sh().cloudHeight, v -> sh().cloudHeight = v),
-				sl("shader_cloud_thickness", 16, 160, 4, v -> Component.translatable("nitrogenium.unit.blocks", (int) Math.round(v)),
-						() -> sh().cloudThickness, v -> sh().cloudThickness = v),
-				sl("shader_cloud_speed", 0, 4, 0.1, OptionPages::times, () -> sh().cloudSpeed, v -> sh().cloudSpeed = v),
-				SliderOption.ofInt("shader_cloud_steps", 8, 48, 2, v -> Component.literal(Integer.toString((int) Math.round(v))),
-						() -> sh().cloudSteps, v -> {
-							sh().cloudSteps = v;
-							touched();
-						}, FREE),
-
-				new SectionOption("shader_camera", true),
-				tg("shader_taa", () -> sh().taa, v -> sh().taa = v),
-				sl("shader_taa_sharpness", 0, 1, 0.05, OptionPages::percent, () -> sh().taaSharpness, v -> sh().taaSharpness = v),
 				sl("shader_vignette", 0, 1, 0.05, OptionPages::percent, () -> sh().vignette, v -> sh().vignette = v),
-				sl("shader_vignette_radius", 0.2, 1.2, 0.05, OptionPages::decimal, () -> sh().vignetteRadius, v -> sh().vignetteRadius = v),
-				sl("shader_vignette_softness", 0.05, 1, 0.05, OptionPages::decimal, () -> sh().vignetteSoftness, v -> sh().vignetteSoftness = v),
-				sl("shader_sharpen", 0, 1, 0.05, OptionPages::percent, () -> sh().sharpen, v -> sh().sharpen = v),
-				sl("shader_aberration", 0, 1, 0.05, OptionPages::percent, () -> sh().chromaticAberration, v -> sh().chromaticAberration = v),
-				sl("shader_grain", 0, 1, 0.05, OptionPages::percent, () -> sh().filmGrain, v -> sh().filmGrain = v),
-				sl("shader_outline", 0, 1, 0.05, OptionPages::percent, () -> sh().outline, v -> sh().outline = v),
-				sl("shader_outline_thickness", 1, 3, 0.5, OptionPages::decimal, () -> sh().outlineThickness, v -> sh().outlineThickness = v));
+				sl("shader_grain", 0, 1, 0.05, OptionPages::percent, () -> sh().grain, v -> sh().grain = v));
 	}
 
 	/** What the short page shows, in this order; "#" starts a section. */

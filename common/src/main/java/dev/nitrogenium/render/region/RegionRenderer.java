@@ -163,6 +163,8 @@ public final class RegionRenderer {
 					var fmt = params.format();
 					arena.positionOffset = fmt.contains(com.mojang.blaze3d.vertex.VertexFormatElement.POSITION)
 							? fmt.getOffset(com.mojang.blaze3d.vertex.VertexFormatElement.POSITION) : 0;
+					arena.colorOffset = fmt.contains(com.mojang.blaze3d.vertex.VertexFormatElement.COLOR)
+							? fmt.getOffset(com.mojang.blaze3d.vertex.VertexFormatElement.COLOR) : -1;
 					arena.uvOffset = fmt.contains(com.mojang.blaze3d.vertex.VertexFormatElement.UV0)
 							? fmt.getOffset(com.mojang.blaze3d.vertex.VertexFormatElement.UV0) : -1;
 				} catch (Throwable ignored) {
@@ -182,7 +184,7 @@ public final class RegionRenderer {
 			int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
 			ArenaSlice slice = arena.allocate(sectionPos, local, quads, holder.nitrogenium$getFaceRanges(), hint);
 			arena.write(slice, data);
-			ShadowRenderer.terrainChanged(sectionPos);
+			SunShadows.terrainChanged(sectionPos);
 			if ((Object) slice instanceof dev.nitrogenium.render.terrain.FaceRangeCarrier c) c.nitrogenium$setAnimMask(holder.nitrogenium$getAnimMask());
 
 			if (existing != null) {
@@ -233,7 +235,7 @@ public final class RegionRenderer {
 		}
 		RegionArena arena = slice.arena;
 		arena.free(slice);
-		ShadowRenderer.terrainChanged(slice.sectionPos);
+		SunShadows.terrainChanged(slice.sectionPos);
 		// an arena of a world that was left: its buffer is already gone, nothing to queue
 		if (arena.region.dead) return;
 		if (!arena.pendingMaintenance) {

@@ -403,7 +403,7 @@ public final class LightOverlay {
 		Matrix4f vp = VIEW_PROJ.set(proj);
 		if (viewRot != null) vp.mul(viewRot);
 		var cam = client.gameRenderer.getMainCamera().position();
-		PostProcessor.save(1);
+		GlState.save(1);
 		try {
 			if (program == null) init();
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
@@ -413,11 +413,13 @@ public final class LightOverlay {
 				throw new IllegalStateException("light overlay framebuffer incomplete");
 			}
 			GL11.glViewport(0, 0, fb.width, fb.height);
-			PostProcessor.markCapsChanged();
+			GlState.markCapsChanged();
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
 			GL20.glUseProgram(program.id);
 			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
+			program.set("Linear", dev.nitrogenium.render.light.Lighting.drawing() ? 1 : 0);
+			program.set("Table", dev.nitrogenium.render.light.LightPasses.TABLE);
 			program.set("Offset", (float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z));
 			GL30.glBindVertexArray(vao);
 			GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
@@ -441,7 +443,7 @@ public final class LightOverlay {
 			Nitrogenium.LOGGER.error("[Nitrogenium] Light overlay disabled", t);
 			dev.nitrogenium.core.Faults.report("light_overlay");
 		} finally {
-			PostProcessor.restore();
+			GlState.restore();
 		}
 	}
 
@@ -478,9 +480,16 @@ public final class LightOverlay {
 		String fs = """
 				#version 330 core
 				uniform vec3 Color;
+				uniform int Linear;       // the shaders are on: the target holds light, not screen colours
+				uniform sampler2D Table;  // see asShown() in sky.glsl
 				out vec4 fragColor;
 				void main() {
-				    fragColor = vec4(Color, 1.0);
+				    vec3 c = Color;
+				    if (Linear == 1) {
+				        c = pow(c, vec3(2.2));
+				        c = c / (1.0 - 0.88 * c) / texelFetch(Table, ivec2(8, 0), 0).r;
+				    }
+				    fragColor = vec4(c, 1.0);
 				}
 				""";
 		program = GlProgram.create("light_overlay", vs, fs);

@@ -6,9 +6,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLCapabilities;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -18,8 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A small raw-GL shader program with a uniform cache. Sources may {@code #include "x"} other files
- * of the shader folder; defines are inserted right after {@code #version}.
+ * A small raw-GL shader program with a uniform cache.
  * No GL object outlives a failed compile or link. Where the driver offers parallel shader
  * compilation (KHR/ARB_parallel_shader_compile) a program can be built without blocking the frame:
  * {@link #begin} starts it, {@link #ready} polls it.
@@ -32,10 +28,9 @@ import java.util.regex.Pattern;
  * points to (with includes inlined, the driver's line numbers would otherwise be hard to follow);
  * the full log goes to the game log.
  */
-final class GlProgram {
+public final class GlProgram {
 	/** GL_COMPLETION_STATUS_KHR / _ARB (same value). */
 	private static final int COMPLETION_STATUS = 0x91B1;
-	private static final Pattern INCLUDE = Pattern.compile("(?m)^[ \\t]*#include[ \\t]+\"([^\"]+)\"[ \\t]*$");
 	/**
 	 * Source line numbers in driver logs: Mesa "0:12(5)", NVIDIA "0(12)", AMD/Intel "ERROR: 0:12:".
 	 * Group 1 or 2 is the line.
@@ -44,8 +39,8 @@ final class GlProgram {
 	/** -1 unknown, 0 no, 1 yes. */
 	private static int parallel = -1;
 
-	final int id;
-	final String name;
+	public final int id;
+	public final String name;
 	private int vs, fs;
 	/** Kept until the build finished, for error messages. */
 	private String vertexSource, fragmentSource;
@@ -55,7 +50,7 @@ final class GlProgram {
 	private static final class Slot {
 		final int loc;
 		boolean valid;
-		int a, b, c;
+		int a, b, c, d;
 		float[] matrix;
 
 		Slot(int loc) {
@@ -72,41 +67,8 @@ final class GlProgram {
 		this.fragmentSource = fragmentSource;
 	}
 
-	/** Source of a shader file with its {@code #include}s inlined (each file once). */
-	static String source(String name) throws IOException {
-		return resolve(name, read(name), new java.util.HashSet<>());
-	}
-
-	private static String read(String name) throws IOException {
-		try (InputStream in = GlProgram.class.getResourceAsStream("/assets/nitrogenium/nitroshaders/" + name)) {
-			if (in == null) throw new IOException("missing shader " + name);
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-		}
-	}
-
-	private static String resolve(String name, String src, java.util.Set<String> seen) throws IOException {
-		Matcher m = INCLUDE.matcher(src);
-		StringBuilder out = new StringBuilder(src.length() + 2048);
-		int last = 0;
-		while (m.find()) {
-			out.append(src, last, m.start());
-			String inc = m.group(1);
-			if (seen.add(inc)) out.append(resolve(inc, read(inc), seen));
-			last = m.end();
-		}
-		out.append(src, last, src.length());
-		return out.toString();
-	}
-
-	/** Inserts {@code defines} after the {@code #version} line (or in front if there is none). */
-	static String withDefines(String src, String defines) {
-		if (defines == null || defines.isEmpty()) return src;
-		int nl = src.indexOf('\n');
-		return src.startsWith("#version") && nl > 0 ? src.substring(0, nl + 1) + defines + src.substring(nl + 1) : defines + src;
-	}
-
 	/** Compiles and links now (blocking). Throws with the driver's log on failure. */
-	static GlProgram create(String name, String vertex, String fragment) {
+	public static GlProgram create(String name, String vertex, String fragment) {
 		GlProgram p = begin(name, vertex, fragment);
 		p.finish();
 		return p;
@@ -116,7 +78,7 @@ final class GlProgram {
 	 * Starts compiling and linking. With parallel compilation the driver works in the background and
 	 * {@link #ready()} answers without waiting; otherwise the first {@link #ready()} blocks as before.
 	 */
-	static GlProgram begin(String name, String vertex, String fragment) {
+	public static GlProgram begin(String name, String vertex, String fragment) {
 		int vs = 0, fs = 0, p = 0;
 		try {
 			vs = shader(GL20.GL_VERTEX_SHADER, vertex);
@@ -144,14 +106,15 @@ final class GlProgram {
 	}
 
 	/** True once linked; throws (and frees everything) if compiling or linking failed. */
-	boolean ready() {
+	public boolean ready() {
 		if (vs == 0 && fs == 0) return true;
 		if (parallelSupported() && GL20.glGetProgrami(id, COMPLETION_STATUS) == GL11.GL_FALSE) return false;
 		finish();
 		return true;
 	}
 
-	private void finish() {
+	/** Waits for the driver; throws with its words if compiling or linking failed. */
+	public void finish() {
 		if (vs == 0 && fs == 0) return;
 		String error = null;
 		String log = null;
@@ -217,7 +180,7 @@ final class GlProgram {
 	 * Whether the driver compiles in the background. Asks it for all its compiler threads once
 	 * (the extensions leave the default thread count to the implementation, often 0 or 1).
 	 */
-	static boolean parallelSupported() {
+	public static boolean parallelSupported() {
 		if (parallel == -1) {
 			parallel = 0;
 			try {
@@ -246,7 +209,7 @@ final class GlProgram {
 		return s;
 	}
 
-	int loc(String name) {
+	public int loc(String name) {
 		return slot(name).loc;
 	}
 
@@ -258,7 +221,7 @@ final class GlProgram {
 		for (Slot s : slots.values()) s.valid = false;
 	}
 
-	void set(String name, float v) {
+	public void set(String name, float v) {
 		Slot s = slot(name);
 		if (s.loc < 0) return;
 		int bits = Float.floatToRawIntBits(v);
@@ -268,7 +231,7 @@ final class GlProgram {
 		s.valid = true;
 	}
 
-	void set(String name, int v) {
+	public void set(String name, int v) {
 		Slot s = slot(name);
 		if (s.loc < 0) return;
 		if (s.valid && s.a == v) return;
@@ -277,7 +240,7 @@ final class GlProgram {
 		s.valid = true;
 	}
 
-	void set(String name, float x, float y) {
+	public void set(String name, float x, float y) {
 		Slot s = slot(name);
 		if (s.loc < 0) return;
 		int bx = Float.floatToRawIntBits(x), by = Float.floatToRawIntBits(y);
@@ -288,7 +251,7 @@ final class GlProgram {
 		s.valid = true;
 	}
 
-	void set(String name, float x, float y, float z) {
+	public void set(String name, float x, float y, float z) {
 		Slot s = slot(name);
 		if (s.loc < 0) return;
 		int bx = Float.floatToRawIntBits(x), by = Float.floatToRawIntBits(y), bz = Float.floatToRawIntBits(z);
@@ -300,7 +263,20 @@ final class GlProgram {
 		s.valid = true;
 	}
 
-	void set(String name, float[] mat4) {
+	public void set(String name, float x, float y, float z, float w) {
+		Slot s = slot(name);
+		if (s.loc < 0) return;
+		int bx = Float.floatToRawIntBits(x), by = Float.floatToRawIntBits(y), bz = Float.floatToRawIntBits(z), bw = Float.floatToRawIntBits(w);
+		if (s.valid && s.a == bx && s.b == by && s.c == bz && s.d == bw) return;
+		GL20.glUniform4f(s.loc, x, y, z, w);
+		s.a = bx;
+		s.b = by;
+		s.c = bz;
+		s.d = bw;
+		s.valid = true;
+	}
+
+	public void set(String name, float[] mat4) {
 		Slot s = slot(name);
 		if (s.loc < 0) return;
 		if (s.valid && Arrays.equals(s.matrix, mat4)) return;
@@ -310,7 +286,7 @@ final class GlProgram {
 		s.valid = true;
 	}
 
-	void delete() {
+	public void delete() {
 		try {
 			if (vs != 0) GL20.glDeleteShader(vs);
 			if (fs != 0) GL20.glDeleteShader(fs);

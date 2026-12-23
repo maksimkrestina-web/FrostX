@@ -32,10 +32,10 @@ class ConfigParseTest {
 	@Test
 	void nestedShaderSettingsMergeFieldByField() {
 		NitrogeniumConfig.Parsed p = NitrogeniumConfig.parse("""
-				{"configVersion": 3, "shaders": {"lookVersion": 2, "look": "CUSTOM", "bloom": false, "exposure": "x", "contrast": 9.0}}""");
-		assertFalse(p.config().shaders.bloom);
+				{"configVersion": 3, "shaders": {"version": 3, "look": "CUSTOM", "mirror": false, "exposure": "x", "contrast": 9.0}}""");
+		assertFalse(p.config().shaders.mirror);
 		assertEquals(0.0, p.config().shaders.exposure, 1e-9);
-		assertEquals(1.6, p.config().shaders.contrast, 1e-9); // clamped by sanitize
+		assertEquals(1.4, p.config().shaders.contrast, 1e-9); // clamped by sanitize
 		assertTrue(p.problems().contains("shaders.exposure"));
 	}
 

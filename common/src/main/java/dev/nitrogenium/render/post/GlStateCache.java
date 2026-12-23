@@ -19,7 +19,7 @@ import dev.nitrogenium.mixin.render.shader.GlCommandEncoderAccessor;
  * <p>
  * Off with {@code cachedGlState = false}; also falls back for good if anything here fails.
  * <p>
- * {@link PostProcessor#restore()} builds on this: it puts back only the texture units the passes
+ * {@link GlState#restore()} builds on this: it puts back only the texture units the passes
  * bound and only the caps whose saved value differs from the pass baseline, so a frame with the
  * built-in shaders costs a handful of state calls on top of its draws, and no queries.
  */
@@ -62,6 +62,12 @@ public final class GlStateCache {
 
 	static boolean depthMask() {
 		return GlStateManager.DEPTH.mask;
+	}
+
+	/** The blend function as the game last set it; it only sends changes, so ours must not stay. */
+	static void restoreBlendFunc() {
+		org.lwjgl.opengl.GL14.glBlendFuncSeparate(GlStateManager.BLEND.srcRgb, GlStateManager.BLEND.dstRgb,
+				GlStateManager.BLEND.srcAlpha, GlStateManager.BLEND.dstAlpha);
 	}
 
 	static int depthFunc() {

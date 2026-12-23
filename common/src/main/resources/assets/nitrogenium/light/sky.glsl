@@ -1,6 +1,7 @@
 // Reading the tables the sky passes make: the sky in every direction, and the light it gives.
 uniform sampler2D nitroSkyView;    // the sky around the eye
-uniform sampler2D nitroLightTable; // 0..5: light from the sky on a face looking to +X -X +Y -Y +Z -Z, 6: direct light
+uniform sampler2D nitroLightTable; // 0..5: light from the sky on a face looking to +X -X +Y -Y +Z -Z,
+                                   // 6: direct light, 7: average of the sky, 8: exposure of the last frame
 
 /** Table position of a view direction; the sun lies at x = 0. Rows are densest at the horizon. */
 vec2 skyViewUv(vec3 dir) {
@@ -25,6 +26,12 @@ vec3 skyLight(vec3 n) {
     return texelFetch(nitroLightTable, ivec2(n.x > 0.0 ? 0 : 1, 0), 0).rgb * q.x
          + texelFetch(nitroLightTable, ivec2(n.y > 0.0 ? 2 : 3, 0), 0).rgb * q.y
          + texelFetch(nitroLightTable, ivec2(n.z > 0.0 ? 4 : 5, 0), 0).rgb * q.z;
+}
+
+/** A colour of the screen as light that comes out as this colour again: labels, outlines, overlays. */
+vec3 asShown(vec3 c) {
+    c = toLinear(clamp(c, 0.0, 1.0));
+    return c / (1.0 - 0.88 * c) / texelFetch(nitroLightTable, ivec2(8, 0), 0).r;
 }
 
 /** Colour of the sun (or moon) light at the ground, after the air. */

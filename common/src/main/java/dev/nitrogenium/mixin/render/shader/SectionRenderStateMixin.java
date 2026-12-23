@@ -1,9 +1,8 @@
 package dev.nitrogenium.mixin.render.shader;
 
 import com.mojang.blaze3d.textures.GpuSampler;
-import dev.nitrogenium.render.post.EntityCapture;
-import dev.nitrogenium.render.post.PostProcessor;
-import net.minecraft.client.Minecraft;
+import dev.nitrogenium.render.light.EntityCapture;
+import dev.nitrogenium.render.light.Lighting;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,9 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Brackets the main pass for the built-in shaders: entity geometry is captured between the opaque
- * and translucent terrain (for entity shadows), and the solid depth is saved right before
- * translucent terrain (to find water and glass for reflections).
+ * The two moments of the main pass the built-in shaders need: after the solid blocks come the creatures (their
+ * geometry is kept for the shadows), and right before the see-through blocks the solid world is finished.
  */
 @Mixin(ChunkSectionsToRender.class)
 public abstract class SectionRenderStateMixin {
@@ -22,7 +20,7 @@ public abstract class SectionRenderStateMixin {
 	private void nitrogenium$before(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
 		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
 			EntityCapture.end();
-			PostProcessor.beforeTranslucent(Minecraft.getInstance());
+			Lighting.solidDone();
 		}
 	}
 

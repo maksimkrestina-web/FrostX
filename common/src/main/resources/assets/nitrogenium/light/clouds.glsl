@@ -7,7 +7,7 @@ vec2 cloudDrift() { return vec2(1.7, 0.6) * nfCamera.w; }
 
 /** Where clouds can be at all, 0..1; p in blocks. */
 float cloudField(vec2 p) {
-    float a = textureLod(nitroNoise, vec3(p / 4300.0, 0.31), 0.0).r, b = textureLod(nitroNoise, vec3(p.yx / 1500.0, 0.77), 0.0).r;
+    float a = textureLod(nitroNoise, vec3(p / 4096.0, 0.31), 0.0).r, b = textureLod(nitroNoise, vec3(p.yx / 1365.3333, 0.77), 0.0).r;
     return sat((a * 0.5 + b * 0.5 - 0.50) / 0.34);
 }
 
@@ -17,7 +17,7 @@ float cloudDensity(vec3 p, float h, bool fine) {
     vec2 q = p.xz + cloudDrift() + vec2(h * 30.0, 0.0); // the wind is stronger at the top
     float cover = smoothstep(0.78, 1.26, cloudField(q) + nfClouds.x);
     if (cover <= 0.01) return 0.0;
-    vec4 n = textureLod(nitroNoise, vec3(q.x, p.y * 1.7, q.y) / 340.0, 0.0);
+    vec4 n = textureLod(nitroNoise, vec3(q.x, p.y * 1.7, q.y) / 341.3333, 0.0);
     // flat bottom, round top; where the air carries more water, clouds stand higher
     float top = 0.25 + 0.75 * cover;
     float shape = smoothstep(0.0, 0.12, h) * sat((top - h) / (0.55 * top));
@@ -25,7 +25,7 @@ float cloudDensity(vec3 p, float h, bool fine) {
     float d = sat((body * mix(0.55, 1.0, shape) - need) / (1.0 - need)) * sat(shape * 3.0);
     if (fine && d > 0.0 && d < 0.7) {
         // edges: billows above, torn wisps below
-        vec4 e = textureLod(nitroNoise, vec3(q.x + nfCamera.w * 0.7, p.y * 1.5, q.y) / 96.0, 0.0);
+        vec4 e = textureLod(nitroNoise, vec3(q.x + nfCamera.w * 0.7, p.y * 1.5, q.y) / 96.3765, 0.0);
         float rough = e.g * 0.5 + e.b * 0.32 + e.a * 0.18;
         rough = mix(rough, 1.0 - rough, sat(h * 5.0));
         d = sat((d - rough * 0.34) / (1.0 - rough * 0.34));

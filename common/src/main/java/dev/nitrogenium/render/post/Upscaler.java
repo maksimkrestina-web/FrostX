@@ -1,6 +1,7 @@
 package dev.nitrogenium.render.post;
 
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.render.light.ShaderFiles;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -31,7 +32,7 @@ public final class Upscaler {
 	 */
 	public static boolean upscale(int srcTex, int sw, int sh, int dstTex, int dw, int dh) {
 		if (broken || srcTex == 0 || dstTex == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
-		PostProcessor.save(1);
+		GlState.save(1);
 		try {
 			if (program == null) init();
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
@@ -49,7 +50,7 @@ public final class Upscaler {
 			GL11.glViewport(0, 0, dw, dh);
 			GL30.glBindVertexArray(vao);
 			GL20.glUseProgram(program.id);
-			PostProcessor.bindTex(0, srcTex);
+			GlState.bindTex(0, srcTex);
 			GL33.glBindSampler(0, sampler);
 			program.set("Src", 0);
 			program.set("SrcSize", (float) sw, (float) sh);
@@ -73,7 +74,7 @@ public final class Upscaler {
 			}
 			return false;
 		} finally {
-			PostProcessor.restore();
+			GlState.restore();
 		}
 	}
 
@@ -85,7 +86,7 @@ public final class Upscaler {
 		GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
 		GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_WRAP_S, GL30.GL_CLAMP_TO_EDGE);
 		GL33.glSamplerParameteri(sampler, GL11.GL_TEXTURE_WRAP_T, GL30.GL_CLAMP_TO_EDGE);
-		program = GlProgram.create("upscale", GlProgram.source("fullscreen.vsh"), GlProgram.source("upscale.fsh"));
+		program = GlProgram.create("upscale", ShaderFiles.source("screen.vsh"), ShaderFiles.source("upscale.fsh"));
 		vao = GL30.glGenVertexArrays();
 		fbo = GL30.glGenFramebuffers();
 	}
