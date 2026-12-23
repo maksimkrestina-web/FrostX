@@ -843,7 +843,6 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> NitrogeniumConfig.get().infoHud = false);
 
 			testBenchmark(context, companion);
-			testFlight(context, world);
 			testUtilities(context, world);
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
@@ -857,6 +856,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(60);
 			waitForTerrain(context, "streamed");
 			context.takeScreenshot("nitrogenium-terrain-streamed");
+
+			// last: it leaves the player with land that still has to load, which the tests above do not expect
+			testFlight(context, world);
 		}
 	}
 
@@ -917,8 +919,14 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 	/** The benchmark in motion: takes the player over new land and back, also when it is cancelled half way. */
 	private static void testFlight(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runCommand("gamemode spectator @a");
+		world.getServer().runCommand("tp @a -40 -60 60 -90 30");
+		for (int i = 0; i < 100 && !context.computeOnClient(client -> client.player.getBlockX() == -40
+				&& client.level.getChunkSource().hasChunk(-3, 3) && client.level.getBlockState(client.player.blockPosition().below()).canOcclude()); i++) {
+			context.waitTicks(10);
+		}
+		context.runOnClient(client -> client.setScreen(null));
 		world.getServer().runCommand("gamemode survival @a");
-		world.getServer().runCommand("tp @a -24 -60 31 -90 30");
 		context.waitTicks(40);
 		String settings = context.computeOnClient(client -> state(client)), place = context.computeOnClient(client -> place(client));
 
