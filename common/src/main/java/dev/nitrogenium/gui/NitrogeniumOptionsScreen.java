@@ -177,7 +177,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		confirmReset = false;
 		version = FabricLoader.getInstance().getModContainer(Nitrogenium.MOD_ID)
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
-		buildBadges();
 
 		compact = height < 240 || width < 360;
 		headerH = compact ? 16 : 24;
@@ -497,7 +496,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			restore(vanillaOptions.get(i), vanillaAtOpen.get(i));
 		}
 		changed = false;
-		buildBadges();
 		showStatus(Component.translatable("nitrogenium.status.undone"));
 	}
 
@@ -519,7 +517,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		preset.apply(NitrogeniumConfig.get(), minecraft.options);
 		confirmReset = false;
 		changed = true;
-		buildBadges();
 		showStatus(Component.translatable("nitrogenium.status.preset", Component.translatable(preset.translationKey())));
 	}
 
@@ -527,7 +524,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		if (c == null || !c.control.resettable() || c.control.isDefault()) return;
 		c.control.resetToDefault();
 		changed = true;
-		buildBadges();
 		showStatus(Component.translatable("nitrogenium.status.option_reset", c.control.label()));
 	}
 
@@ -777,8 +773,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 			case 3 -> {
 				ctl.choose(chip);
 				changed = true;
-				buildBadges();
-			}
+					}
 			case 4 -> resetOption(card);
 			case 0 -> {
 				boolean open = !card.expanded;
@@ -921,8 +916,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 					case CYCLE, CHOICE -> {
 						ctl.cycle(dir);
 						changed = true;
-						buildBadges();
-					}
+									}
 					case TOGGLE -> {
 						if (ctl.isOn() != (dir > 0)) {
 							ctl.toggle();
@@ -1096,7 +1090,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				bx += w + S2;
 			}
 		}
-		drawSparkline(c);
 	}
 
 	private void drawSparkline(GuiGraphics c) {

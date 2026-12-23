@@ -35,6 +35,8 @@ public class MenuShots implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				client.options.guiScale().set(3);
 				client.resizeDisplay();
+				client.options.hideGui = true;
+				client.gui.getChat().clearMessages(true);
 			});
 			context.waitTicks(60);
 			context.takeScreenshot("world");
