@@ -873,6 +873,25 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("nitrogenium-bench-result");
 		var r = context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.last());
 		if (r == null) throw new AssertionError("The benchmark did not finish");
+		if (r.lows == null || r.hitches == null || !(r.p99On > 0)) throw new AssertionError("Benchmark details missing");
+		// the longest text the screen can get: one hitch of every kind
+		String copied = context.computeOnClient(client -> {
+			for (int i = 0; i < 6; i++) {
+				var h = new dev.nitrogenium.bench.Hitch();
+				h.run = 1;
+				h.ms = 100;
+				if (i == 0) h.gc = 90;
+				if (i == 1) h.swap = 90;
+				if (i == 2) h.chunks = 90;
+				if (i == 3) h.tick = 90;
+				if (i == 4) h.cpu = 5;
+				r.hitches.add(h);
+			}
+			return dev.nitrogenium.bench.BenchmarkScreen.text(r);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("nitrogenium-bench-hitches");
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] benchmark text: {}", copied.replace("\n", " | "));
 		int simple = context.computeOnClient(client -> OptionPages.entries(OptionPages.Tab.SIMPLE).size());
 		if (simple < 15) throw new AssertionError("Options missing on the short page: " + simple);
 		String after = context.computeOnClient(client -> state(client));

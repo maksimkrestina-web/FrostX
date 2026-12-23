@@ -146,4 +146,21 @@ class JvmTunerTest {
 		assertFalse(JvmTuner.hotSpot("Dalvik"));
 		assertFalse(JvmTuner.hotSpot(null));
 	}
+
+	@Test
+	void youngGenerationKeepsItsSizeInAnyHeap() {
+		assertEquals(8, JvmTuner.youngPercent(2096));
+		assertEquals(17, JvmTuner.youngPercent(1024));
+		assertEquals(20, JvmTuner.youngPercent(512));
+		assertEquals(4, JvmTuner.youngPercent(8192));
+	}
+
+	@Test
+	void flagsOfAnOlderVersionAreReplaced() {
+		JsonObject p = profile("-Xss2m " + TUNED);
+		List<String> fresh = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=40",
+				"-XX:G1NewSizePercent=4", "-XX:ParallelGCThreads=4", "-XX:MaxTenuringThreshold=1");
+		assertTrue(JvmTuner.updateProfile(p, () -> "", true, fresh, null).changed());
+		assertEquals("-Xss2m " + String.join(" ", fresh), args(p));
+	}
 }

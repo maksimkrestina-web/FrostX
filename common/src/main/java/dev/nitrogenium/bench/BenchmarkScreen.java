@@ -170,7 +170,7 @@ public final class BenchmarkScreen extends CryoScreen {
 	}
 
 	/** Plain text for a message or a bug report. */
-	static String text(BenchResult r) {
+	public static String text(BenchResult r) {
 		StringBuilder s = new StringBuilder("Nitrogenium ").append(r.mod).append(", ").append(place(r)).append('\n')
 				.append(r.renderer).append(", ").append(r.date).append('\n');
 		for (Line l : lines(r)) {

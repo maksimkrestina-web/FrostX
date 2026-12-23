@@ -43,7 +43,7 @@ public final class JvmTuner {
 	private static final String[] MANAGED = {
 			"-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=", "-XX:G1NewSizePercent=",
 			"-XX:G1MaxNewSizePercent=", "-XX:G1HeapRegionSize=", "-XX:G1ReservePercent=", "-XX:ParallelGCThreads=",
-			"-XX:ConcGCThreads=", "-XX:+ParallelRefProcEnabled"};
+			"-XX:ConcGCThreads=", "-XX:+ParallelRefProcEnabled", "-XX:MaxTenuringThreshold="};
 	private static final String MARKER = "-XX:MaxGCPauseMillis=40";
 	/**
 	 * Collectors other than G1. The JVM refuses to start when two are selected ("Conflicting collector
@@ -76,13 +76,32 @@ public final class JvmTuner {
 		return status;
 	}
 
+	/**
+	 * Space for new objects, in MB. A pause lasts as long as it takes to copy what is still alive there,
+	 * so its size, not the pause goal, sets the longest pause: a goal of 40 ms cannot be met when the
+	 * young generation is not allowed to shrink. Phone logs showed pauses of 31-62 ms with 210-520 MB.
+	 */
+	private static final int YOUNG_MB = 170;
+
+	/** Largest young generation in percent of the heap; the smallest is half of it. */
+	static int youngPercent(long heapMb) {
+		return heapMb <= 0 ? 8 : (int) Math.max(4, Math.min(20, Math.round(YOUNG_MB * 100.0 / heapMb)));
+	}
+
 	static List<String> tunedFlags(EnvironmentInfo env) {
+		return tunedFlags(env, Runtime.getRuntime().maxMemory() >> 20);
+	}
+
+	static List<String> tunedFlags(EnvironmentInfo env, long heapMb) {
+		int young = youngPercent(heapMb);
 		int parallel = Math.max(2, Math.min(4, env.bigCores()));
 		int concurrent = Math.max(1, parallel / 2);
 		return List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", MARKER,
-				"-XX:G1NewSizePercent=10", "-XX:G1MaxNewSizePercent=25", "-XX:G1HeapRegionSize=4M",
+				"-XX:G1NewSizePercent=" + young / 2, "-XX:G1MaxNewSizePercent=" + young, "-XX:G1HeapRegionSize=4M",
 				"-XX:G1ReservePercent=15", "-XX:ParallelGCThreads=" + parallel, "-XX:ConcGCThreads=" + concurrent,
-				"-XX:+ParallelRefProcEnabled");
+				"-XX:+ParallelRefProcEnabled",
+				// survivors are copied once, not up to 15 times
+				"-XX:MaxTenuringThreshold=1");
 	}
 
 	/** Name of an {@code -XX} flag ({@code -XX:+UseG1GC} and {@code -XX:MaxGCPauseMillis=40} give UseG1GC, MaxGCPauseMillis), or null. */
@@ -151,7 +170,6 @@ public final class JvmTuner {
 	}
 
 	private static void apply(EnvironmentInfo env) throws Exception {
-		boolean active = ManagementFactory.getRuntimeMXBean().getInputArguments().contains(MARKER);
 		String gameDir = System.getProperty("pojav.path.minecraft");
 		if (!env.android() || gameDir == null) {
 			status = Status.NOT_SUPPORTED;
@@ -186,6 +204,8 @@ public final class JvmTuner {
 		int matched = 0;
 		String conflict = null;
 		List<String> flags = supportedFlags(tunedFlags(env), runningVmFlags());
+		// every flag, not only the marker: after an update the old values still run until the next launch
+		boolean active = ManagementFactory.getRuntimeMXBean().getInputArguments().containsAll(flags);
 		if (!flags.contains(MARKER) || !flags.contains("-XX:+UseG1GC")) hotSpot = false;
 		// a collector the launcher adds on its own (not stored in any profile) shows up here
 		String runtimeCollector = otherCollector(ManagementFactory.getRuntimeMXBean().getInputArguments());
