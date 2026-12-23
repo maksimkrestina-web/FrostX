@@ -28,7 +28,7 @@ class FrameSectionsTest {
 		FrameSections.enter("entities");
 		FrameSections.pushUnnamed(); // one entity: counted, never timed
 		FrameSections.push("texture"); // a step below it as well
-		work(3);
+		work(40); // far more than the others: a busy machine may stop any of them for some ms
 		FrameSections.leave();
 		FrameSections.leave();
 		FrameSections.enter(FrameSections.BUFFER);
@@ -43,7 +43,7 @@ class FrameSectionsTest {
 		float sum = 0;
 		for (float f : FrameSections.copyLast()) sum += f;
 		assertEquals((to - from) / 1e6, sum, 0.01);
-		assertTrue(FrameSections.last(Part.ENTITIES) >= 3, "entities " + FrameSections.last(Part.ENTITIES));
+		assertTrue(FrameSections.last(Part.ENTITIES) >= 40, "entities " + FrameSections.last(Part.ENTITIES));
 		assertTrue(FrameSections.last(Part.BUFFERS) >= 2);
 		assertTrue(FrameSections.last(Part.FRAME) >= 1);
 		assertTrue(FrameSections.slowest(1, 1).startsWith("level>entities "), FrameSections.slowest(1, 1));

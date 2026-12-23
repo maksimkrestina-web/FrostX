@@ -877,6 +877,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		if (r.lows == null || r.hitches == null || !(r.p99On > 0)) throw new AssertionError("Benchmark details missing");
 		// the longest text the screen can get: one hitch of every kind
 		String copied = context.computeOnClient(client -> {
+			r.causes = null; // the hitches added below are counted from the list
 			for (int i = 0; i < 6; i++) {
 				var h = new dev.nitrogenium.bench.Hitch();
 				h.run = 1;
@@ -926,6 +927,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		context.waitTicks(60);
 		String away = context.computeOnClient(client -> place(client));
 		context.setScreen(() -> new dev.nitrogenium.bench.BenchmarkScreen(null)); // opening a menu cancels
+		context.waitTicks(5); // seen at the start of the next frame
 		landed(context, "cancelled", settings, place);
 		if (away.equals(place)) throw new AssertionError("The flight did not start: " + away);
 
