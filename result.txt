@@ -1,0 +1,48 @@
+commit: b8f9c418f6a919309195a1f07d992817b84152b4
+outcome: failure
+---- Nitrogenium test lines ----
+---- errors ----
+---- Nitrogenium lines ----
+---- Iris / Sodium lines ----
+---- gradle output (filtered) ----
+
+> Configure project :
+Fabric Loom: 1.20.2
+
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileGametestJava UP-TO-DATE
+> Task :acceptGameTestEula
+> Task :generateLog4jConfig
+> Task :generateDLIConfig
+> Task :configureLaunch
+> Task :downloadAssets FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/gt-1798017989158.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':downloadAssets' (registered by plugin 'fabric-loom').
+> net.fabricmc.loom.util.download.DownloadException: Failed to download https://resources.download.minecraft.net/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f after 3 attempts: java.lang.IllegalStateException: This operation (Download Assets - Download Assets) has not been started.
+
+* Try:
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':downloadAssets' (registered by plugin 'fabric-loom').
+Caused by: java.io.UncheckedIOException: net.fabricmc.loom.util.download.DownloadException: Failed to download https://resources.download.minecraft.net/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f after 3 attempts: java.lang.IllegalStateException: This operation (Download Assets - Download Assets) has not been started.
+	... 25 more
+Caused by: net.fabricmc.loom.util.download.DownloadException: Failed to download https://resources.download.minecraft.net/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f after 3 attempts: java.lang.IllegalStateException: This operation (Download Assets - Download Assets) has not been started.
+	... 124 more
+Caused by: net.fabricmc.loom.util.download.DownloadException: Failed to download https://resources.download.minecraft.net/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f after 3 attempts: java.lang.IllegalStateException: This operation (Download Assets - Download Assets) has not been started.
+Caused by: net.fabricmc.loom.util.download.DownloadException: Failed to download file from (https://resources.download.minecraft.net/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f) to (/home/runner/.gradle/caches/fabric-loom/assets/objects/79/7975165ad4a3c0cb3c05078b914eac0f2c3b5f5f)
+	... 3 more
+Caused by: java.lang.IllegalStateException: This operation (Download Assets - Download Assets) has not been started.
+	... 5 more
+
+
+BUILD FAILED in 1s
+7 actionable tasks: 4 executed, 3 up-to-date
