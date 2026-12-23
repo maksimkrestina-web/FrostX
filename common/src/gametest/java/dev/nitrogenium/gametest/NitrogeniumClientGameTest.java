@@ -518,17 +518,26 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			if (!companion) {
 				// wind and waves move the picture, and stop when they are switched off
 				world.getServer().runCommand("tp @a 3 -58 1 0 30");
-				context.waitTicks(40);
+				// nothing else may move: no clouds and their shadows, no averaged frames, no eye that adapts
+				shaders(context, s -> {
+					s.clouds = s.smoothEdges = false;
+					s.adaptation = 0;
+				});
+				context.waitTicks(60);
 				waitForTerrain(context, "shader-wind");
 				Path windA = context.takeScreenshot("nitrogenium-shader-wind-a");
 				context.waitTicks(12);
 				Path windB = context.takeScreenshot("nitrogenium-shader-wind-b");
 				shaders(context, s -> s.windLeaves = s.windPlants = s.waves = 0);
-				context.waitTicks(12);
+				context.waitTicks(40);
 				Path calmA = context.takeScreenshot("nitrogenium-shader-calm-a");
 				context.waitTicks(12);
 				Path calmB = context.takeScreenshot("nitrogenium-shader-calm-b");
-				shaders(context, s -> s.windLeaves = s.windPlants = s.waves = 1);
+				shaders(context, s -> {
+					s.windLeaves = s.windPlants = s.waves = 1;
+					s.clouds = s.smoothEdges = true;
+					s.adaptation = new LightSettings().adaptation;
+				});
 				compare("wind", windA, windB, "calm", calmA, calmB);
 				if (imageDiff(windA, windB) < imageDiff(calmA, calmB)) throw new AssertionError("The wind does not move plants and water");
 

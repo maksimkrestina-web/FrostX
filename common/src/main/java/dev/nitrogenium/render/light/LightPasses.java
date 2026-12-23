@@ -164,7 +164,8 @@ public final class LightPasses {
 			int loc = GL20.glGetUniformLocation(program, game ? GamePrograms.linkedName((String) s[0]) : (String) s[0]);
 			if (loc >= 0) GL20.glUniform1i(loc, (Integer) s[1]);
 		}
-		GL20.glUseProgram(before);
+		// the one that was bound may have been deleted a moment ago (all shaders are compiled again)
+		GL20.glUseProgram(before != 0 && GL20.glIsProgram(before) ? before : 0);
 	}
 
 	private void tables() {

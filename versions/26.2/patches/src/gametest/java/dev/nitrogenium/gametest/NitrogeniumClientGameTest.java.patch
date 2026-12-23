@@ -84,7 +84,7 @@
  			context.waitTicks(40);
  			waitForTerrain(context, "shaders");
  			Path plain = context.takeScreenshot("nitrogenium-shader-off");
-@@ -647,7 +665,7 @@
+@@ -656,7 +674,7 @@
  			world.getServer().runCommand("time set 6000");
  			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
  			world.getServer().runCommand("tp @a 3 -55 -6 30 -35");
@@ -93,7 +93,7 @@
  			context.waitTicks(30);
  			context.takeScreenshot("nitrogenium-shader-hand");
  			String shaderFailure = context.computeOnClient(client -> String.valueOf(Lighting.failure()));
-@@ -665,7 +683,7 @@
+@@ -674,7 +692,7 @@
  			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
  			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
  			if (companion) allChunks(context, world);
@@ -102,7 +102,7 @@
  			context.waitTicks(40);
  			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
  			Path wallOn = context.takeScreenshot("nitrogenium-entity-culling-wall");
-@@ -693,7 +711,7 @@
+@@ -702,7 +720,7 @@
  
  			// 2b) Full bright at night, info panel.
  			world.getServer().runCommand("time set 18000");
@@ -111,7 +111,7 @@
  			context.waitTicks(20);
  			Path night = context.takeScreenshot("nitrogenium-night");
  			context.runOnClient(client -> NitrogeniumConfig.get().fullbright = true);
-@@ -708,7 +726,7 @@
+@@ -717,7 +735,7 @@
  				NitrogeniumConfig.get().infoHud = true;
  				NitrogeniumConfig.get().lookAtHud = true;
  				NitrogeniumConfig.get().durabilityHud = true;
@@ -120,7 +120,7 @@
  			});
  			world.getServer().runCommand("time set 6000");
  			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
-@@ -734,6 +752,40 @@
+@@ -743,6 +761,40 @@
  			waitForTerrain(context, "streamed");
  			context.takeScreenshot("nitrogenium-terrain-streamed");
  		}
@@ -161,7 +161,7 @@
  	}
  
  	/** The benchmark with short turns: it ends by itself, has four runs and gives the settings back. */
-@@ -911,15 +963,15 @@
+@@ -920,15 +972,15 @@
  		}
  		for (int second = 0; second <= 90; second += 5) {
  			String state = context.computeOnClient(client -> {
