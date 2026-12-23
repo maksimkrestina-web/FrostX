@@ -30,18 +30,20 @@ public final class BenchmarkScreen extends CryoScreen {
 
 	@Override
 	protected void init() {
-		int w = Math.min(400, width - 16), x = (width - w) / 2, bw = (w - 8) / 3, y = height - 26;
+		int w = Math.min(400, width - 16), x = (width - w) / 2, bw = (w - 12) / 4, y = height - 26;
 		Minecraft mc = Minecraft.getInstance();
 		CryoButton start = addRenderableWidget(new CryoButton(x, y, bw, 20,
 				Component.translatable(shown() == null ? "nitrogenium.bench.start" : "nitrogenium.bench.again"), b -> Benchmark.start(mc)).primary());
 		start.active = mc.level != null;
-		copy = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, 20, Component.translatable("nitrogenium.bench.copy"), b -> {
+		CryoButton detailed = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, 20, Component.translatable("nitrogenium.bench.detailed"), b -> Benchmark.startDetailed(mc)));
+		detailed.active = mc.level != null;
+		copy = addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, bw, 20, Component.translatable("nitrogenium.bench.copy"), b -> {
 			mc.keyboardHandler.setClipboard(text(shown()));
 			copiedAt = System.currentTimeMillis();
 			b.setMessage(Component.translatable("nitrogenium.chat.copied"));
 		}));
 		copy.active = shown() != null;
-		addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, w - 2 * (bw + 4), 20, Component.translatable("gui.done"), b -> onClose()));
+		addRenderableWidget(new CryoButton(x + 3 * (bw + 4), y, w - 3 * (bw + 4), 20, Component.translatable("gui.done"), b -> onClose()));
 	}
 
 	@Override
@@ -145,6 +147,12 @@ public final class BenchmarkScreen extends CryoScreen {
 				y += 10;
 			}
 		}
+		if (r.detailed()) {
+			for (var line : font.split(Component.translatable("nitrogenium.bench.detailed_done"), w - 8)) {
+				Ui.text(c, font, line, x + 4, y, CryoTheme.ICE, false);
+				y += 10;
+			}
+		}
 		y += 3;
 		Ui.text(c, font, CryoTheme.fit(font, place(r), w - 8), x + 4, y, CryoTheme.TEXT_DIM, false);
 		y += 14;
@@ -184,6 +192,7 @@ public final class BenchmarkScreen extends CryoScreen {
 		if (r.hitches != null) {
 			s.append("\n").append(hitches(r).getString());
 			for (int i = 0; i < r.hitches.size() && i < 12; i++) s.append("\n").append(r.hitches.get(i));
+			if (r.steps != null) for (BenchResult.Run run : r.steps) s.append("\n").append(run);
 			s.append("\nJava: ").append(dev.nitrogenium.core.jvm.JvmTuner.status()).append(", ").append(Runtime.getRuntime().maxMemory() >> 20).append(" MB");
 		}
 		if (r.faults != null && !r.faults.isEmpty()) s.append("\nfaults: ").append(r.faults);

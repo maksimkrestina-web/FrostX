@@ -72,4 +72,28 @@ class BenchStatsTest {
 		assertFalse(Hitch.is(24, 5));
 		assertFalse(Hitch.is(60, 40));
 	}
+
+	@Test
+	void slowFramesAreTakenApartWithoutGarbageCollection() {
+		float[][] t = new float[BenchStats.COLUMNS][300];
+		Arrays.fill(t[BenchStats.MS], 10f);
+		Arrays.fill(t[BenchStats.WORLD], 4f);
+		t[BenchStats.MS][5] = 60f;
+		t[BenchStats.GC][5] = 50f;
+		for (int i : new int[] {20, 120, 220}) {
+			t[BenchStats.MS][i] = 20f;
+			t[BenchStats.WORLD][i] = 12f;
+			t[BenchStats.SLOW_CORE][i] = 1f;
+		}
+		t[BenchStats.MHZ][20] = 1800f;
+		t[BenchStats.MHZ][0] = 2800f;
+		double[][] f = BenchStats.tail(t, 300);
+		assertEquals(20, f[1][BenchStats.MS], 1e-6);
+		assertEquals(12, f[1][BenchStats.WORLD], 1e-6);
+		assertEquals(1, f[1][BenchStats.SLOW_CORE], 1e-6);
+		assertEquals(1800, f[1][BenchStats.MHZ], 1e-6);
+		assertEquals(0.01, f[0][BenchStats.SLOW_CORE], 1e-6);
+		assertEquals(2300, f[0][BenchStats.MHZ], 1e-6);
+		assertTrue(BenchStats.describe(f[1]).contains("slow core 100%"));
+	}
 }

@@ -27,7 +27,7 @@ public final class Hitch {
 	/** Processor time the render thread really used, or -1 when the system does not tell. */
 	public float cpu = -1;
 
-	/** A frame counts from here on: clearly visible, and far from the usual frame of this run. */
+	/** A frame counts from here on: clearly visible, and far from the usual frame. */
 	public static boolean is(float ms, float usual) {
 		return ms > 25 && ms > 2.5f * usual;
 	}

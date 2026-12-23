@@ -41,6 +41,50 @@ public final class BenchStats {
 		return s[Math.max(0, n - 1 - n / 100)];
 	}
 
+	/** Columns of the per-frame table; {@link #tail} averages them. */
+	static final int MS = 0, GC = 1, SWAP = 2, CHUNKS = 3, WORLD = 4, TICK = 5, CPU = 6, SLOW_CORE = 7, MHZ = 8, COLUMNS = 9;
+
+	/**
+	 * What usual and slow frames are made of: [0] the average of all frames, [1] of the slowest 1 %.
+	 * Frames stopped by the garbage collector are left out of the second: they are counted as hitches
+	 * and would hide everything else. A clock of 0 means "not read" and is skipped.
+	 */
+	static double[][] tail(float[][] table, int n) {
+		double[][] out = new double[2][COLUMNS];
+		if (n == 0) return out;
+		Integer[] order = new Integer[n];
+		for (int i = 0; i < n; i++) order[i] = i;
+		Arrays.sort(order, (a, b) -> Float.compare(table[MS][b], table[MS][a]));
+		int want = Math.max(1, n / 100), slow = 0;
+		int[] clocks = new int[2];
+		for (int o = 0; o < n; o++) {
+			int i = order[o];
+			boolean tail = slow < want && table[GC][i] < 0.4f * table[MS][i];
+			if (tail) slow++;
+			for (int c = 0; c < COLUMNS; c++) {
+				out[0][c] += table[c][i];
+				if (tail) out[1][c] += table[c][i];
+			}
+			if (table[MHZ][i] > 0) {
+				clocks[0]++;
+				if (tail) clocks[1]++;
+			}
+		}
+		for (int c = 0; c < COLUMNS; c++) {
+			out[0][c] /= c == MHZ ? Math.max(1, clocks[0]) : n;
+			out[1][c] /= c == MHZ ? Math.max(1, clocks[1]) : Math.max(1, slow);
+		}
+		return out;
+	}
+
+	static String describe(double[] f) {
+		StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT, "%.1f ms (tick %.1f, world %.1f, chunks %.1f, swap %.1f, cpu %.1f",
+				f[MS], f[TICK], f[WORLD], f[CHUNKS], f[SWAP], f[CPU]));
+		if (f[SLOW_CORE] >= 0) s.append(String.format(java.util.Locale.ROOT, ", slow core %.0f%%", f[SLOW_CORE] * 100));
+		if (f[MHZ] > 0) s.append(String.format(java.util.Locale.ROOT, ", %.0f MHz", f[MHZ]));
+		return s.append(')').toString();
+	}
+
 	public static double median(float[] ms, int n) {
 		if (n == 0) return 0;
 		float[] s = Arrays.copyOf(ms, n);

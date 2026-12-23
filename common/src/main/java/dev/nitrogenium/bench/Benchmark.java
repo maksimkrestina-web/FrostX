@@ -10,6 +10,8 @@ import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.util.Ui;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,11 +29,19 @@ import net.minecraft.network.chat.Component;
  * "Without" switches off everything the mod can switch while the game runs. The mod's hooks stay in
  * the game, so a game without the jar may be a little faster than that. Built-in shaders and the
  * governor are off on both sides; resolution scale and video settings are the player's own on both.
+ * The detailed benchmark puts more runs between the two halves, each with one part of the mod switched
+ * off (or the render thread kept on fast cores), to show which part a slow frame comes from.
  * The player's settings come back when the benchmark ends, however it ends, and are never written
  * to disk in between.
  */
 public final class Benchmark {
-	private static final int RUNS = 4;
+	/** One run: its name in the report and how it differs from the player's settings with the mod on. */
+	private record Step(String name, boolean fastCores, java.util.function.Consumer<NitrogeniumConfig> change) {
+	}
+
+	private static final Step OFF = new Step("off", false, Benchmark::switchOff), ON = new Step("on", false, c -> {
+	});
+	private static List<Step> steps = List.of(OFF, ON, ON, OFF);
 	/** Seconds of one full turn; a run measures two. */
 	private static final double TURN = Double.parseDouble(System.getProperty("nitrogenium.benchTurn", "6"));
 	/** Longest wait for chunks before a run is measured anyway. */
@@ -46,9 +56,14 @@ public final class Benchmark {
 	private static NitrogeniumConfig userConfig;
 	private static int userLimit;
 	private static boolean userVsync;
-	private static final float[][] MS = new float[RUNS][65536];
-	private static final int[] N = new int[RUNS];
-	private static final double[] SWAP = new double[RUNS];
+	/** Frames kept per run: 12 s at 1300 FPS. Allocated for the time of a benchmark only. */
+	private static final int CAPACITY = 16384;
+	/** [run][column of {@link BenchStats}][frame]. */
+	private static float[][][] table;
+	private static int[] count;
+	private static int lastCore;
+	/** Cores the render thread may use normally, while a run keeps it on the fast ones; else null. */
+	private static long[] coresBefore;
 	private static final int MAX_HITCHES = 40;
 	private static final java.util.ArrayList<Hitch> HITCHES = new java.util.ArrayList<>();
 	private static final java.lang.management.ThreadMXBean THREADS = threads();
@@ -77,12 +92,33 @@ public final class Benchmark {
 		return last;
 	}
 
-	private static boolean withMod(int run) {
-		return run == 1 || run == 2;
+	public static void start(Minecraft client) {
+		start(client, List.of(OFF, ON, ON, OFF));
 	}
 
-	public static void start(Minecraft client) {
+	/** About three minutes: also every part of the mod by itself. */
+	public static void startDetailed(Minecraft client) {
+		List<Step> s = new ArrayList<>(List.of(OFF, ON));
+		if (dev.nitrogenium.cpu.Cores.mixed()) s.add(new Step("on, fast cores only", true, c -> {
+		}));
+		s.add(new Step("on, no object culling", false, c -> c.entityCulling = c.blockEntityCulling = false));
+		s.add(new Step("on, vanilla chunk drawing", false, c -> {
+			c.drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
+			c.directionalFaceCulling = false;
+		}));
+		s.add(new Step("on, vanilla chunk updates", false, c -> c.budgetedChunkUploads = c.cameraPriorityRebuilds = c.alwaysDeferChunkUpdates = false));
+		s.add(new Step("on, all animations", false, c -> c.animateOnlyVisible = false));
+		s.add(ON);
+		s.add(OFF);
+		start(client, s);
+	}
+
+	private static void start(Minecraft client, List<Step> plan) {
 		if (running || client.player == null || client.level == null) return;
+		steps = plan;
+		table = new float[plan.size()][BenchStats.COLUMNS][CAPACITY];
+		count = new int[plan.size()];
+		lastCore = -1;
 		PerformanceGovernor.get().restoreBaseline(client);
 		userConfig = NitrogeniumConfig.get();
 		userLimit = client.options.framerateLimit().get();
@@ -96,8 +132,6 @@ public final class Benchmark {
 		y0 = client.player.getY();
 		z0 = client.player.getZ();
 		tempBefore = temperature();
-		java.util.Arrays.fill(N, 0);
-		java.util.Arrays.fill(SWAP, 0);
 		HITCHES.clear();
 		lastCpu = 0;
 		running = true;
@@ -111,15 +145,25 @@ public final class Benchmark {
 		run = r;
 		measuring = false;
 		phaseStart = System.nanoTime();
-		if (r == 2) return; // the same settings as the run before
+		Step step = steps.get(r);
+		keepOnFastCores(step.fastCores());
+		if (r > 0 && steps.get(r - 1) == step) return; // the same settings as the run before
 		NitrogeniumConfig c = userConfig.copy();
 		c.shaders.enabled = false;
 		c.governorEnabled = false;
 		c.dynamicResolution = false;
 		c.backgroundFpsLimit = 0;
-		if (!withMod(r)) switchOff(c);
+		step.change().accept(c);
 		NitrogeniumConfig.set(c);
 		dev.nitrogenium.render.region.RegionRenderer.requestReload();
+	}
+
+	private static void keepOnFastCores(boolean on) {
+		if (on && coresBefore == null) coresBefore = dev.nitrogenium.cpu.Cores.stayOnFast();
+		else if (!on && coresBefore != null) {
+			dev.nitrogenium.cpu.Cores.setAffinity(coresBefore);
+			coresBefore = null;
+		}
 	}
 
 	/** Everything that can be switched off while the game runs, back to what vanilla does. */
@@ -160,13 +204,12 @@ public final class Benchmark {
 		lastCpu = cpuNow;
 		double t = (now - phaseStart) / 1e9;
 		if (measuring) {
-			if (ms > 0 && N[run] < MS[run].length) {
-				MS[run][N[run]++] = ms;
-				SWAP[run] += FrameProfiler.last(FrameProfiler.SWAP);
-				if (ms > 25 && HITCHES.size() < MAX_HITCHES * RUNS) HITCHES.add(hitch(ms, (float) t, cpu));
+			if (ms > 0 && count[run] < CAPACITY) {
+				record(ms, cpu);
+				if (ms > 25 && HITCHES.size() < MAX_HITCHES * steps.size()) HITCHES.add(hitch(ms, (float) t, cpu));
 			}
 			if (t >= 2 * TURN) {
-				if (run + 1 == RUNS) {
+				if (run + 1 == steps.size()) {
 					finish(client);
 					return;
 				}
@@ -184,6 +227,26 @@ public final class Benchmark {
 		p.setXRot((float) (8 + 14 * Math.sin(2 * Math.PI * a)));
 		p.yRotO = p.getYRot();
 		p.xRotO = p.getXRot();
+	}
+
+	/** One row of the table for the frame that has just ended. */
+	private static void record(float ms, float cpu) {
+		float[][] f = table[run];
+		int i = count[run]++;
+		f[BenchStats.MS][i] = ms;
+		f[BenchStats.GC][i] = FrameProfiler.lastGc();
+		f[BenchStats.SWAP][i] = FrameProfiler.last(FrameProfiler.SWAP);
+		f[BenchStats.CHUNKS][i] = FrameProfiler.last(FrameProfiler.CULL) + FrameProfiler.last(FrameProfiler.CHUNKS) + FrameProfiler.last(FrameProfiler.DRAW);
+		f[BenchStats.WORLD][i] = FrameProfiler.last(FrameProfiler.WORLD);
+		f[BenchStats.TICK][i] = FrameProfiler.last(FrameProfiler.TICK);
+		f[BenchStats.CPU][i] = Math.max(0, cpu);
+		int core = dev.nitrogenium.cpu.Cores.current();
+		// on a slow core at either end of the frame; -1 where cores are all alike or unknown
+		f[BenchStats.SLOW_CORE][i] = core < 0 || !dev.nitrogenium.cpu.Cores.mixed() ? -1
+				: dev.nitrogenium.cpu.Cores.slow(core) || dev.nitrogenium.cpu.Cores.slow(lastCore) ? 1 : 0;
+		lastCore = core;
+		// reading the clock opens a file: only for long frames and now and then for a usual one
+		if (ms > 16 || i % 64 == 0) f[BenchStats.MHZ][i] = dev.nitrogenium.cpu.Cores.mhz(core);
 	}
 
 	/** The frame that has just ended: {@link FrameProfiler} was closed for it a moment ago. */
@@ -208,24 +271,48 @@ public final class Benchmark {
 
 	private static void finish(Minecraft client) {
 		BenchResult r = new BenchResult();
-		for (int i = 0; i < RUNS; i++) r.runs[i] = BenchStats.fps(MS[i], N[i]);
+		int n = steps.size();
+		// off, on, ..., on, off: the outer runs are compared, whatever stands between them
+		int[] main = {0, 1, n - 2, n - 1};
+		r.lows = new double[4];
+		double[] swap = new double[4];
+		for (int i = 0; i < 4; i++) {
+			r.runs[i] = BenchStats.fps(ms(main[i]), count[main[i]]);
+			r.lows[i] = BenchStats.low1(ms(main[i]), count[main[i]]);
+			for (int j = 0; j < count[main[i]]; j++) swap[i] += table[main[i]][BenchStats.SWAP][j];
+		}
+		r.steps = new ArrayList<>();
+		for (int i = 0; i < n; i++) {
+			BenchResult.Run s = new BenchResult.Run();
+			s.name = steps.get(i).name();
+			s.fps = BenchStats.fps(ms(i), count[i]);
+			s.p99 = BenchStats.p99(ms(i), count[i]);
+			s.low = BenchStats.low1(ms(i), count[i]);
+			double[][] tail = BenchStats.tail(table[i], count[i]);
+			s.usual = BenchStats.describe(tail[0]);
+			s.slow = BenchStats.describe(tail[1]);
+			r.steps.add(s);
+		}
 		r.fpsOff = (r.runs[0] + r.runs[3]) / 2;
 		r.fpsOn = (r.runs[1] + r.runs[2]) / 2;
-		r.lowOff = both(0, 3, BenchStats::low1);
-		r.lowOn = both(1, 2, BenchStats::low1);
-		r.lows = new double[RUNS];
-		for (int i = 0; i < RUNS; i++) r.lows[i] = BenchStats.low1(MS[i], N[i]);
-		r.p99Off = both(0, 3, BenchStats::p99);
-		r.p99On = both(1, 2, BenchStats::p99);
-		r.hitches = new java.util.ArrayList<>();
+		r.lowOff = (r.lows[0] + r.lows[3]) / 2;
+		r.lowOn = (r.lows[1] + r.lows[2]) / 2;
+		r.p99Off = both(0, n - 1, BenchStats::p99);
+		r.p99On = both(1, n - 2, BenchStats::p99);
+		r.medianOff = both(0, n - 1, BenchStats::median);
+		r.medianOn = both(1, n - 2, BenchStats::median);
+		r.hitches = new ArrayList<>();
+		// one limit for all runs: judged against its own usual frame, the faster side would get the stricter limit
+		float usual = (float) Math.max(r.medianOff, r.medianOn);
 		for (Hitch h : HITCHES) {
-			// "far longer than usual" is judged against the run itself, known only now
-			if (Hitch.is(h.ms, (float) BenchStats.median(MS[h.run], N[h.run])) && r.hitches.size() < MAX_HITCHES) r.hitches.add(h);
+			int at = -1;
+			for (int i = 0; i < 4; i++) if (main[i] == h.run) at = i;
+			if (at < 0 || !Hitch.is(h.ms, usual) || r.hitches.size() >= MAX_HITCHES) continue;
+			h.run = at;
+			r.hitches.add(h);
 		}
-		r.medianOff = both(0, 3, BenchStats::median);
-		r.medianOn = both(1, 2, BenchStats::median);
-		r.workOff = 1000 / r.fpsOff - (SWAP[0] + SWAP[3]) / Math.max(1, N[0] + N[3]);
-		r.workOn = 1000 / r.fpsOn - (SWAP[1] + SWAP[2]) / Math.max(1, N[1] + N[2]);
+		r.workOff = 1000 / r.fpsOff - (swap[0] + swap[3]) / Math.max(1, count[0] + count[n - 1]);
+		r.workOn = 1000 / r.fpsOn - (swap[1] + swap[2]) / Math.max(1, count[1] + count[n - 2]);
 		var env = EnvironmentDetector.get();
 		r.date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
 		r.minecraft = version("minecraft");
@@ -243,8 +330,13 @@ public final class Benchmark {
 		Nitrogenium.LOGGER.info(String.format(java.util.Locale.ROOT, "[Nitrogenium] Benchmark: %.1f -> %.1f fps (%+.0f %%, runs %.1f %.1f %.1f %.1f), 1%% low %.1f -> %.1f, %s",
 				r.fpsOff, r.fpsOn, r.change(), r.runs[0], r.runs[1], r.runs[2], r.runs[3], r.lowOff, r.lowOn, r.verdict()));
 		for (Hitch h : r.hitches) Nitrogenium.LOGGER.info("[Nitrogenium] Benchmark hitch: {}", h);
+		for (BenchResult.Run s : r.steps) Nitrogenium.LOGGER.info("[Nitrogenium] Benchmark {}", s);
 		restore(client);
 		client.setScreen(new BenchmarkScreen(null));
+	}
+
+	private static float[] ms(int run) {
+		return table[run][BenchStats.MS];
 	}
 
 	private interface Stat {
@@ -252,7 +344,7 @@ public final class Benchmark {
 	}
 
 	private static double both(int a, int b, Stat s) {
-		return (s.of(MS[a], N[a]) + s.of(MS[b], N[b])) / 2;
+		return (s.of(ms(a), count[a]) + s.of(ms(b), count[b])) / 2;
 	}
 
 	private static void stop(Minecraft client, String message) {
@@ -264,6 +356,8 @@ public final class Benchmark {
 	/** The player's own settings again. */
 	private static void restore(Minecraft client) {
 		running = false;
+		keepOnFastCores(false);
+		table = null;
 		NitrogeniumConfig.set(userConfig);
 		NitrogeniumConfig.holdSaving(false);
 		client.options.framerateLimit().set(userLimit);
@@ -289,7 +383,7 @@ public final class Benchmark {
 		if (!running) return;
 		double t = (System.nanoTime() - phaseStart) / 1e9;
 		double part = measuring ? (1 + Math.min(1, t / (2 * TURN)) * 2) / 3 : Math.min(1, t / TURN) / 3;
-		Component text = Component.translatable("nitrogenium.bench.progress", (int) Math.round((run + part) / RUNS * 100));
+		Component text = Component.translatable("nitrogenium.bench.progress", (int) Math.round((run + part) / steps.size() * 100));
 		int w = client.font.width(text) + 16, x = (c.guiWidth() - w) / 2, y = c.guiHeight() / 4;
 		CryoTheme.glass(c, x, y, w, 18, 0xD80B1017, CryoTheme.BORDER_HI);
 		Ui.text(c, client.font, text, x + 8, y + 5, 0xFFFFFFFF, true);

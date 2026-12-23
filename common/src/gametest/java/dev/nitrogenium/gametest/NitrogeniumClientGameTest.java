@@ -891,6 +891,16 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("nitrogenium-bench-hitches");
+		// the detailed run: every part by itself
+		context.runOnClient(dev.nitrogenium.bench.Benchmark::startDetailed);
+		context.waitTicks(10);
+		for (int i = 0; i < 600 && context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.running()); i++) context.waitTicks(10);
+		context.waitTicks(5);
+		context.takeScreenshot("nitrogenium-bench-detailed");
+		var d = context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.last());
+		if (d == r || !d.detailed() || d.steps.stream().anyMatch(s -> !(s.fps > 0))) throw new AssertionError("The detailed benchmark is incomplete");
+		String detailedText = context.computeOnClient(client -> dev.nitrogenium.bench.BenchmarkScreen.text(d));
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] detailed text: {}", detailedText.replace("\n", " | "));
 		Nitrogenium.LOGGER.info("[Nitrogenium-Test] benchmark text: {}", copied.replace("\n", " | "));
 		int simple = context.computeOnClient(client -> OptionPages.entries(OptionPages.Tab.SIMPLE).size());
 		if (simple < 15) throw new AssertionError("Options missing on the short page: " + simple);

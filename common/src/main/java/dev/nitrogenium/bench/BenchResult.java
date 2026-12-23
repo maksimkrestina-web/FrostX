@@ -23,6 +23,8 @@ public final class BenchResult {
 	public double[] lows;
 	/** Frames that took far longer than the others; null in results of older versions. */
 	public List<Hitch> hitches;
+	/** Every run in the order it was made, with what its frames were made of; null in results of older versions. */
+	public List<Run> steps;
 	/** Hottest CPU temperature seen before and after, or -1. */
 	public int tempBefore = -1, tempAfter = -1;
 	/** Parts of the mod that had switched themselves off. */
@@ -31,6 +33,22 @@ public final class BenchResult {
 	private static final int KEEP = 20;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static List<BenchResult> history;
+
+	public static final class Run {
+		public String name;
+		public double fps, p99, low;
+		public String usual, slow;
+
+		@Override
+		public String toString() {
+			return String.format(java.util.Locale.ROOT, "[%s] %.1f fps, 99%% within %.1f ms, 1%% low %.1f; usual %s; slow %s", name, fps, p99, low, usual, slow);
+		}
+	}
+
+	/** Made with the detailed benchmark, which also switches single parts of the mod. */
+	public boolean detailed() {
+		return steps != null && steps.size() > 4;
+	}
 
 	public double change() {
 		return BenchStats.change(fpsOff, fpsOn);
