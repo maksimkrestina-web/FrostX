@@ -1,0 +1,28 @@
+name: Shader interfaces
+on: { push: { branches: [ 'lab/vanilla-shaders' ] } }
+permissions: { contents: write }
+jobs:
+  get:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request as u, zipfile, io, os
+          m = json.load(u.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'))
+          want = ['1.21.1','1.21.8','1.21.10','1.21.11','26.1.2','26.2','26.3','26.4.1']
+          v = {x['id']: x['url'] for x in m['versions']}
+          for w in want:
+              if w not in v: print('missing', w); continue
+              c = json.load(u.urlopen(v[w]))['downloads']['client']['url']
+              z = zipfile.ZipFile(io.BytesIO(u.urlopen(c).read()))
+              for n in z.namelist():
+                  if n.startswith('assets/minecraft/shaders/') or n.startswith('assets/minecraft/post_effect/'):
+                      if n.endswith('/'): continue
+                      p = f'out/{w}/' + n[len('assets/minecraft/'):]
+                      os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(z.read(n))
+              print(w, 'ok')
+          PY
+          tar czf out.tgz out && mkdir r && openssl cms -encrypt -binary -aes256 -in out.tgz -outform DER -out r/out.cms c.pem
+          cd r && git init -q -b x && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-vs"
