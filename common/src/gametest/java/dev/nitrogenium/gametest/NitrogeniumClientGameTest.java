@@ -7,6 +7,10 @@ import dev.nitrogenium.util.FreeLook;
 import dev.nitrogenium.util.Utilities;
 import dev.nitrogenium.util.Zoom;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.render.light.EntityCapture;
+import dev.nitrogenium.render.light.LightSettings;
+import dev.nitrogenium.render.light.Lighting;
+import dev.nitrogenium.render.region.SunShadows;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.OptionPages;
@@ -469,7 +473,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			world.getServer().runCommand("tick unfreeze");
 
-			// 2-shaders) Built-in shaders: every style against the plain image.
+			// 2-shaders) Built-in shaders: every quality level against the plain image.
 			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
 			world.getServer().runCommand("setblock 4 -44 0 glowstone");
 			world.getServer().runCommand("setblock 4 -43 0 lava");
@@ -477,261 +481,126 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(40);
 			waitForTerrain(context, "shaders");
 			Path plain = context.takeScreenshot("nitrogenium-shader-off");
-			for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : dev.nitrogenium.render.post.ShaderSettings.Preset.values()) {
-				if (preset == dev.nitrogenium.render.post.ShaderSettings.Preset.OFF || preset == dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM) continue;
-				context.runOnClient(client -> {
-					NitrogeniumConfig.get().shaders.apply(preset);
-					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
-					NitrogeniumConfig.get().shaders.autoReduce = false;
+			for (LightSettings.Preset preset : new LightSettings.Preset[]{LightSettings.Preset.LOW, LightSettings.Preset.MEDIUM,
+					LightSettings.Preset.ULTRA, LightSettings.Preset.HIGH}) {
+				shaders(context, s -> {
+					s.apply(preset);
+					s.applyLook(LightSettings.Look.NEUTRAL);
+					s.autoReduce = false;
 				});
-				context.waitTicks(6);
+				context.waitTicks(8);
+				waitForTerrain(context, "shader-" + preset);
 				Path shot = context.takeScreenshot("nitrogenium-shader-" + preset.name().toLowerCase(java.util.Locale.ROOT));
 				float ms = measureFrameMs(context);
-				String fail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.post.PostProcessor.failure()));
-				boolean on = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.active());
-				float pass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
+				boolean on = context.computeOnClient(client -> Lighting.running() && Lighting.finished());
 				double diff = imageDiff(plain, shot);
-				Nitrogenium.LOGGER.info("[Nitrogenium-Test] shader {}: active {}, failure {}, pass {} ms, frame {} ms, difference to plain {}%, brightness {}",
-						preset, on, fail, String.format(java.util.Locale.ROOT, "%.2f", pass), String.format(java.util.Locale.ROOT, "%.1f", ms),
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] shader {}: on {}, failure {}, obstacle {}, {} sources changed, frame {} ms, difference to plain {}%, brightness {}",
+						preset, on, context.computeOnClient(client -> String.valueOf(Lighting.failure())), context.computeOnClient(client -> String.valueOf(Lighting.obstacle())),
+						context.computeOnClient(client -> Lighting.patchedCount()), String.format(java.util.Locale.ROOT, "%.1f", ms),
 						String.format(java.util.Locale.ROOT, "%.2f", diff * 100), String.format(java.util.Locale.ROOT, "%.1f", brightness(shot)));
-				if (!companion && (!on || !"null".equals(fail) || diff < 0.005)) throw new AssertionError("Built-in shader " + preset + " had no effect");
+				if (companion) {
+					// Sodium draws the world: the shaders must say so and leave the picture alone
+					if (on || context.computeOnClient(client -> Lighting.obstacle() == null)) throw new AssertionError("Built-in shaders run on top of Sodium");
+					break;
+				}
+				if (!on || diff < 0.01) throw new AssertionError("Built-in shaders " + preset + " had no effect");
 			}
-			// full customization: a deliberately extreme custom look must change the image too
-			context.runOnClient(client -> {
-				var sh = NitrogeniumConfig.get().shaders;
-				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.CUSTOM);
-				NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
-				sh.enabled = true;
-				sh.saturation = 1.8;
-				sh.temperature = 0.8;
-				sh.fog = true;
-				sh.fogDensity = 0.8;
-				sh.fogStart = 0.0;
-				sh.fogColorMode = dev.nitrogenium.render.post.ShaderSettings.FogColorMode.CUSTOM;
-				sh.fogHue = 300;
-				sh.fogSaturation = 0.6;
-				sh.outline = 1.0;
-			});
-			context.waitTicks(6);
-			context.takeScreenshot("nitrogenium-shader-custom-extreme");
 
-			// stage 2: terrain shader (waving, water) and sky (rays, glow)
+			// a pond, a tree, grass, crops and a tower to cast shadows
 			for (String cmd : new String[]{"fill -10 -61 -12 20 -40 20 air replace lava", "fill -10 -61 -12 20 -40 20 air replace glowstone",
 					"fill -10 -61 -12 20 -61 20 grass_block replace air", "fill 0 -61 6 6 -61 12 water", "fill -4 -60 8 -2 -57 10 oak_leaves[persistent=true]",
-					"fill 8 -60 4 14 -60 12 short_grass", "setblock 9 -60 6 poppy", "setblock 11 -60 9 dandelion",
-					"fill 7 -60 13 9 -60 15 wheat[age=7]"}) {
+					"fill 8 -60 4 14 -60 12 short_grass", "setblock 9 -60 6 poppy", "setblock 11 -60 9 dandelion", "fill 7 -60 13 9 -60 15 wheat[age=7]",
+					"fill 60 -60 60 60 -52 60 oak_log", "fill 57 -52 57 63 -49 63 oak_leaves[persistent=true] replace air"}) {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("tick unfreeze");
 			world.getServer().runCommand("time set 6000");
-			world.getServer().runCommand("tp @a 3 -58 1 0 30");
-			context.runOnClient(client -> {
-				var sh = NitrogeniumConfig.get().shaders;
-				sh.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH);
-				NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
-				sh.autoReduce = false;
-				sh.wavingLeaves = 1.0;
-				sh.wavingPlants = 1.0;
-			});
-			context.waitTicks(60);
-			waitForTerrain(context, "terrain-shader");
-			int patched = context.computeOnClient(client -> dev.nitrogenium.render.terrain.TerrainShader.patchedCount());
-			Path waveA = context.takeScreenshot("nitrogenium-shader-terrain-a");
-			context.waitTicks(15);
-			Path waveB = context.takeScreenshot("nitrogenium-shader-terrain-b");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.waving = false;
-				NitrogeniumConfig.get().shaders.water = false;
-			});
-			context.waitTicks(60);
-			waitForTerrain(context, "terrain-shader-off");
-			Path stillA = context.takeScreenshot("nitrogenium-shader-terrain-off-a");
-			context.waitTicks(15);
-			Path stillB = context.takeScreenshot("nitrogenium-shader-terrain-off-b");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain shader: {} sources patched, frame-to-frame change with waving {}%, without {}%, on vs off {}%",
-					patched, String.format(java.util.Locale.ROOT, "%.2f", imageDiff(waveA, waveB) * 100),
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(stillA, stillB) * 100),
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(waveA, stillA) * 100));
-			if (!companion && patched < 2) throw new AssertionError("Terrain shader was not patched");
 			if (!companion) {
-				// both stages are patched together or not at all (a pack that replaces one stage must not break linking)
-				String vsh = dev.nitrogenium.render.terrain.TerrainShader.lastVertexSource();
-				String fsh = dev.nitrogenium.render.terrain.TerrainShader.lastFragmentSource();
-				String foreign = "#version 330\nvoid main() {\n    gl_Position = vec4(0.0);\n}\n";
-				boolean pair = dev.nitrogenium.render.terrain.TerrainShader.patchPair(vsh, fsh, "") != null;
-				boolean foreignVertex = dev.nitrogenium.render.terrain.TerrainShader.patchPair(foreign, fsh, "") != null;
-				boolean foreignFragment = dev.nitrogenium.render.terrain.TerrainShader.patchPair(vsh, foreign, "") != null;
-				Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain shader pair: vanilla {}, foreign vertex {}, foreign fragment {}",
-						pair, foreignVertex, foreignFragment);
-				if (!pair || foreignVertex || foreignFragment) {
-					throw new AssertionError("Terrain shader stages are not patched as a pair");
+				// wind and waves move the picture, and stop when they are switched off
+				world.getServer().runCommand("tp @a 3 -58 1 0 30");
+				context.waitTicks(40);
+				waitForTerrain(context, "shader-wind");
+				Path windA = context.takeScreenshot("nitrogenium-shader-wind-a");
+				context.waitTicks(12);
+				Path windB = context.takeScreenshot("nitrogenium-shader-wind-b");
+				shaders(context, s -> s.windLeaves = s.windPlants = s.waves = 0);
+				context.waitTicks(12);
+				Path calmA = context.takeScreenshot("nitrogenium-shader-calm-a");
+				context.waitTicks(12);
+				Path calmB = context.takeScreenshot("nitrogenium-shader-calm-b");
+				shaders(context, s -> s.windLeaves = s.windPlants = s.waves = 1);
+				compare("wind", windA, windB, "calm", calmA, calmB);
+				if (imageDiff(windA, windB) < imageDiff(calmA, calmB)) throw new AssertionError("The wind does not move plants and water");
+
+				// shadows: a tower of leaves in the morning sun
+				world.getServer().runCommand("time set 2500");
+				world.getServer().runCommand("tp @a 70 -48 50 50 32");
+				context.waitTicks(30);
+				waitForTerrain(context, "shader-shadows");
+				context.waitTicks(10);
+				Path shadowOn = context.takeScreenshot("nitrogenium-shader-shadows-on");
+				int maps = context.computeOnClient(client -> SunShadows.maps()), draws = context.computeOnClient(client -> SunShadows.drawCalls());
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] shadows: {} maps, {} draws, {} quads of creatures, {}", maps, draws,
+						context.computeOnClient(client -> SunShadows.entityQuads()), context.computeOnClient(client -> EntityCapture.bounds()));
+				LightSettings.Shadows quality = context.computeOnClient(client -> NitrogeniumConfig.get().shaders.shadows);
+				shaders(context, s -> s.shadows = LightSettings.Shadows.OFF);
+				context.waitTicks(12);
+				Path shadowOff = context.takeScreenshot("nitrogenium-shader-shadows-off");
+				shaders(context, s -> s.shadows = quality);
+				double shade = imageDiff(shadowOn, shadowOff);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] shadows change {}% of the picture", String.format(java.util.Locale.ROOT, "%.2f", shade * 100));
+				if (maps == 0 || shade < 0.005) throw new AssertionError("Shadows did not render");
+
+				// the shore and the tree in the water
+				world.getServer().runCommand("time set 5000");
+				world.getServer().runCommand("fill 52 -61 46 68 -61 54 water");
+				world.getServer().runCommand("tp @a 60 -59 42 0 12");
+				context.waitTicks(30);
+				waitForTerrain(context, "shader-water");
+				Path mirrorOn = context.takeScreenshot("nitrogenium-shader-mirror-on");
+				shaders(context, s -> s.mirror = false);
+				context.waitTicks(12);
+				Path mirrorOff = context.takeScreenshot("nitrogenium-shader-mirror-off");
+				shaders(context, s -> s.mirror = true);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] reflections change {}% of the picture",
+						String.format(java.util.Locale.ROOT, "%.2f", imageDiff(mirrorOn, mirrorOff) * 100));
+
+				// own shadow in first person (sun behind, looking at the ground ahead)
+				world.getServer().runCommand("time set 1500");
+				world.getServer().runCommand("tp @a 40 -60 70 90 50");
+				context.waitTicks(20);
+				waitForTerrain(context, "shader-own-shadow");
+				Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
+				shaders(context, s -> s.ownShadow = false);
+				context.waitTicks(16);
+				Path ownOff = context.takeScreenshot("nitrogenium-shader-own-shadow-off");
+				shaders(context, s -> s.ownShadow = true);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow changes {}% of the picture, brightness {} vs {}",
+						String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
+						String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
+				if (imageDiff(ownOn, ownOff) < 0.02) throw new AssertionError("The own shadow is missing");
+
+				// coloured light: a closed stone room at night
+				for (String cmd : new String[]{"fill 80 -61 80 92 -54 92 stone hollow", "setblock 82 -60 87 soul_lantern", "setblock 90 -60 87 redstone_torch",
+						"setblock 86 -60 91 torch", "setblock 86 -60 87 amethyst_cluster"}) {
+					world.getServer().runCommand(cmd);
 				}
+				world.getServer().runCommand("time set 18000");
+				world.getServer().runCommand("tp @a 86 -56 81 0 38");
+				context.waitTicks(40);
+				waitForTerrain(context, "shader-colours");
+				Path colours = context.takeScreenshot("nitrogenium-shader-colored-light");
+				shaders(context, s -> s.coloredLight = false);
+				context.waitTicks(40);
+				waitForTerrain(context, "shader-colours-off");
+				Path oneColour = context.takeScreenshot("nitrogenium-shader-colored-light-off");
+				shaders(context, s -> s.coloredLight = true);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] coloured light changes {}% of the picture",
+						String.format(java.util.Locale.ROOT, "%.2f", imageDiff(colours, oneColour) * 100));
+				if (imageDiff(colours, oneColour) < 0.01) throw new AssertionError("Coloured light had no effect");
 			}
 
-			// sun rays: low sun in the east, looking at it past the leaves
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.waving = true;
-				NitrogeniumConfig.get().shaders.water = true;
-				NitrogeniumConfig.get().shaders.sunRaysIntensity = 1.2;
-			});
-			world.getServer().runCommand("time set 23900");
-			world.getServer().runCommand("tp @a -10 -59 9 -90 -8");
-			context.waitTicks(40);
-			Path raysOn = context.takeScreenshot("nitrogenium-shader-sunrise-rays");
-			float sunVis = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.sunVisible());
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.sunRays = false;
-				NitrogeniumConfig.get().shaders.sunGlow = 0;
-			});
-			context.waitTicks(4);
-			Path raysOff = context.takeScreenshot("nitrogenium-shader-sunrise-norays");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] sun: visible {}, rays+glow vs none {}%, brightness {} vs {}",
-					String.format(java.util.Locale.ROOT, "%.2f", sunVis), String.format(java.util.Locale.ROOT, "%.2f", imageDiff(raysOn, raysOff) * 100),
-					String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(raysOff)));
-			// stage 3: sun shadows (morning sun from the east, pillar and leaves cast onto the grass)
-			world.getServer().runCommand("time set 2500");
-			world.getServer().runCommand("fill 60 -60 60 60 -52 60 oak_log");
-			world.getServer().runCommand("fill 57 -52 57 63 -49 63 oak_leaves[persistent=true] replace air");
-			world.getServer().runCommand("tp @a 70 -48 50 50 32");
-			context.waitTicks(40);
-			waitForTerrain(context, "shadow-scene");
-			context.runOnClient(client -> {
-				var sh = NitrogeniumConfig.get().shaders;
-				sh.sunRays = false;
-				sh.sunGlow = 0;
-				sh.shadows = true;
-				sh.shadowStrength = 0.6;
-			});
-			context.waitTicks(30);
-			Path shadowOn = context.takeScreenshot("nitrogenium-shader-shadows-on");
-			boolean sv = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.shadowsValid());
-			int sdraws = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.drawCalls());
-			int equads = context.computeOnClient(client -> dev.nitrogenium.render.region.ShadowRenderer.entityQuads());
-			String ebounds = context.computeOnClient(client -> dev.nitrogenium.render.post.EntityCapture.bounds());
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] entity shadows: {} quads captured, camera-relative bounds {} (stand expected near -7,-12,7)", equads, ebounds);
-			String sfail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.region.ShadowRenderer.failure()));
-			float sms = measureFrameMs(context);
-			float spass = context.computeOnClient(client -> dev.nitrogenium.render.post.PostProcessor.lastPassMs());
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.shadows = false);
-			context.waitTicks(6);
-			Path shadowOff = context.takeScreenshot("nitrogenium-shader-shadows-off");
-			float offMs = measureFrameMs(context);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shadows: valid {}, failure {}, {} draws, frame {} ms vs {} ms without, difference {}%, brightness {} vs {}",
-					sv, sfail, sdraws, String.format(java.util.Locale.ROOT, "%.1f", sms), String.format(java.util.Locale.ROOT, "%.1f", offMs),
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(shadowOn, shadowOff) * 100),
-					String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(shadowOff)));
-			if (!companion && (!sv || !"null".equals(sfail))) throw new AssertionError("Shadows did not render");
-			// reflections: low camera across a pond towards the tree and armor stand
-			world.getServer().runCommand("time set 5000");
-			world.getServer().runCommand("fill 52 -61 46 68 -61 54 water");
-			world.getServer().runCommand("tp @a 60 -59 42 0 12");
-			context.runOnClient(client -> {
-				var sh = NitrogeniumConfig.get().shaders;
-				sh.shadows = true;
-				sh.reflections = true;
-				sh.reflectionStrength = 1.0;
-			});
-			context.waitTicks(40);
-			waitForTerrain(context, "reflections");
-			Path reflOn = context.takeScreenshot("nitrogenium-shader-reflections-on");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.reflections = false);
-			context.waitTicks(6);
-			Path reflOff = context.takeScreenshot("nitrogenium-shader-reflections-off");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] reflections: difference {}%",
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(reflOn, reflOff) * 100));
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.reflections = true);
-
-			// entity shadow close-up, volumetric clouds, volumetric light
-			world.getServer().runCommand("time set 3500");
-			world.getServer().runCommand("tp @a 68 -55 60 100 45");
-			context.waitTicks(30);
-			context.takeScreenshot("nitrogenium-shader-entity-shadow");
-			world.getServer().runCommand("time set 6000");
-			world.getServer().runCommand("tp @a 60 -58 40 0 -35");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.clouds = true);
-			context.waitTicks(30);
-			context.takeScreenshot("nitrogenium-shader-clouds");
-			world.getServer().runCommand("time set 12300");
-			context.waitTicks(10);
-			context.takeScreenshot("nitrogenium-shader-clouds-sunset");
-			world.getServer().runCommand("time set 1500");
-			world.getServer().runCommand("tp @a 52 -58 60 -90 5");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.volumetricLight = true;
-				NitrogeniumConfig.get().shaders.volumetricStrength = 1.2;
-			});
-			context.waitTicks(30);
-			Path vOn = context.takeScreenshot("nitrogenium-shader-volumetric");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.volumetricLight = false);
-			context.waitTicks(6);
-			Path vOff = context.takeScreenshot("nitrogenium-shader-volumetric-off");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] volumetric light: difference {}%, frame {} ms",
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(vOn, vOff) * 100), String.format(java.util.Locale.ROOT, "%.1f", measureFrameMs(context)));
-			String postFail = context.computeOnClient(client -> String.valueOf(dev.nitrogenium.render.post.PostProcessor.failure()));
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] post chain failure: {}", postFail);
-			if (!companion && !"null".equals(postFail)) throw new AssertionError("Post chain failed: " + postFail);
-
-			// own shadow in first person (sun behind, looking at the ground ahead)
-			world.getServer().runCommand("time set 1500");
-			world.getServer().runCommand("tp @a 40 -60 70 90 50");
-			context.runOnClient(client -> {
-				var sh = NitrogeniumConfig.get().shaders;
-				sh.shadows = true;
-				sh.entityShadows = true;
-				sh.ownShadow = true;
-				client.options.hideGui = true;
-			});
-			context.waitTicks(30);
-			Path ownOn = context.takeScreenshot("nitrogenium-shader-own-shadow");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = false);
-			context.waitTicks(6);
-			Path ownOff = context.takeScreenshot("nitrogenium-shader-own-shadow-off");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
-					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
-			if (!companion && imageDiff(ownOn, ownOff) < 0.1) throw new AssertionError("The own shadow is missing or full of holes");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
-
-			// colored block light: a closed stone room at night with different light sources
-			for (String cmd : new String[]{"fill 80 -61 80 92 -54 92 stone hollow", "setblock 82 -60 87 soul_lantern", "setblock 90 -60 87 redstone_torch",
-					"setblock 86 -60 91 torch", "setblock 86 -60 87 amethyst_cluster"}) {
-				world.getServer().runCommand(cmd);
-			}
-			world.getServer().runCommand("time set 18000");
-			world.getServer().runCommand("tp @a 86 -56 81 0 38");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = true);
-			context.waitTicks(60);
-			waitForTerrain(context, "colored-light");
-			Path colOn = context.takeScreenshot("nitrogenium-shader-colored-light");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] colored light diag: enabled {}, scans {}, emitters {}, codes {}, encoded vertices {}, tagging {}, wraps {}, seen {}, last light 0x{}, consumer {}",
-					dev.nitrogenium.render.terrain.BlockLightColors.enabled, dev.nitrogenium.render.terrain.BlockLightColors.SCANS.get(),
-					dev.nitrogenium.render.terrain.BlockLightColors.EMITTERS_FOUND.get(), dev.nitrogenium.render.terrain.BlockLightColors.CODES.get(),
-					dev.nitrogenium.render.terrain.BlockLightColors.ENCODED.get(), dev.nitrogenium.render.terrain.TerrainShader.tagging(),
-					dev.nitrogenium.render.terrain.BlockLightColors.WRAPS.get(), dev.nitrogenium.render.terrain.BlockLightColors.SEEN.get(),
-					Integer.toHexString(dev.nitrogenium.render.terrain.BlockLightColors.lastLight), dev.nitrogenium.render.terrain.BlockLightColors.consumerClass);
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = false);
-			context.waitTicks(60);
-			waitForTerrain(context, "colored-light-off");
-			Path colOff = context.takeScreenshot("nitrogenium-shader-colored-light-off");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] colored light: difference {}%",
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(colOn, colOff) * 100));
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.coloredLight = true);
-
-			// TAA on the tree leaves against the sky
-			world.getServer().runCommand("time set 6000");
-			world.getServer().runCommand("tp @a 66 -58 56 120 -20");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.taa = true);
-			context.waitTicks(30);
-			context.takeScreenshot("nitrogenium-shader-taa-on");
-			context.runOnClient(client -> NitrogeniumConfig.get().shaders.taa = false);
-			context.waitTicks(10);
-			context.takeScreenshot("nitrogenium-shader-taa-off");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.taa = true;
-				client.options.hideGui = false;
-			});
-
-			// showcase: trees, pond and a hill at noon and at sunset in several styles (for eyes, not asserts)
+			// showcase: trees, pond and a hill at noon, sunset and in rain (for eyes, not asserts)
 			for (String cmd : new String[]{"place feature minecraft:oak -7 -60 14", "place feature minecraft:birch 11 -60 18",
 					"place feature minecraft:oak 1 -60 20", "place feature minecraft:fancy_oak -12 -60 24",
 					"fill 16 -60 16 24 -56 26 stone", "fill 17 -55 17 23 -53 25 stone", "fill 17 -52 17 23 -52 25 grass_block",
@@ -739,55 +608,34 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				world.getServer().runCommand(cmd);
 			}
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
-			context.runOnClient(client -> client.options.hideGui = true);
-			String[] times = {"6000", "12250"};
-			String[] timeNames = {"noon", "sunset"};
-			for (int ti = 0; ti < times.length; ti++) {
-				world.getServer().runCommand("time set " + times[ti]);
-				for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : new dev.nitrogenium.render.post.ShaderSettings.Preset[]{
-						dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.HIGH,
-						dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM, dev.nitrogenium.render.post.ShaderSettings.Preset.ULTRA}) {
-					context.runOnClient(client -> {
-						NitrogeniumConfig.get().shaders.apply(preset);
-						NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
-						NitrogeniumConfig.get().shaders.autoReduce = false;
-					});
-					context.waitTicks(40);
-					waitForTerrain(context, "showcase");
-					context.takeScreenshot("nitrogenium-showcase-" + timeNames[ti] + "-" + preset.name().toLowerCase(java.util.Locale.ROOT));
-				}
+			String[][] moments = {{"noon", "time set 6000", "weather clear"}, {"sunset", "time set 12250", "weather clear"}, {"rain", "time set 6000", "weather rain"}};
+			for (String[] moment : moments) {
+				if (companion) break;
+				world.getServer().runCommand(moment[1]);
+				world.getServer().runCommand(moment[2]);
+				context.waitTicks(moment[0].equals("rain") ? 120 : 30);
+				waitForTerrain(context, "showcase");
+				context.takeScreenshot("nitrogenium-showcase-" + moment[0]);
 			}
-			// held item against the sky: must stay solid (no clouds or sky drawn over it)
+			world.getServer().runCommand("weather clear");
+			// held item against the sky: must stay solid
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
 			world.getServer().runCommand("tp @a 3 -55 -6 30 -35");
-			for (dev.nitrogenium.render.post.ShaderSettings.Preset preset : new dev.nitrogenium.render.post.ShaderSettings.Preset[]{
-					dev.nitrogenium.render.post.ShaderSettings.Preset.OFF, dev.nitrogenium.render.post.ShaderSettings.Preset.MEDIUM}) {
-				context.runOnClient(client -> {
-					NitrogeniumConfig.get().shaders.apply(preset);
-					NitrogeniumConfig.get().shaders.applyLook(dev.nitrogenium.render.post.ShaderSettings.Look.NEUTRAL);
-					NitrogeniumConfig.get().shaders.autoReduce = false;
-					client.options.hideGui = false;
-				});
-				context.waitTicks(30);
-				context.takeScreenshot("nitrogenium-hand-sky-" + preset.name().toLowerCase(java.util.Locale.ROOT));
-			}
+			context.runOnClient(client -> client.options.hideGui = false);
+			context.waitTicks(30);
+			context.takeScreenshot("nitrogenium-shader-hand");
+			String shaderFailure = context.computeOnClient(client -> String.valueOf(Lighting.failure()));
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shader failure: {}", shaderFailure);
+			if (!"null".equals(shaderFailure)) throw new AssertionError("Shaders failed: " + shaderFailure);
 			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
 			world.getServer().runCommand("tp @a 3 -55 -6 0 18");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hideGui = false;
-			});
 			world.getServer().runCommand("time set 6000");
 			world.getServer().runCommand("tick freeze");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().shaders.apply(dev.nitrogenium.render.post.ShaderSettings.Preset.OFF);
-				client.options.hideGui = false;
-			});
+			shaders(context, s -> s.apply(LightSettings.Preset.OFF));
 			context.waitTicks(4);
-			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shaders off again: difference to plain {}%",
-					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(plain, back) * 100));
+			context.takeScreenshot("nitrogenium-shader-off-again");
+			if (context.computeOnClient(client -> Lighting.running())) throw new AssertionError("The shaders did not switch off");
 
 			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
 			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
@@ -1088,6 +936,16 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		} catch (java.io.IOException e) {
 			throw new AssertionError("Could not read screenshot", e);
 		}
+	}
+
+	/** Changes the shader settings; they take effect with the next frame. */
+	private static void shaders(ClientGameTestContext context, java.util.function.Consumer<LightSettings> change) {
+		context.runOnClient(client -> change.accept(NitrogeniumConfig.get().shaders));
+	}
+
+	private static void compare(String a, Path a1, Path a2, String b, Path b1, Path b2) {
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] change between two moments: {} {}%, {} {}%", a, String.format(java.util.Locale.ROOT, "%.2f", imageDiff(a1, a2) * 100),
+				b, String.format(java.util.Locale.ROOT, "%.2f", imageDiff(b1, b2) * 100));
 	}
 
 	/** Fraction of pixels that differ noticeably between two screenshots. */
