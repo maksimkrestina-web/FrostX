@@ -45,7 +45,7 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 - A governor lowers heavy effects when FPS drops or the phone gets hot, and brings them back later.
 - On Pojav-family launchers the mod writes Java memory settings into the profile (can be switched off).
 
-**Shaders without Iris:** a real sun with shadows of blocks and creatures, sky and air, volumetric clouds, water with waves and reflections, coloured light, moving leaves and grass, beams of light, soft edges. The same on every version. Made for PCs with a graphics card. Off by default: on phones they cost most of the FPS.
+**Shaders without Iris:** a real sun with shadows of blocks and creatures, sky and air, volumetric clouds, water with waves and reflections, coloured light, moving leaves and grass, beams of light, soft edges. The same on every version. Made for PCs with a graphics card. Off by default, and not tuned for phones.
 
 **Handy:** zoom (Z), free look (left Alt), full brightness, minimap and waypoints (M, J, B), chest sorting, chat search and copying, info panel, flight panel, pickup log, low-health alert.
 
