@@ -46,6 +46,11 @@ public final class Benchmark {
 	private static final double TURN = Double.parseDouble(System.getProperty("nitrogenium.benchTurn", "6"));
 	/** Longest wait for chunks before a run is measured anyway. */
 	private static final double MAX_WAIT = 30;
+	/** Longest wait before the first run: right after joining, chunks keep arriving for a while. */
+	private static final double MAX_FIRST_WAIT = 60;
+	/** Since when no chunk has arrived and every section in view is built. */
+	private static long quietSince;
+	private static int chunksLoaded;
 
 	private static boolean running;
 	private static int run;
@@ -203,6 +208,9 @@ public final class Benchmark {
 		float cpu = lastCpu == 0 ? -1 : (cpuNow - lastCpu) / 1e6f;
 		lastCpu = cpuNow;
 		double t = (now - phaseStart) / 1e9;
+		int chunks = client.level.getChunkSource().getLoadedChunksCount();
+		if (chunks != chunksLoaded || !ready(client)) quietSince = now;
+		chunksLoaded = chunks;
 		if (measuring) {
 			if (ms > 0 && count[run] < CAPACITY) {
 				record(ms, cpu);
@@ -216,7 +224,7 @@ public final class Benchmark {
 				beginRun(client, run + 1);
 				t = 0;
 			}
-		} else if (t >= TURN && t % TURN < 0.25 * TURN && (ready(client) || t >= MAX_WAIT)) {
+		} else if (t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
 			// whole turns only, so every run is measured over the same views
 			measuring = true;
 			phaseStart = now;
@@ -264,6 +272,14 @@ public final class Benchmark {
 		return h;
 	}
 
+	/**
+	 * The first run would otherwise measure the world still loading, and as it is a run without the
+	 * mod, the mod would look better than it is: a phone report had 26 hitches there and none later.
+	 */
+	private static boolean settled(Minecraft client, long now, double t) {
+		return t >= 2 * TURN && now - quietSince >= TURN * 1e9 || t >= MAX_FIRST_WAIT;
+	}
+
 	/** All chunk sections in view are built. */
 	private static boolean ready(Minecraft client) {
 		return dev.nitrogenium.compat.Compat.SODIUM || client.levelRenderer.hasRenderedAllSections();
@@ -275,10 +291,12 @@ public final class Benchmark {
 		// off, on, ..., on, off: the outer runs are compared, whatever stands between them
 		int[] main = {0, 1, n - 2, n - 1};
 		r.lows = new double[4];
+		r.p99s = new double[4];
 		double[] swap = new double[4];
 		for (int i = 0; i < 4; i++) {
 			r.runs[i] = BenchStats.fps(ms(main[i]), count[main[i]]);
 			r.lows[i] = BenchStats.low1(ms(main[i]), count[main[i]]);
+			r.p99s[i] = BenchStats.p99(ms(main[i]), count[main[i]]);
 			for (int j = 0; j < count[main[i]]; j++) swap[i] += table[main[i]][BenchStats.SWAP][j];
 		}
 		r.steps = new ArrayList<>();

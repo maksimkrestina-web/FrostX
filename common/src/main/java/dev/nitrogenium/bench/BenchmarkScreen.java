@@ -71,7 +71,7 @@ public final class BenchmarkScreen extends CryoScreen {
 		List<Line> l = new java.util.ArrayList<>();
 		l.add(new Line("nitrogenium.bench.fps", r.fpsOff, r.fpsOn, true, r.noise()));
 		l.add(new Line("nitrogenium.bench.low", r.lowOff, r.lowOn, true, r.lowNoise()));
-		if (r.p99Off > 0) l.add(new Line("nitrogenium.bench.p99", r.p99Off, r.p99On, false, 0));
+		if (r.p99Off > 0) l.add(new Line("nitrogenium.bench.p99", r.p99Off, r.p99On, false, r.p99Noise()));
 		l.add(new Line("nitrogenium.bench.median", r.medianOff, r.medianOn, false, 0));
 		l.add(new Line("nitrogenium.bench.work", r.workOff, r.workOn, false, 0));
 		return l;
@@ -140,6 +140,12 @@ public final class BenchmarkScreen extends CryoScreen {
 			Ui.text(c, font, line, x + 4, y, vcol, false);
 			y += 10;
 		}
+		if (r.partlyCapped()) {
+			for (var line : font.split(Component.translatable("nitrogenium.bench.partly_capped"), w - 8)) {
+				Ui.text(c, font, line, x + 4, y, CryoTheme.AMBER, false);
+				y += 10;
+			}
+		}
 		Component hitches = hitches(r);
 		if (hitches != null) {
 			for (var line : font.split(hitches, w - 8)) {
@@ -186,6 +192,7 @@ public final class BenchmarkScreen extends CryoScreen {
 					.append(" (").append(percent(BenchStats.change(l.off(), l.on()))).append(")\n");
 		}
 		s.append(verdict(r).getString()).append('\n');
+		if (r.partlyCapped()) s.append(I18n.get("nitrogenium.bench.partly_capped")).append('\n');
 		s.append("runs: ").append(n(r.runs[0])).append(" / ").append(n(r.runs[1])).append(" / ").append(n(r.runs[2])).append(" / ").append(n(r.runs[3]));
 		if (r.tempBefore > 0) s.append(", CPU ").append(r.tempBefore).append(" -> ").append(r.tempAfter).append(" \u00b0C");
 		if (r.lows != null) s.append("\n1% low: ").append(n(r.lows[0])).append(" / ").append(n(r.lows[1])).append(" / ").append(n(r.lows[2])).append(" / ").append(n(r.lows[3]));

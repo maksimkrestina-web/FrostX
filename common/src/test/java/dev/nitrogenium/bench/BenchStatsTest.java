@@ -96,4 +96,17 @@ class BenchStatsTest {
 		assertEquals(2300, f[0][BenchStats.MHZ], 1e-6);
 		assertTrue(BenchStats.describe(f[1]).contains("slow core 100%"));
 	}
+
+	@Test
+	void aSpoiledRunIsNotSoldAsAGain() {
+		// a phone report: the world was still loading in the first run, and one run hit 120 Hz
+		BenchResult r = new BenchResult();
+		r.runs = new double[] {97.2, 120.2, 102.1, 107.7};
+		r.p99s = new double[] {41.2, 10.5, 12.7, 12.9};
+		assertEquals(Verdict.SAME, r.verdict());
+		assertTrue(r.partlyCapped());
+		assertTrue(r.p99Noise() > 57);
+		r.runs = new double[] {84.3, 102, 102, 83.1};
+		assertFalse(r.partlyCapped());
+	}
 }

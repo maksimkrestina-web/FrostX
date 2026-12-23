@@ -21,6 +21,8 @@ public final class BenchResult {
 	public double[] runs = new double[4];
 	/** 1 % low of the four runs; null in results of older versions. */
 	public double[] lows;
+	/** Time 99 % of the frames stay under, for the four runs; null in results of older versions. */
+	public double[] p99s;
 	/** Frames that took far longer than the others; null in results of older versions. */
 	public List<Hitch> hitches;
 	/** Every run in the order it was made, with what its frames were made of; null in results of older versions. */
@@ -61,6 +63,16 @@ public final class BenchResult {
 	/** Spread of the 1 % low between equal runs, in percent (0 = unknown). */
 	public double lowNoise() {
 		return lows != null && lows.length == 4 ? BenchStats.noise(lows[0], lows[3], lows[1], lows[2]) : 0;
+	}
+
+	/** Spread of the 99 % frame time between equal runs, in percent (0 = unknown). */
+	public double p99Noise() {
+		return p99s != null && p99s.length == 4 ? BenchStats.noise(p99s[0], p99s[3], p99s[1], p99s[2]) : 0;
+	}
+
+	/** A run with the mod sat on the refresh rate of the screen: the real gain may be larger than measured. */
+	public boolean partlyCapped() {
+		return verdict() != BenchStats.Verdict.CAPPED && (BenchStats.capped(runs[1]) || BenchStats.capped(runs[2]));
 	}
 
 	/** Hitches in the runs with or without the optimizations, of one cause or (null) of any. */
