@@ -21,6 +21,7 @@ public final class FrameProfiler {
 	private static final long[] accum = new long[PHASES];
 	private static final float[] last = new float[PHASES];
 	private static final float[] smooth = new float[PHASES];
+	private static float lastGc;
 	private static long lastLogMs;
 	/** Smoothed total frame time, for {@link #swapShare()}. */
 	private static float smoothFrame;
@@ -42,6 +43,7 @@ public final class FrameProfiler {
 
 	/** Called once per frame with the previous frame's total time and GC time. */
 	static void endFrame(float frameMs, float avgMs, long gcMs) {
+		lastGc = gcMs;
 		for (int i = 0; i < PHASES; i++) {
 			last[i] = accum[i] / 1_000_000f;
 			smooth[i] = smooth[i] * 0.9f + last[i] * 0.1f;
@@ -62,6 +64,16 @@ public final class FrameProfiler {
 
 	private static String fmt(float v) {
 		return String.valueOf(Math.round(v * 10f) / 10f);
+	}
+
+	/** Time of a phase in the last finished frame, ms. */
+	public static float last(int phase) {
+		return last[phase];
+	}
+
+	/** Garbage collection pauses in the last finished frame, ms. */
+	public static float lastGc() {
+		return lastGc;
 	}
 
 	public static float smoothed(int phase) {

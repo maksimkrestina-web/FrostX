@@ -61,15 +61,30 @@ public final class BenchmarkScreen extends CryoScreen {
 		return Math.abs(v) < 0.5 ? "0%" : String.format(Locale.ROOT, "%+.0f%%", v);
 	}
 
-	/** Label, without, with, change in percent, and whether more is better. */
-	private record Line(String key, double off, double on, boolean higherIsBetter) {
+	/** Label, without, with, whether more is better, and the spread between equal runs in percent. */
+	private record Line(String key, double off, double on, boolean higherIsBetter, double noise) {
 	}
 
 	private static List<Line> lines(BenchResult r) {
-		return List.of(new Line("nitrogenium.bench.fps", r.fpsOff, r.fpsOn, true),
-				new Line("nitrogenium.bench.low", r.lowOff, r.lowOn, true),
-				new Line("nitrogenium.bench.median", r.medianOff, r.medianOn, false),
-				new Line("nitrogenium.bench.work", r.workOff, r.workOn, false));
+		List<Line> l = new java.util.ArrayList<>();
+		l.add(new Line("nitrogenium.bench.fps", r.fpsOff, r.fpsOn, true, r.noise()));
+		l.add(new Line("nitrogenium.bench.low", r.lowOff, r.lowOn, true, r.lowNoise()));
+		if (r.p99Off > 0) l.add(new Line("nitrogenium.bench.p99", r.p99Off, r.p99On, false, 0));
+		l.add(new Line("nitrogenium.bench.median", r.medianOff, r.medianOn, false, 0));
+		l.add(new Line("nitrogenium.bench.work", r.workOff, r.workOn, false, 0));
+		return l;
+	}
+
+	/** How many hitches there were with and without the mod, and what caused them; null in old results. */
+	private static Component hitches(BenchResult r) {
+		if (r.hitches == null) return null;
+		if (r.hitches.isEmpty()) return Component.translatable("nitrogenium.bench.no_hitches");
+		StringBuilder s = new StringBuilder();
+		for (Hitch.Cause cause : Hitch.Cause.values()) {
+			int n = r.hitches(false, cause) + r.hitches(true, cause);
+			if (n > 0) s.append(s.isEmpty() ? "" : ", ").append(I18n.get("nitrogenium.bench.cause." + cause.name().toLowerCase(Locale.ROOT))).append(' ').append(n);
+		}
+		return Component.translatable("nitrogenium.bench.hitches", r.hitches(false, null), r.hitches(true, null), s.toString());
 	}
 
 	private static Component verdict(BenchResult r) {
@@ -97,22 +112,23 @@ public final class BenchmarkScreen extends CryoScreen {
 			return;
 		}
 		int c1 = x + w * 56 / 100, c2 = x + w * 80 / 100, c3 = x + w - 8;
-		panel(c, x, y, w, 20 + 4 * ROW);
+		List<Line> lines = lines(r);
+		panel(c, x, y, w, 20 + lines.size() * ROW);
 		Ui.text(c, font, Component.translatable("nitrogenium.bench.optimizations"), x + 8, y + 5, CryoTheme.TEXT_DIM, false);
 		right(c, I18n.get("nitrogenium.bench.off"), c1, y + 5, CryoTheme.TEXT_DIM);
 		right(c, I18n.get("nitrogenium.bench.on"), c2, y + 5, CryoTheme.ICE);
 		int ly = y + 18;
-		for (Line l : lines(r)) {
+		for (Line l : lines) {
 			double change = BenchStats.change(l.off(), l.on());
 			boolean good = l.higherIsBetter() == change > 0;
-			int col = Math.abs(change) < 2 ? CryoTheme.TEXT_DIM : good ? CryoTheme.EMERALD : CryoTheme.ROSE;
+			int col = Math.abs(change) < Math.max(2, l.noise()) ? CryoTheme.TEXT_DIM : good ? CryoTheme.EMERALD : CryoTheme.ROSE;
 			Ui.text(c, font, CryoTheme.fit(font, I18n.get(l.key()), c1 - x - 44), x + 8, ly, CryoTheme.TEXT, false);
 			right(c, n(l.off()), c1, ly, CryoTheme.TEXT_DIM);
 			right(c, n(l.on()), c2, ly, CryoTheme.TEXT);
 			right(c, percent(change), c3, ly, col);
 			ly += ROW;
 		}
-		y += 26 + 4 * ROW;
+		y += 26 + lines.size() * ROW;
 		int vcol = switch (r.verdict()) {
 			case FASTER -> CryoTheme.EMERALD;
 			case SLOWER -> CryoTheme.ROSE;
@@ -121,6 +137,13 @@ public final class BenchmarkScreen extends CryoScreen {
 		for (var line : font.split(verdict(r), w - 8)) {
 			Ui.text(c, font, line, x + 4, y, vcol, false);
 			y += 10;
+		}
+		Component hitches = hitches(r);
+		if (hitches != null) {
+			for (var line : font.split(hitches, w - 8)) {
+				Ui.text(c, font, line, x + 4, y, CryoTheme.TEXT, false);
+				y += 10;
+			}
 		}
 		y += 3;
 		Ui.text(c, font, CryoTheme.fit(font, place(r), w - 8), x + 4, y, CryoTheme.TEXT_DIM, false);
@@ -157,6 +180,12 @@ public final class BenchmarkScreen extends CryoScreen {
 		s.append(verdict(r).getString()).append('\n');
 		s.append("runs: ").append(n(r.runs[0])).append(" / ").append(n(r.runs[1])).append(" / ").append(n(r.runs[2])).append(" / ").append(n(r.runs[3]));
 		if (r.tempBefore > 0) s.append(", CPU ").append(r.tempBefore).append(" -> ").append(r.tempAfter).append(" \u00b0C");
+		if (r.lows != null) s.append("\n1% low: ").append(n(r.lows[0])).append(" / ").append(n(r.lows[1])).append(" / ").append(n(r.lows[2])).append(" / ").append(n(r.lows[3]));
+		if (r.hitches != null) {
+			s.append("\n").append(hitches(r).getString());
+			for (int i = 0; i < r.hitches.size() && i < 12; i++) s.append("\n").append(r.hitches.get(i));
+			s.append("\nJava: ").append(dev.nitrogenium.core.jvm.JvmTuner.status()).append(", ").append(Runtime.getRuntime().maxMemory() >> 20).append(" MB");
+		}
 		if (r.faults != null && !r.faults.isEmpty()) s.append("\nfaults: ").append(r.faults);
 		return s.toString();
 	}

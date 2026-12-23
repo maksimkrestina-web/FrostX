@@ -49,10 +49,23 @@ public final class Benchmark {
 	private static final float[][] MS = new float[RUNS][65536];
 	private static final int[] N = new int[RUNS];
 	private static final double[] SWAP = new double[RUNS];
+	private static final int MAX_HITCHES = 40;
+	private static final java.util.ArrayList<Hitch> HITCHES = new java.util.ArrayList<>();
+	private static final java.lang.management.ThreadMXBean THREADS = threads();
+	private static long lastCpu;
 	private static int tempBefore;
 	private static BenchResult last;
 
 	private Benchmark() {
+	}
+
+	private static java.lang.management.ThreadMXBean threads() {
+		try {
+			var b = java.lang.management.ManagementFactory.getThreadMXBean();
+			return b.isCurrentThreadCpuTimeSupported() && b.isThreadCpuTimeEnabled() ? b : null;
+		} catch (Throwable t) {
+			return null; // some Android runtimes come without it
+		}
 	}
 
 	public static boolean running() {
@@ -85,6 +98,8 @@ public final class Benchmark {
 		tempBefore = temperature();
 		java.util.Arrays.fill(N, 0);
 		java.util.Arrays.fill(SWAP, 0);
+		HITCHES.clear();
+		lastCpu = 0;
 		running = true;
 		lastFrame = 0;
 		client.setScreen(null);
@@ -140,11 +155,15 @@ public final class Benchmark {
 		long now = System.nanoTime();
 		float ms = lastFrame == 0 ? 0 : (now - lastFrame) / 1e6f;
 		lastFrame = now;
+		long cpuNow = THREADS == null ? 0 : THREADS.getCurrentThreadCpuTime();
+		float cpu = lastCpu == 0 ? -1 : (cpuNow - lastCpu) / 1e6f;
+		lastCpu = cpuNow;
 		double t = (now - phaseStart) / 1e9;
 		if (measuring) {
 			if (ms > 0 && N[run] < MS[run].length) {
 				MS[run][N[run]++] = ms;
-				SWAP[run] += FrameProfiler.smoothed(FrameProfiler.SWAP);
+				SWAP[run] += FrameProfiler.last(FrameProfiler.SWAP);
+				if (ms > 25 && HITCHES.size() < MAX_HITCHES * RUNS) HITCHES.add(hitch(ms, (float) t, cpu));
 			}
 			if (t >= 2 * TURN) {
 				if (run + 1 == RUNS) {
@@ -167,6 +186,21 @@ public final class Benchmark {
 		p.xRotO = p.getXRot();
 	}
 
+	/** The frame that has just ended: {@link FrameProfiler} was closed for it a moment ago. */
+	private static Hitch hitch(float ms, float at, float cpu) {
+		Hitch h = new Hitch();
+		h.run = run;
+		h.at = at;
+		h.ms = ms;
+		h.gc = FrameProfiler.lastGc();
+		h.swap = FrameProfiler.last(FrameProfiler.SWAP);
+		h.chunks = FrameProfiler.last(FrameProfiler.CULL) + FrameProfiler.last(FrameProfiler.CHUNKS) + FrameProfiler.last(FrameProfiler.DRAW);
+		h.world = FrameProfiler.last(FrameProfiler.WORLD);
+		h.tick = FrameProfiler.last(FrameProfiler.TICK);
+		h.cpu = cpu;
+		return h;
+	}
+
 	/** All chunk sections in view are built. */
 	private static boolean ready(Minecraft client) {
 		return dev.nitrogenium.compat.Compat.SODIUM || client.levelRenderer.hasRenderedAllSections();
@@ -179,6 +213,15 @@ public final class Benchmark {
 		r.fpsOn = (r.runs[1] + r.runs[2]) / 2;
 		r.lowOff = both(0, 3, BenchStats::low1);
 		r.lowOn = both(1, 2, BenchStats::low1);
+		r.lows = new double[RUNS];
+		for (int i = 0; i < RUNS; i++) r.lows[i] = BenchStats.low1(MS[i], N[i]);
+		r.p99Off = both(0, 3, BenchStats::p99);
+		r.p99On = both(1, 2, BenchStats::p99);
+		r.hitches = new java.util.ArrayList<>();
+		for (Hitch h : HITCHES) {
+			// "far longer than usual" is judged against the run itself, known only now
+			if (Hitch.is(h.ms, (float) BenchStats.median(MS[h.run], N[h.run])) && r.hitches.size() < MAX_HITCHES) r.hitches.add(h);
+		}
 		r.medianOff = both(0, 3, BenchStats::median);
 		r.medianOn = both(1, 2, BenchStats::median);
 		r.workOff = 1000 / r.fpsOff - (SWAP[0] + SWAP[3]) / Math.max(1, N[0] + N[3]);
@@ -199,6 +242,7 @@ public final class Benchmark {
 		BenchResult.add(r);
 		Nitrogenium.LOGGER.info(String.format(java.util.Locale.ROOT, "[Nitrogenium] Benchmark: %.1f -> %.1f fps (%+.0f %%, runs %.1f %.1f %.1f %.1f), 1%% low %.1f -> %.1f, %s",
 				r.fpsOff, r.fpsOn, r.change(), r.runs[0], r.runs[1], r.runs[2], r.runs[3], r.lowOff, r.lowOn, r.verdict()));
+		for (Hitch h : r.hitches) Nitrogenium.LOGGER.info("[Nitrogenium] Benchmark hitch: {}", h);
 		restore(client);
 		client.setScreen(new BenchmarkScreen(null));
 	}

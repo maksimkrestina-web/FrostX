@@ -16,9 +16,13 @@ public final class BenchResult {
 	public String date, minecraft, mod, device, renderer, screen;
 	public boolean sodium;
 	public int renderDistance;
-	public double fpsOff, fpsOn, lowOff, lowOn, medianOff, medianOn, workOff, workOn;
+	public double fpsOff, fpsOn, lowOff, lowOn, medianOff, medianOn, p99Off, p99On, workOff, workOn;
 	/** Average FPS of the four runs in the order they were made: off, on, on, off. */
 	public double[] runs = new double[4];
+	/** 1 % low of the four runs; null in results of older versions. */
+	public double[] lows;
+	/** Frames that took far longer than the others; null in results of older versions. */
+	public List<Hitch> hitches;
 	/** Hottest CPU temperature seen before and after, or -1. */
 	public int tempBefore = -1, tempAfter = -1;
 	/** Parts of the mod that had switched themselves off. */
@@ -34,6 +38,18 @@ public final class BenchResult {
 
 	public double noise() {
 		return BenchStats.noise(runs[0], runs[3], runs[1], runs[2]);
+	}
+
+	/** Spread of the 1 % low between equal runs, in percent (0 = unknown). */
+	public double lowNoise() {
+		return lows != null && lows.length == 4 ? BenchStats.noise(lows[0], lows[3], lows[1], lows[2]) : 0;
+	}
+
+	/** Hitches in the runs with or without the optimizations, of one cause or (null) of any. */
+	public int hitches(boolean on, Hitch.Cause cause) {
+		int n = 0;
+		if (hitches != null) for (Hitch h : hitches) if ((h.run == 1 || h.run == 2) == on && (cause == null || h.cause() == cause)) n++;
+		return n;
 	}
 
 	public BenchStats.Verdict verdict() {

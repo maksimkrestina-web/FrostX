@@ -37,4 +37,39 @@ class BenchStatsTest {
 		// off the limit on one side only: a real gain
 		assertEquals(Verdict.FASTER, BenchStats.verdict(45, 46, 60, 60));
 	}
+
+	@Test
+	void oneHitchMovesTheLowButNotThe99thPercentile() {
+		float[] ms = new float[1300];
+		Arrays.fill(ms, 9f);
+		for (int i = 0; i < 40; i++) ms[i * 30] = 14f;
+		double low = BenchStats.low1(ms, 1300), p99 = BenchStats.p99(ms, 1300);
+		ms[700] = 80f;
+		assertTrue(BenchStats.low1(ms, 1300) < low * 0.8);
+		assertEquals(p99, BenchStats.p99(ms, 1300), 1e-6);
+	}
+
+	@Test
+	void hitchesNameTheirCause() {
+		// the real frames of a phone log
+		Hitch h = new Hitch();
+		h.ms = 80.5f;
+		h.swap = 64.8f;
+		h.tick = 7.2f;
+		h.world = 4.9f;
+		assertEquals(Hitch.Cause.GPU, h.cause());
+		h = new Hitch();
+		h.ms = 97.6f;
+		h.world = 95.3f;
+		assertEquals(Hitch.Cause.OTHER, h.cause());
+		h.cpu = 4;
+		assertEquals(Hitch.Cause.WAITING, h.cause());
+		h = new Hitch();
+		h.ms = 52.3f;
+		h.gc = 45;
+		assertEquals(Hitch.Cause.MEMORY, h.cause());
+		assertTrue(Hitch.is(80, 9));
+		assertFalse(Hitch.is(24, 5));
+		assertFalse(Hitch.is(60, 40));
+	}
 }

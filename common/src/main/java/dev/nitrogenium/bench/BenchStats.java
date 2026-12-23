@@ -30,6 +30,17 @@ public final class BenchStats {
 		return k * 1000.0 / sum;
 	}
 
+	/**
+	 * Time that 99 % of the frames stay under. Unlike {@link #low1} a single hitch cannot move it: one
+	 * 80 ms frame in a run of 1300 takes a fifth off the "1 % low" and leaves this alone.
+	 */
+	public static double p99(float[] ms, int n) {
+		if (n == 0) return 0;
+		float[] s = Arrays.copyOf(ms, n);
+		Arrays.sort(s);
+		return s[Math.max(0, n - 1 - n / 100)];
+	}
+
 	public static double median(float[] ms, int n) {
 		if (n == 0) return 0;
 		float[] s = Arrays.copyOf(ms, n);
