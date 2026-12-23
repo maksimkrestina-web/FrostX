@@ -105,12 +105,7 @@ public final class MaterialTagger {
 			} else {
 				tag = TerrainMaterial.classify(state);
 			}
-			// light reaching the face comes from in front of it
-			int code = ctx.colors
-					? BlockLightColors.codeAt(ctx.ox + cx + nx * 0.5f, ctx.oy + cy + ny * 0.5f, ctx.oz + cz + nz * 0.5f)
-					: 0;
 			splitOcclusion(b, v0, stride, colorOff, lightOff, nx, ny, nz, state, ctx, cell);
-			if (tag == 0 && code == 0) continue;
 			float blockY = by - ctx.oy;
 			for (int i = 0; i < 4; i++) {
 				int v = v0 + i * stride;
@@ -118,22 +113,22 @@ public final class MaterialTagger {
 					float y = b.getFloat(v + posOff + 4);
 					b.put(v + colorOff + 3, (byte) TerrainMaterial.alpha(tag, y - blockY, 0f));
 				}
-				if (code != 0) {
-					short block = b.getShort(v + lightOff);
-					if ((block & 0xFF) != 0) b.putShort(v + lightOff, (short) ((block & 0xFF) | (code << 8)));
-				}
+				if (!ctx.colors) continue;
+				short lamp = b.getShort(v + lightOff);
+				if ((lamp & 0xFF) == 0) continue;
+				// light reaching the corner comes from in front of the face
+				int color = BlockLightColors.colorAt(ctx.ox + b.getFloat(v + posOff) + nx * 0.5f,
+						ctx.oy + b.getFloat(v + posOff + 4) + ny * 0.5f, ctx.oz + b.getFloat(v + posOff + 8) + nz * 0.5f);
+				if (color != 0) TerrainMaterial.packLampColor(b, v + lightOff, color);
 			}
 		}
 	}
-
-	/** Steps the occlusion of a corner is stored in: 1 (dark) .. 127 (open); 0 = not known. */
-	private static final int OCCLUSION_STEPS = 126;
 
 	/**
 	 * The game multiplies a corner's colour by the block's tint, by a fixed shade per face direction and
 	 * by the ambient occlusion of the corner. The shaders need these apart: occlusion must darken light
 	 * from the sky but not direct sunlight, and the fixed shade has no place next to a real sun. The
-	 * colour keeps the tint only; the occlusion goes into the unused high byte of the sky light.
+	 * colour keeps the tint only; the occlusion goes into unused bits of the light (see TerrainMaterial).
 	 */
 	private static void splitOcclusion(ByteBuffer b, int v0, int stride, int colorOff, int lightOff,
 			float nx, float ny, float nz, BlockState state, SectionContext ctx, BlockPos cell) {
@@ -167,8 +162,7 @@ public final class MaterialTagger {
 			b.put(c, (byte) tr);
 			b.put(c + 1, (byte) tg);
 			b.put(c + 2, (byte) tb);
-			int code = 1 + Math.round(open * OCCLUSION_STEPS);
-			b.putShort(v + lightOff + 2, (short) (b.getShort(v + lightOff + 2) & 0xFF | code << 8));
+			TerrainMaterial.packOcclusion(b, v + lightOff, open);
 		}
 	}
 

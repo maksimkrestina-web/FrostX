@@ -52,14 +52,13 @@ public final class BlockLightColors {
 	private static final ThreadLocal<int[]> COUNT = ThreadLocal.withInitial(() -> new int[1]);
 
 	/**
-	 * Per-thread memo of codes by block cell around the current section (18^3 cells: the section and
-	 * one block on every side, where the points faces sample lie). A face samples the block in front
-	 * of it, so neighbouring faces share cells; each cell's weighted sum over all emitters is
-	 * computed once per section build instead of once per quad. {@code stamp} marks which entries
+	 * Per-thread memo of colours on a grid of half blocks around the current section (the section and one
+	 * block on every side). A corner samples the air in front of its face, so neighbouring faces share
+	 * points; each point's weighted sum over all emitters is computed once per section build. {@code stamp} marks which entries
 	 * belong to the current build, so nothing has to be cleared between sections.
 	 */
 	private static final class Memo {
-		static final int SIZE = 18;
+		static final int SIZE = 37;
 		final int[] code = new int[SIZE * SIZE * SIZE];
 		final int[] stamp = new int[SIZE * SIZE * SIZE];
 		int generation;
@@ -160,65 +159,44 @@ public final class BlockLightColors {
 	}
 
 	/**
-	 * Code for the high bits of block light at a block: 0 = no source nearby (shader keeps its
-	 * default warm tint), else hue16 << 3 | sat3 with sat3 >= 1 (7 bits, so the short stays positive).
+	 * Colour of the light that reaches a world point, for the section this thread builds: red and blue as shares
+	 * of the whole, six bits each (green is the rest); 0 = no source nearby. Corners of neighbouring faces ask for
+	 * the same points, so the colour runs smoothly over walls instead of changing from face to face.
 	 */
-	public static int code(int bx, int by, int bz) {
-		return codeAt(bx + 0.5f, by + 0.5f, bz + 0.5f);
-	}
-
-	/**
-	 * Same as {@link #code} for any world point (the worker thread's current section). Points inside
-	 * the section and its one-block border are answered per block cell from the memo.
-	 */
-	public static int codeAt(float cx, float cy, float cz) {
+	public static int colorAt(float x, float y, float z) {
 		int n = COUNT.get()[0];
 		if (n == 0) return 0;
-		int bx = (int) Math.floor(cx), by = (int) Math.floor(cy), bz = (int) Math.floor(cz);
 		Memo memo = MEMO.get();
-		int lx = bx - memo.ox, ly = by - memo.oy, lz = bz - memo.oz;
-		if (lx >= 0 && ly >= 0 && lz >= 0 && lx < Memo.SIZE && ly < Memo.SIZE && lz < Memo.SIZE) {
-			int idx = (ly * Memo.SIZE + lz) * Memo.SIZE + lx;
-			if (memo.stamp[idx] == memo.generation) return memo.code[idx];
-			int c = compute(n, bx + 0.5f, by + 0.5f, bz + 0.5f);
-			memo.code[idx] = c;
-			memo.stamp[idx] = memo.generation;
-			return c;
-		}
-		return compute(n, cx, cy, cz);
+		// answers are kept on a grid of half blocks
+		int lx = Math.round((x - memo.ox) * 2f), ly = Math.round((y - memo.oy) * 2f), lz = Math.round((z - memo.oz) * 2f);
+		if (lx < 0 || ly < 0 || lz < 0 || lx >= Memo.SIZE || ly >= Memo.SIZE || lz >= Memo.SIZE) return compute(n, x, y, z);
+		int idx = (ly * Memo.SIZE + lz) * Memo.SIZE + lx;
+		if (memo.stamp[idx] == memo.generation) return memo.code[idx];
+		int c = compute(n, memo.ox + lx * 0.5f, memo.oy + ly * 0.5f, memo.oz + lz * 0.5f);
+		memo.code[idx] = c;
+		memo.stamp[idx] = memo.generation;
+		return c;
 	}
 
 	private static int compute(int n, float cx, float cy, float cz) {
 		float[] e = EMITTERS.get();
-		float r = 0, g = 0, b = 0, wsum = 0;
+		float r = 0, g = 0, b = 0;
 		for (int k = 0; k < n; k++) {
 			int i = k * 7;
 			float dx = e[i] - cx, dy = e[i + 1] - cy, dz = e[i + 2] - cz;
 			float d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz); // light spreads in Manhattan steps
-			float reach = e[i + 3] - d;
+			float reach = e[i + 3] + 1.5f - d;
 			if (reach <= 0) continue;
 			float w = reach * reach;
+			w *= w; // the nearest source wins, others blend in
 			r += e[i + 4] * w;
 			g += e[i + 5] * w;
 			b += e[i + 6] * w;
-			wsum += w;
 		}
-		if (wsum <= 0) return 0;
-		r /= wsum;
-		g /= wsum;
-		b /= wsum;
-		float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
-		float sat = max <= 0 ? 0 : (max - min) / max;
-		float hue;
-		if (max - min < 1e-4f) hue = 0;
-		else if (max == r) hue = 60 * (((g - b) / (max - min)) % 6);
-		else if (max == g) hue = 60 * ((b - r) / (max - min) + 2);
-		else hue = 60 * ((r - g) / (max - min) + 4);
-		if (hue < 0) hue += 360;
-		int h16 = Math.round(hue / 22.5f) & 15;
-		int s3 = Math.max(1, Math.min(7, Math.round(sat * 7)));
-		return (h16 << 3) | s3; // 1..127, never 0
-
+		float sum = r + g + b;
+		if (sum <= 0) return 0;
+		int red = Math.round(r / sum * 63f), blue = Math.round(b / sum * 63f);
+		return Math.max(1, red | blue << 6);
 	}
 
 	private static float[] hsv(float hue, float sat) {

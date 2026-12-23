@@ -57,4 +57,23 @@ public final class TerrainMaterial {
 		int extra = tag - PLANT; // 0 or 10
 		return Math.min(250, PLANT + extra + Math.round(h * 10f));
 	}
+
+	/*
+	 * A vertex carries two light levels as shorts of which the game uses the low bytes. The high bytes hold
+	 *   lamp light: red share (6 bits), low 2 bits of the blue share
+	 *   sky light:  high 4 bits of the blue share, openness of the corner (4 bits: 0 unknown, 1 dark .. 15 open)
+	 * decoded in assets/nitrogenium/light/terrain.vsh.
+	 */
+
+	/** {@code light}: position of the vertex's light levels; {@code color}: from {@link BlockLightColors#colorAt}. */
+	static void packLampColor(java.nio.ByteBuffer b, int light, int color) {
+		b.putShort(light, (short) (b.getShort(light) & 0xFF | (color & 0xFF) << 8));
+		b.putShort(light + 2, (short) (b.getShort(light + 2) & 0xF0FF | (color >> 8 & 15) << 8));
+	}
+
+	/** {@code open}: 0 a dark corner .. 1 an open one. */
+	static void packOcclusion(java.nio.ByteBuffer b, int light, float open) {
+		int code = 1 + Math.round(Math.max(0f, Math.min(1f, open)) * 14f);
+		b.putShort(light + 2, (short) (b.getShort(light + 2) & 0x0FFF | code << 12));
+	}
 }
