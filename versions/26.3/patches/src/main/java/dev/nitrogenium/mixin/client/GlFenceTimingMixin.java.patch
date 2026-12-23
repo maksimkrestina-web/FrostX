@@ -1,0 +1,9 @@
+@@ -7,7 +7,7 @@
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ /** Marks the places in the middle of a frame where the game waits until the GPU has finished with a buffer. */
+-@Mixin(targets = {"com.mojang.blaze3d.opengl.GlFence", "com.mojang.blaze3d.opengl.GlCommandEncoder", "com.mojang.blaze3d.vulkan.VulkanCommandEncoder"})
++@Mixin(targets = {"com.mojang.renderpearl.backend.opengl.GlFence", "com.mojang.renderpearl.backend.opengl.GlCommandEncoder", "com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder"})
+ public abstract class GlFenceTimingMixin {
+ 	@Inject(method = {"awaitCompletion", "awaitSubmit", "awaitSubmitCompletion"}, at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$waitStart(CallbackInfoReturnable<?> cir) {

@@ -844,6 +844,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			testBenchmark(context, companion);
 			testUtilities(context, world);
+			// after the tests that act on the ground (it has to load again when the player comes back) and
+			// before the ones that travel (it starts from ground that is there)
+			testFlight(context, world);
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
 			for (int i = 1; i <= 4; i++) {
@@ -876,6 +879,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		if (r.lows == null || r.hitches == null || !(r.p99On > 0)) throw new AssertionError("Benchmark details missing");
 		// the longest text the screen can get: one hitch of every kind
 		String copied = context.computeOnClient(client -> {
+			r.causes = null; // the hitches added below are counted from the list
 			for (int i = 0; i < 6; i++) {
 				var h = new dev.nitrogenium.bench.Hitch();
 				h.run = 1;
@@ -911,6 +915,65 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		if (!before.equals(after)) throw new AssertionError("The benchmark changed the settings: " + before + " / " + after);
 		context.setScreen(() -> null);
 		context.waitTicks(20);
+	}
+
+	/** The benchmark in motion: takes the player over new land and back, also when it is cancelled half way. */
+	private static void testFlight(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runCommand("gamemode spectator @a");
+		world.getServer().runCommand("tp @a -24 -60 31 -90 30");
+		for (int i = 0; i < 100 && !context.computeOnClient(client -> client.player.getBlockX() == -24
+				&& client.level.getChunkSource().hasChunk(-2, 1) && client.level.getBlockState(client.player.blockPosition().below()).canOcclude()); i++) {
+			context.waitTicks(10);
+		}
+		context.runOnClient(client -> client.setScreen(null));
+		world.getServer().runCommand("gamemode survival @a");
+		context.waitTicks(40);
+		String settings = context.computeOnClient(client -> state(client)), place = context.computeOnClient(client -> place(client));
+
+		context.setScreen(() -> new dev.nitrogenium.bench.BenchmarkScreen(null));
+		context.runOnClient(dev.nitrogenium.bench.Benchmark::startMoving);
+		context.waitTicks(60);
+		String away = context.computeOnClient(client -> place(client));
+		context.setScreen(() -> new dev.nitrogenium.bench.BenchmarkScreen(null)); // opening a menu cancels
+		context.waitTicks(5); // seen at the start of the next frame
+		landed(context, "cancelled", settings, place);
+		if (away.equals(place)) throw new AssertionError("The flight did not start: " + away);
+
+		context.runOnClient(dev.nitrogenium.bench.Benchmark::startMoving);
+		for (int i = 0; i < 400 && context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.running()); i++) {
+			context.waitTicks(10);
+			if (i == 20) context.takeScreenshot("nitrogenium-bench-flight");
+		}
+		context.waitTicks(5);
+		context.takeScreenshot("nitrogenium-bench-flight-result");
+		var r = context.computeOnClient(client -> dev.nitrogenium.bench.Benchmark.last());
+		if (r == null || !r.moving || r.causes == null) throw new AssertionError("The flight did not finish");
+		String text = context.computeOnClient(client -> dev.nitrogenium.bench.BenchmarkScreen.text(r));
+		for (String line : text.split("\n")) Nitrogenium.LOGGER.info("[Nitrogenium-Test] flight: {}", line);
+		landed(context, "finished", settings, place);
+		for (var run : r.steps) {
+			// Fabric's test harness runs client and server in step: below about 15 fps (Iris on a software GPU)
+			// it leaves the server no time between its ticks, and that is where chunks are made
+			if (!(run.fps > 0) || run.memory == null || run.fps >= 15 && run.chunks == 0) throw new AssertionError("A run of the flight is incomplete: " + run);
+			// the marks of the game itself arrive: without them everything would be one part
+			if (!run.parts.contains("chunks") || !run.parts.contains("gpu")) throw new AssertionError("The frame is not taken apart: " + run.parts);
+		}
+	}
+
+	private static void landed(ClientGameTestContext context, String when, String settings, String place) {
+		context.setScreen(() -> null);
+		// the game mode comes back once the land under the player has arrived
+		for (int i = 0; i < 100 && context.computeOnClient(client -> dev.nitrogenium.bench.Flight.open()); i++) context.waitTicks(10);
+		context.waitTicks(60);
+		String after = context.computeOnClient(client -> place(client)), kept = context.computeOnClient(client -> state(client));
+		Nitrogenium.LOGGER.info("[Nitrogenium-Test] flight {}: was at {}, is at {}, settings {}", when, place, after, settings.equals(kept) ? "restored" : "CHANGED");
+		if (dev.nitrogenium.bench.Flight.open() || !after.equals(place)) throw new AssertionError("The player was not brought back: " + place + " / " + after);
+		if (!settings.equals(kept)) throw new AssertionError("The flight changed the settings: " + settings + " / " + kept);
+	}
+
+	private static String place(net.minecraft.client.Minecraft client) {
+		var p = client.player;
+		return p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ() + " " + client.gameMode.getPlayerMode() + " " + Math.round(p.getYRot());
 	}
 
 	private static String state(net.minecraft.client.Minecraft client) {

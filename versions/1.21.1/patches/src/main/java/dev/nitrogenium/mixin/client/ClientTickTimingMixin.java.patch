@@ -1,0 +1,13 @@
+@@ -13,10 +13,10 @@
+ /** Times the client tick, and lets the stutter profiler hear the marks the game sets for its own profiler. */
+ @Mixin(Minecraft.class)
+ public abstract class ClientTickTimingMixin {
+-	/** Without F3 profiling the game's own profiler is the inactive one, and combine() returns ours alone. */
++	/** Without F3 profiling the game's own profiler is the inactive one, and tee() returns ours alone. */
+ 	@ModifyReturnValue(method = "constructProfiler", at = @At("RETURN"), require = 0)
+ 	private ProfilerFiller nitrogenium$listenToMarks(ProfilerFiller filler) {
+-		return ProfilerFiller.combine(filler, SectionFiller.INSTANCE);
++		return ProfilerFiller.tee(filler, SectionFiller.INSTANCE);
+ 	}
+ 
+ 	@Inject(method = "tick()V", at = @At("HEAD"), require = 0)

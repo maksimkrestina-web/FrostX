@@ -1,0 +1,16 @@
+@@ -10,13 +10,13 @@
+ /** Marks the creation of buffers, textures and shaders: the driver may stop the frame for each of them. */
+ @Mixin(GlDevice.class)
+ public abstract class GlCreateTimingMixin {
+-	@Inject(method = {"createBuffer(Ljava/util/function/Supplier;IJ)Lcom/mojang/blaze3d/buffers/GpuBuffer;",
++	@Inject(method = {"createBuffer(Ljava/util/function/Supplier;II)Lcom/mojang/blaze3d/buffers/GpuBuffer;",
+ 			"createBuffer(Ljava/util/function/Supplier;ILjava/nio/ByteBuffer;)Lcom/mojang/blaze3d/buffers/GpuBuffer;"}, at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$bufferStart(CallbackInfoReturnable<?> cir) {
+ 		FrameSections.enter(FrameSections.BUFFER);
+ 	}
+ 
+-	@Inject(method = {"createBuffer(Ljava/util/function/Supplier;IJ)Lcom/mojang/blaze3d/buffers/GpuBuffer;",
++	@Inject(method = {"createBuffer(Ljava/util/function/Supplier;II)Lcom/mojang/blaze3d/buffers/GpuBuffer;",
+ 			"createBuffer(Ljava/util/function/Supplier;ILjava/nio/ByteBuffer;)Lcom/mojang/blaze3d/buffers/GpuBuffer;"}, at = @At("RETURN"), require = 0)
+ 	private void nitrogenium$bufferEnd(CallbackInfoReturnable<?> cir) {
+ 		FrameSections.leave();

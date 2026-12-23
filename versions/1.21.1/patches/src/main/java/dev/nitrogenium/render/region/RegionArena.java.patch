@@ -1,13 +1,14 @@
-@@ -1,14 +1,14 @@
+@@ -1,8 +1,6 @@
  package dev.nitrogenium.render.region;
  
 -import com.mojang.blaze3d.buffers.GpuBuffer;
 -import com.mojang.blaze3d.systems.CommandEncoder;
 -import com.mojang.blaze3d.systems.RenderSystem;
 +import com.mojang.blaze3d.platform.GlStateManager;
+ import dev.nitrogenium.governor.FrameSections;
  import dev.nitrogenium.render.terrain.FaceRanges;
  import org.jetbrains.annotations.Nullable;
- 
+@@ -10,6 +8,8 @@
  import java.nio.ByteBuffer;
  import java.util.ArrayList;
  import java.util.Comparator;
@@ -16,7 +17,7 @@
  
  /**
   * Shared vertex buffer for one block layer of one region. Section meshes are sub-allocated; when
-@@ -25,7 +25,6 @@
+@@ -26,7 +26,6 @@
   */
  final class RegionArena {
  	private static final int MIN_CAPACITY_QUADS = 2048;
@@ -24,7 +25,7 @@
  	private static final Comparator<ArenaSlice> BY_OFFSET = Comparator.comparingInt(s -> s.offset);
  	private static final Comparator<ArenaSlice> BY_LOCAL = Comparator.comparingInt(s -> s.localIndex);
  
-@@ -33,10 +32,10 @@
+@@ -34,10 +33,10 @@
  	final int layerIndex;
  	final int quadBytes;
  	final int vertexStride;
@@ -39,7 +40,7 @@
  	int capacity;
  	int used;
  	boolean pendingMaintenance;
-@@ -75,15 +74,15 @@
+@@ -76,15 +75,15 @@
  	}
  
  	void write(ArenaSlice slice, ByteBuffer data) {
@@ -58,7 +59,7 @@
  	}
  
  	/**
-@@ -104,8 +103,9 @@
+@@ -105,8 +104,9 @@
  
  	/** Frees the GPU buffer (arena emptied, replaced or the world was left). */
  	void close() {
@@ -70,7 +71,7 @@
  		capacity = 0;
  		used = 0;
  		stale.clear();
-@@ -124,11 +124,11 @@
+@@ -125,11 +125,11 @@
  	 * {@code zeros} is a direct buffer of zeros of any size; it is written in chunks of that size.
  	 */
  	long zeroStale(ByteBuffer zeros, long maxBytes) {
@@ -84,7 +85,7 @@
  		long written = 0;
  		int chunkQuads = Math.max(1, zeros.capacity() / quadBytes);
  		while (!stale.isEmpty() && written < maxBytes) {
-@@ -137,7 +137,7 @@
+@@ -138,7 +138,7 @@
  			int n = Math.min(e - s, chunkQuads);
  			ByteBuffer src = zeros.duplicate();
  			src.clear().limit(n * quadBytes);
@@ -93,7 +94,7 @@
  			written += (long) n * quadBytes;
  			stale.trimLast(e - n);
  		}
-@@ -174,7 +174,7 @@
+@@ -175,7 +175,7 @@
  	// ------------------------------------------------------------------ placement
  
  	private int findPlace(int localIndex, int quads, int hint) {
@@ -102,7 +103,7 @@
  		// 1. where it was
  		if (hint >= 0 && gapAt(hint) >= quads) return hint;
  		// 2. right after the live section that precedes it in space (keeps the buffer in spatial order)
-@@ -236,14 +236,13 @@
+@@ -246,14 +246,13 @@
  		int needed = used + extra;
  		// mostly full: double (few repacks while a region streams in); fragmented: compact with 50 % headroom
  		long target = used > capacity * 3L / 4 ? Math.max((long) capacity * 2, (long) needed * 3 / 2) : (long) needed * 3 / 2;
@@ -124,7 +125,7 @@
  			live.sort(BY_LOCAL);
  			int cursor = 0;
  			// neighbours in the old buffer that stay neighbours are copied in one go
-@@ -259,13 +258,15 @@
+@@ -269,13 +268,15 @@
  					len += s.quads;
  					j++;
  				}

@@ -1,6 +1,7 @@
 package dev.nitrogenium.mixin.client;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.governor.FrameSections;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.ScreenRedirect;
@@ -23,12 +24,14 @@ public abstract class MinecraftClientMixin {
 	private void nitrogenium$onFrameStart(boolean tick, CallbackInfo ci) {
 		Minecraft self = (Minecraft) (Object) this;
 		PerformanceGovernor.get().onFrame(self);
+		FrameSections.enter("nitrogenium:frame");
 		ChunkStreaming.updateCamera(self);
 		dev.nitrogenium.util.Utilities.onFrame(self);
 		dev.nitrogenium.render.region.RegionRenderer.onFrameStart(self);
 		dev.nitrogenium.render.cull.OcclusionCuller.onFrameStart(self);
 		dev.nitrogenium.render.terrain.TerrainShader.onFrame(self);
 		dev.nitrogenium.render.post.Taa.nextFrame();
+		FrameSections.leave();
 	}
 
 	/**

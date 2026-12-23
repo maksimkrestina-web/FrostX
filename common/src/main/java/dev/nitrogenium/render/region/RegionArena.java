@@ -3,6 +3,7 @@ package dev.nitrogenium.render.region;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.nitrogenium.governor.FrameSections;
 import dev.nitrogenium.render.terrain.FaceRanges;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,7 +65,7 @@ final class RegionArena {
 	ArenaSlice allocate(long sectionPos, int localIndex, int quads, @Nullable FaceRanges ranges, int hint) {
 		int offset = findPlace(localIndex, quads, hint);
 		if (offset < 0) {
-			repack(quads);
+			timedRepack(quads);
 			offset = live.isEmpty() ? 0 : end(live.get(live.size() - 1));
 		}
 		ArenaSlice slice = new ArenaSlice(this, sectionPos, localIndex, offset, quads, ranges);
@@ -97,7 +98,7 @@ final class RegionArena {
 			return true;
 		}
 		if (capacity > MIN_CAPACITY_QUADS * 4 && used * 4L < capacity) {
-			repack(0);
+			timedRepack(0);
 		}
 		return false;
 	}
@@ -230,6 +231,15 @@ final class RegionArena {
 	}
 
 	// ------------------------------------------------------------------ repack
+
+	private void timedRepack(int extra) {
+		FrameSections.enter("nitrogenium:repack");
+		try {
+			repack(extra);
+		} finally {
+			FrameSections.leave();
+		}
+	}
 
 	/** Rebuilds into a buffer with room for {@code extra} more quads, sections packed in spatial order. */
 	private void repack(int extra) {

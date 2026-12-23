@@ -1,0 +1,18 @@
+@@ -12,7 +12,7 @@
+ public abstract class GlUploadTimingMixin {
+ 	@Inject(method = {
+ 			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Lcom/mojang/blaze3d/platform/NativeImage;IIIIIIII)V",
+-			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V"
++			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/IntBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V"
+ 	}, at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$uploadStart(CallbackInfo ci) {
+ 		FrameSections.enter(FrameSections.TEXTURE);
+@@ -20,7 +20,7 @@
+ 
+ 	@Inject(method = {
+ 			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Lcom/mojang/blaze3d/platform/NativeImage;IIIIIIII)V",
+-			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V"
++			"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/IntBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V"
+ 	}, at = @At("RETURN"), require = 0)
+ 	private void nitrogenium$uploadEnd(CallbackInfo ci) {
+ 		FrameSections.leave();

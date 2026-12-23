@@ -21,6 +21,10 @@ public final class GcMonitor {
 	private long lastCount;
 
 	public GcMonitor() {
+		this(GcMonitor::countsAsPause);
+	}
+
+	GcMonitor(java.util.function.Predicate<String> counts) {
 		List<GarbageCollectorMXBean> all;
 		try {
 			all = ManagementFactory.getGarbageCollectorMXBeans();
@@ -29,7 +33,7 @@ public final class GcMonitor {
 		}
 		List<GarbageCollectorMXBean> pauses = new ArrayList<>();
 		for (GarbageCollectorMXBean b : all) {
-			if (countsAsPause(b.getName())) pauses.add(b);
+			if (counts.test(b.getName())) pauses.add(b);
 		}
 		this.beans = pauses.toArray(new GarbageCollectorMXBean[0]);
 		this.lastTotalMs = totalMs();
@@ -50,6 +54,15 @@ public final class GcMonitor {
 		if (name == null) return false;
 		// "G1 Concurrent GC", "ZGC Cycles", "ZGC Major Cycles", "ZGC Minor Cycles", "Shenandoah Cycles"
 		return !(name.contains("Concurrent") || name.endsWith("Cycles"));
+	}
+
+	/**
+	 * Whether a collector bean's time is time the game stands still, taken exactly. Despite its name
+	 * "G1 Concurrent GC" (JDK 20+) holds only the two stops of a concurrent cycle, Remark and Cleanup:
+	 * its time matched the pauses in the collector's own log on JDK 21 and 25.
+	 */
+	static boolean stopsGame(String name) {
+		return "G1 Concurrent GC".equals(name) || countsAsPause(name);
 	}
 
 	public boolean available() {
