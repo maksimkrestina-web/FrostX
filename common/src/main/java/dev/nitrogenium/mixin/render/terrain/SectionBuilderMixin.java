@@ -52,7 +52,7 @@ public abstract class SectionBuilderMixin {
 			if (ctx != null) {
 				try {
 					// material tags and colored-light codes, while positions are still section-relative
-					dev.nitrogenium.render.terrain.MaterialTagger.tag(built, ctx);
+					dev.nitrogenium.render.terrain.MaterialTagger.tag(built, ctx, layer == ChunkSectionLayer.TRANSLUCENT);
 				} catch (RuntimeException e) {
 					// never break chunk building; the section simply renders without terrain effects
 				}
