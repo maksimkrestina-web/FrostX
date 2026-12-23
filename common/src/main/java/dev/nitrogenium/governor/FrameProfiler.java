@@ -3,12 +3,13 @@ package dev.nitrogenium.governor;
 import dev.nitrogenium.Nitrogenium;
 
 /**
- * Per-frame timing of the expensive vanilla terrain phases, so stutters can be attributed:
+ * Per-frame timing of the phases the governor, the HUD and the benchmark need:
  * <ul>
  * <li>{@code CULL}: section visibility graph update (ChunkRenderingDataPreparer)</li>
  * <li>{@code CHUNKS}: chunk rebuild scheduling + GPU uploads (WorldRenderer#updateChunks)</li>
  * <li>{@code DRAW}: building terrain draw lists (WorldRenderer#renderBlockLayers)</li>
  * </ul>
+ * {@link FrameSections} splits the same frame without gaps into entities, sky, interface, buffers and so on.
  * Frames slower than 50 ms (and 2.5x the average) are logged with a breakdown, at most once per
  * second. Render thread only.
  */
@@ -42,7 +43,8 @@ public final class FrameProfiler {
 	}
 
 	/** Called once per frame with the previous frame's total time and GC time. */
-	static void endFrame(float frameMs, float avgMs, long gcMs) {
+	static void endFrame(long now, float frameMs, float avgMs, long gcMs) {
+		FrameSections.frame(now);
 		lastGc = gcMs;
 		for (int i = 0; i < PHASES; i++) {
 			last[i] = accum[i] / 1_000_000f;
@@ -51,13 +53,12 @@ public final class FrameProfiler {
 		}
 		if (frameMs > 0f && frameMs < 1000f) smoothFrame = smoothFrame * 0.9f + frameMs * 0.1f;
 		if (frameMs > 50f && frameMs > avgMs * 2.5f) {
-			long now = System.currentTimeMillis();
-			if (now - lastLogMs > 1000L) {
-				lastLogMs = now;
-				float other = Math.max(0f, frameMs - last[TICK] - last[WORLD] - last[SWAP] - gcMs);
-				Nitrogenium.LOGGER.info("[Nitrogenium] Frame spike {} ms (avg {} ms): gc {} | tick {} (light {}) | world {} [cull {}, chunks {}, draw {}] | swap {} | other {}",
-						fmt(frameMs), fmt(avgMs), gcMs, fmt(last[TICK]), fmt(last[LIGHT]), fmt(last[WORLD]),
-						fmt(last[CULL]), fmt(last[CHUNKS]), fmt(last[DRAW]), fmt(last[SWAP]), fmt(other));
+			long time = System.currentTimeMillis();
+			if (time - lastLogMs > 1000L) {
+				lastLogMs = time;
+				Nitrogenium.LOGGER.info("[Nitrogenium] Frame spike {} ms (avg {} ms): gc {} | {} | tick {} (light {}), world {} [cull {}, chunks {}, draw {}], swap {} | {}",
+						fmt(frameMs), fmt(avgMs), gcMs, FrameSections.describe(FrameSections.copyLast(), 1f), fmt(last[TICK]), fmt(last[LIGHT]),
+						fmt(last[WORLD]), fmt(last[CULL]), fmt(last[CHUNKS]), fmt(last[DRAW]), fmt(last[SWAP]), FrameSections.slowest(3, 5f));
 			}
 		}
 	}

@@ -4,6 +4,7 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.governor.FrameProfiler;
+import dev.nitrogenium.governor.FrameSections;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.governor.ThermalProbe;
 import dev.nitrogenium.gui.cryo.CryoTheme;
@@ -48,9 +49,25 @@ public final class Benchmark {
 	private static final double MAX_WAIT = 30;
 	/** Longest wait before the first run: right after joining, chunks keep arriving for a while. */
 	private static final double MAX_FIRST_WAIT = 60;
+	/** Longest wait for the server to take the player to the start of a flight. */
+	private static final double ARRIVAL = 30;
 	/** Since when no chunk has arrived and every section in view is built. */
 	private static long quietSince;
 	private static int chunksLoaded;
+
+	/** Flying over new land instead of turning in place, see {@link Flight}. */
+	private static boolean moving;
+	/** The player has reached the start of the flight. */
+	private static boolean arrived;
+	private static StallWatch stalls;
+	private static MemoryWatch memory;
+	/** Added up over a run: the parts of its frames, and the marks they were measured with. */
+	private static double[][] partSums;
+	private static long[] marks;
+	private static BenchResult.Run[] extra;
+	private static double markNanos;
+	/** The usual frame so far: only frames far from it are looked at closely while the game runs. */
+	private static float usualNow;
 
 	private static boolean running;
 	private static int run;
@@ -63,13 +80,15 @@ public final class Benchmark {
 	private static boolean userVsync;
 	/** Frames kept per run: 12 s at 1300 FPS. Allocated for the time of a benchmark only. */
 	private static final int CAPACITY = 16384;
+	private static final int MOVING_CAPACITY = 32768;
 	/** [run][column of {@link BenchStats}][frame]. */
 	private static float[][][] table;
 	private static int[] count;
 	private static int lastCore;
 	/** Cores the render thread may use normally, while a run keeps it on the fast ones; else null. */
 	private static long[] coresBefore;
-	private static final int MAX_HITCHES = 40;
+	/** Hitches looked at per benchmark, and kept in the result for each side. */
+	private static final int MAX_HITCHES = 2000, KEEP_HITCHES = 20;
 	private static final java.util.ArrayList<Hitch> HITCHES = new java.util.ArrayList<>();
 	private static final java.lang.management.ThreadMXBean THREADS = threads();
 	private static long lastCpu;
@@ -118,11 +137,37 @@ public final class Benchmark {
 		start(client, s);
 	}
 
+	/**
+	 * A straight flight over land that does not exist yet: chunks are generated, sent, built and
+	 * uploaded all the time, which standing still never shows. Singleplayer only; the player comes back.
+	 */
+	public static void startMoving(Minecraft client) {
+		if (running || client.player == null || client.level == null) return;
+		String no = Flight.start(client);
+		if (no != null) {
+			client.setScreen(null);
+			Ui.overlay(client, Component.translatable(no));
+			Nitrogenium.LOGGER.info("[Nitrogenium] No flight: {}", no);
+			return;
+		}
+		moving = true;
+		start(client, List.of(OFF, ON, ON, OFF));
+		stalls = new StallWatch(Thread.currentThread());
+		memory = new MemoryWatch();
+	}
+
 	private static void start(Minecraft client, List<Step> plan) {
 		if (running || client.player == null || client.level == null) return;
 		steps = plan;
-		table = new float[plan.size()][BenchStats.COLUMNS][CAPACITY];
+		table = new float[plan.size()][BenchStats.COLUMNS][moving ? MOVING_CAPACITY : CAPACITY];
 		count = new int[plan.size()];
+		partSums = new double[plan.size()][FrameSections.Part.values().length];
+		marks = new long[plan.size()];
+		extra = new BenchResult.Run[plan.size()];
+		for (int i = 0; i < extra.length; i++) extra[i] = new BenchResult.Run();
+		markNanos = FrameSections.markNanos();
+		usualNow = 0;
+		arrived = false;
 		lastCore = -1;
 		PerformanceGovernor.get().restoreBaseline(client);
 		userConfig = NitrogeniumConfig.get();
@@ -197,12 +242,21 @@ public final class Benchmark {
 			stop(client, "nitrogenium.bench.cancelled");
 			return;
 		}
-		if (p.hurtTime > 0 || p.distanceToSqr(x0, y0, z0) > 2.25) {
+		if (!moving && (p.hurtTime > 0 || p.distanceToSqr(x0, y0, z0) > 2.25)) {
 			stop(client, "nitrogenium.bench.disturbed");
 			return;
 		}
 		long now = System.nanoTime();
+		if (moving && !arrived) {
+			if (!Flight.arrived(client)) {
+				if (now - phaseStart > ARRIVAL * 1e9) stop(client, "nitrogenium.bench.cancelled");
+				return;
+			}
+			arrived = true;
+			phaseStart = quietSince = now;
+		}
 		float ms = lastFrame == 0 ? 0 : (now - lastFrame) / 1e6f;
+		long frameStart = lastFrame;
 		lastFrame = now;
 		long cpuNow = THREADS == null ? 0 : THREADS.getCurrentThreadCpuTime();
 		float cpu = lastCpu == 0 ? -1 : (cpuNow - lastCpu) / 1e6f;
@@ -211,12 +265,20 @@ public final class Benchmark {
 		int chunks = client.level.getChunkSource().getLoadedChunksCount();
 		if (chunks != chunksLoaded || !ready(client)) quietSince = now;
 		chunksLoaded = chunks;
+		if (stalls != null) stalls.frame(measuring ? now : 0);
+		boolean slow = ms > 25 && ms > 2 * usualNow;
+		if (ms > 0) usualNow = usualNow == 0 ? ms : usualNow * (ms > usualNow ? 1.02f : 0.98f);
 		if (measuring) {
-			if (ms > 0 && count[run] < CAPACITY) {
+			if (ms > 0 && count[run] < table[run][0].length) {
 				record(ms, cpu);
-				if (ms > 25 && HITCHES.size() < MAX_HITCHES * steps.size()) HITCHES.add(hitch(ms, (float) t, cpu));
+				if (slow && HITCHES.size() < MAX_HITCHES) {
+					HITCHES.add(hitch(ms, (float) t, cpu, frameStart, now));
+					// writing it down must not count as part of the next frame
+					lastFrame = System.nanoTime();
+				}
 			}
-			if (t >= 2 * TURN) {
+			if (t >= length()) {
+				endRun(client);
 				if (run + 1 == steps.size()) {
 					finish(client);
 					return;
@@ -224,17 +286,43 @@ public final class Benchmark {
 				beginRun(client, run + 1);
 				t = 0;
 			}
-		} else if (t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
+		} else if (moving ? hovered(now, t) : t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
 			// whole turns only, so every run is measured over the same views
 			measuring = true;
-			phaseStart = now;
+			Flight.takeChunks();
+			if (memory != null) memory.begin();
+			phaseStart = lastFrame = System.nanoTime();
 			t = 0;
+		}
+		if (moving) {
+			Flight.place(p, run * Flight.SECONDS + (measuring ? Math.min(t, Flight.SECONDS) : 0));
+			return;
 		}
 		double a = t / TURN;
 		p.setYRot(yaw0 + (float) (360 * (a - Math.floor(a))));
 		p.setXRot((float) (8 + 14 * Math.sin(2 * Math.PI * a)));
 		p.yRotO = p.getYRot();
 		p.xRotO = p.getXRot();
+	}
+
+	/** Seconds one run measures. */
+	private static double length() {
+		return moving ? Flight.SECONDS : 2 * TURN;
+	}
+
+	/** Between two stretches of the flight: the land in sight has arrived and is built. */
+	private static boolean hovered(long now, double t) {
+		double longest = (run == 0 ? 4 : 4 / 3.0) * Flight.SECONDS;
+		return t >= Flight.SECONDS / 10 && now - quietSince >= Flight.SECONDS / 10 * 1e9 || t >= longest;
+	}
+
+	private static void endRun(Minecraft client) {
+		if (!moving) return;
+		BenchResult.Run e = extra[run];
+		e.memory = memory.end();
+		e.chunks = Flight.takeChunks();
+		var server = client.getSingleplayerServer();
+		if (server != null) e.serverTick = server.getAverageTickTimeNanos() / 1e6;
 	}
 
 	/** One row of the table for the frame that has just ended. */
@@ -248,6 +336,8 @@ public final class Benchmark {
 		f[BenchStats.WORLD][i] = FrameProfiler.last(FrameProfiler.WORLD);
 		f[BenchStats.TICK][i] = FrameProfiler.last(FrameProfiler.TICK);
 		f[BenchStats.CPU][i] = Math.max(0, cpu);
+		FrameSections.addLast(partSums[run]);
+		marks[run] += FrameSections.lastMarks();
 		int core = dev.nitrogenium.cpu.Cores.current();
 		// on a slow core at either end of the frame; -1 where cores are all alike or unknown
 		f[BenchStats.SLOW_CORE][i] = core < 0 || !dev.nitrogenium.cpu.Cores.mixed() ? -1
@@ -258,7 +348,7 @@ public final class Benchmark {
 	}
 
 	/** The frame that has just ended: {@link FrameProfiler} was closed for it a moment ago. */
-	private static Hitch hitch(float ms, float at, float cpu) {
+	private static Hitch hitch(float ms, float at, float cpu, long from, long to) {
 		Hitch h = new Hitch();
 		h.run = run;
 		h.at = at;
@@ -269,6 +359,12 @@ public final class Benchmark {
 		h.world = FrameProfiler.last(FrameProfiler.WORLD);
 		h.tick = FrameProfiler.last(FrameProfiler.TICK);
 		h.cpu = cpu;
+		h.parts = FrameSections.copyLast();
+		h.slowest = FrameSections.slowest(4, 3f);
+		if (stalls != null) {
+			h.stopped = stalls.stopped(from, to);
+			h.doing = stalls.doing(from, to);
+		}
 		return h;
 	}
 
@@ -301,7 +397,17 @@ public final class Benchmark {
 		}
 		r.steps = new ArrayList<>();
 		for (int i = 0; i < n; i++) {
-			BenchResult.Run s = new BenchResult.Run();
+			BenchResult.Run s = extra[i];
+			for (int j = 0; j < count[i]; j++) {
+				float ms = ms(i)[j];
+				if (ms > 50) s.over50++;
+				if (ms > 100) s.over100++;
+				s.longest = Math.max(s.longest, ms);
+			}
+			int frames = Math.max(1, count[i]);
+			float[] average = new float[partSums[i].length];
+			for (int j = 0; j < average.length; j++) average[j] = (float) (partSums[i][j] /= frames);
+			if (moving) s.parts = FrameSections.describe(average, 0.05f) + String.format(java.util.Locale.ROOT, "; measuring itself %.3f ms (%d marks)", marks[i] * markNanos / frames / 1e6, marks[i] / frames);
 			s.name = steps.get(i).name();
 			s.fps = BenchStats.fps(ms(i), count[i]);
 			s.p99 = BenchStats.p99(ms(i), count[i]);
@@ -319,16 +425,20 @@ public final class Benchmark {
 		r.p99On = both(1, n - 2, BenchStats::p99);
 		r.medianOff = both(0, n - 1, BenchStats::median);
 		r.medianOn = both(1, n - 2, BenchStats::median);
-		r.hitches = new ArrayList<>();
+		r.moving = moving;
+		if (moving) r.flightSeconds = Flight.SECONDS;
+		List<Hitch> hitches = new ArrayList<>();
 		// one limit for all runs: judged against its own usual frame, the faster side would get the stricter limit
 		float usual = (float) Math.max(r.medianOff, r.medianOn);
 		for (Hitch h : HITCHES) {
 			int at = -1;
 			for (int i = 0; i < 4; i++) if (main[i] == h.run) at = i;
-			if (at < 0 || !Hitch.is(h.ms, usual) || r.hitches.size() >= MAX_HITCHES) continue;
+			if (at < 0 || !Hitch.is(h.ms, usual)) continue;
+			h.judge(partSums[h.run]);
 			h.run = at;
-			r.hitches.add(h);
+			hitches.add(h);
 		}
+		r.take(hitches, KEEP_HITCHES);
 		r.workOff = 1000 / r.fpsOff - (swap[0] + swap[3]) / Math.max(1, count[0] + count[n - 1]);
 		r.workOn = 1000 / r.fpsOn - (swap[1] + swap[2]) / Math.max(1, count[1] + count[n - 2]);
 		var env = EnvironmentDetector.get();
@@ -349,6 +459,7 @@ public final class Benchmark {
 				r.fpsOff, r.fpsOn, r.change(), r.runs[0], r.runs[1], r.runs[2], r.runs[3], r.lowOff, r.lowOn, r.verdict()));
 		for (Hitch h : r.hitches) Nitrogenium.LOGGER.info("[Nitrogenium] Benchmark hitch: {}", h);
 		for (BenchResult.Run s : r.steps) Nitrogenium.LOGGER.info("[Nitrogenium] Benchmark {}", s);
+		if (moving) BenchmarkScreen.writeReport(r);
 		restore(client);
 		client.setScreen(new BenchmarkScreen(null));
 	}
@@ -376,6 +487,10 @@ public final class Benchmark {
 		running = false;
 		keepOnFastCores(false);
 		table = null;
+		if (stalls != null) stalls.stop();
+		if (memory != null) memory.close();
+		stalls = null;
+		memory = null;
 		NitrogeniumConfig.set(userConfig);
 		NitrogeniumConfig.holdSaving(false);
 		client.options.framerateLimit().set(userLimit);
@@ -384,6 +499,8 @@ public final class Benchmark {
 			client.player.setYRot(yaw0);
 			client.player.setXRot(0);
 		}
+		if (moving) Flight.goBack(client);
+		moving = false;
 		dev.nitrogenium.render.region.RegionRenderer.requestReload();
 	}
 
@@ -400,8 +517,8 @@ public final class Benchmark {
 	public static void render(GuiGraphics c, Minecraft client) {
 		if (!running) return;
 		double t = (System.nanoTime() - phaseStart) / 1e9;
-		double part = measuring ? (1 + Math.min(1, t / (2 * TURN)) * 2) / 3 : Math.min(1, t / TURN) / 3;
-		Component text = Component.translatable("nitrogenium.bench.progress", (int) Math.round((run + part) / steps.size() * 100));
+		double part = measuring ? (1 + Math.min(1, t / length()) * 2) / 3 : Math.min(1, t / (moving ? length() : TURN)) / 3;
+		Component text = Component.translatable(!moving ? "nitrogenium.bench.progress" : measuring ? "nitrogenium.bench.flight.progress" : "nitrogenium.bench.flight.loading", (int) Math.round((run + part) / steps.size() * 100));
 		int w = client.font.width(text) + 16, x = (c.guiWidth() - w) / 2, y = c.guiHeight() / 4;
 		CryoTheme.glass(c, x, y, w, 18, 0xD80B1017, CryoTheme.BORDER_HI);
 		Ui.text(c, client.font, text, x + 8, y + 5, 0xFFFFFFFF, true);

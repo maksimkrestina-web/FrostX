@@ -1,0 +1,15 @@
+@@ -10,12 +10,12 @@
+ /** Tells an open screen from the rest of the interface: before 26.1 the game marks only both together. */
+ @Mixin(Screen.class)
+ public abstract class ScreenTimingMixin {
+-	@Inject(method = "renderWithTooltipAndSubtitles", at = @At("HEAD"), require = 0)
++	@Inject(method = "renderWithTooltip", at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$screenStart(CallbackInfo ci) {
+ 		FrameSections.enter("screen");
+ 	}
+ 
+-	@Inject(method = "renderWithTooltipAndSubtitles", at = @At("RETURN"), require = 0)
++	@Inject(method = "renderWithTooltip", at = @At("RETURN"), require = 0)
+ 	private void nitrogenium$screenEnd(CallbackInfo ci) {
+ 		FrameSections.leave();
+ 	}

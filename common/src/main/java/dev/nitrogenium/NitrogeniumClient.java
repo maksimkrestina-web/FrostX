@@ -48,9 +48,9 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), (c, t) -> hud(NitrogeniumHudOverlay::render, c, t));
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), (c, t) -> hud(dev.nitrogenium.util.InfoHud::render, c, t));
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), (c, t) -> hud(dev.nitrogenium.util.HudExtras::render, c, t));
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -66,6 +66,8 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		// a (re)loaded chunk is sampled again by the map cache on its next pass
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register(
 				(world, chunk) -> dev.nitrogenium.util.map.MapTiles.onChunkLoad(world, chunk.getPos().x, chunk.getPos().z));
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register(
+				(world, chunk) -> dev.nitrogenium.bench.Flight.chunkArrived());
 
 		Nitrogenium.LOGGER.info("[Nitrogenium] Initialized");
 	}
@@ -153,7 +155,28 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
 	}
 
+	/** The mod's own panels, marked for the frame profiler. */
+	private static void hud(java.util.function.BiConsumer<net.minecraft.client.gui.GuiGraphics, net.minecraft.client.DeltaTracker> panels,
+			net.minecraft.client.gui.GuiGraphics c, net.minecraft.client.DeltaTracker t) {
+		dev.nitrogenium.governor.FrameSections.enter("nitrogenium:hud");
+		try {
+			panels.accept(c, t);
+		} finally {
+			dev.nitrogenium.governor.FrameSections.leave();
+		}
+	}
+
 	private static void onEndTick(Minecraft client) {
+		dev.nitrogenium.governor.FrameSections.enter("nitrogenium:tick");
+		try {
+			tick(client);
+		} finally {
+			dev.nitrogenium.governor.FrameSections.leave();
+		}
+	}
+
+	private static void tick(Minecraft client) {
+		dev.nitrogenium.bench.Flight.onTick(client);
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.core.Faults.onTick(client);

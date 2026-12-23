@@ -180,7 +180,7 @@ public final class AllocationMonitor {
 	}
 
 	/** Collapses numbered thread names ("Worker-Main-3") into groups ("Worker-Main"). */
-	private static String group(String name) {
+	public static String group(String name) {
 		int end = name.length();
 		while (end > 0 && (Character.isDigit(name.charAt(end - 1)) || name.charAt(end - 1) == '-' || name.charAt(end - 1) == '#' || name.charAt(end - 1) == ' ')) {
 			end--;

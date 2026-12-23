@@ -1,0 +1,9 @@
+@@ -7,7 +7,7 @@
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ /** Marks pictures sent to the GPU: new textures, letters used for the first time, maps. */
+-@Mixin(targets = {"com.mojang.blaze3d.opengl.GlCommandEncoder", "com.mojang.blaze3d.vulkan.VulkanCommandEncoder"})
++@Mixin(targets = {"com.mojang.renderpearl.backend.opengl.GlCommandEncoder", "com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder"})
+ public abstract class GlUploadTimingMixin {
+ 	@Inject(method = "writeToTexture*", at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$uploadStart(CallbackInfo ci) {

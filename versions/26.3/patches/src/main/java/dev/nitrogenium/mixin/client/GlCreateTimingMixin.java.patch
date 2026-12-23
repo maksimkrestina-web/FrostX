@@ -1,0 +1,9 @@
+@@ -7,7 +7,7 @@
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ /** Marks the creation of buffers, textures and shaders: the driver may stop the frame for each of them. */
+-@Mixin(targets = {"com.mojang.blaze3d.opengl.GlDevice", "com.mojang.blaze3d.vulkan.VulkanDevice"})
++@Mixin(targets = {"com.mojang.renderpearl.backend.opengl.GlDevice", "com.mojang.renderpearl.backend.vulkan.VulkanDevice"})
+ public abstract class GlCreateTimingMixin {
+ 	@Inject(method = "createBuffer*", at = @At("HEAD"), require = 0)
+ 	private void nitrogenium$bufferStart(CallbackInfoReturnable<?> cir) {

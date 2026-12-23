@@ -39,7 +39,8 @@ public final class PerformanceGovernor {
 
 	private final FrameTimeTracker frames = new FrameTimeTracker();
 	private final GcMonitor gc = new GcMonitor();
-	private final GcMonitor frameGc = new GcMonitor();
+	/** For the causes of slow frames: every stop, also the short ones of a concurrent collection. */
+	private final GcMonitor frameGc = new GcMonitor(GcMonitor::stopsGame);
 	private final GovernorPolicy policy = new GovernorPolicy();
 	private long lastFrameNanos;
 
@@ -78,7 +79,7 @@ public final class PerformanceGovernor {
 		if (lastFrameNanos != 0L) {
 			float frameMs = (now - lastFrameNanos) / 1_000_000f;
 			long gcNow = frameGc.deltaMs();
-			FrameProfiler.endFrame(frameMs, hudFrameMs > 0f ? hudFrameMs : frameMs, gcNow);
+			FrameProfiler.endFrame(now, frameMs, hudFrameMs > 0f ? hudFrameMs : frameMs, gcNow);
 		}
 		lastFrameNanos = now;
 

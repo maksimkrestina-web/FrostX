@@ -11,20 +11,20 @@
  		dev.nitrogenium.util.map.Waypoints.register();
  		dev.nitrogenium.util.map.WaypointKeys.register(category);
  
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), (c, t) -> hud(NitrogeniumHudOverlay::render, c, t));
+-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), (c, t) -> hud(dev.nitrogenium.util.InfoHud::render, c, t));
+-		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), (c, t) -> hud(dev.nitrogenium.util.HudExtras::render, c, t));
 +		HudRenderCallback.EVENT.register((c, tick) -> {
 +			dev.nitrogenium.gui.hud.HudLayout.beginLayers(c);
-+			NitrogeniumHudOverlay.render(c, tick);
-+			dev.nitrogenium.util.InfoHud.render(c, tick);
-+			dev.nitrogenium.util.HudExtras.render(c, tick);
++			hud(NitrogeniumHudOverlay::render, c, tick);
++			hud(dev.nitrogenium.util.InfoHud::render, c, tick);
++			hud(dev.nitrogenium.util.HudExtras::render, c, tick);
 +			dev.nitrogenium.gui.hud.HudLayout.endLayers(c);
 +		});
  
  		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
  		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-@@ -128,6 +132,7 @@
+@@ -130,6 +134,7 @@
  
  	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
  	private static void onWorldLeave() {
@@ -32,11 +32,11 @@
  		Minecraft client = Minecraft.getInstance();
  		dev.nitrogenium.util.HudExtras.reset();
  		dev.nitrogenium.util.InfoHud.reset();
-@@ -143,7 +148,6 @@
+@@ -145,7 +150,6 @@
  		dev.nitrogenium.util.map.Minimap.reset();
  		dev.nitrogenium.render.post.LightOverlay.reset();
  		dev.nitrogenium.render.terrain.SnapshotPool.clearPool();
 -		dev.nitrogenium.render.region.RegionRenderer.onWorldLeave();
  	}
  
- 	private static void onEndTick(Minecraft client) {
+ 	/** The mod's own panels, marked for the frame profiler. */

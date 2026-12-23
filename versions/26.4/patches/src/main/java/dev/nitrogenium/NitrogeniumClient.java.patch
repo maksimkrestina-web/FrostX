@@ -1,0 +1,27 @@
+@@ -47,9 +47,9 @@
+ 		dev.nitrogenium.util.map.Waypoints.register();
+ 		dev.nitrogenium.util.map.WaypointKeys.register(category);
+ 
+-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), (c, t) -> hud(NitrogeniumHudOverlay::render, c, t));
+-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), (c, t) -> hud(dev.nitrogenium.util.InfoHud::render, c, t));
+-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), (c, t) -> hud(dev.nitrogenium.util.HudExtras::render, c, t));
++		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), c -> hud(NitrogeniumHudOverlay::render, c));
++		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), c -> hud(dev.nitrogenium.util.InfoHud::render, c));
++		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), c -> hud(dev.nitrogenium.util.HudExtras::render, c));
+ 
+ 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
+ 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+@@ -155,11 +155,10 @@
+ 	}
+ 
+ 	/** The mod's own panels, marked for the frame profiler. */
+-	private static void hud(java.util.function.BiConsumer<net.minecraft.client.gui.GuiGraphicsExtractor, net.minecraft.client.DeltaTracker> panels,
+-			net.minecraft.client.gui.GuiGraphicsExtractor c, net.minecraft.client.DeltaTracker t) {
++	private static void hud(java.util.function.Consumer<net.minecraft.client.gui.GuiGraphicsExtractor> panels, net.minecraft.client.gui.GuiGraphicsExtractor c) {
+ 		dev.nitrogenium.governor.FrameSections.enter("nitrogenium:hud");
+ 		try {
+-			panels.accept(c, t);
++			panels.accept(c);
+ 		} finally {
+ 			dev.nitrogenium.governor.FrameSections.leave();
+ 		}
