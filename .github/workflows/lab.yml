@@ -1,0 +1,29 @@
+name: Jar lab
+on: { push: { branches: [ 'lab/jar' ] } }
+permissions: { contents: write }
+concurrency: { group: lab-jar, cancel-in-progress: true }
+jobs:
+  light:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults: { run: { working-directory: build/mc/1.21.11 } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: python3 tools/mc.py assemble 1.21.11 && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - run: ./gradlew build --stacktrace 2>&1 | tee build.log
+      - shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1' }
+        run: for i in 1 2; do timeout 40m xvfb-run -a -s "-screen 0 854x480x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; grep -q "BUILD SUCCESSFUL\|Compilation failed\|AssertionError" gametest.log && break; done
+      - if: always()
+        shell: bash
+        run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; git init -q -b s
+          { echo "commit: $GITHUB_SHA"; grep -n "\[Nitrogenium-Test\]\|\[Light\]\|error:\|warning: \[\|Exception\|AssertionError\|BUILD\|\[Nitrogenium\]\|Couldn't\|InjectionError\|at dev.nitro\|0:[0-9]*(" "$P/gametest.log" | grep -v ALSA | cut -c1-400 | head -300; } > result.txt
+          tail -c 200000 "$P/gametest.log" > log.txt
+          S="$(find "$P/build/run" -type d -name screenshots | head -1)"; [ -n "$S" ] && cp "$S"/*.png .
+          cp "$P"/build/libs/*.jar . ; grep -h 'error:\|FAILED' "$P/build.log" >> result.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-jar"
