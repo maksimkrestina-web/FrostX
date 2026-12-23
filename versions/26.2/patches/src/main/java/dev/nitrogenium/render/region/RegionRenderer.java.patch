@@ -28,18 +28,20 @@
  		int n = work.size();
  		for (int i = 0; i < n; i++) {
  			Pending p = work.get(i);
-@@ -280,8 +280,8 @@
+@@ -280,9 +280,9 @@
  				if (arena == null) {
  					VertexFormat format = layer.vertexFormat();
  					arena = new RegionArena(region, li, data.remaining() / (quads * 4));
 -					arena.positionOffset = format.getOffset(VertexFormatElement.POSITION);
 -					arena.uvOffset = format.contains(VertexFormatElement.UV0) ? format.getOffset(VertexFormatElement.UV0) : -1;
+-					arena.colorOffset = format.contains(VertexFormatElement.COLOR) ? format.getOffset(VertexFormatElement.COLOR) : -1;
 +					arena.positionOffset = VertexLayout.offset(format, VertexLayout.Attr.POSITION);
 +					arena.uvOffset = VertexLayout.offset(format, VertexLayout.Attr.UV0);
++					arena.colorOffset = VertexLayout.offset(format, VertexLayout.Attr.COLOR);
  					region.arenas[li] = arena;
  				}
  				if (data.remaining() != quads * arena.quadBytes) throw new IllegalStateException("terrain vertex size changed");
-@@ -410,7 +410,7 @@
+@@ -411,7 +411,7 @@
  		}
  		if (reloadRequested) {
  			reloadRequested = false;

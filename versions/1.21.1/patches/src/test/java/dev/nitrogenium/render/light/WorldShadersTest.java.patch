@@ -1,0 +1,47 @@
+@@ -66,7 +66,7 @@
+ 
+ 	@Test
+ 	void terrainGetsItsOwnMain() throws IOException {
+-		WorldShaders.Pair p = patch("core/terrain", TERRAIN_VERTEX, TERRAIN_FRAGMENT);
++		WorldShaders.Pair p = patch("core/rendertype_solid", TERRAIN_VERTEX, TERRAIN_FRAGMENT);
+ 		assertNotNull(p);
+ 		assertTrue(p.vertex().startsWith("#version 330\n#define NITRO_TEST 1\n"));
+ 		assertTrue(p.vertex().contains("#define NITRO_POSITION (Position + (ChunkPosition - CameraBlockPos) + CameraOffset)"));
+@@ -81,7 +81,7 @@
+ 
+ 	@Test
+ 	void otherShadersKeepTheirMainUnderAnotherName() throws IOException {
+-		WorldShaders.Pair p = patch("core/entity", ENTITY_VERTEX, ENTITY_FRAGMENT);
++		WorldShaders.Pair p = patch("core/rendertype_entity_solid", ENTITY_VERTEX, ENTITY_FRAGMENT);
+ 		assertNotNull(p);
+ 		assertEquals(1, count(p.vertex(), "void nitroGameMain()"));
+ 		assertEquals(1, count(p.vertex(), "void main()"));
+@@ -94,15 +94,15 @@
+ 
+ 	@Test
+ 	void oneForeignStageLeavesBothAlone() throws IOException {
+-		assertNull(patch("core/terrain", FOREIGN, TERRAIN_FRAGMENT));
+-		assertNull(patch("core/terrain", TERRAIN_VERTEX, FOREIGN));
+-		assertNull(patch("core/terrain", TERRAIN_VERTEX, null));
++		assertNull(patch("core/rendertype_solid", FOREIGN, TERRAIN_FRAGMENT));
++		assertNull(patch("core/rendertype_solid", TERRAIN_VERTEX, FOREIGN));
++		assertNull(patch("core/rendertype_solid", TERRAIN_VERTEX, null));
+ 	}
+ 
+ 	@Test
+ 	void aChangedCreatureShaderAtLeastSpeaksLinearLight() throws IOException {
+ 		String vertex = ENTITY_VERTEX.replace("in ivec2 UV2;\n", "");
+-		WorldShaders.Pair p = patch("core/entity", vertex, ENTITY_FRAGMENT);
++		WorldShaders.Pair p = patch("core/rendertype_entity_solid", vertex, ENTITY_FRAGMENT);
+ 		assertNotNull(p);
+ 		assertEquals(vertex, p.vertex());
+ 		assertTrue(p.fragment().contains("#define NITRO_SCREEN"));
+@@ -111,7 +111,7 @@
+ 
+ 	@Test
+ 	void interfaceAndPostEffectsStayAsTheyAre() throws IOException {
+-		assertNull(patch("core/gui", ENTITY_VERTEX, ENTITY_FRAGMENT));
++		assertNull(patch("core/rendertype_gui", ENTITY_VERTEX, ENTITY_FRAGMENT));
+ 		assertNull(patch("post/blur", ENTITY_VERTEX, ENTITY_FRAGMENT));
+ 		assertNull(patch("core/rendertype_outline", ENTITY_VERTEX, ENTITY_FRAGMENT));
+ 	}

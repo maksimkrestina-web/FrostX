@@ -3,10 +3,17 @@
  
 -import com.mojang.renderpearl.backend.opengl.GlStateManager;
 +import dev.nitrogenium.render.post.GlStateCache;
+ import com.mojang.renderpearl.api.GpuFormat;
  import com.mojang.renderpearl.backend.opengl.GlTexture;
  import com.mojang.blaze3d.pipeline.RenderTarget;
- import com.mojang.blaze3d.pipeline.TextureTarget;
-@@ -90,27 +90,27 @@
+@@ -96,33 +96,33 @@
+ 		RenderTarget dst = client.gameRenderer.mainRenderTarget();
+ 		if (src == null) return;
+ 		if (bright && Lighting.finish(dst)) {
+-			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
++			GlStateCache.gl()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+ 			return;
+ 		}
  		try {
  			int srcTex = ((GlTexture) src.getColorTexture()).glId();
  			int dstTex = ((GlTexture) dst.getColorTexture()).glId();

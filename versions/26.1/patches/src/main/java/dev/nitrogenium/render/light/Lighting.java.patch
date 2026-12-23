@@ -1,0 +1,33 @@
+@@ -16,12 +16,11 @@
+ import java.io.IOException;
+ import java.nio.ByteBuffer;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.AbstractTexture;
+ import net.minecraft.client.renderer.texture.TextureAtlas;
+ import org.joml.Matrix4f;
+ import org.joml.Vector4f;
++import org.lwjgl.opengl.GL30;
+ import org.lwjgl.opengl.GL11;
+-import org.lwjgl.opengl.GL30;
+ 
+ /**
+  * The built-in shaders. The world is drawn once, by the game, with our light in its shaders ({@link WorldShaders}),
+@@ -298,7 +297,7 @@
+ 		lastNanos = now;
+ 		var camera = client.gameRenderer.getMainCamera();
+ 		var at = camera.position();
+-		SKY.update(client, s, camera.getPartialTickTime(), dt);
++		SKY.update(client, s, client.getDeltaTracker().getGameTimeDeltaPartialTick(false), dt);
+ 		color = ((GlTexture) target.getColorTexture()).glId();
+ 		depth = ((GlTexture) target.getDepthTexture()).glId();
+ 		width = target.width;
+@@ -427,8 +426,7 @@
+ 	}
+ 
+ 	private static int atlas(Minecraft client) {
+-		AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+-		return t != null && t.getTexture() instanceof GlTexture gl ? gl.glId() : 0;
++		return client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture() instanceof GlTexture gl ? gl.glId() : 0;
+ 	}
+ 
+ 	/** Everything solid is drawn; water, glass and particles follow. */

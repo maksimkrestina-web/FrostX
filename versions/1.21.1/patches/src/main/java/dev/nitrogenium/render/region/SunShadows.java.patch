@@ -1,0 +1,79 @@
+@@ -1,11 +1,12 @@
+ package dev.nitrogenium.render.region;
+ 
+-import com.mojang.blaze3d.opengl.GlBuffer;
++import com.mojang.blaze3d.vertex.DefaultVertexFormat;
++import com.mojang.blaze3d.vertex.VertexFormatElement;
+ import dev.nitrogenium.render.post.GlProgram;
+ import java.nio.ByteBuffer;
+ import java.nio.FloatBuffer;
+ import java.nio.IntBuffer;
+-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
++import net.minecraft.client.renderer.RenderType;
+ import net.minecraft.core.SectionPos;
+ import org.joml.Matrix4f;
+ import org.joml.Vector3f;
+@@ -32,6 +33,9 @@
+ 	private static final int[] MOST = {1, 3, 12}, LEAST = {1, 2, 6};
+ 	/** The light may turn by this much before a kept map is drawn again (cosine). */
+ 	private static final float TURN = (float) Math.cos(Math.toRadians(0.12));
++
++	/** Where a vertex of the world's blocks holds these (its position comes first). */
++	private static final long UV = DefaultVertexFormat.BLOCK.getOffset(VertexFormatElement.UV0), COLOR = DefaultVertexFormat.BLOCK.getOffset(VertexFormatElement.COLOR);
+ 
+ 	private static final class Map {
+ 		/** World position to clip space, relative to (x, y, z). */
+@@ -250,9 +254,9 @@
+ 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
+ 		GL30.glBindVertexArray(vao);
+ 		draws = 0;
+-		arenas(ChunkSectionLayer.SOLID, false, m, program);
+-		arenas(ChunkSectionLayer.CUTOUT_MIPPED, true, m, program);
+-		arenas(ChunkSectionLayer.CUTOUT, true, m, program);
++		arenas(RenderType.solid(), false, m, program);
++		arenas(RenderType.cutoutMipped(), true, m, program);
++		arenas(RenderType.cutout(), true, m, program);
+ 		if (others != null && otherVertices >= 4) entities(others, otherVertices, ox, oy, oz, program);
+ 		if (own != null && ownVertices >= 4) entities(own, ownVertices, 0, 0, 0, program);
+ 		drawCalls += draws;
+@@ -285,13 +289,13 @@
+ 	private static final int SPLIT_QUADS = 512;
+ 
+ 	/** The sections of the region arenas that lie in the map, neighbours in one draw. */
+-	private static void arenas(ChunkSectionLayer layer, boolean holes, Map map, GlProgram program) {
++	private static void arenas(RenderType layer, boolean holes, Map map, GlProgram program) {
+ 		int li = RegionRenderer.arenaIndex(layer), regions = RegionRenderer.regionListSize();
+ 		if (li < 0 || regions == 0) return;
+ 		int longest = 0;
+ 		for (int ri = 0; ri < regions; ri++) {
+ 			RegionArena a = RegionRenderer.regionAt(ri).arenas[li];
+-			if (a != null && a.buffer != null) longest = Math.max(longest, a.capacity);
++			if (a != null && a.buffer != 0) longest = Math.max(longest, a.capacity);
+ 		}
+ 		if (longest == 0) return;
+ 		bindQuadIndices(longest);
+@@ -312,7 +316,7 @@
+ 		for (int ri = 0; ri < regions; ri++) {
+ 			Region r = RegionRenderer.regionAt(ri);
+ 			RegionArena a = r.arenas[li];
+-			if (a == null || a.buffer == null || a.live.isEmpty() || !(a.buffer instanceof GlBuffer gl) || gl.isClosed()) continue;
++			if (a == null || a.buffer == 0 || a.live.isEmpty()) continue;
+ 			float ox = (float) (r.originX - map.x), oy = (float) (r.originY - map.y), oz = (float) (r.originZ - map.z);
+ 			if (outside(ox + 64f, oy + 32f, oz + 64f, rowX + secX, rowY + secY)) continue;
+ 			boolean bound = false;
+@@ -331,11 +335,11 @@
+ 					if (!bound) {
+ 						bound = true;
+ 						program.set("Offset", ox, oy, oz);
+-						GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gl.handle);
+-						GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, a.positionOffset);
++						GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, a.buffer);
++						GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, a.vertexStride, 0L);
+ 						if (holes) {
+-							GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, Math.max(0, a.uvOffset));
+-							GL20.glVertexAttribPointer(2, 4, GL11.GL_UNSIGNED_BYTE, true, a.vertexStride, Math.max(0, a.colorOffset));
++							GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, a.vertexStride, UV);
++							GL20.glVertexAttribPointer(2, 4, GL11.GL_UNSIGNED_BYTE, true, a.vertexStride, COLOR);
+ 						}
+ 					}
+ 					GL32.glDrawElementsBaseVertex(GL11.GL_TRIANGLES, (runEnd - runStart) * 6, GL11.GL_UNSIGNED_INT, 0L, runStart * 4);

@@ -1,0 +1,31 @@
+@@ -1,7 +1,7 @@
+ package dev.nitrogenium.render.region;
+ 
+ import com.mojang.blaze3d.opengl.GlBuffer;
+-import com.mojang.blaze3d.vertex.VertexFormatElement;
++import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.render.post.GlProgram;
+ import java.nio.ByteBuffer;
+ import java.nio.FloatBuffer;
+@@ -72,7 +72,7 @@
+ 
+ 	/** Whether the world's blocks lie in buffers this class can draw from. */
+ 	public static boolean possible() {
+-		return true;
++		return dev.nitrogenium.compat.GlContext.available();
+ 	}
+ 
+ 	public static int texture() {
+@@ -363,9 +363,9 @@
+ 		list.collect(Minecraft.getInstance(), layer, map.clip, map.x, map.y, map.z, map.half);
+ 		if (list.count == 0) return;
+ 		var format = layer.vertexFormat();
+-		int stride = format.getVertexSize(), positionAt = format.getOffset(VertexFormatElement.POSITION);
+-		int uvAt = format.contains(VertexFormatElement.UV0) ? format.getOffset(VertexFormatElement.UV0) : -1;
+-		int colorAt = format.contains(VertexFormatElement.COLOR) ? format.getOffset(VertexFormatElement.COLOR) : -1;
++		int stride = format.getVertexSize(), positionAt = VertexLayout.offset(format, VertexLayout.Attr.POSITION);
++		int uvAt = VertexLayout.offset(format, VertexLayout.Attr.UV0), colorAt = VertexLayout.offset(format, VertexLayout.Attr.COLOR);
++		if (positionAt < 0) return;
+ 		holes &= uvAt >= 0 && colorAt >= 0;
+ 		bindQuadIndices(list.maxQuads);
+ 		program.set("Holes", holes ? 1 : 0);

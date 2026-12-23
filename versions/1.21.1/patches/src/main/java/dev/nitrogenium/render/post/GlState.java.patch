@@ -1,0 +1,26 @@
+@@ -105,6 +105,7 @@
+ 		s.polyUnits = GlStateCache.polygonOffsetUnits();
+ 		s.depthFunc = GlStateCache.depthFunc();
+ 		GlStateCache.colorMask(s.colorMask);
++		GlStateCache.viewport(s.viewport);
+ 	}
+ 
+ 	private static void saveFromDriver(Saved s, int units) {
+@@ -210,14 +211,9 @@
+ 		GL11.glPolygonOffset(s.polyFactor, s.polyUnits);
+ 		GL11.glDepthFunc(s.depthFunc);
+ 		if (s.fromCache) {
+-			// GL now matches GlStateManager again; Blaze3D re-applies viewport, VAO, buffers, samplers
+-			// and clear values for every render pass, and binds its program again after this:
+-			try {
+-				GlStateCache.invalidateProgram();
+-			} catch (Throwable t) {
+-				GlStateCache.disable(t);
+-				GL20.glUseProgram(0);
+-			}
++			// GL matches GlStateManager again; 1.21.1 sets the viewport only when it changes target
++			GL11.glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
++			GlStateCache.afterPasses();
+ 			return;
+ 		}
+ 		GL20.glUseProgram(s.program);

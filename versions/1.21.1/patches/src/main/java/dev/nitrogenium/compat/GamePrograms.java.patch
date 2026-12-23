@@ -1,0 +1,40 @@
+@@ -1,7 +1,7 @@
+ package dev.nitrogenium.compat;
+ 
+-import com.mojang.blaze3d.opengl.GlDevice;
+-import com.mojang.blaze3d.systems.RenderSystem;
++import dev.nitrogenium.render.post.GlStateCache;
++import net.minecraft.client.Minecraft;
+ 
+ /** The game's compiled shaders, as far as the built-in lighting has to know how the game keeps them. */
+ public final class GamePrograms {
+@@ -11,13 +11,9 @@
+ 	private GamePrograms() {
+ 	}
+ 
+-	/** The game does not draw with OpenGL. False as long as that is not known. */
++	/** The game does not draw with OpenGL. */
+ 	public static boolean absent() {
+-		try {
+-			return !(RenderSystem.getDevice() instanceof GlDevice);
+-		} catch (IllegalStateException e) {
+-			return false; // asked before the device exists
+-		}
++		return false;
+ 	}
+ 
+ 	/** Lines for the top of every shader with our code in it. */
+@@ -25,9 +21,11 @@
+ 		return "";
+ 	}
+ 
+-	/** All shaders are compiled again when they are next used. */
++	/** Compiles all shaders again. */
+ 	public static void forget() {
+-		RenderSystem.getDevice().clearPipelineCache();
++		Minecraft client = Minecraft.getInstance();
++		client.gameRenderer.reloadShaders(client.getResourceManager());
++		GlStateCache.afterPasses(); // the ones the game thinks are bound are gone
+ 	}
+ 
+ 	/** Once after the game has compiled its shaders without asking for our code. */

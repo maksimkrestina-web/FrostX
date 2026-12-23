@@ -1,0 +1,17 @@
+@@ -16,13 +16,13 @@
+ /** First-person own shadow: see {@link OwnShadow}. */
+ @Mixin(LevelRenderer.class)
+ public abstract class WorldRendererEntitiesMixin {
+-	@ModifyExpressionValue(method = "collectVisibleEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;isDetached()Z"))
++	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;isDetached()Z"))
+ 	private boolean nitrogenium$includeSelf(boolean thirdPerson) {
+ 		return thirdPerson || OwnShadow.wanted(Minecraft.getInstance());
+ 	}
+ 
+-	/** 1.21.8 draws entities right away: the own body is lifted by drawing it from a lower camera. */
+-	@WrapOperation(method = "renderEntities", at = @At(value = "INVOKE",
++	/** 1.21.1 draws entities right away: the own body is lifted by drawing it from a lower camera. */
++	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+ 			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V"))
+ 	private void nitrogenium$liftSelf(LevelRenderer renderer, Entity entity, double camX, double camY, double camZ, float tickProgress,
+ 			PoseStack matrices, MultiBufferSource buffers, Operation<Void> original) {

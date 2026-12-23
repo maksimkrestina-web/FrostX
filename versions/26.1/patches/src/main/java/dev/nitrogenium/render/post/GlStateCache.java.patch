@@ -31,7 +31,7 @@
  	}
  
  	static void disable(Throwable t) {
-@@ -89,10 +108,12 @@
+@@ -95,10 +114,12 @@
  	}
  
  	static void colorMask(boolean[] out) {
@@ -48,12 +48,12 @@
  	}
  
  	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */
-@@ -114,10 +135,10 @@
+@@ -120,10 +141,10 @@
  	}
  
  	/** The next render pass binds its program again (we bound ours with raw GL). */
--	static void invalidateProgram() {
-+	static void invalidateProgram() throws IllegalAccessException {
+-	public static void invalidateProgram() {
++	public static void invalidateProgram() throws IllegalAccessException {
  		var device = RenderSystem.getDevice();
  		if (device != encoderDevice || encoder == null) {
 -			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();

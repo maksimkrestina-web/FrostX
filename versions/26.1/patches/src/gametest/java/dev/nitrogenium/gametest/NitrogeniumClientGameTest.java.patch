@@ -1,4 +1,4 @@
-@@ -100,38 +100,61 @@
+@@ -104,38 +104,61 @@
  				Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion frame {} ms", String.format(java.util.Locale.ROOT, "%.1f", irisMs));
  			}
  			if (!companion) {
@@ -70,7 +70,7 @@
  				RegionRenderer.requestReload();
  			});
  			context.waitTicks(10);
-@@ -139,7 +162,7 @@
+@@ -143,7 +166,7 @@
  			context.waitTicks(20);
  			Path regions2 = context.takeScreenshot("nitrogenium-terrain-regions-again");
  			double againDiff = imageDiff(regions, regions2);
@@ -79,7 +79,7 @@
  					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
  					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
  			// experimental pooled chunk snapshots: rebuilt terrain must look exactly the same, also on
-@@ -219,7 +242,7 @@
+@@ -223,7 +246,7 @@
  			context.waitTicks(5);
  			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
  			// leaves culling: mesh size with and without inner leaf faces
@@ -88,7 +88,7 @@
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = false;
  				RegionRenderer.requestReload();
-@@ -227,7 +250,7 @@
+@@ -231,7 +254,7 @@
  			context.waitTicks(10);
  			waitForTerrain(context, "leaves-off");
  			context.waitTicks(20);
@@ -97,7 +97,7 @@
  			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = true;
-@@ -236,13 +259,13 @@
+@@ -240,13 +263,13 @@
  			context.waitTicks(10);
  			waitForTerrain(context, "leaves-on");
  			context.waitTicks(20);
@@ -115,35 +115,16 @@
  			}
  
  			// 1) Face culling must not change the image.
-@@ -274,6 +297,8 @@
+@@ -277,6 +300,8 @@
+ 			if (diff > 0.03 || diff2 > 0.03) {
  				throw new AssertionError("Face culling changed the rendered image: " + diff * 100 + "% / " + diff2 * 100 + "%");
  			}
- 
-+			if (culled == 0 || culled2 == 0) throw new AssertionError("Face culling left nothing out");
 +
++			if (culled == 0 || culled2 == 0) throw new AssertionError("Face culling left nothing out");
+ 
  			// 1b) Utilities: render scale, zoom, free look (still at viewpoint 2, HUD hidden).
  			context.runOnClient(client -> {
- 				NitrogeniumConfig.get().renderScale = 0.5;
-@@ -689,6 +714,7 @@
- 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] own shadow: difference {}%, brightness {} vs {}",
- 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(ownOn, ownOff) * 100),
- 					String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOn)), String.format(java.util.Locale.ROOT, "%.1f", brightness(ownOff)));
-+			// also proves that the depth buffer is read the right way round: with a wrong distance nothing lands in the map
- 			if (!companion && imageDiff(ownOn, ownOff) < 0.1) throw new AssertionError("The own shadow is missing or full of holes");
- 			context.runOnClient(client -> NitrogeniumConfig.get().shaders.ownShadow = true);
- 
-@@ -786,6 +812,10 @@
- 			});
- 			context.waitTicks(4);
- 			Path back = context.takeScreenshot("nitrogenium-shader-off-again");
-+			// every glGet stalls a threaded driver or GL translator: the state must come from Blaze3D's cache
-+			if (!dev.nitrogenium.compat.Compat.SODIUM && !context.computeOnClient(client -> dev.nitrogenium.render.post.GlStateCache.usable())) {
-+				throw new AssertionError("Built-in shaders query the driver for GL state");
-+			}
- 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] shaders off again: difference to plain {}%",
- 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(plain, back) * 100));
- 
-@@ -1035,7 +1065,7 @@
+@@ -883,7 +908,7 @@
  		for (int second = 0; second <= 90; second += 5) {
  			String state = context.computeOnClient(client -> {
  				var builder = client.levelRenderer.getSectionRenderDispatcher();

@@ -1,0 +1,12 @@
+@@ -142,8 +142,9 @@
+ 		if (!gray) {
+ 			boolean found = false;
+ 			for (int index = 0; index < 2 && !found; index++) {
+-				int tint = net.minecraft.client.Minecraft.getInstance().getBlockColors().getColor(state, ctx.world, cell, index);
+-				if (tint == -1) continue;
++				var source = net.minecraft.client.Minecraft.getInstance().getBlockColors().getTintSource(state, index);
++				if (source == null) continue;
++				int tint = source.colorInWorld(state, ctx.world, cell);
+ 				tr = tint >> 16 & 255;
+ 				tg = tint >> 8 & 255;
+ 				tb = tint & 255;

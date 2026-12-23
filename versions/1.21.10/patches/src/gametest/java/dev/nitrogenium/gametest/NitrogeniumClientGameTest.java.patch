@@ -1,4 +1,4 @@
-@@ -35,18 +35,9 @@
+@@ -39,18 +39,9 @@
  		});
  		context.runOnClient(client -> client.reloadResourcePacks());
  		context.waitTicks(40);
@@ -18,7 +18,7 @@
  			// the loading screen's background blur takes seconds per frame on a software GPU, and the
  			// game test runs client and server in lock-step, so world generation crawls without this
  			client.options.menuBackgroundBlurriness().set(0);
-@@ -203,23 +194,16 @@
+@@ -207,23 +198,16 @@
  			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
  				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
  			}
@@ -50,7 +50,7 @@
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = false;
  				RegionRenderer.requestReload();
-@@ -228,6 +212,7 @@
+@@ -232,6 +216,7 @@
  			waitForTerrain(context, "leaves-off");
  			context.waitTicks(20);
  			long leavesOff = context.computeOnClient(client -> RegionRenderer.usedBytes());
@@ -58,7 +58,7 @@
  			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = true;
-@@ -236,9 +221,12 @@
+@@ -240,9 +225,12 @@
  			context.waitTicks(10);
  			waitForTerrain(context, "leaves-on");
  			context.waitTicks(20);

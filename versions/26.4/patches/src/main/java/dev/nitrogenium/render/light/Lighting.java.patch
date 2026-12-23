@@ -1,0 +1,18 @@
+@@ -17,7 +17,7 @@
+ import java.io.IOException;
+ import java.nio.ByteBuffer;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.TextureAtlas;
++import net.minecraft.data.AtlasIds;
+ import org.joml.Matrix4f;
+ import org.joml.Vector4f;
+ import org.lwjgl.opengl.GL30;
+@@ -427,7 +427,7 @@
+ 	}
+ 
+ 	private static int atlas(Minecraft client) {
+-		return client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture() instanceof GlTexture gl ? gl.glId() : 0;
++		return client.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getTexture().texture() instanceof GlTexture gl ? gl.glId() : 0;
+ 	}
+ 
+ 	/** Everything solid is drawn; water, glass and particles follow. */

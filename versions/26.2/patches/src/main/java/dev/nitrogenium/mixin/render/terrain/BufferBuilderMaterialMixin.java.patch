@@ -8,7 +8,7 @@
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -22,12 +22,12 @@
+@@ -20,12 +20,12 @@
  	private VertexFormat format;
  	@Shadow
  	@Final
@@ -17,9 +17,9 @@
  
  	@ModifyVariable(method = "addVertex(FFFIFFIIFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
  	private int nitrogenium$captureEntity(int color, float x, float y, float z) {
- 		if (dev.nitrogenium.render.post.EntityCapture.capturing() && (color >>> 24) == 255
+ 		if (dev.nitrogenium.render.light.EntityCapture.capturing() && (color >>> 24) == 255
 -				&& mode == VertexFormat.Mode.QUADS && format.contains(VertexFormatElement.UV1)) {
 +				&& VertexLayout.isQuads(primitiveTopology) && VertexLayout.has(format, VertexLayout.Attr.UV1)) {
- 			// the own player in first person is drawn far above the camera (see OwnShadow)
- 			float ry = y > dev.nitrogenium.render.post.OwnShadow.OFFSET * 0.5f ? y - dev.nitrogenium.render.post.OwnShadow.OFFSET : y;
- 			dev.nitrogenium.render.post.EntityCapture.add(x, ry, z);
+ 			dev.nitrogenium.render.light.EntityCapture.add(x, y, z);
+ 		}
+ 		return color;

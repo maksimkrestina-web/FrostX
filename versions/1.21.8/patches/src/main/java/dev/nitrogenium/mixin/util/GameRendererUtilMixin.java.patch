@@ -1,6 +1,6 @@
-@@ -56,11 +56,12 @@
+@@ -57,18 +57,18 @@
  
- 	/** Built-in shaders: grab depth, matrices and fog color right after the world, before the hand. */
+ 	/** Built-in shaders: sky and shadows right before the world, beams of light right after it, before the hand. */
  	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
 -			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
 +			target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"))
@@ -8,9 +8,16 @@
 -			Camera camera, Matrix4f m1, Matrix4f m2, Matrix4f m3, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
 +			Camera camera, Matrix4f m1, Matrix4f m2, GpuBufferSlice fog, Vector4f fogColor, boolean thickFog,
  			Operation<Void> original) {
--		original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, fogColor, thickFog);
-+		original.call(renderer, allocator, counter, outline, camera, m1, m2, fog, fogColor, thickFog);
-+		Matrix4f m3 = null; // 1.21.8 passes two matrices
  		Matrix4f[] scratch = NITROGENIUM$MATRICES;
  		scratch[0] = m1;
  		scratch[1] = m2;
+-		scratch[2] = m3;
++		scratch[2] = null; // 1.21.8 passes two matrices
+ 		try {
+ 			// with light the world starts from nothing: the sky comes when the solid blocks are drawn
+ 			boolean light = dev.nitrogenium.render.light.Lighting.beginWorld(minecraft, scratch, fogColor);
+-			original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, light ? NITROGENIUM$NOTHING : fogColor, thickFog);
++			original.call(renderer, allocator, counter, outline, camera, m1, m2, fog, light ? NITROGENIUM$NOTHING : fogColor, thickFog);
+ 			dev.nitrogenium.render.light.Lighting.worldDone();
+ 			dev.nitrogenium.render.post.LightOverlay.render(minecraft, scratch);
+ 			dev.nitrogenium.util.map.Waypoints.capture(minecraft, scratch);

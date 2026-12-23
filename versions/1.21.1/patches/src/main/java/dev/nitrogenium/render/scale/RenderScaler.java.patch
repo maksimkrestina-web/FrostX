@@ -7,16 +7,16 @@
  import com.mojang.blaze3d.pipeline.RenderTarget;
  import com.mojang.blaze3d.pipeline.TextureTarget;
  import dev.nitrogenium.Nitrogenium;
-@@ -29,8 +28,6 @@
- 	@Nullable
- 	private static TextureTarget target;
+@@ -32,8 +31,6 @@
  	private static boolean active;
+ 	/** The target holds light for the built-in shaders, not screen colours. */
+ 	private static boolean bright;
 -	private static int readFbo;
 -	private static int drawFbo;
  	private static boolean failed;
  
  	private RenderScaler() {
-@@ -39,6 +36,8 @@
+@@ -42,6 +39,8 @@
  	/** Scale the world should use this frame. */
  	public static double wantedScale() {
  		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
@@ -25,18 +25,18 @@
  		NitrogeniumConfig cfg = NitrogeniumConfig.get();
  		double scale = cfg.renderScale;
  		if (cfg.dynamicResolution && cfg.governorEnabled) {
-@@ -60,15 +59,17 @@
- 		int h = Math.max(1, (int) Math.round(main.height * scale));
- 		try {
- 			if (target == null) {
--				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
-+				target = new TextureTarget(w, h, true, Minecraft.ON_OSX);
- 			} else if (target.width != w || target.height != h) {
--				target.resize(w, h);
-+				target.resize(w, h, Minecraft.ON_OSX);
+@@ -68,8 +67,8 @@
+ 				target = null;
  			}
+ 			boolean made = target == null || target.width != w || target.height != h;
+-			if (target == null) target = new TextureTarget("Nitrogenium world", w, h, true);
+-			else if (made) target.resize(w, h);
++			if (target == null) target = new TextureTarget(w, h, true, Minecraft.ON_OSX);
++			else if (made) target.resize(w, h, Minecraft.ON_OSX);
+ 			if (made && light) Lighting.makeBright(target);
+ 			bright = light;
  		} catch (Throwable t) {
- 			disable("could not create the scaled framebuffer", t);
+@@ -78,6 +77,8 @@
  			return;
  		}
  		active = true;
@@ -45,9 +45,14 @@
  		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
  	}
  
-@@ -80,31 +81,23 @@
+@@ -89,35 +90,27 @@
  		RenderTarget dst = client.getMainRenderTarget();
  		if (src == null) return;
+ 		if (bright && Lighting.finish(dst)) {
+-			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
++			dst.bindWrite(true);
+ 			return;
+ 		}
  		try {
 -			int srcTex = ((GlTexture) src.getColorTexture()).glId();
 -			int dstTex = ((GlTexture) dst.getColorTexture()).glId();

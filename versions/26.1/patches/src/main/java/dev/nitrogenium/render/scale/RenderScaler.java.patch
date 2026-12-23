@@ -1,0 +1,14 @@
+@@ -68,8 +68,11 @@
+ 				target = null;
+ 			}
+ 			boolean made = target == null || target.width != w || target.height != h;
+-			if (target == null) target = new TextureTarget("Nitrogenium world", w, h, true);
+-			else if (made) target.resize(w, h);
++			if (target == null) {
++				target = new TextureTarget("Nitrogenium world", w, h, true);
++			} else if (made) {
++				target.resize(w, h);
++			}
+ 			if (made && light) Lighting.makeBright(target);
+ 			bright = light;
+ 		} catch (Throwable t) {

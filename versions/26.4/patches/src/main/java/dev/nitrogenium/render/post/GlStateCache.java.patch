@@ -29,7 +29,7 @@
  	static void disable(Throwable t) {
  		if (broken) return;
  		broken = true;
-@@ -72,44 +89,44 @@
+@@ -72,50 +89,50 @@
  	}
  
  	static boolean blend() {
@@ -45,6 +45,14 @@
  	static boolean depthMask() {
 -		return GlStateManager.DEPTH.mask;
 +		return gl().depth.mask;
+ 	}
+ 
+ 	/** The blend function as the game last set it; it only sends changes, so ours must not stay. */
+ 	static void restoreBlendFunc() {
+-		org.lwjgl.opengl.GL14.glBlendFuncSeparate(GlStateManager.BLEND.srcRgb, GlStateManager.BLEND.dstRgb,
+-				GlStateManager.BLEND.srcAlpha, GlStateManager.BLEND.dstAlpha);
++		org.lwjgl.opengl.GL14.glBlendFuncSeparate(gl().blend.srcRgb, gl().blend.dstRgb,
++				gl().blend.srcAlpha, gl().blend.dstAlpha);
  	}
  
  	static int depthFunc() {
@@ -84,7 +92,7 @@
  		out[0] = (m & 1) != 0;
  		out[1] = (m & 2) != 0;
  		out[2] = (m & 4) != 0;
-@@ -118,30 +135,26 @@
+@@ -124,30 +141,26 @@
  
  	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */
  	static int activeTextureUnit() {
@@ -109,14 +117,14 @@
  	}
  
  	/** The next render pass binds its program again (we bound ours with raw GL). */
--	static void invalidateProgram() throws IllegalAccessException {
+-	public static void invalidateProgram() throws IllegalAccessException {
 -		var device = RenderSystem.getDevice();
 -		if (device != encoderDevice || encoder == null) {
 -			encoder = glEncoder();
 -			encoderDevice = device;
 -		}
 -		encoder.nitrogenium$setCurrentProgram(null);
-+	static void invalidateProgram() {
++	public static void invalidateProgram() {
 +		gl();
 +		encoder.nitrogenium$setLastPipeline(null);
  	}

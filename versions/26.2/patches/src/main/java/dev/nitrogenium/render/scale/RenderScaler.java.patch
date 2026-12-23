@@ -1,4 +1,11 @@
-@@ -38,7 +38,7 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.render.scale;
+ 
++import com.mojang.blaze3d.GpuFormat;
+ import com.mojang.blaze3d.opengl.GlStateManager;
+ import com.mojang.blaze3d.opengl.GlTexture;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+@@ -41,7 +42,7 @@
  
  	/** Scale the world should use this frame. */
  	public static double wantedScale() {
@@ -7,7 +14,7 @@
  		NitrogeniumConfig cfg = NitrogeniumConfig.get();
  		double scale = cfg.renderScale;
  		if (cfg.dynamicResolution && cfg.governorEnabled) {
-@@ -55,12 +55,19 @@
+@@ -59,17 +60,20 @@
  			NitrogeniumRuntime.reportActiveRenderScale(1.0);
  			return;
  		}
@@ -16,25 +23,27 @@
  		int w = Math.max(1, (int) Math.round(main.width * scale));
  		int h = Math.max(1, (int) Math.round(main.height * scale));
  		try {
-+			// same color format as the real main target (26.2 no longer uses plain RGBA8 there)
-+			com.mojang.blaze3d.GpuFormat format = main.getColorTexture().getFormat();
-+			if (target != null && target.getColorTexture().getFormat() != format) {
-+				target.destroyBuffers();
-+				target = null;
-+			}
+-			if (target != null && bright != light) {
++			// the same format as the real main target: the game compares it with what its pipelines were made for
++			GpuFormat format = main.getColorTexture().getFormat();
++			if (target != null && (bright != light || target.getColorTexture().getFormat() != format)) {
+ 				target.destroyBuffers();
+ 				target = null;
+ 			}
+ 			boolean made = target == null || target.width != w || target.height != h;
  			if (target == null) {
--				target = new TextureTarget("Nitrogenium scaled world", w, h, true);
-+				target = new TextureTarget("Nitrogenium scaled world", w, h, true, format);
-+				Nitrogenium.LOGGER.info("[Nitrogenium] Render scale target {}x{} ({})", w, h, format);
- 			} else if (target.width != w || target.height != h) {
+-				target = new TextureTarget("Nitrogenium world", w, h, true);
++				target = new TextureTarget("Nitrogenium world", w, h, true, format);
++				Nitrogenium.LOGGER.info("[Nitrogenium] World target {}x{} ({}{})", w, h, format, light ? ", holds light" : "");
+ 			} else if (made) {
  				target.resize(w, h);
  			}
-@@ -77,7 +84,7 @@
+@@ -89,7 +93,7 @@
  		if (!active) return;
  		active = false;
  		TextureTarget src = target;
 -		RenderTarget dst = client.getMainRenderTarget();
 +		RenderTarget dst = client.gameRenderer.mainRenderTarget();
  		if (src == null) return;
- 		try {
- 			int srcTex = ((GlTexture) src.getColorTexture()).glId();
+ 		if (bright && Lighting.finish(dst)) {
+ 			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);

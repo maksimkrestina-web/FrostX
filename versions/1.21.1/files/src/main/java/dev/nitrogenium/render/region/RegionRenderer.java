@@ -143,6 +143,7 @@ public final class RegionRenderer {
 				int local = ((sy & 3) * 8 + (sz & 7)) * 8 + (sx & 7);
 				ArenaSlice slice = arena.allocate(pos, local, mesh.drawState().vertexCount() / 4, holder.nitrogenium$getFaceRanges(), hint);
 				arena.write(slice, mesh.vertexBuffer());
+				SunShadows.terrainChanged(pos);
 				GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 				return slice;
 			} catch (Throwable t) {
@@ -159,6 +160,14 @@ public final class RegionRenderer {
 		for (VertexBuffer b : buffers) ((ArenaHolder) b).nitrogenium$dropSlice();
 	}
 
+	static int regionListSize() {
+		return REGION_LIST.size();
+	}
+
+	static Region regionAt(int i) {
+		return REGION_LIST.get(i);
+	}
+
 	// ------------------------------------------------------------------ arena upkeep
 
 	static void release(ArenaSlice slice) {
@@ -168,6 +177,7 @@ public final class RegionRenderer {
 		}
 		RegionArena arena = slice.arena;
 		arena.free(slice);
+		SunShadows.terrainChanged(slice.sectionPos);
 		// an arena of a world that was left: its buffer is already gone, nothing to queue
 		if (arena.region.dead) return;
 		if (!arena.pendingMaintenance) {

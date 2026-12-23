@@ -1,0 +1,66 @@
+@@ -1,6 +1,5 @@
+ package dev.nitrogenium.render.light;
+ 
+-import com.mojang.blaze3d.opengl.GlTexture;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.compat.Compat;
+@@ -260,7 +259,7 @@
+ 
+ 	/** Gives a target a colour texture that holds light: numbers far above 1, and fine steps in the dark. */
+ 	public static void makeBright(RenderTarget target) {
+-		int id = ((GlTexture) target.getColorTexture()).glId();
++		int id = target.getColorTextureId();
+ 		int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+ 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+ 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, target.width, target.height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
+@@ -283,7 +282,7 @@
+ 	public static boolean beginWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
+ 		drawing = false;
+ 		RenderTarget target = RenderScaler.override();
+-		if (!prepared || target == null || target.getDepthTexture() == null) return false;
++		if (!prepared || target == null || target.getDepthTextureId() <= 0) return false;
+ 		Matrix4f rotation = null, projection = null;
+ 		for (Matrix4f m : matrices) {
+ 			if (m == null) continue;
+@@ -297,10 +296,10 @@
+ 		dt = lastNanos == 0 ? 0.05f : Math.min(0.25f, (now - lastNanos) / 1e9f);
+ 		lastNanos = now;
+ 		var camera = client.gameRenderer.getMainCamera();
+-		var at = camera.position();
++		var at = camera.getPosition();
+ 		SKY.update(client, s, camera.getPartialTickTime(), dt);
+-		color = ((GlTexture) target.getColorTexture()).glId();
+-		depth = ((GlTexture) target.getDepthTexture()).glId();
++		color = target.getColorTextureId();
++		depth = target.getDepthTextureId();
+ 		width = target.width;
+ 		height = target.height;
+ 
+@@ -413,7 +412,7 @@
+ 
+ 	private static boolean rainsHere(Minecraft client) {
+ 		var at = client.gameRenderer.getMainCamera().getBlockPosition();
+-		return client.level.getBiome(at).value().getPrecipitationAt(at, client.level.getSeaLevel())
++		return client.level.getBiome(at).value().getPrecipitationAt(at)
+ 				== net.minecraft.world.level.biome.Biome.Precipitation.RAIN;
+ 	}
+ 
+@@ -428,7 +427,7 @@
+ 
+ 	private static int atlas(Minecraft client) {
+ 		AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+-		return t != null && t.getTexture() instanceof GlTexture gl ? gl.glId() : 0;
++		return t == null ? 0 : t.getId();
+ 	}
+ 
+ 	/** Everything solid is drawn; water, glass and particles follow. */
+@@ -474,7 +473,7 @@
+ 		if (!drawing) return false;
+ 		drawing = prepared = false;
+ 		boolean same = out.width == width && out.height == height;
+-		int window = ((GlTexture) out.getColorTexture()).glId(), picture = window;
++		int window = out.getColorTextureId(), picture = window;
+ 		boolean ok = false;
+ 		GlState.save(GlState.UNITS);
+ 		try {

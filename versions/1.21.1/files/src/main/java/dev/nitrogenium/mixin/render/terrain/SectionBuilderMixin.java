@@ -33,6 +33,9 @@ public abstract class SectionBuilderMixin {
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
 		nitrogenium$section.get()[0] = sectionPos.asLong();
 		FaceSorter.beginSection(sectionPos.minBlockX(), sectionPos.minBlockY(), sectionPos.minBlockZ());
+		int ox = sectionPos.minBlockX(), oy = sectionPos.minBlockY(), oz = sectionPos.minBlockZ();
+		dev.nitrogenium.render.terrain.BlockLightColors.scan(region, ox, oy, oz);
+		dev.nitrogenium.render.terrain.SectionContext.begin(region, ox, oy, oz);
 	}
 
 	@WrapOperation(method = "compile",
@@ -40,6 +43,15 @@ public abstract class SectionBuilderMixin {
 	@SuppressWarnings("rawtypes")
 	private Object nitrogenium$sortFaces(Map map, Object key, Object value, Operation<Object> original) {
 		if (key instanceof RenderType layer && value instanceof MeshData built) {
+			dev.nitrogenium.render.terrain.SectionContext ctx = dev.nitrogenium.render.terrain.SectionContext.current();
+			if (ctx != null) {
+				try {
+					// material tags and colored-light codes, while positions are still section-relative
+					dev.nitrogenium.render.terrain.MaterialTagger.tag(built, ctx, layer == RenderType.translucent());
+				} catch (RuntimeException e) {
+					// never break chunk building; the section simply renders without terrain effects
+				}
+			}
 			try {
 				// which animated terrain sprites this layer uses (water, lava, portal)
 				((FaceRangeHolder) (Object) built).nitrogenium$setAnimMask(AnimationVisibility.scan(built));
@@ -63,6 +75,7 @@ public abstract class SectionBuilderMixin {
 	@Inject(method = "compile", at = @At("RETURN"))
 	private void nitrogenium$endSection(SectionPos sectionPos, RenderChunkRegion region, VertexSorting sorter,
 			SectionBufferBuilderPack allocators, CallbackInfoReturnable<?> cir) {
+		dev.nitrogenium.render.terrain.SectionContext.end();
 		SnapshotPool.releaseRegion(region);
 	}
 }

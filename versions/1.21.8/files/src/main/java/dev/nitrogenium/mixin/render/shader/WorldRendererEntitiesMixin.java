@@ -3,7 +3,7 @@ package dev.nitrogenium.mixin.render.shader;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.nitrogenium.render.post.OwnShadow;
+import dev.nitrogenium.render.light.OwnShadow;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;

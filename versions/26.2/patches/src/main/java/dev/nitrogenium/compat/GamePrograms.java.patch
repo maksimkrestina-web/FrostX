@@ -1,0 +1,26 @@
+@@ -1,6 +1,5 @@
+ package dev.nitrogenium.compat;
+ 
+-import com.mojang.blaze3d.opengl.GlDevice;
+ import com.mojang.blaze3d.systems.RenderSystem;
+ 
+ /** The game's compiled shaders, as far as the built-in lighting has to know how the game keeps them. */
+@@ -13,16 +12,12 @@
+ 
+ 	/** The game does not draw with OpenGL. False as long as that is not known. */
+ 	public static boolean absent() {
+-		try {
+-			return false;
+-		} catch (IllegalStateException e) {
+-			return false; // asked before the device exists
+-		}
++		return GlContext.absent();
+ 	}
+ 
+ 	/** Lines for the top of every shader with our code in it. */
+ 	public static String defines() {
+-		return "";
++		return "#define NITRO_REVERSED_DEPTH\n" + (GlContext.available() && DepthConvention.zeroToOne() ? "#define NITRO_ZERO_TO_ONE\n" : "");
+ 	}
+ 
+ 	/** All shaders are compiled again when they are next used. */

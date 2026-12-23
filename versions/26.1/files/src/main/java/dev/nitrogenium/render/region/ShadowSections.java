@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import org.joml.Matrix4f;
 
 /**
@@ -29,7 +28,7 @@ final class ShadowSections {
 	private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
 	/** @param light maps positions relative to the origin into the light's clip space (orthographic) */
-	void collect(Minecraft client, ChunkSectionLayer layer, Matrix4f light, int originX, int originY, int originZ, float distance) {
+	void collect(Minecraft client, ChunkSectionLayer layer, Matrix4f light, double originX, double originY, double originZ, float distance) {
 		count = 0;
 		maxQuads = 0;
 		SectionRenderDispatcher dispatcher = client.levelRenderer.getSectionRenderDispatcher();
@@ -38,7 +37,7 @@ final class ShadowSections {
 		int reach = (int) Math.ceil(distance / 16f) + 1;
 		// a low sun throws long shadows: casters are looked for further away along its direction
 		int extra = Math.min(6, (int) Math.ceil(distance / 32f) + 1);
-		int cx = SectionPos.blockToSectionCoord(originX), cz = SectionPos.blockToSectionCoord(originZ);
+		int cx = (int) Math.floor(originX) >> 4, cz = (int) Math.floor(originZ) >> 4;
 		int minY = client.level.getMinSectionY(), maxY = client.level.getMaxSectionY();
 		float mx = 1f + RADIUS * length(light.m00(), light.m10(), light.m20());
 		float my = 1f + RADIUS * length(light.m01(), light.m11(), light.m21());
@@ -47,7 +46,7 @@ final class ShadowSections {
 			for (int sx = cx - reach - extra; sx <= cx + reach + extra; sx++) {
 				for (int sz = cz - reach - extra; sz <= cz + reach + extra; sz++) {
 					for (int sy = minY; sy <= maxY; sy++) {
-						float px = (sx << 4) - originX, py = (sy << 4) - originY, pz = (sz << 4) - originZ;
+						float px = (float) ((sx << 4) - originX), py = (float) ((sy << 4) - originY), pz = (float) ((sz << 4) - originZ);
 						float qx = px + 8f, qy = py + 8f, qz = pz + 8f;
 						float lx = light.m00() * qx + light.m10() * qy + light.m20() * qz + light.m30();
 						float ly = light.m01() * qx + light.m11() * qy + light.m21() * qz + light.m31();

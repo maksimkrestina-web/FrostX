@@ -282,6 +282,7 @@ public final class RegionRenderer {
 					arena = new RegionArena(region, li, data.remaining() / (quads * 4));
 					arena.positionOffset = format.getOffset(VertexFormatElement.POSITION);
 					arena.uvOffset = format.contains(VertexFormatElement.UV0) ? format.getOffset(VertexFormatElement.UV0) : -1;
+					arena.colorOffset = format.contains(VertexFormatElement.COLOR) ? format.getOffset(VertexFormatElement.COLOR) : -1;
 					region.arenas[li] = arena;
 				}
 				if (data.remaining() != quads * arena.quadBytes) throw new IllegalStateException("terrain vertex size changed");

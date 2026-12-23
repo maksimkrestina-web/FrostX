@@ -2,7 +2,7 @@ package dev.nitrogenium.mixin.render.shader;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.nitrogenium.render.post.EntityCapture;
+import dev.nitrogenium.render.light.EntityCapture;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;

@@ -1,0 +1,97 @@
+@@ -34,6 +34,8 @@
+ 		TEXT("#ifdef AFFECTED_BY_FOG_AND_LIGHT\n#define NITRO_LIT\n#define NITRO_SOFT 1.0\n#else\n#define NITRO_SCREEN\n#endif\n"),
+ 		/** Lit; the game has already darkened the sides of the block in the vertex colours. */
+ 		BLOCK("#define NITRO_LIT\n#define NITRO_SOFT 0.0\n"),
++		/** Glowing layers of creatures. */
++		SHINE("#define NITRO_SHINE 1.7\n"),
+ 		/** Has light of its own. */
+ 		GLOW("#define NITRO_SHINE 2.5\n"),
+ 		BEAM("#define NITRO_SHINE 4.0\n"),
+@@ -59,38 +61,33 @@
+ 		}
+ 	}
+ 
+-	private static final Map<String, Kind> KINDS = Map.ofEntries(
+-			Map.entry("core/terrain", Kind.TERRAIN),
+-			Map.entry("core/block", Kind.BLOCK),
+-			Map.entry("core/rendertype_translucent_moving_block", Kind.BLOCK),
+-			Map.entry("core/entity", Kind.LIT),
+-			Map.entry("core/item", Kind.LIT),
+-			Map.entry("core/rendertype_entity_decal", Kind.LIT),
+-			Map.entry("core/rendertype_item_entity_translucent_cull", Kind.LIT),
+-			Map.entry("core/rendertype_leash", Kind.LIT),
+-			Map.entry("core/particle", Kind.SOFT),
+-			Map.entry("core/rendertype_text", Kind.SOFT),
+-			Map.entry("core/text", Kind.TEXT),
+-			Map.entry("core/rendertype_text_intensity", Kind.SOFT),
+-			Map.entry("core/rendertype_text_background", Kind.SCREEN),
+-			Map.entry("core/rendertype_beacon_beam", Kind.BEAM),
+-			Map.entry("core/rendertype_end_portal", Kind.GLOW),
+-			Map.entry("core/rendertype_lightning", Kind.LIGHTNING),
+-			Map.entry("core/rendertype_clouds", Kind.FROM_SKY),
+-			Map.entry("core/clouds", Kind.FROM_SKY),
+-			Map.entry("core/glint", Kind.GLINT),
+-			Map.entry("core/rendertype_crumbling", Kind.CRUMBLE),
+-			Map.entry("core/rendertype_entity_shadow", Kind.BLOB),
+-			// the interface, textures being prepared, and what is drawn into other targets
+-			Map.entry("core/gui", Kind.NONE),
+-			Map.entry("core/panorama", Kind.NONE),
+-			Map.entry("core/sky", Kind.NONE),
+-			Map.entry("core/sky_occluder", Kind.NONE),
+-			Map.entry("core/stars", Kind.NONE),
+-			Map.entry("core/lightmap", Kind.NONE),
+-			Map.entry("core/rendertype_outline", Kind.NONE),
+-			Map.entry("core/rendertype_water_mask", Kind.NONE),
+-			Map.entry("core/rendertype_entity_alpha", Kind.NONE));
++	/** 1.21.1 has a shader for every kind of thing; the names stand for {@code core/rendertype_<name>}. */
++	private static final Map<String, Kind> KINDS = kinds();
++
++	private static Map<String, Kind> kinds() {
++		Map<String, Kind> m = new java.util.HashMap<>();
++		put(m, Kind.TERRAIN, "solid", "cutout_mipped", "cutout", "translucent", "tripwire");
++		put(m, Kind.BLOCK, "translucent_moving_block");
++		put(m, Kind.LIT, "armor_cutout_no_cull", "entity_solid", "entity_cutout", "entity_cutout_no_cull", "entity_cutout_no_cull_z_offset", "entity_smooth_cutout", "entity_no_outline", "entity_translucent", "entity_translucent_cull", "entity_decal", "item_entity_translucent_cull", "leash", "breeze_wind");
++		put(m, Kind.SHINE, "eyes", "energy_swirl", "entity_translucent_emissive");
++		put(m, Kind.SOFT, "text", "text_intensity");
++		put(m, Kind.SCREEN, "text_background");
++		put(m, Kind.BEAM, "beacon_beam");
++		put(m, Kind.GLOW, "end_portal");
++		put(m, Kind.LIGHTNING, "lightning");
++		put(m, Kind.FROM_SKY, "clouds");
++		put(m, Kind.GLINT, "armor_entity_glint", "entity_glint", "entity_glint_direct", "glint", "glint_translucent");
++		put(m, Kind.CRUMBLE, "crumbling");
++		put(m, Kind.BLOB, "entity_shadow");
++		put(m, Kind.NONE, "outline", "water_mask", "entity_alpha", "gui", "gui_overlay", "gui_text_highlight", "gui_ghost_recipe_overlay");
++		m.put("core/particle", Kind.SOFT);
++		m.put("core/blit_screen", Kind.NONE);
++		return m;
++	}
++
++	private static void put(Map<String, Kind> m, Kind kind, String... names) {
++		for (String n : names) m.put("core/rendertype_" + n, kind);
++	}
+ 
+ 	private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void\\s*)?\\)");
+ 	private static final Pattern OUT = Pattern.compile("(?m)^\\s*(?:layout\\s*\\([^)]*\\)\\s*)?out\\s+vec4\\s+(\\w+)\\s*;");
+@@ -98,6 +95,8 @@
+ 	private static final Pattern POSITION_IN_PLACE = Pattern.compile("vec4\\s*\\(\\s*(Position[^,;]*?)\\s*,\\s*1\\.0\\s*\\)");
+ 	private static final Pattern TEXTURE = Pattern.compile("vec4\\s+color\\s*=\\s*([^;]+?)\\s*\\*\\s*vertexColor\\b");
+ 	private static final Pattern LIGHTMAP = Pattern.compile("\\b(?:texelFetch|texture|\\w*sample_lightmap)\\s*\\(\\s*Sampler2\\b");
++	/** Below which alpha a pixel is not drawn. */
++	private static final Pattern CUTOUT = Pattern.compile("\\.a\\s*<\\s*([0-9.]+)");
+ 	/** Since 26.4 a function puts the vertex together from faces and shapes. */
+ 	private static final Pattern DECODE = Pattern.compile("\\bVertexData\\s+(\\w+)\\s*=\\s*decodeVertex\\s*\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*,[^;]*;");
+ 	private static final Pattern FACE_LIGHT = Pattern.compile("\\bminecraft_mix_light\\w*\\s*\\(");
+@@ -161,9 +160,11 @@
+ 		if (fades) keep += " chunkVisibility = mix(1.0, ChunkVisibility, clamp(length(pos) / 16.0 - 1.0, 0.0, 1.0));";
+ 		String v = ShaderFiles.withDefines(vertex.substring(0, vm[0]), defines) + vertex.substring(vm[2]) + "\n" + ShaderFiles.source("frame.glsl")
+ 				+ own("terrain.vsh", faces + "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
++		Matcher cut = CUTOUT.matcher(fragment).region(fm[0], fm[2]);
++		String holes = cut.find() ? "#define ALPHA_CUTOUT " + cut.group(1) + "\n" : "";
+ 		String visibility = fades ? "#define NITRO_VISIBILITY chunkVisibility\n" : fragment.contains("ChunkVisibility") ? "#define NITRO_VISIBILITY ChunkVisibility\n" : "";
+ 		String f = ShaderFiles.withDefines(fragment.substring(0, fm[0]), defines) + fragment.substring(fm[2]) + "\n" + ShaderFiles.source("frame.glsl")
+-				+ own("terrain.fsh", "#define NITRO_TEXTURE (" + texture + ")\n" + visibility);
++				+ own("terrain.fsh", "#define NITRO_TEXTURE (" + texture + ")\n" + holes + visibility);
+ 		return new Pair(v, f);
+ 	}
+ 

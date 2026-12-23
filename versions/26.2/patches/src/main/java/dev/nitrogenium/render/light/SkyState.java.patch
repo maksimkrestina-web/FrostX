@@ -1,0 +1,18 @@
+@@ -71,7 +71,7 @@
+ 		if (!day) light.negate();
+ 		fade = dimension == 0 ? smooth(-0.03f, 0.06f, light.y) : 0f;
+ 
+-		Camera camera = client.gameRenderer.getMainCamera();
++		Camera camera = client.gameRenderer.mainCamera();
+ 		LocalPlayer player = client.player;
+ 		FogType in = camera.getFluidInCamera();
+ 		medium = in == FogType.WATER ? WATER : in == FogType.LAVA ? LAVA : in == FogType.POWDER_SNOW ? SNOW : AIR;
+@@ -85,7 +85,7 @@
+ 
+ 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+ 		nightVision = cfg.fullbright ? (float) cfg.fullbrightStrength
+-				: player != null && player.hasEffect(MobEffects.NIGHT_VISION) ? GameRenderer.getNightVisionScale(player, partial) : 0f;
++				: player != null && player.hasEffect(MobEffects.NIGHT_VISION) ? GameRenderer.nightVisionScale(player, partial) : 0f;
+ 
+ 		float want = 0f;
+ 		if (settings.handLight && player != null && !player.isSpectator()) {

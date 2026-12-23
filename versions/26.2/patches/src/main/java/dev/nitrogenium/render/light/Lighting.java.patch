@@ -1,0 +1,35 @@
+@@ -6,6 +6,7 @@
+ import dev.nitrogenium.compat.Compat;
+ import dev.nitrogenium.compat.DepthConvention;
+ import dev.nitrogenium.compat.GamePrograms;
++import dev.nitrogenium.compat.Terrain;
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import dev.nitrogenium.governor.PerformanceGovernor;
+ import dev.nitrogenium.render.post.GlState;
+@@ -161,7 +162,7 @@
+ 			// the blocks carry data for the shaders: build them anew
+ 			boolean first = meshKey == -1;
+ 			meshKey = mesh;
+-			if ((!first || mesh != 0) && client.level != null && client.levelRenderer != null) client.levelRenderer.allChanged();
++			if (!first || mesh != 0) Terrain.rebuildAll(client);
+ 		}
+ 	}
+ 
+@@ -295,7 +296,7 @@
+ 		long now = System.nanoTime();
+ 		dt = lastNanos == 0 ? 0.05f : Math.min(0.25f, (now - lastNanos) / 1e9f);
+ 		lastNanos = now;
+-		var camera = client.gameRenderer.getMainCamera();
++		var camera = client.gameRenderer.mainCamera();
+ 		var at = camera.position();
+ 		SKY.update(client, s, client.getDeltaTracker().getGameTimeDeltaPartialTick(false), dt);
+ 		color = ((GlTexture) target.getColorTexture()).glId();
+@@ -411,7 +412,7 @@
+ 	}
+ 
+ 	private static boolean rainsHere(Minecraft client) {
+-		var at = client.gameRenderer.getMainCamera().blockPosition();
++		var at = client.gameRenderer.mainCamera().blockPosition();
+ 		return client.level.getBiome(at).value().getPrecipitationAt(at, client.level.getSeaLevel())
+ 				== net.minecraft.world.level.biome.Biome.Precipitation.RAIN;
+ 	}

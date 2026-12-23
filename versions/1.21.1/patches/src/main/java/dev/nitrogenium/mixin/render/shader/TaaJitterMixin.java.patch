@@ -1,16 +1,23 @@
-@@ -17,13 +17,13 @@
+@@ -2,6 +2,7 @@
  
- 	/** The hand is not part of the temporal history, so it must not jitter. */
- 	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("HEAD"))
--	private void nitrogenium$handStart(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
-+	private void nitrogenium$handStart(net.minecraft.client.Camera camera, float tickProgress, Matrix4f positionMatrix,
- 			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
- 		Taa.inHand = true;
+ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+ import dev.nitrogenium.render.light.Lighting;
++import net.minecraft.client.Camera;
+ import net.minecraft.client.renderer.GameRenderer;
+ import org.joml.Matrix4f;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -18,12 +19,12 @@
  	}
  
- 	@org.spongepowered.asm.mixin.injection.Inject(method = "renderItemInHand", at = @At("RETURN"))
--	private void nitrogenium$handEnd(float tickProgress, boolean sleeping, Matrix4f positionMatrix,
-+	private void nitrogenium$handEnd(net.minecraft.client.Camera camera, float tickProgress, Matrix4f positionMatrix,
- 			org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
- 		Taa.inHand = false;
+ 	@Inject(method = "renderItemInHand", at = @At("HEAD"))
+-	private void nitrogenium$handStart(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
++	private void nitrogenium$handStart(Camera camera, float tickProgress, Matrix4f positionMatrix, CallbackInfo ci) {
+ 		Lighting.inHand = true;
  	}
+ 
+ 	@Inject(method = "renderItemInHand", at = @At("RETURN"))
+-	private void nitrogenium$handEnd(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
++	private void nitrogenium$handEnd(Camera camera, float tickProgress, Matrix4f positionMatrix, CallbackInfo ci) {
+ 		Lighting.inHand = false;
+ 	}
+ }

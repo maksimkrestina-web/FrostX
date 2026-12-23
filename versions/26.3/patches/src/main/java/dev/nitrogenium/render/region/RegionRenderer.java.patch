@@ -54,7 +54,7 @@
  		return true;
  	}
  
-@@ -401,6 +398,9 @@
+@@ -402,6 +399,9 @@
  
  	/** Start of every client frame (outside any render pass). */
  	public static void onFrameStart(Minecraft client) {
@@ -64,7 +64,7 @@
  		if (!MAINTENANCE.isEmpty() || !ZERO_QUEUE.isEmpty()) {
  			try {
  				maintain();
-@@ -424,6 +424,7 @@
+@@ -425,6 +425,7 @@
  	/** Start of the terrain draw list. */
  	public static void beginFrame() {
  		frame++;
@@ -72,7 +72,7 @@
  		arenaDraws = arenaSections = maxIndices = 0;
  		VISIBLE[0].clear();
  		VISIBLE[1].clear();
-@@ -437,7 +438,7 @@
+@@ -438,7 +439,7 @@
  		if (!(section.getSectionMesh() instanceof ArenaMesh mesh)) return true;
  		ArenaSlice[] slices = mesh.nitrogenium$arenaSlices();
  		if (slices != null) {
@@ -81,7 +81,7 @@
  			for (ArenaSlice slice : slices) if (slice != null) collect(slice, visibility);
  		}
  		return mesh.nitrogenium$hasOtherLayers();
-@@ -467,52 +468,39 @@
+@@ -468,52 +469,39 @@
  		arenaSections++;
  	}
  

@@ -8,9 +8,9 @@
  import java.nio.ByteBuffer;
  import java.nio.ByteOrder;
  import net.minecraft.core.BlockPos;
-@@ -26,11 +26,12 @@
+@@ -27,11 +27,12 @@
  	/** Worker thread, inside {@code SectionBuilder.build} of the section {@code ctx} describes. */
- 	public static void tag(MeshData built, SectionContext ctx) {
+ 	public static void tag(MeshData built, SectionContext ctx, boolean translucent) {
  		MeshData.DrawState params = built.drawState();
 -		if (params.mode() != VertexFormat.Mode.QUADS) return;
 +		if (!VertexLayout.isQuads(params)) return;
@@ -25,7 +25,7 @@
  		int stride = format.getVertexSize();
  		int quads = params.vertexCount() / 4;
  		ByteBuffer buf = built.vertexBuffer();
-@@ -38,12 +39,8 @@
+@@ -39,12 +40,8 @@
  
  		ByteBuffer b = buf.duplicate().order(ByteOrder.nativeOrder());
  		int base = buf.position();
