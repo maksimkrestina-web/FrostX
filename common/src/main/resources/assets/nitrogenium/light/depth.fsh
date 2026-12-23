@@ -7,7 +7,7 @@ in vec3 ray;
 out vec4 result;
 // The depth buffer as distance along the view in blocks; a million is the sky.
 void main() {
-    float d = texelFetch(Depth, ivec2(gl_FragCoord.xy), 0).r;
+    float d = fromBuffer(texelFetch(Depth, ivec2(gl_FragCoord.xy), 0).r);
     if (d >= 1.0) {
         result = vec4(1e6);
         return;

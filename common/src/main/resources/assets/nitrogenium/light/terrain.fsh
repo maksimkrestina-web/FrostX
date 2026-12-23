@@ -7,11 +7,11 @@
 #include "surface.glsl"
 #include "clouds.glsl"
 #include "water.glsl"
-in vec3 nitroRel;
-in vec2 nitroUv;
-in vec3 nitroTint;
-in vec4 nitroLevels;
-in vec3 nitroLamp;
+NITRO_AT(8) in vec3 nitroRel;
+NITRO_AT(9) in vec2 nitroUv;
+NITRO_AT(10) in vec3 nitroTint;
+NITRO_AT(11) in vec4 nitroLevels;
+NITRO_AT(12) in vec3 nitroLamp;
 
 void main() {
     vec2 texCoord0 = nitroUv;
@@ -20,6 +20,10 @@ void main() {
     float noise = pixelNoise(gl_FragCoord.xy);
 #ifdef ALPHA_CUTOUT
     if (tex.a < ALPHA_CUTOUT) discard;
+#endif
+#ifdef CHECK_WATER_MASK
+    // no water inside a boat
+    if (gl_FragCoord.z <= texelFetch(WaterMaskSampler, ivec2(gl_FragCoord.xy), 0).r) discard;
 #endif
 #ifdef NITRO_VISIBILITY
     // chunks that have just loaded appear grain by grain

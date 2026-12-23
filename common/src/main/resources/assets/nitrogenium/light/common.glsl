@@ -63,6 +63,13 @@ vec2 diskPoint(int i, int n, float turn) {
 
 // ---- positions
 
+/** What the game writes into its depth buffer as 0 near .. 1 far; since 26.2 it runs the other way. */
+#ifdef NITRO_REVERSED_DEPTH
+float fromBuffer(float d) { return 1.0 - d; }
+#else
+float fromBuffer(float d) { return d; }
+#endif
+
 /** Position relative to the camera of a point on screen. */
 vec3 unproject(vec2 uv, float depth) {
     vec4 p = nfInvViewProj * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);

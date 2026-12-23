@@ -30,6 +30,8 @@ public final class WorldShaders {
 		LIT("#define NITRO_LIT\n#define NITRO_SOFT 0.0\n#define NITRO_SHINE 1.7\n"),
 		/** Lit, but without a face of its own: particles, rain, letters. */
 		SOFT("#define NITRO_LIT\n#define NITRO_SOFT 1.0\n"),
+		/** Letters, since 26.4 one shader for signs in the world (lit) and for labels. */
+		TEXT("#ifdef AFFECTED_BY_FOG_AND_LIGHT\n#define NITRO_LIT\n#define NITRO_SOFT 1.0\n#else\n#define NITRO_SCREEN\n#endif\n"),
 		/** Lit; the game has already darkened the sides of the block in the vertex colours. */
 		BLOCK("#define NITRO_LIT\n#define NITRO_SOFT 0.0\n"),
 		/** Has light of its own. */
@@ -53,7 +55,7 @@ public final class WorldShaders {
 		}
 
 		boolean lit() {
-			return this == LIT || this == SOFT || this == BLOCK;
+			return this == LIT || this == SOFT || this == TEXT || this == BLOCK;
 		}
 	}
 
@@ -68,18 +70,23 @@ public final class WorldShaders {
 			Map.entry("core/rendertype_leash", Kind.LIT),
 			Map.entry("core/particle", Kind.SOFT),
 			Map.entry("core/rendertype_text", Kind.SOFT),
+			Map.entry("core/text", Kind.TEXT),
 			Map.entry("core/rendertype_text_intensity", Kind.SOFT),
 			Map.entry("core/rendertype_text_background", Kind.SCREEN),
 			Map.entry("core/rendertype_beacon_beam", Kind.BEAM),
 			Map.entry("core/rendertype_end_portal", Kind.GLOW),
 			Map.entry("core/rendertype_lightning", Kind.LIGHTNING),
 			Map.entry("core/rendertype_clouds", Kind.FROM_SKY),
+			Map.entry("core/clouds", Kind.FROM_SKY),
 			Map.entry("core/glint", Kind.GLINT),
 			Map.entry("core/rendertype_crumbling", Kind.CRUMBLE),
 			Map.entry("core/rendertype_entity_shadow", Kind.BLOB),
 			// the interface, textures being prepared, and what is drawn into other targets
 			Map.entry("core/gui", Kind.NONE),
 			Map.entry("core/panorama", Kind.NONE),
+			Map.entry("core/sky", Kind.NONE),
+			Map.entry("core/sky_occluder", Kind.NONE),
+			Map.entry("core/stars", Kind.NONE),
 			Map.entry("core/lightmap", Kind.NONE),
 			Map.entry("core/rendertype_outline", Kind.NONE),
 			Map.entry("core/rendertype_water_mask", Kind.NONE),
@@ -91,6 +98,8 @@ public final class WorldShaders {
 	private static final Pattern POSITION_IN_PLACE = Pattern.compile("vec4\\s*\\(\\s*(Position[^,;]*?)\\s*,\\s*1\\.0\\s*\\)");
 	private static final Pattern TEXTURE = Pattern.compile("vec4\\s+color\\s*=\\s*([^;]+?)\\s*\\*\\s*vertexColor\\b");
 	private static final Pattern LIGHTMAP = Pattern.compile("\\b(?:texelFetch|texture|\\w*sample_lightmap)\\s*\\(\\s*Sampler2\\b");
+	/** Since 26.4 a function puts the vertex together from faces and shapes. */
+	private static final Pattern DECODE = Pattern.compile("\\bVertexData\\s+(\\w+)\\s*=\\s*decodeVertex\\s*\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*,[^;]*;");
 	private static final Pattern FACE_LIGHT = Pattern.compile("\\bminecraft_mix_light\\w*\\s*\\(");
 	/** Names the mod's files declare on the top level. */
 	private static final Pattern DECLARED = Pattern.compile(
@@ -135,15 +144,24 @@ public final class WorldShaders {
 	private static Pair terrain(String vertex, String fragment, String defines) throws IOException {
 		int[] vm = mainOf(vertex), fm = mainOf(fragment);
 		if (vm == null || fm == null || !vertex.contains("UV2") || !vertex.contains("Color")) return null;
-		String position = position(vertex.substring(vm[0], vm[2]));
+		String body = vertex.substring(vm[0], vm[2]), position = position(body);
 		if (position == null) return null;
+		String faces = "";
+		if (vertex.contains("decodeVertex")) {
+			Matcher d = DECODE.matcher(body);
+			if (!d.find()) return null;
+			faces = "#define NITRO_FACES\n#define NITRO_DECODE " + d.group() + "\n#define NITRO_VERTEX " + d.group(1)
+					+ "\n#define NITRO_BUFFER " + d.group(2) + "\n#define NITRO_START " + d.group(3) + "\n";
+		}
 		Matcher t = TEXTURE.matcher(fragment).region(fm[0], fm[2]);
 		String texture = t.find() ? t.group(1) : null;
 		if (texture == null) return null;
 		String keep = vertex.contains("sampler2D Sampler2") ? "if (nfState.x < -1.0) gl_Position += texelFetch(Sampler2, ivec2(0), 0);" : "";
+		boolean fades = fragment.contains("in float chunkVisibility") && vertex.contains("out float chunkVisibility");
+		if (fades) keep += " chunkVisibility = mix(1.0, ChunkVisibility, clamp(length(pos) / 16.0 - 1.0, 0.0, 1.0));";
 		String v = ShaderFiles.withDefines(vertex.substring(0, vm[0]), defines) + vertex.substring(vm[2]) + "\n" + ShaderFiles.source("frame.glsl")
-				+ own("terrain.vsh", "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
-		String visibility = fragment.contains("ChunkVisibility") ? "#define NITRO_VISIBILITY ChunkVisibility\n" : "";
+				+ own("terrain.vsh", faces + "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
+		String visibility = fades ? "#define NITRO_VISIBILITY chunkVisibility\n" : fragment.contains("ChunkVisibility") ? "#define NITRO_VISIBILITY ChunkVisibility\n" : "";
 		String f = ShaderFiles.withDefines(fragment.substring(0, fm[0]), defines) + fragment.substring(fm[2]) + "\n" + ShaderFiles.source("frame.glsl")
 				+ own("terrain.fsh", "#define NITRO_TEXTURE (" + texture + ")\n" + visibility);
 		return new Pair(v, f);
@@ -170,7 +188,7 @@ public final class WorldShaders {
 		}
 		return ShaderFiles.withDefines(src.substring(0, m[0]), defines) + "\n" + ShaderFiles.source("frame.glsl") + helper
 				+ "void nitroGameMain() " + body + src.substring(m[2]) + "\n"
-				+ own("thing.vsh", "#define NITRO_POSITION (" + position + ")\n");
+				+ own("thing.vsh", (kind == Kind.TEXT ? kind.defines : "#define NITRO_LIT\n") + "#define NITRO_POSITION (" + position + ")\n");
 	}
 
 	private static String fragment(Kind kind, String src, String defines) throws IOException {

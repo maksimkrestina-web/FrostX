@@ -1,5 +1,8 @@
 // Everything the shaders need to know about the current frame. Written once per frame (FrameUniforms.java),
 // in the same order; only nfState.x differs between the stages of a frame.
+#ifndef NITRO_AT
+#define NITRO_AT(n) // newer versions of the game want a number on every value the stages pass
+#endif
 layout(std140) uniform NitroFrame {
     mat4 nfViewProj;      // position relative to the camera -> clip space, as the world is drawn (with jitter)
     mat4 nfInvViewProj;

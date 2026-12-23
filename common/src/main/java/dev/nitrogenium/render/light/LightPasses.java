@@ -1,5 +1,6 @@
 package dev.nitrogenium.render.light;
 
+import dev.nitrogenium.compat.GamePrograms;
 import dev.nitrogenium.render.post.GlProgram;
 import dev.nitrogenium.render.post.GlState;
 import dev.nitrogenium.render.region.SunShadows;
@@ -118,11 +119,11 @@ public final class LightPasses {
 			// all at once: drivers that compile in the background then work on all of them
 			for (String n : VIEW) programs.put(n, GlProgram.begin(n, view, ShaderFiles.withDefines(ShaderFiles.source(n + ".fsh"), defines)));
 			for (String n : SCREEN) programs.put(n, GlProgram.begin(n, screen, ShaderFiles.withDefines(ShaderFiles.source(n + ".fsh"), defines)));
-			map = GlProgram.begin("shadow_map", ShaderFiles.source("shadow_map.vsh"), ShaderFiles.source("shadow_map.fsh"));
+			map = GlProgram.begin("shadow_map", ShaderFiles.withDefines(ShaderFiles.source("shadow_map.vsh"), defines), ShaderFiles.source("shadow_map.fsh"));
 			programs.put("shadow_map", map);
 			for (GlProgram p : programs.values()) {
 				p.finish();
-				connect(p.id);
+				connect(p.id, false);
 			}
 			targetFbo = GL30.glGenFramebuffers();
 			atlasSampler = sampler(GL11.GL_NEAREST, false);
@@ -152,15 +153,15 @@ public final class LightPasses {
 	 * Points a program (ours, or one of the game's with our code in it) at the frame block and the shared textures.
 	 * Leaves the bound program as it was.
 	 */
-	static void connect(int program) {
-		int block = GL31.glGetUniformBlockIndex(program, "NitroFrame");
+	static void connect(int program, boolean game) {
+		int block = GL31.glGetUniformBlockIndex(program, game ? GamePrograms.linkedName("NitroFrame") : "NitroFrame");
 		if (block == GL31.GL_INVALID_INDEX) return;
 		FrameBlock.ensure();
 		GL31.glUniformBlockBinding(program, block, FrameBlock.BINDING);
 		int before = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 		GL20.glUseProgram(program);
 		for (Object[] s : SHARED) {
-			int loc = GL20.glGetUniformLocation(program, (String) s[0]);
+			int loc = GL20.glGetUniformLocation(program, game ? GamePrograms.linkedName((String) s[0]) : (String) s[0]);
 			if (loc >= 0) GL20.glUniform1i(loc, (Integer) s[1]);
 		}
 		GL20.glUseProgram(before);

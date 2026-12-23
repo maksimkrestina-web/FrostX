@@ -68,6 +68,11 @@ public final class SunShadows {
 		if (Math.abs(dx) < reach && Math.abs(dz) < reach) terrainRevision++;
 	}
 
+	/** Whether the world's blocks lie in buffers this class can draw from. */
+	public static boolean possible() {
+		return RegionRenderer.enabled();
+	}
+
 	public static int texture() {
 		return texture;
 	}
@@ -129,7 +134,7 @@ public final class SunShadows {
 	 */
 	public static void aim(int worldId, double cx, double cy, double cz, Vector3f light, Vector3f axis, int resolution, int maps, float distance) {
 		for (Map m : MAP) m.due = false;
-		if (!RegionRenderer.enabled()) {
+		if (!possible()) {
 			used = 0;
 			return;
 		}

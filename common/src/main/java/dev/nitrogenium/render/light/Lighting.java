@@ -1,16 +1,15 @@
 package dev.nitrogenium.render.light;
 
-import com.mojang.blaze3d.opengl.GlDevice;
 import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
+import dev.nitrogenium.compat.DepthConvention;
+import dev.nitrogenium.compat.GamePrograms;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.render.post.GlState;
 import dev.nitrogenium.render.post.Upscaler;
-import dev.nitrogenium.render.region.RegionRenderer;
 import dev.nitrogenium.render.region.SunShadows;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.render.terrain.BlockLightColors;
@@ -103,12 +102,7 @@ public final class Lighting {
 	/** Translation key of the reason why the shaders cannot run in this setup, or null. */
 	public static String obstacle() {
 		if (!Compat.ownTerrain()) return "nitrogenium.status.shader_sodium";
-		try {
-			if (!(RenderSystem.getDevice() instanceof GlDevice)) return "nitrogenium.status.shader_backend";
-		} catch (IllegalStateException e) {
-			// asked before the device exists
-		}
-		return null;
+		return GamePrograms.absent() ? "nitrogenium.status.shader_backend" : null;
 	}
 
 	/** Tries again after a failure (the player chose a quality level). */
@@ -139,7 +133,7 @@ public final class Lighting {
 		decided = true;
 		running = settings().enabled && failure == null && obstacle() == null;
 		definesKey = running ? settings().compileKey() : -1;
-		defines = running ? settings().defines() : "";
+		defines = running ? settings().defines() + GamePrograms.defines() : "";
 	}
 
 	/** Every frame, before anything is drawn. */
@@ -148,6 +142,7 @@ public final class Lighting {
 		frame = (frame + 1) & 63;
 		jitterX = halton((frame & 7) + 1, 2) - 0.5f;
 		jitterY = halton((frame & 7) + 1, 3) - 0.5f;
+		if (GamePrograms.replaced() && running()) stale = true;
 		boolean broken = running() && failure != null || stale;
 		// compiling takes a moment: not while a menu is open, so dragging a slider does not stutter
 		if (client.screen != null && !broken) return;
@@ -157,7 +152,7 @@ public final class Lighting {
 		if (before != running || key != definesKey || stale) {
 			stale = false;
 			Nitrogenium.LOGGER.info("[Nitrogenium] Shaders {}", running ? before ? "change" : "on" : "off");
-			RenderSystem.getDevice().clearPipelineCache();
+			GamePrograms.forget();
 			fresh = true;
 		}
 		if (!running && created != null) release();
@@ -186,7 +181,7 @@ public final class Lighting {
 		fail(what, t);
 		prepared = drawing = false;
 		decide();
-		RenderSystem.getDevice().clearPipelineCache();
+		GamePrograms.forget();
 	}
 
 	private static void fail(String what, Throwable t) {
@@ -231,7 +226,7 @@ public final class Lighting {
 
 	/** A program of the game was linked: if it has our code in it, it is told where our data is. */
 	public static void linked(int program) {
-		LightPasses.connect(program);
+		LightPasses.connect(program, true);
 	}
 
 	/** The game's own fog for this frame, in blocks; the shaders draw the air themselves. */
@@ -278,10 +273,10 @@ public final class Lighting {
 		if (!prepared || inHand || !settings().smoothEdges) return m;
 		RenderTarget t = RenderScaler.override();
 		if (t == null) return m;
-		// clip.x += m20 * z, and ndc.x = clip.x / -z; the game makes a new matrix for every call
-		m.m20(m.m20() - jitterX * 2f / t.width);
-		m.m21(m.m21() - jitterY * 2f / t.height);
-		return m;
+		// clip.x += shift * clip.w; the game makes a new matrix for every call
+		float x = jitterX * 2f / t.width, y = jitterY * 2f / t.height;
+		return m.m00(m.m00() + x * m.m03()).m10(m.m10() + x * m.m13()).m20(m.m20() + x * m.m23()).m30(m.m30() + x * m.m33())
+				.m01(m.m01() + y * m.m03()).m11(m.m11() + y * m.m13()).m21(m.m21() + y * m.m23()).m31(m.m31() + y * m.m33());
 	}
 
 	/** Right before the world is drawn. {@code matrices}: the ones the game draws it with; {@code fog}: colour of its fog. */
@@ -317,7 +312,7 @@ public final class Lighting {
 		} else if (mx * mx + my * my + mz * mz > 64) {
 			averaged = 0; // teleported: nothing is where it was
 		}
-		VIEW_PROJ.set(projection);
+		DepthConvention.classic(projection, VIEW_PROJ);
 		if (rotation != null) VIEW_PROJ.mul(rotation);
 		VIEW_PROJ.invert(INVERSE);
 		boolean smooth = s.smoothEdges;
@@ -329,7 +324,7 @@ public final class Lighting {
 			if (PASSES.resize(width, height) || fresh) averaged = 0;
 			if (averaged == 0) LAST_FROM_HERE.set(STEADY);
 			else LAST_FROM_HERE.set(LAST).translate((float) mx, (float) my, (float) mz);
-			boolean shadows = s.shadows != LightSettings.Shadows.OFF && SKY.dimension == 0 && SKY.fade > 0f && RegionRenderer.enabled();
+			boolean shadows = s.shadows != LightSettings.Shadows.OFF && SKY.dimension == 0 && SKY.fade > 0f && SunShadows.possible();
 			if (shadows) {
 				SunShadows.aim(worldId, at.x, at.y, at.z, SKY.light, SkyState.AXIS, s.shadows.size, s.shadows.maps, (float) s.shadowDistance);
 			}
@@ -440,7 +435,7 @@ public final class Lighting {
 	public static void solidDone() {
 		if (!drawing || stage != FrameBlock.SOLID) return;
 		stage = FrameBlock.AFTER_AIR;
-		GlState.save(GlState.UNITS);
+		GlState.save(GlState.UNITS, GamePrograms.ONE_PASS);
 		try {
 			LightSettings s = settings();
 			PASSES.finishSolid(color, depth, s.corners > 0 && !reduced(), s.clouds && SKY.dimension == 0 && SKY.medium == SkyState.AIR);

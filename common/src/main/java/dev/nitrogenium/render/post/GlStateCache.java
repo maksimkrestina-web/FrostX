@@ -120,7 +120,7 @@ public final class GlStateCache {
 	}
 
 	/** The next render pass binds its program again (we bound ours with raw GL). */
-	static void invalidateProgram() {
+	public static void invalidateProgram() {
 		var device = RenderSystem.getDevice();
 		if (device != encoderDevice || encoder == null) {
 			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();

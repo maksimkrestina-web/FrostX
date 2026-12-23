@@ -4,7 +4,7 @@
 uniform sampler2D Current;
 uniform sampler2D History;
 uniform sampler2D Depth;     // of the world, along the view
-uniform sampler2D HandDepth; // the depth buffer after the hand: below 1 is the hand
+uniform sampler2D HandDepth; // the depth buffer after the hand: nearer than the end is the hand
 uniform float Keep;          // share of the history, 0 on the first frame
 in vec2 uv;
 in vec3 ray;
@@ -33,7 +33,7 @@ vec3 history(vec2 at) {
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy), top = ivec2(nfScreen.xy) - 1;
     vec3 now = texelFetch(Current, px, 0).rgb;
-    if (Keep <= 0.0 || texelFetch(HandDepth, px, 0).r < 1.0) {
+    if (Keep <= 0.0 || fromBuffer(texelFetch(HandDepth, px, 0).r) < 1.0) {
         result = vec4(now, 1.0);
         return;
     }

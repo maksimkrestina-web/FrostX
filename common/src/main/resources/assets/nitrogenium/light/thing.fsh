@@ -6,8 +6,8 @@
 #include "shadow.glsl"
 #include "surface.glsl"
 #include "lamp.glsl"
-in vec3 nitroRel;
-in vec2 nitroLevels;
+NITRO_AT(8) in vec3 nitroRel;
+NITRO_AT(9) in vec2 nitroLevels;
 #endif
 
 void main() {
@@ -26,11 +26,11 @@ void main() {
     s.lampColor = lampTint(0);
     s.leaf = NITRO_SOFT;
     s.glow = 0.0;
-    float direct;
+    float direct; // only blocks pass it on
     c.rgb = surfaceLight(s, pixelNoise(gl_FragCoord.xy), direct);
-    if (nfState.x < 1.5 && c.a > 0.996) c.a = max(direct, 0.004);
+    // Alpha stays the game's: unlike blocks, many things (the skin of a player) are drawn with blending, solid as they are.
 #else
-    vec3 rel = unproject(gl_FragCoord.xy * nfScreen.zw, gl_FragCoord.z);
+    vec3 rel = unproject(gl_FragCoord.xy * nfScreen.zw, fromBuffer(gl_FragCoord.z));
 #if defined(NITRO_CRUMBLE)
     // multiplied with the block twice: the same darkening in linear light
     NITRO_OUT = vec4(pow(max(c.rgb * 2.0, 0.0), vec3(2.2)) * 0.5, c.a);

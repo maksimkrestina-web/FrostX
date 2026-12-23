@@ -61,12 +61,20 @@ public final class GlState {
 	 * the game never uses may be bound freely.
 	 */
 	public static void save(int units) {
+		save(units, false);
+	}
+
+	/**
+	 * @param insidePass between two draws of an open render pass of the game: it has bound its vertex array, samplers
+	 *                   and viewport and will not do it again, and its cache does not hold them, so the driver is asked
+	 */
+	public static void save(int units, boolean insidePass) {
 		if (vao == 0) vao = GL30.glGenVertexArrays();
 		Saved s = SAVED;
 		s.units = units;
 		s.fromCache = false;
 		touchedUnits = 0;
-		if (GlStateCache.usable()) {
+		if (!insidePass && GlStateCache.usable()) {
 			try {
 				saveFromCache(s, units);
 				s.fromCache = true;
