@@ -7,14 +7,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rep: [1, 2]
+        rep: [1, 2, 3]
         cfg:
-          - { n: current, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=10 -XX:G1MaxNewSizePercent=25' }
-          - { n: tenure1, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=10 -XX:G1MaxNewSizePercent=25 -XX:MaxTenuringThreshold=1' }
-          - { n: young15, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=5 -XX:G1MaxNewSizePercent=15' }
-          - { n: young8t1, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=4 -XX:G1MaxNewSizePercent=8 -XX:MaxTenuringThreshold=1' }
-          - { n: goal15, f: '-XX:MaxGCPauseMillis=15 -XX:G1NewSizePercent=5 -XX:G1MaxNewSizePercent=25 -XX:MaxTenuringThreshold=2' }
-          - { n: zgc, f: 'ZGC' }
+          - { n: B-current, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=10 -XX:G1MaxNewSizePercent=25' }
+          - { n: B-young8t1, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=4 -XX:G1MaxNewSizePercent=8 -XX:MaxTenuringThreshold=1' }
+          - { n: B-young8t1meta, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=4 -XX:G1MaxNewSizePercent=8 -XX:MaxTenuringThreshold=1 -XX:MetaspaceSize=256M' }
+          - { n: B-young8, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=4 -XX:G1MaxNewSizePercent=8 -XX:MetaspaceSize=256M' }
+          - { n: B-young5t1meta, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=3 -XX:G1MaxNewSizePercent=5 -XX:MaxTenuringThreshold=1 -XX:MetaspaceSize=256M' }
     defaults: { run: { working-directory: build/mc/1.21.11 } }
     steps:
       - uses: actions/checkout@v4
