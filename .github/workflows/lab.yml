@@ -1,0 +1,27 @@
+name: Scene dump
+on: { push: { branches: [ 'lab/scene' ] } }
+permissions: { contents: write }
+jobs:
+  scene:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults: { run: { working-directory: build/mc/1.21.11 } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: python3 tools/mc.py assemble 1.21.11 && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1' }
+        run: for i in 1 2; do timeout 25m xvfb-run -a -s "-screen 0 854x480x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; grep -q "BUILD SUCCESSFUL" gametest.log && break; done
+      - if: always()
+        shell: bash
+        run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; git init -q -b s
+          { echo "commit: $GITHUB_SHA"; grep -n "\[Dump\]\|error:\|Exception\|AssertionError\|BUILD" "$P/gametest.log" | grep -v ALSA | cut -c1-300 | head -60; } > result.txt
+          D="$(find "$P/build/run" -type d -name scenes | head -1)"; S="$(find "$P/build/run" -type d -name screenshots | head -1)"
+          if [ -n "$D" ]; then tar c -C "$D" . -C "$S" . | xz -T0 -6 > /tmp/s.txz; openssl cms -encrypt -binary -aes256 -in /tmp/s.txz -outform DER -out /tmp/s.cms "$GITHUB_WORKSPACE/c.pem"; split -b 60M /tmp/s.cms part-; ls -la; fi
+          git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/scene"
