@@ -90,6 +90,19 @@ public class SceneDump implements FabricClientGameTest {
 		}
 	}
 
+	private static SectionRenderDispatcher.RenderSection[] sections(Minecraft c) {
+		try {
+			var f = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredField("viewArea");
+			f.setAccessible(true);
+			Object area = f.get(c.levelRenderer);
+			var g = area.getClass().getDeclaredField("sections");
+			g.setAccessible(true);
+			return (SectionRenderDispatcher.RenderSection[]) g.get(area);
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
 	private static byte[] read(int handle, long off, int len) {
 		ByteBuffer b = org.lwjgl.system.MemoryUtil.memAlloc(len);
 		GL15.glBindBuffer(GL31.GL_COPY_READ_BUFFER, handle);
@@ -117,7 +130,7 @@ public class SceneDump implements FabricClientGameTest {
 				head.append(li).append(' ').append(r.originX - at[0]).append(' ').append(r.originY).append(' ').append(r.originZ - at[2]).append(' ').append(n).append(' ').append(a.vertexStride).append('\n');
 			}
 		}
-		for (var s : c.levelRenderer.viewArea.sections) {
+		for (var s : sections(c)) {
 			SectionBuffers b = s.getSectionMesh().getBuffers(ChunkSectionLayer.TRANSLUCENT);
 			if (b == null || !(b.getVertexBuffer() instanceof GlBuffer gl)) continue;
 			int n = b.getIndexCount() / 6 * 4;
