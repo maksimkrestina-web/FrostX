@@ -844,6 +844,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			testBenchmark(context, companion);
 			testUtilities(context, world);
+			// after the tests that act on the ground (it has to load again when the player comes back) and
+			// before the ones that travel (it starts from ground that is there)
+			testFlight(context, world);
 
 			// 3) Streaming: teleport into unloaded terrain repeatedly and record frame times.
 			for (int i = 1; i <= 4; i++) {
@@ -856,9 +859,6 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(60);
 			waitForTerrain(context, "streamed");
 			context.takeScreenshot("nitrogenium-terrain-streamed");
-
-			// last: it leaves the player with land that still has to load, which the tests above do not expect
-			testFlight(context, world);
 		}
 	}
 
