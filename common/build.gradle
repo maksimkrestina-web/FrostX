@@ -94,4 +94,6 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 	jvmArgs '-Dnitrogenium.allocMonitor=true'
 	// short benchmark runs: the test checks that it works, not how fast a CI machine is
 	jvmArgs '-Dnitrogenium.benchTurn=2'
+	jvmArgs((System.getenv('LAB_JVM') ?: '').tokenize(' '))
+	jvmArgs '-Xlog:gc*=info,safepoint=info:file=gc.log:uptime'
 }

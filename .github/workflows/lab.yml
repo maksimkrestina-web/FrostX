@@ -1,0 +1,43 @@
+name: GC lab
+on: { push: { branches: [ 'lab/**' ] } }
+permissions: { contents: write }
+jobs:
+  gc:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+        cfg:
+          - { n: current, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=10 -XX:G1MaxNewSizePercent=25' }
+          - { n: tenure1, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=10 -XX:G1MaxNewSizePercent=25 -XX:MaxTenuringThreshold=1' }
+          - { n: young15, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=5 -XX:G1MaxNewSizePercent=15' }
+          - { n: young8t1, f: '-XX:MaxGCPauseMillis=40 -XX:G1NewSizePercent=4 -XX:G1MaxNewSizePercent=8 -XX:MaxTenuringThreshold=1' }
+          - { n: goal15, f: '-XX:MaxGCPauseMillis=15 -XX:G1NewSizePercent=5 -XX:G1MaxNewSizePercent=25 -XX:MaxTenuringThreshold=2' }
+          - { n: zgc, f: 'ZGC' }
+    defaults: { run: { working-directory: build/mc/1.21.11 } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: python3 tools/mc.py assemble 1.21.11 && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - name: Play
+        id: gt
+        shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1', LP_NUM_THREADS: '2' }
+        run: |
+          G1="-XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:G1HeapRegionSize=4M -XX:G1ReservePercent=15 -XX:ParallelGCThreads=4 -XX:ConcGCThreads=2"
+          F="${{ matrix.cfg.f }}"; [ "$F" = ZGC ] && F="-XX:+UseZGC -XX:+ZGenerational" || F="$G1 $F"
+          export LAB_JVM="-Xms2096M -Xmx2096M $F"
+          for i in 1 2 3; do timeout 25m xvfb-run -a -s "-screen 0 1024x600x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log && grep -q "BUILD SUCCESSFUL" gametest.log && break; done
+      - name: Publish
+        if: always()
+        shell: bash
+        run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; b="ci-results/lab-${{ matrix.cfg.n }}-${{ matrix.rep }}"; git init -q -b "$b"
+          { echo "commit: $GITHUB_SHA"; tail -3 "$P/gametest.log"; python3 "$GITHUB_WORKSPACE/.github/scripts/gc_summary.py" "$(find "$P" -name gc.log | head -1)"; grep -h "benchmark: runs\|frame times" "$P"/build/run/clientGameTest/logs/latest.log; } > result.txt 2>&1
+          cp "$(find "$P" -name gc.log | head -1)" . ; gzip -f gc.log
+          git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$b"
