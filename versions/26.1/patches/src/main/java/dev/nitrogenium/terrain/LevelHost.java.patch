@@ -1,15 +1,15 @@
-@@ -49,6 +49,8 @@
- 
- 	/** For the mod's own mesher; null if all sections are made by the game's. */
+@@ -51,6 +51,8 @@
  	private volatile Looks looks;
+ 	/** Counts how often settings or models were renewed. */
+ 	private volatile int renewed;
 +	/** The game's compiler, for sections with something that only it can draw. */
 +	private volatile SectionCompiler compiler;
  
  	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
  		this.level = level;
-@@ -62,6 +64,10 @@
- 	/** Models or settings have changed: all sections are about to be made anew. */
+@@ -65,6 +67,10 @@
  	void renew() {
+ 		renewed++;
  		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 +		Minecraft client = Minecraft.getInstance();
 +		var models = client.getModelManager();
@@ -18,11 +18,11 @@
  	}
  
  	@Override
-@@ -118,7 +124,6 @@
+@@ -121,7 +127,6 @@
  
  	private final class Builder implements Worker {
  		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
 -		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
  		private final Packer packer = new Packer();
  		private Mesher mesher;
- 		private final Tints tints = new Tints(level);
+ 		private Tints tints;

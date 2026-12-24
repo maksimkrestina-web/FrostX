@@ -23,7 +23,7 @@
  import java.util.Map;
  
  /** A world of the game, for the engine. */
-@@ -42,13 +44,18 @@
+@@ -42,15 +44,20 @@
  	final ClientLevel level;
  	private final Format[] formats;
  	private final boolean[] sorted;
@@ -37,6 +37,8 @@
  
  	/** For the mod's own mesher; null if all sections are made by the game's. */
  	private volatile Looks looks;
+ 	/** Counts how often settings or models were renewed. */
+ 	private volatile int renewed;
 +
 +	/** What a mesh carries along; for its section and for everywhere. */
 +	public static Object found(List<BlockEntity> near, List<BlockEntity> far) {
@@ -45,7 +47,7 @@
  
  	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
  		this.level = level;
-@@ -56,6 +63,7 @@
+@@ -58,6 +65,7 @@
  		this.formats = formats;
  		this.sorted = sorted;
  		entities = new BlockEntity[slots][];
@@ -53,7 +55,7 @@
  		stills = new Still[slots][];
  	}
  
-@@ -69,7 +77,7 @@
+@@ -72,7 +80,7 @@
  		for (int k = z - 1; k <= z + 1; k++) {
  			for (int i = x - 1; i <= x + 1; i++) {
  				ChunkAccess chunk = level.getChunk(i, k, ChunkStatus.FULL, false);
@@ -62,7 +64,7 @@
  			}
  		}
  		return true;
-@@ -106,9 +114,14 @@
+@@ -109,9 +117,14 @@
  
  	@Override
  	public void installed(int slot, Object payload) {
@@ -80,7 +82,7 @@
  	}
  
  	@Override
-@@ -137,18 +150,23 @@
+@@ -146,18 +159,23 @@
  			try {
  				results = compiler.compile(SectionPos.of(mesh.x, mesh.y, mesh.z), region, VertexSorting.DISTANCE_TO_ORIGIN, buffers);
  				SectionContext context = SectionContext.current();

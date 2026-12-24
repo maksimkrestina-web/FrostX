@@ -30,16 +30,16 @@
  import java.util.BitSet;
  import java.util.HashMap;
  import java.util.Map;
-@@ -64,7 +60,7 @@
- 
+@@ -67,7 +63,7 @@
  	/** Models or settings have changed: all sections are about to be made anew. */
  	void renew() {
+ 		renewed++;
 -		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 +		looks = Mesher.possible() ? new Looks(level) : null;
  		Minecraft client = Minecraft.getInstance();
  		var models = client.getModelManager();
  		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
-@@ -84,7 +80,6 @@
+@@ -87,7 +83,6 @@
  
  	@Override
  	public boolean empty(int x, int y, int z) {
@@ -47,7 +47,7 @@
  		LevelChunk chunk = level.getChunk(x, z);
  		LevelChunkSection[] sections = chunk.getSections();
  		int at = chunk.getSectionIndexFromSectionY(y);
-@@ -129,13 +124,14 @@
+@@ -132,14 +127,15 @@
  		return new Builder();
  	}
  
@@ -58,13 +58,14 @@
  		private final Packer packer = new Packer();
 +		private final FaceReader reader = new FaceReader();
  		private Mesher mesher;
- 		private final Tints tints = new Tints(level);
+ 		private Tints tints;
+ 		private int tintsOf;
 -		private VertexFormat known;
 -		private Packer.Source source;
  
  		@Override
  		@SuppressWarnings("unchecked")
-@@ -153,10 +149,8 @@
+@@ -162,10 +158,8 @@
  					ChunkSectionLayer layer = e.getKey();
  					MeshData data = e.getValue();
  					int i = layer.ordinal();
@@ -76,7 +77,7 @@
  							(float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz));
  				}
  				mesh.links = links(results);
-@@ -192,18 +186,10 @@
+@@ -201,18 +195,10 @@
  			}
  		}
  

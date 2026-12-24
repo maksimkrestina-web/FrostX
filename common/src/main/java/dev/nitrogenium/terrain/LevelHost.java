@@ -49,6 +49,8 @@ final class LevelHost implements Host {
 
 	/** For the mod's own mesher; null if all sections are made by the game's. */
 	private volatile Looks looks;
+	/** Counts how often settings or models were renewed. */
+	private volatile int renewed;
 
 	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
 		this.level = level;
@@ -61,6 +63,7 @@ final class LevelHost implements Host {
 
 	/** Models or settings have changed: all sections are about to be made anew. */
 	void renew() {
+		renewed++;
 		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 	}
 
@@ -121,13 +124,19 @@ final class LevelHost implements Host {
 		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
 		private final Packer packer = new Packer();
 		private Mesher mesher;
-		private final Tints tints = new Tints(level);
+		private Tints tints;
+		private int tintsOf;
 		private VertexFormat known;
 		private Packer.Source source;
 
 		@Override
 		@SuppressWarnings("unchecked")
 		public void build(Mesh mesh, Object prepared, Camera camera) {
+			int now = renewed;
+			if (tints == null || tintsOf != now) {
+				tints = new Tints(level);
+				tintsOf = now;
+			}
 			LiveRegion region = new LiveRegion(level, mesh.x, mesh.y, mesh.z, (Map<BlockPos, BlockEntity>) prepared, tints);
 			int ox = mesh.x << 4, oy = mesh.y << 4, oz = mesh.z << 4;
 			BlockLightColors.scan(region, ox, oy, oz);
