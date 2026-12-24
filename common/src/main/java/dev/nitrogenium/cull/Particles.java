@@ -1,6 +1,7 @@
 package dev.nitrogenium.cull;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.governor.Pace;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleType;
@@ -69,14 +70,13 @@ public final class Particles {
 	}
 
 	/**
-	 * Whether a particle may come into being. From three quarters of the limit on fewer and fewer are let through, evenly,
-	 * so a farm or a fire goes on smoking, only thinner.
+	 * Whether a particle may come into being. From three quarters of the limit on, and while the frame rate asked for is
+	 * missed, fewer are let through, evenly, so a farm or a fire goes on smoking, only thinner.
 	 */
 	public static boolean welcome(ParticleType<?> type) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.thinParticles && Decoration.TYPES.contains(type) && ++decoration % 3 != 0) return false;
-		if (cfg.maxParticles >= NO_CAP) return true;
-		double share = share(live, cfg.maxParticles);
+		double share = Math.min(cfg.maxParticles >= NO_CAP ? 1 : share(live, cfg.maxParticles), Pace.particles());
 		if (share >= 1) {
 			credit = 0;
 			return true;

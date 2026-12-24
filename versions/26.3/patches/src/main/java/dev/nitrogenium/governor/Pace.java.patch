@@ -1,0 +1,9 @@
+@@ -68,7 +68,7 @@
+ 		int fps = cfg.targetFps, limit = o.framerateLimit().get();
+ 		if (limit > 0 && limit < 260) fps = Math.min(fps, limit);
+ 		if (o.enableVsync().get()) {
+-			int screen = client.getWindow().getRefreshRate();
++			int screen = Math.round(client.getWindow().getActiveVideoMode().getRefreshRate());
+ 			if (screen > 0) fps = Math.min(fps, screen);
+ 		}
+ 		return 1000f / Math.max(10, fps);

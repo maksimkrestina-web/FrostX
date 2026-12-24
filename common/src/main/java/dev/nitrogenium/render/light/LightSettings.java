@@ -48,7 +48,7 @@ public final class LightSettings {
 	public boolean enabled = false;
 	public Preset preset = Preset.HIGH;
 	public Look look = Look.NEUTRAL;
-	/** Beams and corner shading pause while the frame rate is too low (see PerformanceGovernor). */
+	/** Beams and corner shading pause while the frame rate is too low (see Pace). */
 	public boolean autoReduce = true;
 
 	// light: 1 = as designed

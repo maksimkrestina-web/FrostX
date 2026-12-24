@@ -2,7 +2,7 @@ package dev.nitrogenium.mixin.client;
 
 import com.mojang.blaze3d.TracyFrameCapture;
 import com.mojang.blaze3d.platform.Window;
-import dev.nitrogenium.governor.FrameProfiler;
+import dev.nitrogenium.governor.Phases;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class WindowTimingMixin {
 	@Inject(method = "updateDisplay", at = @At("HEAD"), require = 0)
 	private void nitrogenium$swapStart(TracyFrameCapture capturer, CallbackInfo ci) {
-		FrameProfiler.begin(FrameProfiler.SWAP);
+		Phases.begin(Phases.SWAP);
 	}
 
 	@Inject(method = "updateDisplay", at = @At("RETURN"), require = 0)
 	private void nitrogenium$swapEnd(TracyFrameCapture capturer, CallbackInfo ci) {
-		FrameProfiler.end(FrameProfiler.SWAP);
+		Phases.end(Phases.SWAP);
 	}
 }

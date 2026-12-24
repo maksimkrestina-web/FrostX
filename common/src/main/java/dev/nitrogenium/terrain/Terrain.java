@@ -13,7 +13,7 @@ import dev.nitrogenium.core.detect.EnvironmentInfo;
 import dev.nitrogenium.cpu.threading.ThreadBudget;
 import dev.nitrogenium.engine.Engine;
 import dev.nitrogenium.engine.Format;
-import dev.nitrogenium.governor.FrameProfiler;
+import dev.nitrogenium.governor.Phases;
 import dev.nitrogenium.mixin.render.terrain.FrustumAccessor;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.render.still.Still;
@@ -205,7 +205,7 @@ public final class Terrain {
 	/** The camera is known: takes in finished chunks, asks what can be seen, hands out work. */
 	public static void look(Camera camera, Frustum frustum, boolean insideBlock) {
 		if (engine == null) return;
-		FrameProfiler.begin(FrameProfiler.CHUNKS);
+		Phases.begin(Phases.CHUNKS);
 		try {
 			Engine.View v = engine.view();
 			Vec3 at = camera.position();
@@ -220,14 +220,14 @@ public final class Terrain {
 		} catch (Throwable t) {
 			fail("chunks", t);
 		} finally {
-			FrameProfiler.end(FrameProfiler.CHUNKS);
+			Phases.end(Phases.CHUNKS);
 		}
 	}
 
 	/** Right before the first layer. {@code modelView}: turns positions relative to the camera. */
 	public static void arrange(Matrix4fc modelView) {
 		if (engine == null) return;
-		FrameProfiler.begin(FrameProfiler.DRAW);
+		Phases.begin(Phases.DRAW);
 		try {
 			pass.view(modelView);
 			engine.arrange();
@@ -235,19 +235,19 @@ public final class Terrain {
 		} catch (Throwable t) {
 			fail("draw lists", t);
 		} finally {
-			FrameProfiler.end(FrameProfiler.DRAW);
+			Phases.end(Phases.DRAW);
 		}
 	}
 
 	public static void draw(ChunkSectionLayerGroup group, GpuSampler sampler) {
 		if (engine == null) return;
-		FrameProfiler.begin(FrameProfiler.DRAW);
+		Phases.begin(Phases.DRAW);
 		try {
 			pass.draw(engine, group, sampler);
 		} catch (Throwable t) {
 			fail("drawing", t);
 		} finally {
-			FrameProfiler.end(FrameProfiler.DRAW);
+			Phases.end(Phases.DRAW);
 		}
 	}
 

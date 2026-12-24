@@ -7,7 +7,6 @@ import dev.nitrogenium.core.detect.DriverProfile;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
 import dev.nitrogenium.core.detect.GraphicsBackend;
-import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.governor.ThermalProbe;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.NitrogeniumHudOverlay;
@@ -33,7 +32,6 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		NitrogeniumConfig.get();
 		EnvironmentDetector.detectEarly();
 		ThermalProbe.start();
-		dev.nitrogenium.governor.AllocationMonitor.start();
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "main"));
 		openOptionsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -54,7 +52,6 @@ public final class NitrogeniumClient implements ClientModInitializer {
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-			PerformanceGovernor.get().restoreBaseline(client);
 			client.options.save();
 			NitrogeniumConfig.save();
 		});

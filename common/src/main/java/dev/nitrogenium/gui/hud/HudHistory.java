@@ -1,6 +1,7 @@
 package dev.nitrogenium.gui.hud;
 
-import dev.nitrogenium.governor.PerformanceGovernor;
+import dev.nitrogenium.governor.Frames;
+import dev.nitrogenium.governor.Pace;
 import dev.nitrogenium.governor.ThermalProbe;
 
 /**
@@ -27,15 +28,13 @@ public final class HudHistory {
 		long now = System.nanoTime();
 		if (now - last < INTERVAL_NANOS) return;
 		last = now;
-		PerformanceGovernor gov = PerformanceGovernor.get();
 		float temp = Float.NaN;
 		temp = max(temp, ThermalProbe.cpuTemperature());
 		temp = max(temp, ThermalProbe.gpuTemperature());
 		temp = max(temp, ThermalProbe.deviceTemperature());
-		FRAME_MS[head] = gov.hudFrameMs();
+		FRAME_MS[head] = Frames.ms();
 		TEMP_C[head] = temp;
-		// the governor measures GC per 500 ms window; as milliseconds per window
-		GC_MS[head] = gov.gcFraction() * 500f;
+		GC_MS[head] = Pace.pauses();
 		head = (head + 1) % SIZE;
 		if (count < SIZE) count++;
 	}

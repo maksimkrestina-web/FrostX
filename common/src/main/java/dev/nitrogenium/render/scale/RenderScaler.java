@@ -7,7 +7,7 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
-import dev.nitrogenium.governor.NitrogeniumRuntime;
+import dev.nitrogenium.governor.Pace;
 import dev.nitrogenium.render.light.Lighting;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +35,7 @@ public final class RenderScaler {
 	private static int readFbo;
 	private static int drawFbo;
 	private static boolean failed;
+	private static double shown = 1;
 
 	private RenderScaler() {
 	}
@@ -42,12 +43,7 @@ public final class RenderScaler {
 	/** Scale the world should use this frame. */
 	public static double wantedScale() {
 		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
-		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		double scale = cfg.renderScale;
-		if (cfg.dynamicResolution && cfg.governorEnabled) {
-			scale = Math.min(scale, NitrogeniumRuntime.requestedRenderScale());
-		}
-		return Math.max(MIN_SCALE, Math.min(1.0, scale));
+		return Math.max(MIN_SCALE, Math.min(1.0, Pace.scale()));
 	}
 
 	/** Called at the start of {@code GameRenderer.renderWorld}, before anything reads the framebuffer. */
@@ -56,7 +52,7 @@ public final class RenderScaler {
 		boolean light = Lighting.prepare(client);
 		double scale = failed ? 1.0 : wantedScale();
 		if (scale >= 0.999 && !light) {
-			NitrogeniumRuntime.reportActiveRenderScale(1.0);
+			shown = 1;
 			return;
 		}
 		RenderTarget main = client.getMainRenderTarget();
@@ -78,7 +74,7 @@ public final class RenderScaler {
 			return;
 		}
 		active = true;
-		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
+		shown = (double) w / main.width;
 	}
 
 	/** Called when {@code GameRenderer.renderWorld} returns: stretch the world onto the real framebuffer. */
@@ -127,6 +123,11 @@ public final class RenderScaler {
 		return active ? target : null;
 	}
 
+	/** The scale the world was last drawn at. */
+	public static double scale() {
+		return shown;
+	}
+
 	public static boolean isActive() {
 		return active;
 	}
@@ -134,7 +135,7 @@ public final class RenderScaler {
 	private static void disable(String what, Throwable t) {
 		failed = true;
 		active = false;
-		NitrogeniumRuntime.reportActiveRenderScale(1.0);
+		shown = 1;
 		Nitrogenium.LOGGER.error("[Nitrogenium] Render scale disabled: {}", what, t);
 		dev.nitrogenium.core.Faults.report("render_scale");
 	}

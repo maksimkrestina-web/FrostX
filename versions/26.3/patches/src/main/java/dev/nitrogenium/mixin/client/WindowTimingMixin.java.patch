@@ -4,7 +4,7 @@
  import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 -import com.mojang.blaze3d.systems.GpuSurface;
 +import com.mojang.renderpearl.api.device.GpuSurface;
- import dev.nitrogenium.governor.FrameProfiler;
+ import dev.nitrogenium.governor.Phases;
  import net.minecraft.client.Minecraft;
  import org.spongepowered.asm.mixin.Mixin;
 @@ -11,7 +11,7 @@
@@ -14,5 +14,5 @@
 -	@WrapOperation(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/GpuSurface;present()V"), require = 0)
 +	@WrapOperation(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;present()V"), require = 0)
  	private void nitrogenium$swap(GpuSurface surface, Operation<Void> original) {
- 		FrameProfiler.begin(FrameProfiler.SWAP);
+ 		Phases.begin(Phases.SWAP);
  		try {

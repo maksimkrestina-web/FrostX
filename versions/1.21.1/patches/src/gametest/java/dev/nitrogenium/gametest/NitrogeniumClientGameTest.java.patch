@@ -1,5 +1,5 @@
-@@ -14,9 +14,8 @@
- import dev.nitrogenium.governor.PerformanceGovernor;
+@@ -13,9 +13,8 @@
+ import dev.nitrogenium.terrain.Terrain;
  import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
  import dev.nitrogenium.gui.OptionPages;
 -import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -10,7 +10,7 @@
  
  import javax.imageio.ImageIO;
  import java.awt.image.BufferedImage;
-@@ -28,8 +27,7 @@
+@@ -27,8 +26,7 @@
   * back-face section culling renders exactly like vanilla, captures the CryoGlass screens and
   * records frame-time statistics while new terrain streams in.
   */
@@ -20,7 +20,7 @@
  	public void runTest(ClientGameTestContext context) {
  		// Russian UI, so the screenshots show the Russian text
  		context.runOnClient(client -> {
-@@ -38,7 +36,7 @@
+@@ -37,7 +35,7 @@
  		});
  		context.runOnClient(client -> client.reloadResourcePacks());
  		context.waitTicks(40);
@@ -29,7 +29,7 @@
  		context.runOnClient(client -> {
  			client.options.renderDistance().set(10);
  			// the loading screen's background blur takes seconds per frame on a software GPU, and the
-@@ -49,7 +47,7 @@
+@@ -48,7 +46,7 @@
  			cfg.hudPosition = NitrogeniumConfig.HudPosition.TOP_RIGHT;
  		});
  
@@ -38,7 +38,7 @@
  			world.getServer().runCommand("gamerule doDaylightCycle false");
  			world.getServer().runCommand("gamerule doWeatherCycle false");
  			world.getServer().runCommand("time set 6000");
-@@ -188,8 +186,8 @@
+@@ -187,8 +185,8 @@
  			context.waitTicks(10);
  			waitForTerrain(context, "leaves-on");
  			context.waitTicks(20);
@@ -49,7 +49,7 @@
  					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
  			context.runOnClient(client -> client.options.graphicsMode().set(graphicsBefore));
  			context.waitTicks(10);
-@@ -259,7 +257,7 @@
+@@ -258,7 +256,7 @@
  			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
  			context.takeScreenshot("nitrogenium-freelook");
  			context.getInput().releaseKey(Utilities.freelookKey());
@@ -58,7 +58,7 @@
  			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
  					third, yawBefore, yawDuring, camYaw, firstAgain);
-@@ -313,7 +311,7 @@
+@@ -312,7 +310,7 @@
  				NitrogeniumConfig.get().durabilityHud = true;
  				NitrogeniumConfig.get().lightOverlay = true;
  				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
@@ -67,7 +67,7 @@
  				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
  						net.minecraft.world.effect.MobEffects.POISON, 300, 0));
  				client.player.setXRot(60f);
-@@ -737,7 +735,7 @@
+@@ -736,7 +734,7 @@
  
  		// pickup log: the cobblestone just dug and a stack thrown at the player
  		server.runCommand("execute at @a run summon item ~ ~0.5 ~ {Item:{id:\"minecraft:emerald\",count:7}}");
@@ -76,7 +76,7 @@
  		int pickups = 0;
  		for (int i = 0; i < 60 && pickups == 0; i++) {
  			context.waitTicks(1);
-@@ -759,11 +757,14 @@
+@@ -758,11 +756,14 @@
  
  		// drop guard: the first press keeps it, the second throws it
  		context.getInput().pressKey(client -> client.keyDrop);

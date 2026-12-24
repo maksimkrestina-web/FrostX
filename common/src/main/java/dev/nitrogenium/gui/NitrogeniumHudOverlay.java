@@ -2,8 +2,9 @@ package dev.nitrogenium.gui;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
-import dev.nitrogenium.governor.FrameProfiler;
-import dev.nitrogenium.governor.NitrogeniumRuntime;
+import dev.nitrogenium.governor.Frames;
+import dev.nitrogenium.governor.Pace;
+import dev.nitrogenium.governor.Phases;
 import dev.nitrogenium.engine.Engine;
 import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.DeltaTracker;
@@ -11,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
-import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
 import dev.nitrogenium.gui.hud.Temperatures;
@@ -149,7 +149,7 @@ public final class NitrogeniumHudOverlay {
 			float targetMs = 1000f / Math.max(10, cfg.targetFps);
 			int targetY = gy + graphH - (int) (Math.min(1f, targetMs / 50f) * graphH);
 			c.fill(gx, targetY, gx + graphW, targetY + 1, 0x557DD3FC);
-			int n = PerformanceGovernor.get().copyRecentFrames(frames);
+			int n = Frames.recent(frames);
 			int start = GRAPH_FRAMES - n;
 			for (int i = 0; i < n; i++) {
 				float ms = frames[i];
@@ -178,15 +178,14 @@ public final class NitrogeniumHudOverlay {
 	}
 
 	private static void rebuild(Minecraft client, NitrogeniumConfig cfg) {
-		PerformanceGovernor gov = PerformanceGovernor.get();
-		float fps = gov.hudFps();
+		float fps = Frames.fps();
 		fpsText = Integer.toString(Math.round(fps));
 		float ratio = fps / Math.max(1, cfg.targetFps);
 		fpsColor = ratio >= 0.95f ? EMERALD : ratio >= 0.7f ? YELLOW : ROSE;
 
-		int scale = (int) Math.round(NitrogeniumRuntime.activeRenderScale() * 100.0);
-		line1 = I18n.get("nitrogenium.hud.line1", Math.round(gov.hudOnePercentLowFps()),
-				Math.round(gov.hudPointOnePercentLowFps()), ms(gov.hudFrameMs()), scale);
+		int scale = (int) Math.round(dev.nitrogenium.render.scale.RenderScaler.scale() * 100.0);
+		line1 = I18n.get("nitrogenium.hud.line1", Math.round(Frames.low1()),
+				Math.round(Frames.low01()), ms(Frames.ms()), scale);
 
 		int upload = 0;
 		int build = 0;
@@ -196,13 +195,13 @@ public final class NitrogeniumHudOverlay {
 			build = engine.working();
 		}
 		line2 = I18n.get("nitrogenium.hud.line2", build, upload, EnvironmentDetector.get().backend().displayName())
-				+ (gov.level() > 0 ? I18n.get("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(),
-						I18n.get("nitrogenium.governor.bottleneck." + gov.bottleneck())) : "");
+				+ (Pace.cpu() + Pace.gpu() > 0 ? I18n.get("nitrogenium.hud.governor", Pace.cpu(), Pace.gpu(),
+						I18n.get("nitrogenium.governor.bottleneck." + Pace.brake())) : "");
 
 		int pct = engine == null || engine.visibleSections() == 0 ? 0 : Math.round(100f - 100f * engine.sections() / engine.visibleSections());
 		tempText = Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
 		line3 = I18n.get("nitrogenium.hud.line3", ms(engine == null ? 0f : engine.searchNanos / 1e6f),
-				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
+				ms(Phases.smooth(Phases.CHUNKS)), ms(Phases.smooth(Phases.DRAW)), pct,
 				engine == null ? 0 : engine.calls(),
 				dev.nitrogenium.cull.Hidden.entities(),
 				dev.nitrogenium.cull.Hidden.blockEntities());

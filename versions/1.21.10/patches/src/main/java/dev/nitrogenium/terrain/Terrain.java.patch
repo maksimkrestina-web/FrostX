@@ -50,7 +50,7 @@
  		if (e != null) e.close();
  		Animations.unknown();
 @@ -208,7 +202,7 @@
- 		FrameProfiler.begin(FrameProfiler.CHUNKS);
+ 		Phases.begin(Phases.CHUNKS);
  		try {
  			Engine.View v = engine.view();
 -			Vec3 at = camera.position();
@@ -65,7 +65,7 @@
 -	public static void arrange(Matrix4fc modelView) {
 +	public static void arrange(Matrix4fc modelView, double x, double y, double z) {
  		if (engine == null) return;
- 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		Phases.begin(Phases.DRAW);
  		try {
 -			pass.view(modelView);
 +			pass.view(modelView, x, y, z);
@@ -79,7 +79,7 @@
 -	public static void draw(ChunkSectionLayerGroup group, GpuSampler sampler) {
 +	public static void draw(ChunkSectionLayerGroup group) {
  		if (engine == null) return;
- 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		Phases.begin(Phases.DRAW);
  		try {
 -			pass.draw(engine, group, sampler);
 +			pass.draw(engine, group);

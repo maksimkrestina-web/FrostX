@@ -14,18 +14,18 @@
 -	private static int readFbo;
 -	private static int drawFbo;
  	private static boolean failed;
+ 	private static double shown = 1;
  
- 	private RenderScaler() {
-@@ -42,6 +39,8 @@
+@@ -43,6 +40,8 @@
  	/** Scale the world should use this frame. */
  	public static double wantedScale() {
  		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
 +		// Fabulous graphics composes window-sized layers into the real framebuffer in this version
 +		if (Minecraft.useShaderTransparency()) return 1.0;
- 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
- 		double scale = cfg.renderScale;
- 		if (cfg.dynamicResolution && cfg.governorEnabled) {
-@@ -68,8 +67,8 @@
+ 		return Math.max(MIN_SCALE, Math.min(1.0, Pace.scale()));
+ 	}
+ 
+@@ -64,8 +63,8 @@
  				target = null;
  			}
  			boolean made = target == null || target.width != w || target.height != h;
@@ -36,16 +36,16 @@
  			if (made && light) Lighting.makeBright(target);
  			bright = light;
  		} catch (Throwable t) {
-@@ -78,6 +77,8 @@
+@@ -74,6 +73,8 @@
  			return;
  		}
  		active = true;
 +		// 1.21.1 draws into whatever framebuffer is bound: bind ours, with its viewport
 +		target.bindWrite(true);
- 		NitrogeniumRuntime.reportActiveRenderScale((double) w / main.width);
+ 		shown = (double) w / main.width;
  	}
  
-@@ -89,35 +90,27 @@
+@@ -85,35 +86,27 @@
  		RenderTarget dst = client.getMainRenderTarget();
  		if (src == null) return;
  		if (bright && Lighting.finish(dst)) {

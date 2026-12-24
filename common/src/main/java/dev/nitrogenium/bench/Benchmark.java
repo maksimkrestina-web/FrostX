@@ -3,8 +3,8 @@ package dev.nitrogenium.bench;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
-import dev.nitrogenium.governor.FrameProfiler;
-import dev.nitrogenium.governor.PerformanceGovernor;
+import dev.nitrogenium.governor.Pace;
+import dev.nitrogenium.governor.Phases;
 import dev.nitrogenium.governor.ThermalProbe;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.util.Ui;
@@ -123,7 +123,7 @@ public final class Benchmark {
 		table = new float[plan.size()][BenchStats.COLUMNS][CAPACITY];
 		count = new int[plan.size()];
 		lastCore = -1;
-		PerformanceGovernor.get().restoreBaseline(client);
+		Pace.reset();
 		userConfig = NitrogeniumConfig.get();
 		userLimit = client.options.framerateLimit().get();
 		userVsync = client.options.enableVsync().get();
@@ -237,11 +237,11 @@ public final class Benchmark {
 		float[][] f = table[run];
 		int i = count[run]++;
 		f[BenchStats.MS][i] = ms;
-		f[BenchStats.GC][i] = FrameProfiler.lastGc();
-		f[BenchStats.SWAP][i] = FrameProfiler.last(FrameProfiler.SWAP);
-		f[BenchStats.CHUNKS][i] = FrameProfiler.last(FrameProfiler.CULL) + FrameProfiler.last(FrameProfiler.CHUNKS) + FrameProfiler.last(FrameProfiler.DRAW);
-		f[BenchStats.WORLD][i] = FrameProfiler.last(FrameProfiler.WORLD);
-		f[BenchStats.TICK][i] = FrameProfiler.last(FrameProfiler.TICK);
+		f[BenchStats.GC][i] = Phases.gc();
+		f[BenchStats.SWAP][i] = Phases.last(Phases.SWAP);
+		f[BenchStats.CHUNKS][i] = Phases.last(Phases.CHUNKS) + Phases.last(Phases.DRAW);
+		f[BenchStats.WORLD][i] = Phases.last(Phases.WORLD);
+		f[BenchStats.TICK][i] = Phases.last(Phases.TICK);
 		f[BenchStats.CPU][i] = Math.max(0, cpu);
 		int core = dev.nitrogenium.cpu.Cores.current();
 		// on a slow core at either end of the frame; -1 where cores are all alike or unknown
@@ -252,17 +252,17 @@ public final class Benchmark {
 		if (ms > 16 || i % 64 == 0) f[BenchStats.MHZ][i] = dev.nitrogenium.cpu.Cores.mhz(core);
 	}
 
-	/** The frame that has just ended: {@link FrameProfiler} was closed for it a moment ago. */
+	/** The frame that has just ended: {@link Phases} was closed for it a moment ago. */
 	private static Hitch hitch(float ms, float at, float cpu) {
 		Hitch h = new Hitch();
 		h.run = run;
 		h.at = at;
 		h.ms = ms;
-		h.gc = FrameProfiler.lastGc();
-		h.swap = FrameProfiler.last(FrameProfiler.SWAP);
-		h.chunks = FrameProfiler.last(FrameProfiler.CULL) + FrameProfiler.last(FrameProfiler.CHUNKS) + FrameProfiler.last(FrameProfiler.DRAW);
-		h.world = FrameProfiler.last(FrameProfiler.WORLD);
-		h.tick = FrameProfiler.last(FrameProfiler.TICK);
+		h.gc = Phases.gc();
+		h.swap = Phases.last(Phases.SWAP);
+		h.chunks = Phases.last(Phases.CHUNKS) + Phases.last(Phases.DRAW);
+		h.world = Phases.last(Phases.WORLD);
+		h.tick = Phases.last(Phases.TICK);
 		h.cpu = cpu;
 		return h;
 	}

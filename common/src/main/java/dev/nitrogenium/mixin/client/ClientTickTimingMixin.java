@@ -1,6 +1,6 @@
 package dev.nitrogenium.mixin.client;
 
-import dev.nitrogenium.governor.FrameProfiler;
+import dev.nitrogenium.governor.Phases;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,11 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientTickTimingMixin {
 	@Inject(method = "tick()V", at = @At("HEAD"), require = 0)
 	private void nitrogenium$tickStart(CallbackInfo ci) {
-		FrameProfiler.begin(FrameProfiler.TICK);
+		Phases.begin(Phases.TICK);
 	}
 
 	@Inject(method = "tick()V", at = @At("RETURN"), require = 0)
 	private void nitrogenium$tickEnd(CallbackInfo ci) {
-		FrameProfiler.end(FrameProfiler.TICK);
+		Phases.end(Phases.TICK);
 	}
 }

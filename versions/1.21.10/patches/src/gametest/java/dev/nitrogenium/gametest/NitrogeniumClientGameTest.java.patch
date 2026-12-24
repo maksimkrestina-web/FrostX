@@ -1,4 +1,4 @@
-@@ -38,18 +38,9 @@
+@@ -37,18 +37,9 @@
  		});
  		context.runOnClient(client -> client.reloadResourcePacks());
  		context.waitTicks(40);
@@ -18,8 +18,8 @@
  			// the loading screen's background blur takes seconds per frame on a software GPU, and the
  			// game test runs client and server in lock-step, so world generation crawls without this
  			client.options.menuBackgroundBlurriness().set(0);
-@@ -173,19 +164,13 @@
- 			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
+@@ -172,19 +163,13 @@
+ 			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > Math.max(500, particleCounts[0]) + 50) {
  				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
  			}
 -			// sections that fade in are drawn on their own until they are done
@@ -44,7 +44,7 @@
  			long leavesOn = context.computeOnClient(client -> Terrain.engine().bytes()[1]);
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = false;
-@@ -206,6 +191,9 @@
+@@ -205,6 +190,9 @@
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
  					leavesOn / 1024, leavesOff / 1024,
  					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));

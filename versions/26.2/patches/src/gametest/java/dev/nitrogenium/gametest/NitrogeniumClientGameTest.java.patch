@@ -1,4 +1,4 @@
-@@ -87,6 +87,14 @@
+@@ -86,6 +86,14 @@
  			world.getServer().runCommand("tp @a -2 -40 -2 -45 15");
  			context.waitTicks(60);
  			waitForTerrain(context, "spawn");
@@ -13,7 +13,7 @@
  			context.waitTicks(40);
  			world.getServer().runCommand("tick freeze");
  			context.waitTicks(5);
-@@ -95,7 +103,7 @@
+@@ -94,7 +102,7 @@
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion mode {}, iris {}, shaders active {}", companion,
  					dev.nitrogenium.compat.Compat.IRIS, context.computeOnClient(client -> dev.nitrogenium.compat.Compat.shadersActive()));
  			if (companion) {
@@ -22,7 +22,7 @@
  				context.waitTicks(40);
  				context.takeScreenshot("nitrogenium-iris-world");
  				float irisMs = measureFrameMs(context);
-@@ -107,7 +115,7 @@
+@@ -106,7 +114,7 @@
  			context.runOnClient(client -> {
  				Terrain.requestReload();
  				NitrogeniumConfig.get().telemetryHud = false;
@@ -31,9 +31,9 @@
  			});
  			String[] places = {"tp @a -2 -40 -2 -45 15", "tp @a 27 -45 0 60 -35"};
  			Path[][] shots = new Path[3][places.length];
-@@ -222,6 +230,16 @@
+@@ -221,6 +229,16 @@
  			Path half = context.takeScreenshot("nitrogenium-scale-50");
- 			double active = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
+ 			double active = context.computeOnClient(client -> dev.nitrogenium.render.scale.RenderScaler.scale());
  			double scaleDiff = imageDiff(off2, half);
 +			// the plain (nearest) stretch, without the bicubic shader, must look the same
 +			context.runOnClient(client -> NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.NEAREST);
@@ -48,7 +48,7 @@
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50%: active {}, difference to native {}%, brightness native {} / scaled {}",
  					active, String.format(java.util.Locale.ROOT, "%.2f", scaleDiff * 100),
  					String.format(java.util.Locale.ROOT, "%.1f", brightness(off2)),
-@@ -284,7 +302,7 @@
+@@ -283,7 +301,7 @@
  			// 2) HUD and options screen.
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().telemetryHud = true;
@@ -57,7 +57,7 @@
  			});
  			context.waitTicks(10);
  			context.takeScreenshot("nitrogenium-hud");
-@@ -306,7 +324,7 @@
+@@ -305,7 +323,7 @@
  			});
  			context.waitTicks(10);
  			boolean sortButton = context.computeOnClient(client -> client.gui.screen() != null
@@ -66,7 +66,7 @@
  					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
  			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
  					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen()));
-@@ -316,7 +334,7 @@
+@@ -315,7 +333,7 @@
  			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
  			context.waitTicks(5);
  			boolean chatButton = context.computeOnClient(client -> client.gui.screen() != null
@@ -75,7 +75,7 @@
  					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
  			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
  			context.waitTicks(5);
-@@ -412,7 +430,7 @@
+@@ -411,7 +429,7 @@
  			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
  			world.getServer().runCommand("setblock 4 -44 0 glowstone");
  			world.getServer().runCommand("setblock 4 -43 0 lava");
@@ -84,7 +84,7 @@
  			context.waitTicks(40);
  			waitForTerrain(context, "shaders");
  			Path plain = context.takeScreenshot("nitrogenium-shader-off");
-@@ -566,7 +584,7 @@
+@@ -565,7 +583,7 @@
  			world.getServer().runCommand("time set 6000");
  			world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
  			world.getServer().runCommand("tp @a 3 -55 -6 30 -35");
@@ -93,7 +93,7 @@
  			context.waitTicks(30);
  			context.takeScreenshot("nitrogenium-shader-hand");
  			String shaderFailure = context.computeOnClient(client -> String.valueOf(Lighting.failure()));
-@@ -584,7 +602,7 @@
+@@ -583,7 +601,7 @@
  			// 2a) Entity culling: an armor stand and a chest behind a stone wall.
  			world.getServer().runCommand("tp @a -30 -60 34 -90 0");
  			if (companion) allChunks(context, world);
@@ -102,7 +102,7 @@
  			context.waitTicks(40);
  			boolean[] hidden = context.computeOnClient(client -> occlusionState(client));
  			Path wallOn = context.takeScreenshot("nitrogenium-entity-culling-wall");
-@@ -612,7 +630,7 @@
+@@ -611,7 +629,7 @@
  
  			// 2b) Full bright at night, info panel.
  			world.getServer().runCommand("time set 18000");
@@ -111,7 +111,7 @@
  			context.waitTicks(20);
  			Path night = context.takeScreenshot("nitrogenium-night");
  			context.runOnClient(client -> NitrogeniumConfig.get().fullbright = true);
-@@ -627,7 +645,7 @@
+@@ -626,7 +644,7 @@
  				NitrogeniumConfig.get().infoHud = true;
  				NitrogeniumConfig.get().lookAtHud = true;
  				NitrogeniumConfig.get().durabilityHud = true;
@@ -120,7 +120,7 @@
  			});
  			world.getServer().runCommand("time set 6000");
  			world.getServer().runCommand("tp @a -24 -60 31 -90 30");
-@@ -653,6 +671,40 @@
+@@ -652,6 +670,40 @@
  			waitForTerrain(context, "streamed");
  			context.takeScreenshot("nitrogenium-terrain-streamed");
  		}
@@ -161,7 +161,7 @@
  	}
  
  	/** The benchmark with short turns: it ends by itself, has four runs and gives the settings back. */
-@@ -829,11 +881,11 @@
+@@ -828,11 +880,11 @@
  			return;
  		}
  		for (int second = 0; second <= 90; second += 5) {

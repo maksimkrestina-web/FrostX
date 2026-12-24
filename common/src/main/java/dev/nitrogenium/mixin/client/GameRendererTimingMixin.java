@@ -1,6 +1,6 @@
 package dev.nitrogenium.mixin.client;
 
-import dev.nitrogenium.governor.FrameProfiler;
+import dev.nitrogenium.governor.Phases;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererTimingMixin {
 	@Inject(method = "renderLevel", at = @At("HEAD"), require = 0)
 	private void nitrogenium$worldStart(DeltaTracker tickCounter, CallbackInfo ci) {
-		FrameProfiler.begin(FrameProfiler.WORLD);
+		Phases.begin(Phases.WORLD);
 	}
 
 	@Inject(method = "renderLevel", at = @At("RETURN"), require = 0)
 	private void nitrogenium$worldEnd(DeltaTracker tickCounter, CallbackInfo ci) {
-		FrameProfiler.end(FrameProfiler.WORLD);
+		Phases.end(Phases.WORLD);
 	}
 }

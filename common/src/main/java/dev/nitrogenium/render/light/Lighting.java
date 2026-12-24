@@ -7,7 +7,7 @@ import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.compat.DepthConvention;
 import dev.nitrogenium.compat.GamePrograms;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import dev.nitrogenium.governor.PerformanceGovernor;
+import dev.nitrogenium.governor.Pace;
 import dev.nitrogenium.render.post.GlState;
 import dev.nitrogenium.render.post.Upscaler;
 import dev.nitrogenium.render.scale.RenderScaler;
@@ -122,7 +122,7 @@ public final class Lighting {
 	}
 
 	private static boolean reduced() {
-		return settings().autoReduce && PerformanceGovernor.get().gpuLevel() >= 1;
+		return settings().autoReduce && Pace.gpu() >= 1;
 	}
 
 	/** Shader sources changed since the start (diagnostics). */

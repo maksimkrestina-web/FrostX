@@ -5,7 +5,7 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.Preset;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
-import dev.nitrogenium.governor.PerformanceGovernor;
+import dev.nitrogenium.governor.Frames;
 import dev.nitrogenium.gui.OptionPages.Tab;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.cryo.Icons;
@@ -152,7 +152,6 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		super(Component.translatable("nitrogenium.options.title"));
 		this.parent = parent;
 		Minecraft mc = Minecraft.getInstance();
-		PerformanceGovernor.get().restoreBaseline(mc);
 
 		this.tab = lastTab;
 		this.configAtOpen = NitrogeniumConfig.get().copy();
@@ -1102,8 +1101,7 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private void drawSparkline(GuiGraphics c) {
 		rounded(c, sparkX, sparkY, sparkW, sparkH, 0xCC0B1017);
 		outline(c, sparkX, sparkY, sparkW, sparkH, BORDER_SOFT);
-		PerformanceGovernor gov = PerformanceGovernor.get();
-		int n = gov.copyRecentFrames(spark);
+		int n = Frames.recent(spark);
 		int samples = Math.min(n, sparkW - 4);
 		int base = sparkY + sparkH - 2;
 		int maxH = sparkH - 4;
@@ -1119,10 +1117,10 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		}
 		// live numbers: digits are equal width in the vanilla font; right-aligned so they do not jump
 		int textY = sparkY + (sparkH - 8) / 2;
-		String fps = Math.round(gov.hudFps()) + " FPS";
+		String fps = Math.round(Frames.fps()) + " FPS";
 		c.drawString(font, fps, sparkX + S2, textY, TEXT, true);
 		if (sparkW >= 90) {
-			String low = "1% " + Math.round(gov.hudOnePercentLowFps());
+			String low = "1% " + Math.round(Frames.low1());
 			c.drawString(font, low, sparkX + sparkW - S2 - font.width(low), textY, TEXT_DIM, true);
 		}
 	}

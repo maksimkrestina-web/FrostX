@@ -92,7 +92,7 @@
  			fail("chunks", t);
  		} finally {
 +			BufferUploader.invalidate(); // the game remembers which vertex array it bound last
- 			FrameProfiler.end(FrameProfiler.CHUNKS);
+ 			Phases.end(Phases.CHUNKS);
  		}
  	}
 @@ -229,15 +227,16 @@
@@ -100,14 +100,14 @@
  			fail("draw lists", t);
  		} finally {
 +			BufferUploader.invalidate();
- 			FrameProfiler.end(FrameProfiler.DRAW);
+ 			Phases.end(Phases.DRAW);
  		}
  	}
  
 -	public static void draw(ChunkSectionLayerGroup group) {
 +	public static void draw(RenderType layer, Matrix4fc projection) {
  		if (engine == null) return;
- 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		Phases.begin(Phases.DRAW);
  		try {
 -			pass.draw(engine, group);
 +			pass.draw(engine, layer, projection);

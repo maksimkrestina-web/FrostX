@@ -56,7 +56,7 @@
 +	/** Before anything is drawn. */
 +	public static void arrange() {
  		if (engine == null) return;
- 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		Phases.begin(Phases.DRAW);
  		try {
 -			pass.view(modelView);
  			engine.arrange();
@@ -74,7 +74,7 @@
 +
 +	static void draw(ChunkSectionLayer layer, RenderPass into, RenderPipeline game) {
  		if (engine == null) return;
- 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		Phases.begin(Phases.DRAW);
  		try {
 -			pass.draw(engine, group, sampler);
 +			pass.draw(engine, layer, into, game);

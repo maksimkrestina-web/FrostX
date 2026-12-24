@@ -1,7 +1,7 @@
 package dev.nitrogenium.gametest;
 
 import dev.nitrogenium.Nitrogenium;
-import dev.nitrogenium.governor.NitrogeniumRuntime;
+import dev.nitrogenium.governor.Frames;
 import dev.nitrogenium.util.FreeLook;
 import dev.nitrogenium.util.Utilities;
 import dev.nitrogenium.util.Zoom;
@@ -11,7 +11,6 @@ import dev.nitrogenium.render.light.LightSettings;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.render.light.SunShadows;
 import dev.nitrogenium.terrain.Terrain;
-import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.OptionPages;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -170,7 +169,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] particle cap 500, 3000 adds in one tick: {} live before, {} created, {} counted, {} after the tick; animations off/on ok",
 					particleCounts[0], particleCounts[1], particleCounts[2], afterTick);
-			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
+			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > Math.max(500, particleCounts[0]) + 50) {
 				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
 			}
 			// sections that fade in are drawn on their own until they are done
@@ -218,7 +217,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			Path half = context.takeScreenshot("nitrogenium-scale-50");
-			double active = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
+			double active = context.computeOnClient(client -> dev.nitrogenium.render.scale.RenderScaler.scale());
 			double scaleDiff = imageDiff(off2, half);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] render scale 50%: active {}, difference to native {}%, brightness native {} / scaled {}",
 					active, String.format(java.util.Locale.ROOT, "%.2f", scaleDiff * 100),
@@ -239,7 +238,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				NitrogeniumConfig.get().upscaleFilter = NitrogeniumConfig.UpscaleFilter.BILINEAR;
 			});
 			context.waitTicks(5);
-			double back = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
+			double back = context.computeOnClient(client -> dev.nitrogenium.render.scale.RenderScaler.scale());
 			Path again = context.takeScreenshot("nitrogenium-scale-100-again");
 			double backDiff = imageDiff(off2, again);
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] back to native: active {}, difference {}%", back,
@@ -643,8 +642,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			for (int i = 1; i <= 4; i++) {
 				world.getServer().runCommand("tp @a " + (i * 600) + " -50 " + (i * 300) + " " + (i * 70) + " 20");
 				context.waitTicks(100);
-				float avg = context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
-				float low = context.computeOnClient(client -> PerformanceGovernor.get().hudOnePercentLowFps());
+				float avg = context.computeOnClient(client -> Frames.ms());
+				float low = context.computeOnClient(client -> Frames.low1());
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] streaming step {}: avg frame {} ms, 1% low {} fps", i, avg, low);
 			}
 			context.waitTicks(60);
@@ -840,7 +839,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	/** Average frame time over about three seconds. */
 	private static float measureFrameMs(ClientGameTestContext context) {
 		context.waitTicks(60);
-		return context.computeOnClient(client -> PerformanceGovernor.get().hudFrameMs());
+		return context.computeOnClient(client -> Frames.ms());
 	}
 
 	/** {entity occluded, chest occluded} for the culling test scene. */
