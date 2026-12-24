@@ -1,4 +1,29 @@
-@@ -654,7 +654,7 @@
+@@ -444,9 +444,9 @@
+ 		lift = 0f;
+ 		if (k.moved) {
+ 			Vec3 by = k.state.getOffset(pos);
+-			dx += Math.round((float) by.x * 2048f);
+-			dy += Math.round((float) by.y * 2048f);
+-			dz += Math.round((float) by.z * 2048f);
++			dx = Math.round(fifteenths(x + (float) by.x) * 2048f);
++			dy = Math.round(fifteenths(y + (float) by.y) * 2048f);
++			dz = Math.round(fifteenths(z + (float) by.z) * 2048f);
+ 			lift = (float) by.y;
+ 		}
+ 		shiftXY = dx + (dy << 16);
+@@ -474,6 +474,11 @@
+ 				else flat(q, light(k, out(q) ? i + STEP[q.looks] : i));
+ 			}
+ 		}
++	}
++
++	/** The game keeps the place of a block in fifteenths. */
++	private static float fifteenths(float at) {
++		return Math.round(at * 15f) / 15f;
+ 	}
+ 
+ 	/** The variant of a model that belongs to this place. */
+@@ -654,7 +659,7 @@
  	/** Red in the lowest byte. */
  	private static int tinted(int grey, int tint) {
  		if (tint == -1) return grey * 0x010101;
@@ -7,7 +32,7 @@
  	}
  
  	private void put(Side q, int c0, int c1, int c2, int c3, int m0, int m1, int m2, int m3) {
-@@ -719,7 +719,7 @@
+@@ -719,7 +724,7 @@
  		int g = Packer.side(xyz[0], xyz[1], xyz[2], xyz[3], xyz[4], xyz[5], xyz[6], xyz[7], xyz[8], xyz[9], xyz[10], xyz[11]);
  		long p = quads.next(k.liquidLayer, g);
  		if (!wide) {
