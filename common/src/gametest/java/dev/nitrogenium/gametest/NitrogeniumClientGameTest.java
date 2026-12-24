@@ -122,7 +122,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					shots[i][k] = context.takeScreenshot("nitrogenium-world-" + backend.name().toLowerCase(java.util.Locale.ROOT) + "-" + k);
 				}
 				boolean engine = context.computeOnClient(client -> Terrain.active());
-				String state = context.computeOnClient(client -> String.valueOf(client.levelRenderer.getSectionStatistics()));
+				String state = context.computeOnClient(client -> String.valueOf(Terrain.statistics()));
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] world drawn by {}: engine {}, {}, frame {} ms", backend, engine, state,
 						String.format(java.util.Locale.ROOT, "%.2f", measureFrameMs(context)));
 				if (engine != (backend != NitrogeniumConfig.DrawBackend.VANILLA)) throw new AssertionError("Wrong renderer for " + backend);

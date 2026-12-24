@@ -31,15 +31,6 @@
  			});
  			String[] places = {"tp @a -2 -40 -2 -45 15", "tp @a 27 -45 0 60 -35"};
  			Path[][] shots = new Path[3][places.length];
-@@ -123,7 +131,7 @@
- 					shots[i][k] = context.takeScreenshot("nitrogenium-world-" + backend.name().toLowerCase(java.util.Locale.ROOT) + "-" + k);
- 				}
- 				boolean engine = context.computeOnClient(client -> Terrain.active());
--				String state = context.computeOnClient(client -> String.valueOf(client.levelRenderer.getSectionStatistics()));
-+				String state = context.computeOnClient(client -> String.valueOf(Terrain.statistics()));
- 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] world drawn by {}: engine {}, {}, frame {} ms", backend, engine, state,
- 						String.format(java.util.Locale.ROOT, "%.2f", measureFrameMs(context)));
- 				if (engine != (backend != NitrogeniumConfig.DrawBackend.VANILLA)) throw new AssertionError("Wrong renderer for " + backend);
 @@ -222,6 +230,16 @@
  			Path half = context.takeScreenshot("nitrogenium-scale-50");
  			double active = context.computeOnClient(client -> NitrogeniumRuntime.activeRenderScale());
