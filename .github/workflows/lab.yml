@@ -1,0 +1,16 @@
+name: Light lab
+on: { push: { branches: [ 'lab/port' ] } }
+permissions: { contents: write }
+jobs:
+  light:
+    strategy: { fail-fast: false, matrix: { mc: ['1.21.1','1.21.8','1.21.10','1.21.11','26.1','26.2','26.3','26.4'] } }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/mc.py assemble ${{ matrix.mc }} && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd build/mc/${{ matrix.mc }} && ./gradlew build
+      - run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; git init -q -b s; cp "$P"/build/mc/${{ matrix.mc }}/build/libs/*.jar .; echo "$GITHUB_SHA" > commit.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-port-${{ matrix.mc }}"
