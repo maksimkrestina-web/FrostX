@@ -825,12 +825,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(100); // Sodium has its own chunk pipeline; give it time instead
 			return;
 		}
+		int before = -1;
 		for (int second = 0; second <= 90; second += 5) {
 			String state = context.computeOnClient(client -> "complete=" + client.levelRenderer.hasRenderedAllSections() + " drawn=" + client.levelRenderer.countRenderedSections()
 					+ " " + (Terrain.active() ? Terrain.engine().state() : "the game's own"));
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} t={}s {}", label, second, state);
-			if (second >= 5 && context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()
-					&& client.levelRenderer.countRenderedSections() > 50)) return;
+			// few sections in sight are fine if it stays at them
+			int drawn = context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections() ? client.levelRenderer.countRenderedSections() : -1);
+			if (second >= 5 && (drawn > 50 || drawn > 0 && drawn == before)) return;
+			before = drawn;
 			context.waitTicks(100);
 		}
 		Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} never completed", label);
