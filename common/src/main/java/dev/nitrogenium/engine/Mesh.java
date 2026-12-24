@@ -9,7 +9,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class Mesh {
 	/** One layer: vertices grouped by side (see {@link Layer}). */
 	static final class Part {
-		long address;
+		long address, size;
 		int quads;
 		long low, high;
 		/** Sorted layers: where each quad is (x, y, z in the section), or null if their order never matters. */
@@ -48,6 +48,13 @@ public final class Mesh {
 	/** Place of this section in its region, as the vertices carry it. */
 	public int local() {
 		return slot & 255;
+	}
+
+	/** What has to go to the GPU. */
+	long bytes() {
+		long n = 0;
+		for (Part p : parts) if (p != null) n += p.size + (p.order != 0 ? p.quads * 24L : 0);
+		return n;
 	}
 
 	/** As if nothing had been done. */

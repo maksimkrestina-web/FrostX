@@ -255,9 +255,10 @@ public final class Engine implements AutoCloseable {
 		long most = (long) Math.max(400_000f, Math.min(4e6f, frameMillis * 1e6f * 0.12f));
 		for (Mesh m; (m = builders.doneUrgent.poll()) != null; ) install(m);
 		for (int i = 0; i < 4 || System.nanoTime() - start < most; i++) {
-			Mesh m = builders.done.poll();
-			if (m == null) break;
-			install(m);
+			Mesh m = builders.done.peek();
+			// never more than the GPU can take without the frame waiting for it
+			if (m == null || !painter.stream.fits(m.bytes())) break;
+			install(builders.done.poll());
 		}
 		for (Builders.Sort s; (s = builders.sorted.poll()) != null; ) {
 			Sorted o = sorted[s.slot];

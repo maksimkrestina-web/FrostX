@@ -46,8 +46,11 @@ public final class Mesher implements AutoCloseable {
 	private static final int[] STEP0 = new int[6], STEP1 = new int[6], STEP2 = new int[6], STEP3 = new int[6];
 	/** For each cell: which of the 27 sections, and the place in it (y, z, x: four bits each). */
 	private static final int[] PLACE = new int[SIZE];
+	/** The flags of a cell above {@link Look#SOLID}, one in every sixteenth bit. */
+	private static final long[] LANES = new long[64];
 
 	static {
+		for (int f = 0; f < 64; f++) LANES[f] = f & 1L | (f & Look.COVERS / Look.SOLID) << 15 | (long) (f & Look.SHOWN / Look.SOLID) << 28 | (long) (f & Look.HIDES / Look.SOLID) << 43;
 		for (int d = 0; d < 6; d++) {
 			STEP0[d] = STEP[Side.AROUND[d][0]];
 			STEP1[d] = STEP[Side.AROUND[d][1]];
@@ -77,7 +80,10 @@ public final class Mesher implements AutoCloseable {
 	private Look[] known = new Look[1024];
 	private final Store[] stores = new Store[27];
 	private final int[] raw = new int[4096];
+	/** A bit for each block of the section: nothing can be seen through it. */
 	private final long[] solid = new long[64];
+	/** The same for each row of sixteen (y * 16 + z): it fills its whole block, has something to draw, disappears behind such blocks. */
+	private final int[] covers = new int[256], shown = new int[256], hides = new int[256];
 
 	LiveRegion region;
 	int ox, oy, oz;
@@ -224,21 +230,25 @@ public final class Mesher implements AutoCloseable {
 		if (s.storage == null) {
 			int air = air();
 			for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) Arrays.fill(cells, INSIDE + y * PLANE + z * ROW, INSIDE + y * PLANE + z * ROW + 16, air);
+			Arrays.fill(shown, 0);
 			return true;
 		}
 		int[] raw = this.raw;
 		s.storage.unpack(raw);
 		int all = 0;
-		for (int n = 0; n < 4096; n += 16) {
-			int to = INSIDE + (n >> 8) * PLANE + (n >> 4 & 15) * ROW;
+		for (int n = 0, r = 0; n < 4096; n += 16, r++) {
+			int to = INSIDE + (r >> 4) * PLANE + (r & 15) * ROW;
 			long bits = 0;
 			for (int x = 0; x < 16; x++) {
 				int c = cell(s, raw[n + x]);
 				cells[to + x] = c;
 				all |= c;
-				bits |= (long) (c >>> 20 & 1) << x;
+				bits |= LANES[c >>> 20 & 63] << x;
 			}
-			solid[n >> 6] |= bits << (n & 48);
+			solid[r >> 2] |= (bits & 0xFFFF) << ((r & 3) << 4);
+			covers[r] = (int) (bits >>> 16) & 0xFFFF;
+			shown[r] = (int) (bits >>> 32) & 0xFFFF;
+			hides[r] = (int) (bits >>> 48);
 		}
 		return (all & Look.FOREIGN) == 0;
 	}
@@ -356,17 +366,36 @@ public final class Mesher implements AutoCloseable {
 	// ---- blocks to quads ----
 
 	private void draw() {
-		int[] cells = this.cells;
-		for (int y = 0, i = INSIDE; y < 16; y++, i += PLANE - 16 * ROW) {
-			for (int z = 0; z < 16; z++, i += ROW - 16) {
-				for (int x = 0; x < 16; x++, i++) {
-					int c = cells[i];
-					if ((c & Look.SHOWN) == 0) continue;
-					if ((c & Look.HIDES) != 0 && (cell(i - 1) & cell(i + 1) & cell(i - ROW) & cell(i + ROW) & cell(i - PLANE) & cell(i + PLANE) & Look.COVERS) != 0) continue;
-					block(look(c), i, x, y, z);
-				}
+		int[] cells = this.cells, covers = this.covers;
+		for (int r = 0; r < 256; r++) {
+			int todo = shown[r];
+			if (todo == 0) continue;
+			int y = r >> 4, z = r & 15, i = INSIDE + y * PLANE + z * ROW, c = covers[r];
+			// blocks in the middle of others; what is outside of the section is looked at only where it matters
+			int inside = hides[r] & (c << 1 | 1) & (c >> 1 | 0x8000) & (y == 0 ? 0xFFFF : covers[r - 16]) & (y == 15 ? 0xFFFF : covers[r + 16]) & (z == 0 ? 0xFFFF : covers[r - 1]) & (z == 15 ? 0xFFFF : covers[r + 1]);
+			todo &= ~inside;
+			if ((inside & 1) != 0 && (cell(i - 1) & Look.COVERS) == 0) todo |= 1;
+			if ((inside & 0x8000) != 0 && (cell(i + 16) & Look.COVERS) == 0) todo |= 0x8000;
+			if (y == 0) todo |= bare(inside, i - PLANE);
+			if (y == 15) todo |= bare(inside, i + PLANE);
+			if (z == 0) todo |= bare(inside, i - ROW);
+			if (z == 15) todo |= bare(inside, i + ROW);
+			while (todo != 0) {
+				int x = Integer.numberOfTrailingZeros(todo);
+				todo &= todo - 1;
+				block(look(cells[i + x]), i + x, x, y, z);
 			}
 		}
+	}
+
+	/** Which of these blocks are not covered by the row beginning there. */
+	private int bare(int blocks, int row) {
+		int bare = 0;
+		for (int b = blocks; b != 0; b &= b - 1) {
+			int x = Integer.numberOfTrailingZeros(b);
+			if ((cell(row + x) & Look.COVERS) == 0) bare |= 1 << x;
+		}
+		return bare;
 	}
 
 	private void block(Look k, int i, int x, int y, int z) {

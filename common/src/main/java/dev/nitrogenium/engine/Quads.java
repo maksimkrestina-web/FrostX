@@ -78,6 +78,7 @@ public final class Quads implements AutoCloseable {
 			if (bytes == 0) continue;
 			Mesh.Part part = new Mesh.Part();
 			part.quads = (int) (bytes / quad);
+			part.size = bytes;
 			long p = part.address = MemoryUtil.nmemAllocChecked(bytes);
 			mesh.parts[l] = part;
 			for (int g = 0; g < Layer.GROUPS; g++) {

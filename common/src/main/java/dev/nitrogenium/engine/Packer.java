@@ -28,7 +28,7 @@ public final class Packer {
 		int groups = Layer.GROUPS, stride = s.stride, p = s.position;
 		Mesh.Part part = new Mesh.Part();
 		part.quads = quads;
-		long size = (long) quads * format.quad, out = part.address = MemoryUtil.nmemAllocChecked(size);
+		long size = part.size = (long) quads * format.quad, out = part.address = MemoryUtil.nmemAllocChecked(size);
 		mesh.parts[layer] = part;
 		int section = mesh.local() << 24;
 		boolean wide = format == Format.WIDE;

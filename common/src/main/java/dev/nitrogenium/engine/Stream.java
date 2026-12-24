@@ -1,5 +1,6 @@
 package dev.nitrogenium.engine;
 
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
@@ -58,6 +59,13 @@ final class Stream {
 		}
 	}
 
+	/** Whether that much can be written without waiting for the GPU. */
+	boolean fits(long bytes) {
+		if (!mapped || bytes > size / 2) return true;
+		while (head + bytes + size / 8 - tail > size) if (!release(false)) return false;
+		return true;
+	}
+
 	private long room(long n) {
 		long at = head % size;
 		if (at + n > size) head += size - at; // not across the end
@@ -89,9 +97,13 @@ final class Stream {
 			if (!wait) return false;
 			mark(); // one frame alone filled the ring
 		}
-		int i = oldest;
-		int state = GL32.glClientWaitSync(fence[i], wait ? GL32.GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 1_000_000_000L : 0L);
-		if (state == GL32.GL_TIMEOUT_EXPIRED && !wait) return false;
+		int i = oldest, state;
+		do {
+			// as long as it takes: what is written over too early turns into torn blocks
+			state = GL32.glClientWaitSync(fence[i], wait ? GL32.GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 1_000_000_000L : 0L);
+			if (state == GL32.GL_TIMEOUT_EXPIRED && !wait) return false;
+		} while (state == GL32.GL_TIMEOUT_EXPIRED);
+		if (state == GL32.GL_WAIT_FAILED) GL11.glFinish();
 		if (wait) waits++;
 		GL32.glDeleteSync(fence[i]);
 		tail = end[i];
