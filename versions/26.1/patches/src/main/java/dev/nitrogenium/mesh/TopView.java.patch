@@ -1,0 +1,9 @@
+@@ -68,7 +68,7 @@
+ 	/** That colour at a place. Any thread. */
+ 	public int tint(ClientLevel level, BlockPos pos) {
+ 		Looks l = looks;
+-		return l == null || look == null ? -1 : l.colors.getColor(look.state, level, pos, tint);
++		return l == null || look == null || tint >= look.tints.length || look.tints[tint] == null ? -1 : look.tints[tint].colorInWorld(look.state, level, pos);
+ 	}
+ 
+ 	/** Main thread: looks at blocks somebody asked for, for about that long. */

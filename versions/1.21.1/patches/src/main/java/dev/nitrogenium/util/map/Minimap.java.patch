@@ -13,7 +13,7 @@
  import net.minecraft.client.renderer.texture.DynamicTexture;
  import net.minecraft.resources.ResourceLocation;
  import net.minecraft.world.entity.AgeableMob;
-@@ -66,7 +66,7 @@
+@@ -70,7 +70,7 @@
  		if (!NitrogeniumConfig.get().minimap || failed || client.level == null || client.player == null) return;
  		try {
  			if (texture == null) {
@@ -22,36 +22,43 @@
  				client.getTextureManager().register(ID, texture);
  			}
  			NativeImage img = texture.getPixels();
-@@ -78,7 +78,7 @@
- 			if (store == null || (store == composedStore && zoom == composedZoom && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
- 			store.compose(PIXELS, px - region / 2, pz - region / 2, region, region);
- 			for (int row = 0, i = 0; row < SIZE; row++) {
--				for (int col = 0; col < SIZE; col++, i++) img.setPixel(col, row, MASK[i] ? PIXELS[row / zoom * region + col / zoom] : 0);
-+				for (int col = 0; col < SIZE; col++, i++) Gfx.setPixel(img, col, row, MASK[i] ? PIXELS[row / zoom * region + col / zoom] : 0);
- 			}
- 			texture.upload();
- 			shownX = px;
-@@ -122,12 +122,12 @@
+@@ -106,7 +106,7 @@
+ 			COLUMN[col] = (int) (x / fine);
+ 			INSIDE[col] = (int) x - COLUMN[col] * fine;
+ 		}
+-		long at = img.getPointer();
++		long at = img.pixels;
+ 		for (int row = 0, i = 0; row < SIZE; row++) {
+ 			double z = (z0 - bz) * fine + row;
+ 			int line = (int) (z / fine), below = (int) z - line * fine;
+@@ -160,18 +160,18 @@
+ 		float cos = (float) Math.cos(ang), sin = (float) Math.sin(ang);
+ 
+ 		// between two ticks the player is on his way: the ground follows, as far as the frame hides its edge
+-		Vec3 now = client.player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(true));
++		Vec3 now = client.player.getPosition(client.getTimer().getGameTimeDeltaPartialTick(true));
+ 		double px = now.x, pz = now.z, py = now.y;
+ 		float gx = Math.clamp((float) (shownX - px) * scale, -1.5f, 1.5f), gz = Math.clamp((float) (shownZ - pz) * scale, -1.5f, 1.5f);
  
  		MapArt.drawFrame(c, false);
  		var m = c.pose();
 -		m.pushMatrix();
 -		m.translate(cx, cy);
 -		if (rotate) m.rotate(ang);
--		m.translate(-cx, -cy);
+-		m.translate(gx - cx, gz - cy);
 -		c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
 -		m.popMatrix();
 +		m.pushPose();
 +		m.translate(cx, cy, 0f);
 +		if (rotate) m.mulPose(com.mojang.math.Axis.ZP.rotation(ang));
-+		m.translate(-cx, -cy, 0f);
++		m.translate(gx - cx, gz - cy, 0f);
 +		Gfx.blit(c, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
 +		m.popPose();
  
- 		double px = client.player.getX(), pz = client.player.getZ();
- 		double py = client.player.getY();
-@@ -179,11 +179,11 @@
- 		// player arrow, off-centre by the distance walked since the last finished pass
+ 		// the block under the middle of the map
+ 		double ox = shownX - gx / scale, oz = shownZ - gz / scale;
+@@ -222,11 +222,11 @@
+ 		// player arrow: in the middle, except at high speed
  		float ax = (float) ((px - ox) * scale), az = (float) ((pz - oz) * scale);
  		float sx = cx + ax * cos - az * sin, sz = cy + ax * sin + az * cos;
 -		m.pushMatrix();

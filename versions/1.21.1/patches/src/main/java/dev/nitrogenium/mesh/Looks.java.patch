@@ -81,7 +81,7 @@
  	}
  
  	/** Any thread. */
-@@ -133,40 +144,49 @@
+@@ -138,40 +149,49 @@
  		boolean model = s.getRenderShape() == RenderShape.MODEL, foreign = false, hides = true;
  		Part[][] parts = NOTHING;
  		int[] upTo = null;
@@ -155,7 +155,7 @@
  		}
  		int kind = 0;
  		if (!liquid.isEmpty()) {
-@@ -175,19 +195,20 @@
+@@ -180,19 +200,20 @@
  			if (kind == 0 || FluidRenderHandlerRegistry.INSTANCE.getOverride(f) != null) foreign = true;
  			hides = false;
  		}
@@ -179,7 +179,7 @@
  		l.emission = s.getLightEmission();
  		if (!ask) {
  			l.open = s.getShadeBrightness(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-@@ -197,58 +218,51 @@
+@@ -202,58 +223,51 @@
  		l.moved = s.hasOffsetFunction();
  		l.leaves = block instanceof LeavesBlock;
  		l.entity = entity;
@@ -267,7 +267,7 @@
  			sides[d] = new Side[quads.size()];
  			for (int i = 0; i < sides[d].length; i++) sides[d][i] = side(quads.get(i));
  		}
-@@ -256,8 +270,13 @@
+@@ -261,8 +275,13 @@
  		return p;
  	}
  
@@ -282,7 +282,7 @@
  		if (from.length != 32) throw new Foreign("quads of another form");
  		float[] at = new float[12];
  		int[] uv = new int[4];
-@@ -268,7 +287,7 @@
+@@ -273,7 +292,7 @@
  			uv[v] = Packer.texture(Float.intBitsToFloat(from[n + 4])) | Packer.texture(Float.intBitsToFloat(from[n + 5])) << 16;
  			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
  		}

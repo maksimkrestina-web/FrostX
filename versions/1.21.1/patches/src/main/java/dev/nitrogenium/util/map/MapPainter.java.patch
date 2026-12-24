@@ -1,9 +1,9 @@
-@@ -44,7 +44,7 @@
- 		}
- 		BlockState state = world.getBlockState(pos.set(wx, y, wz));
- 		MapColor mc = state.getMapColor(world, pos);
--		for (int i = 0; i < 3 && mc == MapColor.NONE && y > world.getMinY(); i++) {
-+		for (int i = 0; i < 3 && mc == MapColor.NONE && y > world.getMinBuildHeight(); i++) {
- 			y--;
- 			state = world.getBlockState(pos.set(wx, y, wz));
- 			mc = state.getMapColor(world, pos);
+@@ -57,7 +57,7 @@
+ 	private boolean column(ClientLevel level, LevelChunk chunk, int x, int z, int top, boolean cave, int i) {
+ 		r = g = b = 0f;
+ 		left = 1f;
+-		int high = NONE, bottom = cave ? Math.max(level.getMinY(), top - DOWN) : level.getMinY(), seen = 0;
++		int high = NONE, bottom = cave ? Math.max(level.getMinBuildHeight(), top - DOWN) : level.getMinBuildHeight(), seen = 0;
+ 		boolean wet = false, water = false, whole = true, wall = false;
+ 		float wr = 0f, wg = 0f, wb = 0f;
+ 		for (int y = top; y >= bottom && left > 0.03f && seen < THROUGH; y--) {

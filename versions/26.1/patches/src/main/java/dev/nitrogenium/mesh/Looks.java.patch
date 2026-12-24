@@ -92,7 +92,7 @@
  			stillAnimation[i] = Animations.mask(still[i]);
  			flowingAnimation[i] = Animations.mask(flowing[i]);
  		}
-@@ -138,7 +149,7 @@
+@@ -143,7 +154,7 @@
  		BlockStateModel asked = null;
  		if (model) {
  			try {
@@ -101,7 +101,7 @@
  				if (m.getClass() == WeightedVariants.class) {
  					List<Weighted<BlockStateModel>> list = ((WeightedVariants) m).list.unwrap();
  					parts = new Part[list.size()][];
-@@ -174,7 +185,7 @@
+@@ -179,7 +190,7 @@
  		if (!liquid.isEmpty()) {
  			Fluid f = liquid.getType();
  			kind = f == Fluids.WATER || f == Fluids.FLOWING_WATER ? 1 : f == Fluids.LAVA || f == Fluids.FLOWING_LAVA ? 2 : 0;
@@ -110,7 +110,7 @@
  			hides = false;
  		}
  		boolean entity = s.hasBlockEntity(), drawn = asked != null || upTo != null || parts.length != 0 && parts[0].length != 0;
-@@ -186,7 +197,7 @@
+@@ -191,7 +202,7 @@
  		if (hides && !entity && !foreign) cell |= Look.HIDES;
  		if (ask) cell |= Look.ASK;
  		if (foreign) cell |= Look.FOREIGN;
@@ -119,7 +119,7 @@
  		Look l = new Look(this, s, cell);
  		l.covers = covers;
  		l.bare = bare;
-@@ -199,7 +210,8 @@
+@@ -204,7 +215,8 @@
  		l.moved = s.hasOffsetFunction();
  		l.leaves = block instanceof LeavesBlock;
  		l.entity = entity;
@@ -129,7 +129,7 @@
  		l.material = TerrainMaterial.classify(s);
  		l.parts = drawn && asked == null ? parts : null;
  		l.upTo = upTo;
-@@ -208,7 +220,7 @@
+@@ -213,7 +225,7 @@
  		l.stops = s.blocksMotion();
  		if (kind != 0) {
  			l.liquid = kind;
@@ -138,7 +138,7 @@
  			l.height = liquid.getOwnHeight();
  			for (int d = 0; d < 6; d++) if (Liquids.hides(s, d ^ 1, 1f)) l.holds |= 1 << d;
  		}
-@@ -217,9 +229,9 @@
+@@ -222,9 +234,9 @@
  
  	/** The parts of a model that looks the same everywhere, null if it does not. */
  	private Part[] same(BlockStateModel m) {
@@ -150,7 +150,7 @@
  		List<Part> all = new ArrayList<>();
  		for (BlockStateModel piece : ((MultiPartModel) m).models) {
  			Part[] some = same(piece);
-@@ -229,12 +241,18 @@
+@@ -234,12 +246,18 @@
  		return all.toArray(new Part[0]);
  	}
  
@@ -171,7 +171,7 @@
  			for (BlockStateModel piece : ((MultiPartModel) m).models) check(piece);
  		} else if (m.getClass() == WeightedVariants.class) {
  			for (Weighted<BlockStateModel> w : ((WeightedVariants) m).list.unwrap()) check(w.value());
-@@ -244,7 +262,7 @@
+@@ -249,7 +267,7 @@
  	}
  
  	/** A part of a model as the mesher wants it. Any thread. */
@@ -180,7 +180,7 @@
  		Part p = parts.get(from);
  		if (p != null) return p;
  		if (from.getClass() != SimpleModelWrapper.class || ((SimpleModelWrapper) from).quads().getClass() != QuadCollection.class) throw new Foreign(from.getClass().getName());
-@@ -270,7 +288,8 @@
+@@ -275,7 +293,8 @@
  			uv[v] = Packer.texture(UVPair.unpackU(t)) | Packer.texture(UVPair.unpackV(t)) << 16;
  			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
  		}

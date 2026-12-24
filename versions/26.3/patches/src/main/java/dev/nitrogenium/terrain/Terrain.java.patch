@@ -42,12 +42,12 @@
  
  	/** Whether it should. */
  	public static boolean wanted() {
--		return !failed && Compat.ownTerrain() && NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA && !GamePrograms.absent();
-+		return !failed && Compat.ownTerrain() && NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA;
+-		return !failed && Compat.ownTerrain() && DrawChoice.way() != NitrogeniumConfig.DrawWay.GAME && !GamePrograms.absent();
++		return !failed && Compat.ownTerrain() && DrawChoice.way() != NitrogeniumConfig.DrawWay.GAME;
  	}
  
  	/** Everything that an engine keeps for its whole life. */
-@@ -223,12 +217,11 @@
+@@ -227,12 +221,11 @@
  		}
  	}
  
@@ -62,7 +62,7 @@
  			engine.arrange();
  			Animations.shown(engine.animations());
  		} catch (Throwable t) {
-@@ -238,11 +231,16 @@
+@@ -242,11 +235,16 @@
  		}
  	}
  

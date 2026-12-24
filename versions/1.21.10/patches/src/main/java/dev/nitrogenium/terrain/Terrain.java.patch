@@ -23,16 +23,16 @@
  	/** Everything that an engine keeps for its whole life. */
  	private static String recipe(Minecraft client) {
  		NitrogeniumConfig cfg = NitrogeniumConfig.get();
--		return Lighting.running() + " " + cfg.drawBackend + " " + cfg.chunkUpdateThreads + " " + fade(client);
+-		return Lighting.running() + " " + DrawChoice.way() + " " + cfg.chunkUpdateThreads + " " + fade(client);
 -	}
 -
 -	private static int fade(Minecraft client) {
 -		return (int) (client.options.chunkSectionFadeInTime().get() * 1000.0);
-+		return Lighting.running() + " " + cfg.drawBackend + " " + cfg.chunkUpdateThreads;
++		return Lighting.running() + " " + DrawChoice.way() + " " + cfg.chunkUpdateThreads;
  	}
  
  	/** Before the world is looked at: whether all of it has to be built again, because of a setting or after a failure. */
-@@ -142,7 +137,6 @@
+@@ -146,7 +141,6 @@
  			o.biggestHeap = 32 << 20;
  			o.stream = 8 << 20;
  		}
@@ -40,7 +40,7 @@
  		return o;
  	}
  
-@@ -152,7 +146,7 @@
+@@ -156,7 +150,7 @@
  		engine = null;
  		host = null;
  		level = null;
@@ -49,7 +49,7 @@
  		pass = null;
  		if (e != null) e.close();
  		Animations.unknown();
-@@ -208,7 +202,7 @@
+@@ -212,7 +206,7 @@
  		Phases.begin(Phases.CHUNKS);
  		try {
  			Engine.View v = engine.view();
@@ -58,7 +58,7 @@
  			v.x = at.x;
  			v.y = at.y;
  			v.z = at.z;
-@@ -225,11 +219,11 @@
+@@ -229,11 +223,11 @@
  	}
  
  	/** Right before the first layer. {@code modelView}: turns positions relative to the camera. */
@@ -72,7 +72,7 @@
  			engine.arrange();
  			Animations.shown(engine.animations());
  		} catch (Throwable t) {
-@@ -239,11 +233,11 @@
+@@ -243,11 +237,11 @@
  		}
  	}
  

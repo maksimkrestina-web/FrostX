@@ -24,7 +24,7 @@
   */
  final class Painter {
  	/** Quads with an order of their own start after this many in their plain order (what one section can have, and more). */
-@@ -20,24 +25,24 @@
+@@ -20,14 +25,14 @@
  	final Gpu gpu;
  	final Stream stream;
  	/** Indices of {@link Layer#MOST} quads, 16 bits; and of sorted ones, 32 bits, the plain order first. */
@@ -44,6 +44,8 @@
  	/** Called when {@link #sortedIndices} is another buffer. */
  	Runnable moved = () -> {
  	};
+@@ -35,11 +40,11 @@
+ 	boolean single;
  	/** Calls of the last frame. */
  	int calls;
 +	private IntBuffer row;
@@ -55,7 +57,7 @@
  		long bytes = Layer.MOST * 12L, p = MemoryUtil.nmemAllocChecked(PLAIN * 24L);
  		for (int q = 0; q < Layer.MOST; q++) {
  			int v = q * 4;
-@@ -46,21 +51,20 @@
+@@ -48,21 +53,20 @@
  			MemoryUtil.memPutInt(a + 4, v + 2 | v + 2 << 16);
  			MemoryUtil.memPutInt(a + 8, v + 3 | v << 16);
  		}
@@ -87,7 +89,7 @@
  	}
  
  	/** Six indices of quad {@code q}, 32 bits each. */
-@@ -76,7 +80,6 @@
+@@ -78,7 +82,6 @@
  
  	/** The regions have other places in the world. */
  	void origins(Grid grid) {
@@ -95,7 +97,7 @@
  		long p = MemoryUtil.nmemAllocChecked(grid.regions * 16L);
  		for (int r = 0; r < grid.regions; r++) {
  			MemoryUtil.memPutInt(p + r * 16L, grid.regionX[r] << 7);
-@@ -94,12 +97,9 @@
+@@ -96,12 +99,9 @@
  		if (r != 0) return r;
  		// a bigger buffer with the same ranges in it
  		int old = sortedRanges.capacity(), size = Math.max(old * 2, old + quads * 2);
@@ -111,7 +113,7 @@
  		sortedIndices = bigger;
  		sortedRanges.grow(size);
  		moved.run();
-@@ -123,10 +123,66 @@
+@@ -125,10 +125,66 @@
  	/** {@code list}: where the commands were written. */
  	void draw(Layer layer, Batches b, int list, Grid grid, int from, int to) {
  		if (from >= to) return;
@@ -142,12 +144,12 @@
 +		long p = commands.address(list);
 +		int all = commands.size(list);
 +		long offsets = p + from * 8L, counts = p + all * 8L + from * 4L, bases = p + all * 12L + from * 4L;
-+		if (gpu.separate) {
++		if (gpu.separate && !single) {
 +			pass.multiDrawIndexed(PointerBuffer.create(offsets, count), MemoryUtil.memIntBuffer(counts, count), MemoryUtil.memIntBuffer(bases, count), count);
 +			calls++;
 +			return;
 +		}
-+		if (gpu.interleaved) {
++		if (gpu.interleaved && !single) {
 +			if (row == null || row.capacity() < count * 3) {
 +				if (row != null) MemoryUtil.memFree(row);
 +				row = MemoryUtil.memAllocInt(count * 6);
@@ -180,7 +182,7 @@
  			if (gpu.indirect) {
  				GL43.glMultiDrawElementsIndirect(GL11.GL_TRIANGLES, type, b.from[i] * 20L, b.count[i], 0);
  			} else {
-@@ -138,16 +194,12 @@
+@@ -147,16 +203,12 @@
  			}
  			calls++;
  		}
@@ -202,7 +204,7 @@
  	}
  
  	/** Between two frames. */
-@@ -158,11 +210,11 @@
+@@ -167,11 +219,11 @@
  	void close() {
  		stream.close();
  		commands.close();

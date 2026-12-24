@@ -1,0 +1,21 @@
+@@ -202,17 +202,17 @@
+ 	}
+ 
+ 	/** Adds a point of a texture to the sum; how much it hides of what is behind. */
+-	private static float look(Side q, float u, float v, float left, float[] sum) {
++	private static float look(Side side, float u, float v, float left, float[] sum) {
+ 		TextureAtlasSprite t = sprite(u, v);
+ 		if (t == null) return 0f;
+ 		SpriteContents c = t.contents();
+ 		NativeImage image = c.originalImage;
+ 		int x = Math.clamp((int) ((u - t.getU0()) / (t.getU1() - t.getU0()) * c.width()), 0, c.width() - 1);
+ 		int y = Math.clamp((int) ((v - t.getV0()) / (t.getV1() - t.getV0()) * c.height()), 0, c.height() - 1);
+-		int p = image.getPixel(x, y);
++		int q = image.getPixelRGBA(x, y), p = q & 0xFF00FF00 | q >> 16 & 255 | (q & 255) << 16;
+ 		float a = (p >>> 24) / 255f;
+ 		if (a < 0.1f) return 0f;
+-		int to = q.tint >= 0 ? 3 : 0;
++		int to = side.tint >= 0 ? 3 : 0;
+ 		sum[to] += left * a * light(p >> 16 & 255);
+ 		sum[to + 1] += left * a * light(p >> 8 & 255);
+ 		sum[to + 2] += left * a * light(p & 255);
