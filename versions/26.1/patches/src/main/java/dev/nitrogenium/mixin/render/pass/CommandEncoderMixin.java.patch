@@ -1,0 +1,22 @@
+@@ -7,7 +7,7 @@
+ import com.mojang.blaze3d.opengl.GlCommandEncoder;
+ import com.mojang.blaze3d.opengl.GlStateManager;
+ import com.mojang.blaze3d.opengl.GlTexture;
+-import com.mojang.blaze3d.systems.RenderPass;
++import com.mojang.blaze3d.systems.RenderPassBackend;
+ import com.mojang.blaze3d.textures.GpuTexture;
+ import com.mojang.blaze3d.textures.GpuTextureView;
+ import org.jspecify.annotations.Nullable;
+@@ -58,10 +58,10 @@
+ 		return framebuffer != 0;
+ 	}
+ 
+-	@Inject(method = "createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPass;",
++	@Inject(method = "createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPassBackend;",
+ 			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_glBindFramebuffer(II)V", shift = At.Shift.AFTER))
+ 	private void nitrogenium$remember(Supplier<String> name, GpuTextureView color, OptionalInt clearColor, @Nullable GpuTextureView depth, OptionalDouble clearDepth,
+-			CallbackInfoReturnable<RenderPass> cir) {
++			CallbackInfoReturnable<RenderPassBackend> cir) {
+ 		nitrogenium$last = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+ 		// only the full size of a texture is what clearing and showing it mean
+ 		nitrogenium$color = color.baseMipLevel() == 0 ? ((GlTexture) color.texture()).glId() : 0;

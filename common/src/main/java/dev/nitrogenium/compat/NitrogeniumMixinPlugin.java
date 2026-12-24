@@ -37,7 +37,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"anim.", new String[]{"sodium-extra"});
 
 	/** Everything that changes rendering or game behaviour; safe mode leaves all of these out. */
-	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "anim.", "util.", "world.", "inv."};
+	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "render.pass.", "anim.", "util.", "world.", "inv."};
 
 	/**
 	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would
@@ -46,6 +46,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 	private static final Map<String, String[]> HARD_CONFLICTS = Map.of(
 			"render.terrain.", new String[]{"sodium"},
 			"render.vertex.", new String[]{"sodium"},
+			"render.pass.", new String[]{"iris"},
 			"util.FramebufferOverride", new String[]{"iris"});
 
 	private NitrogeniumConfig config;

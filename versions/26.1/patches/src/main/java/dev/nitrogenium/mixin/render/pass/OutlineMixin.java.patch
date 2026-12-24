@@ -1,0 +1,18 @@
+@@ -4,7 +4,7 @@
+ import com.mojang.blaze3d.systems.CommandEncoder;
+ import com.mojang.blaze3d.textures.GpuTexture;
+ import net.minecraft.client.renderer.LevelRenderer;
+-import net.minecraft.client.renderer.state.LevelRenderState;
++import net.minecraft.client.renderer.state.level.LevelRenderState;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -27,7 +27,7 @@
+ 	private boolean nitrogenium$glows;
+ 
+ 	/** The only clearing in the pass of the blocks and mobs is that of the outlines. */
+-	@WrapWithCondition(method = "method_62214", at = @At(value = "INVOKE",
++	@WrapWithCondition(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
+ 			target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;ILcom/mojang/blaze3d/textures/GpuTexture;D)V"))
+ 	private boolean nitrogenium$needed(CommandEncoder encoder, GpuTexture color, int value, GpuTexture depth, double far) {
+ 		return nitrogenium$glows = levelRenderState.haveGlowingEntities;

@@ -1,17 +1,25 @@
-@@ -164,6 +164,12 @@
- 	private static Component shaderEnum(Enum<?> e) {
- 		return Component.translatable("nitrogenium.shader." + e.getDeclaringClass().getSimpleName().toLowerCase(Locale.ROOT)
+@@ -166,6 +166,12 @@
  				+ "." + e.name().toLowerCase(Locale.ROOT));
-+	}
-+
+ 	}
+ 
 +	/** Built-in shaders, render scale and the light overlay call OpenGL directly. */
 +	private static Component openGlStatus() {
 +		return dev.nitrogenium.compat.GlContext.available() ? Component.empty()
 +				: Component.translatable("nitrogenium.status.needs_opengl").withStyle(net.minecraft.ChatFormatting.GOLD);
- 	}
- 
++	}
++
  	/** Why the shaders are not running although they are switched on. */
-@@ -310,7 +316,7 @@
+ 	private static Component shaderStatus() {
+ 		String fail = Lighting.failure();
+@@ -183,6 +189,7 @@
+ 							sh().apply(v);
+ 							if (sh().enabled) Lighting.retry();
+ 						}, FREE, () -> Component.translatable("nitrogenium.shader.preset.custom")).withStatus(OptionPages::shaderStatus),
++				new VanillaOption("graphics_api", Options::preferredGraphicsBackend, FREE),
+ 				new CycleOption<>("shader_look", Arrays.asList(LightSettings.Look.values()), OptionPages::shaderEnum,
+ 						() -> sh().look, v -> sh().applyLook(v), FREE),
+ 				new BooleanOption("shader_auto_reduce", () -> sh().autoReduce, v -> sh().autoReduce = v, FREE),
+@@ -310,7 +317,7 @@
  							Impact.of(Level.HIGH, Target.GPU, Level.HIGH))
  							.withStatus(() -> dev.nitrogenium.compat.Compat.IRIS
  									? Component.translatable("nitrogenium.status.iris_scale").withStyle(net.minecraft.ChatFormatting.GOLD)
