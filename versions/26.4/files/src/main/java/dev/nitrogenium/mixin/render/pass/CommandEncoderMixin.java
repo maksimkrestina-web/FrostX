@@ -120,6 +120,14 @@ public abstract class CommandEncoderMixin {
 		return a.fboMipLevel() == 0 ? a.glId() : 0;
 	}
 
+	@Inject(method = "clearColorAndDepthTextures", at = @At("RETURN"))
+	private void nitrogenium$cleared(GpuTexture color, Vector4fc value, GpuTexture depth, double far, CallbackInfo ci) {
+		if (color.getMipLevels() != 1) return;
+		nitrogenium$last = stateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+		nitrogenium$color = ((GlTexture) color).glId();
+		nitrogenium$depth = ((GlTexture) depth).glId();
+	}
+
 	/** Whether the framebuffer drawn into last is still there and in place. */
 	@Unique
 	private boolean nitrogenium$inPlace() {

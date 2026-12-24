@@ -6,8 +6,8 @@
 +import com.mojang.blaze3d.platform.GlStateManager;
  import com.mojang.blaze3d.pipeline.RenderTarget;
  import com.mojang.blaze3d.pipeline.TextureTarget;
- import dev.nitrogenium.Nitrogenium;
-@@ -32,8 +31,6 @@
+ import com.mojang.blaze3d.systems.RenderSystem;
+@@ -33,8 +32,6 @@
  	private static boolean active;
  	/** The target holds light for the built-in shaders, not screen colours. */
  	private static boolean bright;
@@ -16,7 +16,7 @@
  	private static boolean failed;
  	private static double shown = 1;
  
-@@ -43,6 +40,8 @@
+@@ -44,6 +41,8 @@
  	/** Scale the world should use this frame. */
  	public static double wantedScale() {
  		if (!dev.nitrogenium.compat.Compat.renderScaleAllowed()) return 1.0;
@@ -25,7 +25,7 @@
  		return Math.max(MIN_SCALE, Math.min(1.0, Pace.scale()));
  	}
  
-@@ -64,8 +63,8 @@
+@@ -65,8 +64,8 @@
  				target = null;
  			}
  			boolean made = target == null || target.width != w || target.height != h;
@@ -36,7 +36,7 @@
  			if (made && light) Lighting.makeBright(target);
  			bright = light;
  		} catch (Throwable t) {
-@@ -74,6 +73,8 @@
+@@ -75,6 +74,8 @@
  			return;
  		}
  		active = true;
@@ -45,7 +45,7 @@
  		shown = (double) w / main.width;
  	}
  
-@@ -85,35 +86,27 @@
+@@ -86,46 +87,41 @@
  		RenderTarget dst = client.getMainRenderTarget();
  		if (src == null) return;
  		if (bright && Lighting.finish(dst)) {
@@ -59,13 +59,16 @@
  			GlStateManager._disableScissorTest();
  			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
  			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
- 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
--					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
--					dstTex, dst.width, dst.height)) {
--				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+-			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST) {
+-				int into = window(dst);
+-				if (dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height, dstTex, dst.width, dst.height, into)) {
+-					if (into == 0) GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+-					return;
+-				}
++			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
 +					&& dev.nitrogenium.render.post.Upscaler.upscale(src.getColorTextureId(), src.width, src.height,
-+					dst.getColorTextureId(), dst.width, dst.height)) {
- 				return;
++					dst.getColorTextureId(), dst.width, dst.height, window(dst))) {
++				return;
  			}
 -			if (readFbo == 0) {
 -				readFbo = GL30.glGenFramebuffers();
@@ -88,3 +91,20 @@
  		}
  	}
  
+ 	/**
+ 	 * Clears the window's picture, which leaves it in place: the world and then the interface go into it in one pass. The
+-	 * framebuffer that is in place, or 0 if the game took it away again.
++	 * framebuffer that is in place.
+ 	 */
+ 	private static int window(RenderTarget to) {
+-		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(to.getColorTexture(), 0, to.getDepthTexture(), 1.0);
+-		return GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
++		to.bindWrite(true);
++		GlStateManager._disableScissorTest();
++		GlStateManager._depthMask(true);
++		GlStateManager._clearDepth(1.0);
++		GlStateManager._clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
++		return to.frameBufferId;
+ 	}
+ 
+ 	/** While the world renders at reduced resolution this replaces the main framebuffer. */

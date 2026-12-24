@@ -39,7 +39,16 @@
  	private void nitrogenium$remember(RenderPassDescriptor pass, CallbackInfoReturnable<RenderPassBackend> cir) {
  		nitrogenium$last = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
  		// only the full size of a texture is what clearing and showing it mean
-@@ -81,7 +81,7 @@
+@@ -65,7 +65,7 @@
+ 		nitrogenium$depth = depth == null || depth.textureView().baseMipLevel() != 0 ? 0 : ((GlTexture) depth.textureView().texture()).glId();
+ 	}
+ 
+-	@Inject(method = "clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/textures/GpuTexture;D)V", at = @At("RETURN"))
++	@Inject(method = "clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V", at = @At("RETURN"))
+ 	private void nitrogenium$cleared(GpuTexture color, Vector4fc value, GpuTexture depth, double far, CallbackInfo ci) {
+ 		if (color.getMipLevels() != 1) return;
+ 		nitrogenium$last = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+@@ -89,7 +89,7 @@
  		ci.cancel();
  	}
  
@@ -48,7 +57,7 @@
  	private boolean nitrogenium$show(DirectStateAccess access, int framebuffer, int color, int depth, int level, int target) {
  		nitrogenium$straight = color == nitrogenium$color && nitrogenium$inPlace();
  		if (nitrogenium$straight && nitrogenium$depth != 0) {
-@@ -93,7 +93,7 @@
+@@ -101,7 +101,7 @@
  	}
  
  	/** Whatever draws over the finished picture before it is shown finds the window in place, as always. */

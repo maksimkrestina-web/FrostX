@@ -6,7 +6,7 @@
  import com.mojang.renderpearl.api.GpuFormat;
  import com.mojang.renderpearl.backend.opengl.GlTexture;
  import com.mojang.blaze3d.pipeline.RenderTarget;
-@@ -92,33 +92,33 @@
+@@ -93,19 +93,19 @@
  		RenderTarget dst = client.gameRenderer.mainRenderTarget();
  		if (src == null) return;
  		if (bright && Lighting.finish(dst)) {
@@ -21,14 +21,15 @@
 +			GlStateCache.gl()._disableScissorTest();
  			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
  			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
- 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
- 					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
- 					dstTex, dst.width, dst.height)) {
--				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
-+				GlStateCache.gl()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
- 				return;
+ 			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST) {
+ 				int into = window(dst);
+ 				if (dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height, dstTex, dst.width, dst.height, into)) {
+-					if (into == 0) GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
++					if (into == 0) GlStateCache.gl()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+ 					return;
+ 				}
  			}
- 			if (readFbo == 0) {
+@@ -113,14 +113,14 @@
  				readFbo = GL30.glGenFramebuffers();
  				drawFbo = GL30.glGenFramebuffers();
  			}
@@ -46,3 +47,12 @@
  		} catch (Throwable t) {
  			disable("upscaling failed", t);
  		}
+@@ -132,7 +132,7 @@
+ 	 */
+ 	private static int window(RenderTarget to) {
+ 		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(to.getColorTexture(), new org.joml.Vector4f(), to.getDepthTexture(), 0.0);
+-		return GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
++		return GlStateCache.gl().getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+ 	}
+ 
+ 	/** While the world renders at reduced resolution this replaces the main framebuffer. */

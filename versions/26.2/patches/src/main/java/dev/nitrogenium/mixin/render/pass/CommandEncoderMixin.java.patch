@@ -37,7 +37,7 @@
  	/** The framebuffer that was drawn into last, and the textures in it. */
  	@Unique
  	private int nitrogenium$last, nitrogenium$color, nitrogenium$depth;
-@@ -50,22 +45,24 @@
+@@ -50,26 +45,29 @@
  	@Unique
  	private Boolean nitrogenium$forgets;
  
@@ -69,8 +69,15 @@
 +		nitrogenium$depth = depth == null || depth.textureView().baseMipLevel() != 0 ? 0 : ((GlTexture) depth.textureView().texture()).glId();
  	}
  
- 	/** Whether the framebuffer drawn into last is still there and in place. */
-@@ -76,7 +73,7 @@
+-	@Inject(method = "clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;ILcom/mojang/blaze3d/textures/GpuTexture;D)V", at = @At("RETURN"))
+-	private void nitrogenium$cleared(GpuTexture color, int value, GpuTexture depth, double far, CallbackInfo ci) {
++	@Inject(method = "clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/textures/GpuTexture;D)V", at = @At("RETURN"))
++	private void nitrogenium$cleared(GpuTexture color, Vector4fc value, GpuTexture depth, double far, CallbackInfo ci) {
++		if (color.getMipLevels() != 1) return;
+ 		nitrogenium$last = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+ 		nitrogenium$color = ((GlTexture) color).glId();
+ 		nitrogenium$depth = ((GlTexture) depth).glId();
+@@ -83,7 +81,7 @@
  
  	@Inject(method = "clearDepthTexture", at = @At("HEAD"), cancellable = true)
  	private void nitrogenium$clearInPlace(GpuTexture depth, double value, CallbackInfo ci) {

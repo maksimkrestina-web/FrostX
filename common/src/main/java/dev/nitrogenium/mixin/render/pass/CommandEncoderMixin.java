@@ -68,6 +68,13 @@ public abstract class CommandEncoderMixin {
 		nitrogenium$depth = depth == null ? 0 : ((GlTexture) depth.texture()).glId();
 	}
 
+	@Inject(method = "clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;ILcom/mojang/blaze3d/textures/GpuTexture;D)V", at = @At("RETURN"))
+	private void nitrogenium$cleared(GpuTexture color, int value, GpuTexture depth, double far, CallbackInfo ci) {
+		nitrogenium$last = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+		nitrogenium$color = ((GlTexture) color).glId();
+		nitrogenium$depth = ((GlTexture) depth).glId();
+	}
+
 	/** Whether the framebuffer drawn into last is still there and in place. */
 	@Unique
 	private boolean nitrogenium$inPlace() {

@@ -4,17 +4,16 @@
 
 A Fabric mod for Minecraft Java Edition made for phones first: Zalith, Amethyst, PojavLauncher, Fold Craft Launcher, MojoLauncher. It works on PC too.
 
-It draws the world with fewer commands, removes hitches while chunks load, watches the phone's temperature and adds useful small things. **How many FPS that is worth on your device, the mod measures itself** (see below).
+It draws the world with an engine of its own, builds chunks faster than the game, watches the phone's temperature and adds useful small things. **How many FPS that is worth on your device, the mod measures itself** (see below).
 
 ## Versions
 
-| Minecraft | Java | World rendering |
-|---|---|---|
-| 1.21.1 · 1.21.8 · 1.21.10 · 1.21.11 | 21 | neighbouring chunks are drawn together |
-| 26.1.2 · 26.2 · 26.3 | 25 | the same; on 26.3 only where the driver cannot do it itself |
-| 26.4.1 | 25 | vanilla with face culling; shaders and shadows need OpenGL |
+| Minecraft | Java |
+|---|---|
+| 1.21.1 · 1.21.8 · 1.21.10 · 1.21.11 | 21 |
+| 26.1.2 · 26.2 · 26.3 · 26.4.1 | 25 |
 
-The built-in shaders do not run on Vulkan.
+Every version has the same features. Since 26.2 the game can also draw with Vulkan: the world engine works there too, but the built-in shaders and a lower render scale need OpenGL. Minecraft 26.4 picks Vulkan by itself; the switch is in the mod's settings, on the Shaders page.
 
 ## Installation
 
@@ -38,11 +37,12 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 ## What it does
 
 **Speed**
-- Neighbouring chunks share one draw command; faces and chunks that cannot be seen are skipped.
-- Mobs, chests and signs behind walls are not drawn.
-- Chunks are uploaded a little at a time, those in front of you first.
+- A world engine of its own: everything in sight goes to the graphics card in a few commands. Chunks and faces that cannot be seen are not drawn.
+- A chunk builder of its own: blocks, light and water look exactly as the game draws them and are ready several times sooner.
+- Chests, signs, beds and heads are put together once instead of in every frame. What is behind a wall is not drawn.
+- Less needless work in every frame: the picture is not written out and read back between passes, which matters to the graphics cores of phones.
 - The world can be rendered at a lower resolution while the interface stays sharp.
-- A governor lowers heavy effects when FPS drops or the phone gets hot, and brings them back later.
+- A governor holds the frame rate you ask for: it finds the resolution that fits at once, thins out particles, and gives everything back as soon as there is room. It never touches your game settings.
 - On Pojav-family launchers the mod writes Java memory settings into the profile (can be switched off).
 
 **Shaders without Iris:** a real sun with shadows of blocks and creatures, sky and air, volumetric clouds, water with waves and reflections, coloured light, moving leaves and grass, beams of light, soft edges. The same on every version. Made for PCs with a graphics card. Off by default, and not tuned for phones.

@@ -5,7 +5,7 @@
  import com.mojang.blaze3d.opengl.GlStateManager;
  import com.mojang.blaze3d.opengl.GlTexture;
  import com.mojang.blaze3d.pipeline.RenderTarget;
-@@ -42,7 +43,7 @@
+@@ -43,7 +44,7 @@
  
  	/** Scale the world should use this frame. */
  	public static double wantedScale() {
@@ -14,7 +14,7 @@
  		return Math.max(MIN_SCALE, Math.min(1.0, Pace.scale()));
  	}
  
-@@ -55,17 +56,20 @@
+@@ -56,17 +57,20 @@
  			shown = 1;
  			return;
  		}
@@ -38,7 +38,7 @@
  			} else if (made) {
  				target.resize(w, h);
  			}
-@@ -85,7 +89,7 @@
+@@ -86,7 +90,7 @@
  		if (!active) return;
  		active = false;
  		TextureTarget src = target;
@@ -47,3 +47,12 @@
  		if (src == null) return;
  		if (bright && Lighting.finish(dst)) {
  			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+@@ -127,7 +131,7 @@
+ 	 * framebuffer that is in place, or 0 if the game took it away again.
+ 	 */
+ 	private static int window(RenderTarget to) {
+-		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(to.getColorTexture(), 0, to.getDepthTexture(), 1.0);
++		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(to.getColorTexture(), new org.joml.Vector4f(), to.getDepthTexture(), 0.0);
+ 		return GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+ 	}
+ 

@@ -31,12 +31,17 @@ public final class Upscaler {
 	 * private framebuffer only for the draw and detached again.
 	 */
 	public static boolean upscale(int srcTex, int sw, int sh, int dstTex, int dw, int dh) {
+		return upscale(srcTex, sw, sh, dstTex, dw, dh, 0);
+	}
+
+	/** @param into the framebuffer that holds {@code dstTex}, if there is one that should stay in place; otherwise 0 */
+	public static boolean upscale(int srcTex, int sw, int sh, int dstTex, int dw, int dh, int into) {
 		if (broken || srcTex == 0 || dstTex == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
 		GlState.save(1);
 		try {
 			if (program == null) init();
-			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, dstTex, 0);
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, into != 0 ? into : fbo);
+			if (into == 0) GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, dstTex, 0);
 			if (!verified) {
 				// errors left behind by earlier code are not ours: drain them before checking
 				for (int i = 0; i < 16 && GL11.glGetError() != GL11.GL_NO_ERROR; i++) {
@@ -57,7 +62,7 @@ public final class Upscaler {
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			GL33.glBindSampler(0, 0);
 			// the destination belongs to the game and is recreated on resize: never keep it attached
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
+			if (into == 0) GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
 			if (!verified) {
 				int err = GL11.glGetError();
 				if (err != GL11.GL_NO_ERROR) throw new IllegalStateException("GL error 0x" + Integer.toHexString(err));

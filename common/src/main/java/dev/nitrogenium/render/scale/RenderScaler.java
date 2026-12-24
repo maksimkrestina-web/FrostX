@@ -4,6 +4,7 @@ import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.config.NitrogeniumConfig.UpscaleFilter;
@@ -94,11 +95,12 @@ public final class RenderScaler {
 			GlStateManager._disableScissorTest();
 			// "Smooth": clamped bicubic in a shader (crisp edges, no halos); falls back to the bilinear
 			// blit below if it cannot run. "Pixelated" stays a nearest-neighbour blit.
-			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST
-					&& dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height,
-					dstTex, dst.width, dst.height)) {
-				GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
-				return;
+			if (NitrogeniumConfig.get().upscaleFilter != UpscaleFilter.NEAREST) {
+				int into = window(dst);
+				if (dev.nitrogenium.render.post.Upscaler.upscale(srcTex, src.width, src.height, dstTex, dst.width, dst.height, into)) {
+					if (into == 0) GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+					return;
+				}
 			}
 			if (readFbo == 0) {
 				readFbo = GL30.glGenFramebuffers();
@@ -115,6 +117,15 @@ public final class RenderScaler {
 		} catch (Throwable t) {
 			disable("upscaling failed", t);
 		}
+	}
+
+	/**
+	 * Clears the window's picture, which leaves it in place: the world and then the interface go into it in one pass. The
+	 * framebuffer that is in place, or 0 if the game took it away again.
+	 */
+	private static int window(RenderTarget to) {
+		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(to.getColorTexture(), 0, to.getDepthTexture(), 1.0);
+		return GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
 	}
 
 	/** While the world renders at reduced resolution this replaces the main framebuffer. */
