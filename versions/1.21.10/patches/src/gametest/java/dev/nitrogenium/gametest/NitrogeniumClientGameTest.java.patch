@@ -18,7 +18,7 @@
  			// the loading screen's background blur takes seconds per frame on a software GPU, and the
  			// game test runs client and server in lock-step, so world generation crawls without this
  			client.options.menuBackgroundBlurriness().set(0);
-@@ -173,20 +164,15 @@
+@@ -173,19 +164,13 @@
  			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
  				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
  			}
@@ -42,27 +42,12 @@
 +			waitForTerrain(context, "leaves-fancy");
 +			context.waitTicks(20);
  			long leavesOn = context.computeOnClient(client -> Terrain.engine().bytes()[1]);
-+			String leavesStats0 = dev.nitrogenium.compat.Leaves.stats();
  			context.runOnClient(client -> {
  				NitrogeniumConfig.get().leavesCulling = false;
- 				Terrain.requestReload();
-@@ -195,6 +181,7 @@
- 			waitForTerrain(context, "leaves-off");
- 			context.waitTicks(20);
- 			long leavesOff = context.computeOnClient(client -> Terrain.engine().bytes()[1]);
-+			String leavesStats1 = dev.nitrogenium.compat.Leaves.stats();
- 			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
- 			context.runOnClient(client -> {
- 				NitrogeniumConfig.get().leavesCulling = true;
-@@ -203,9 +190,12 @@
- 			context.waitTicks(10);
- 			waitForTerrain(context, "leaves-on");
- 			context.waitTicks(20);
--			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
-+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}% ({})",
+@@ -206,6 +191,9 @@
+ 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
  					leavesOn / 1024, leavesOff / 1024,
--					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
-+					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), leavesStats0 + " / " + leavesStats1 + " / " + dev.nitrogenium.compat.Leaves.stats());
+ 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
 +			context.runOnClient(client -> client.options.graphicsMode().set(graphicsBefore));
 +			context.waitTicks(10);
 +			waitForTerrain(context, "leaves-restore");

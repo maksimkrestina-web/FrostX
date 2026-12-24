@@ -4,9 +4,9 @@
 -import com.mojang.blaze3d.buffers.GpuBufferSlice;
 +import com.mojang.blaze3d.vertex.BufferUploader;
  import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.anim.Animations;
  import dev.nitrogenium.compat.Compat;
- import dev.nitrogenium.compat.GamePrograms;
-@@ -18,9 +18,7 @@
+@@ -21,9 +21,7 @@
  import net.minecraft.client.Camera;
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.multiplayer.ClientLevel;
@@ -17,7 +17,7 @@
  import net.minecraft.client.renderer.culling.Frustum;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
-@@ -29,7 +27,6 @@
+@@ -32,7 +30,6 @@
  import net.minecraft.world.phys.Vec3;
  import org.joml.Matrix4fc;
  
@@ -25,7 +25,7 @@
  import java.util.function.Consumer;
  
  /**
-@@ -49,11 +46,8 @@
+@@ -52,11 +49,8 @@
  	private static String made = "";
  	private static float fog = 1e6f;
  
@@ -38,9 +38,9 @@
  
  	private Terrain() {
  	}
-@@ -95,15 +89,17 @@
- 		try {
+@@ -101,15 +95,17 @@
  			if (engine != null && Terrain.level == level && Terrain.distance == distance && made.equals(recipe)) {
+ 				host.renew();
  				engine.clear();
 +				BufferUploader.invalidate();
  				return true;
@@ -57,7 +57,7 @@
  			return true;
  		} catch (Throwable t) {
  			fail("start", t);
-@@ -121,7 +117,7 @@
+@@ -127,7 +123,7 @@
  		o.sorted = new boolean[n];
  		o.formats = new Format[n];
  		for (int i = 0; i < n; i++) {
@@ -66,15 +66,15 @@
  			o.formats[i] = light || o.sorted[i] ? Format.WIDE : Format.NARROW;
  		}
  		o.threads = ThreadBudget.workerThreads(cfg, env);
-@@ -143,6 +139,7 @@
+@@ -149,6 +145,7 @@
  		if (pass != null) pass.close();
  		pass = null;
  		if (e != null) e.close();
 +		BufferUploader.invalidate();
+ 		Animations.unknown();
  	}
  
- 	private static void fail(String what, Throwable t) {
-@@ -163,9 +160,9 @@
+@@ -170,9 +167,9 @@
  
  	// ---- what the game tells ----
  
@@ -87,7 +87,7 @@
  	}
  
  	public static void dirty(int x, int y, int z, boolean byPlayer) {
-@@ -207,6 +204,7 @@
+@@ -214,6 +211,7 @@
  		} catch (Throwable t) {
  			fail("chunks", t);
  		} finally {
@@ -95,7 +95,7 @@
  			FrameProfiler.end(FrameProfiler.CHUNKS);
  		}
  	}
-@@ -222,15 +220,16 @@
+@@ -229,15 +227,16 @@
  		} catch (Throwable t) {
  			fail("draw lists", t);
  		} finally {

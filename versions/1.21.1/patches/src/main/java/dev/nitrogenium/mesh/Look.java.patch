@@ -1,0 +1,30 @@
+@@ -1,6 +1,5 @@
+ package dev.nitrogenium.mesh;
+ 
+-import net.minecraft.client.renderer.block.model.BlockStateModel;
+ import net.minecraft.world.level.block.state.BlockState;
+ 
+ /** A block state as the mesher sees it. Made once, see {@link Looks}. */
+@@ -21,6 +20,8 @@
+ 	final int cell;
+ 	/** Sides (a bit for each) that it fills completely, and those where it leaves everything open. */
+ 	int covers, bare;
++	/** Sides where it has no shape at all: nothing can hide them but a whole block. */
++	int thin;
+ 	/** How bright a corner next to it is. */
+ 	float open = 1f;
+ 	int emission;
+@@ -34,8 +35,11 @@
+ 	Part[][] parts;
+ 	/** For the choice: weights added up. */
+ 	int[] upTo;
+-	/** A model that has to be asked for its parts at every place. */
+-	BlockStateModel model;
++	/** A model of several pieces, each with variants of its own: the variants of each piece, their weights added up. */
++	Part[][] pieces;
++	int[][] pieceUpTo;
++	/** Its corners are shaded by the blocks around. */
++	boolean smooth;
+ 
+ 	/** Water 1, lava 2, 0 without a liquid. */
+ 	int liquid, liquidLayer;

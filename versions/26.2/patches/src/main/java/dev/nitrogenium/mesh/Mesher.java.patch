@@ -1,0 +1,52 @@
+@@ -10,7 +10,6 @@
+ import dev.nitrogenium.render.terrain.TerrainMaterial;
+ import dev.nitrogenium.terrain.LiveRegion;
+ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+-import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.client.color.block.BlockTintSource;
+ import net.minecraft.client.renderer.block.BlockModelLighter;
+ import net.minecraft.client.renderer.block.FluidRenderer;
+@@ -19,6 +18,7 @@
+ import net.minecraft.client.renderer.chunk.SectionCompiler;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.util.BitStorage;
++import net.minecraft.util.LightCoordsUtil;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+@@ -312,8 +312,8 @@
+ 
+ 	/** Light of a cell as if this block were in it. */
+ 	private int light(Look k, int i) {
+-		if (light.byGame) return LevelRenderer.getLightCoords(LevelRenderer.BrightnessGetter.DEFAULT, region, k.state, place(i));
+-		if ((k.cell & Look.ASK) != 0 ? k.state.emissiveRendering(region, place(i)) : k.glows) return 0xF000F0;
++		if (light.byGame) return LightCoordsUtil.getLightCoords(LightCoordsUtil.BrightnessGetter.DEFAULT, region, k.state, place(i));
++		if (k.glows) return 0xF000F0;
+ 		int p = PLACE[i], l = light.at(p >> 12, p & 15, p >> 8 & 15, p >> 4 & 15);
+ 		return (l & 0xF0) < k.emission << 4 ? l & 0xF00000 | k.emission << 4 : l;
+ 	}
+@@ -369,16 +369,16 @@
+ 		l3 = blend(m3, m1, m13, own);
+ 	}
+ 
+-	/** Where none comes from a neighbour the block's own light counts, for lamps and the sky apart. Not in the dark. */
++	/** Where none comes from a neighbour the block's own light counts. Not in the dark. */
+ 	private static int blend(int a, int b, int c, int own) {
+ 		if ((own >> 20 & 15) > 2 || (own >> 4 & 15) > 2) {
+-			int sky = own & 0xFF0000, lamp = own & 0xFF;
+-			if ((a & 0xF00000) == 0) a |= sky;
+-			if ((a & 0xF0) == 0) a |= lamp;
+-			if ((b & 0xF00000) == 0) b |= sky;
+-			if ((b & 0xF0) == 0) b |= lamp;
+-			if ((c & 0xF00000) == 0) c |= sky;
+-			if ((c & 0xF0) == 0) c |= lamp;
++			int sky = own & 0xFF0000;
++			if (a == 0) a = own;
++			else if ((a & 0xF00000) == 0) a |= sky;
++			if (b == 0) b = own;
++			else if ((b & 0xF00000) == 0) b |= sky;
++			if (c == 0) c = own;
++			else if ((c & 0xF00000) == 0) c |= sky;
+ 		}
+ 		return a + b + c + own >> 2 & 0xFF00FF;
+ 	}

@@ -5,15 +5,16 @@
 +import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 +import com.mojang.blaze3d.vertex.VertexConsumer;
 +import com.mojang.blaze3d.vertex.VertexMultiConsumer;
+ import dev.nitrogenium.cull.Hidden;
+ import dev.nitrogenium.render.still.StillModels;
  import dev.nitrogenium.terrain.Terrain;
- import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
- import net.minecraft.client.Camera;
-@@ -9,16 +12,15 @@
+@@ -11,17 +14,15 @@
  import net.minecraft.client.renderer.CloudRenderer;
  import net.minecraft.client.renderer.ItemBlockRenderTypes;
  import net.minecraft.client.renderer.LevelRenderer;
 +import net.minecraft.client.renderer.MultiBufferSource;
  import net.minecraft.client.renderer.SectionOcclusionGraph;
+-import net.minecraft.client.renderer.SubmitNodeStorage;
  import net.minecraft.client.renderer.ViewArea;
  import net.minecraft.client.renderer.WorldBorderRenderer;
  import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -27,7 +28,7 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.server.level.BlockDestructionProgress;
-@@ -114,8 +116,8 @@
+@@ -117,8 +118,8 @@
  		ci.cancel();
  	}
  
@@ -38,7 +39,7 @@
  		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
  		if (viewArea != null) return;
  		Vec3 at = camera.getPosition();
-@@ -142,23 +144,25 @@
+@@ -145,29 +146,27 @@
  		cir.setReturnValue(Terrain.SECTIONS);
  	}
  
@@ -48,7 +49,7 @@
 +	private void nitrogenium$blockEntities(PoseStack pose, MultiBufferSource.BufferSource buffers, MultiBufferSource.BufferSource cracks, Camera camera, float partial, CallbackInfo ci) {
  		if (viewArea != null) return;
  		Vec3 at = camera.getPosition();
- 		Terrain.blockEntities(e -> {
+ 		Terrain.blockEntities(at, partial, destructionProgress, e -> {
 -			ModelFeatureRenderer.CrumblingOverlay cracks = null;
 -			if (!destructionProgress.isEmpty()) {
 -				BlockPos pos = e.getBlockPos();
@@ -75,5 +76,12 @@
 +			blockEntityRenderDispatcher.render(e, partial, pose, source);
 +			pose.popPose();
  		});
+-	}
+-
+-	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
+-	private void nitrogenium$still(PoseStack pose, LevelRenderState state, SubmitNodeStorage to, CallbackInfo ci) {
+-		if (viewArea == null) StillModels.submit(to);
++		StillModels.submit(buffers);
  	}
  
+ 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)

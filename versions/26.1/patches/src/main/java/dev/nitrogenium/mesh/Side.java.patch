@@ -1,0 +1,19 @@
+@@ -26,6 +26,8 @@
+ 	final boolean flat, edge;
+ 	/** Does not fill the block's side: how much each vertex has of the four corners, four numbers for each. Null if it does. */
+ 	final float[] shares;
++	/** The layer it is drawn in. */
++	final int layer;
+ 	/** Which tint it takes, -1 for none. */
+ 	final int tint;
+ 	/** Light of its own. */
+@@ -36,7 +38,8 @@
+ 	final float nx, ny, nz, y0, y1, y2, y3;
+ 
+ 	/** @param at x y z of the four vertices */
+-	Side(float[] at, int[] uv, int looks, boolean shaded, int tint, int emission, long animated) {
++	Side(float[] at, int[] uv, int looks, boolean shaded, int layer, int tint, int emission, long animated) {
++		this.layer = layer;
+ 		this.looks = looks;
+ 		this.tint = tint;
+ 		this.emission = emission;

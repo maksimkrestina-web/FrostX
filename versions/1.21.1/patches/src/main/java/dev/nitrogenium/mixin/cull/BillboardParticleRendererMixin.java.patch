@@ -1,7 +1,7 @@
 @@ -11,14 +11,14 @@
  
  /**
-  * Particle distance limit (thinning out over its last quarter, see OcclusionCuller#particleVisible).
+  * Particle distance limit (thinning out over its last quarter, see {@link Particles#shown}).
 - * 1.21.8 draws particles straight from the engine's per-type queues: the particle's own draw call is
 + * 1.21.1 draws particles straight from the engine's per-type queues: the particle's own draw call is
   * skipped when it is out of range.
@@ -14,5 +14,5 @@
 -	private static boolean nitrogenium$particleDistance(Particle particle, VertexConsumer consumer, Camera camera, float tickDelta) {
 +	private boolean nitrogenium$particleDistance(Particle particle, VertexConsumer consumer, Camera camera, float tickDelta) {
  		ParticleAccessor p = (ParticleAccessor) particle;
- 		return OcclusionCuller.particleVisible(particle, p.nitrogenium$x(), p.nitrogenium$y(), p.nitrogenium$z());
+ 		return Particles.shown(particle, p.nitrogenium$x(), p.nitrogenium$y(), p.nitrogenium$z());
  	}

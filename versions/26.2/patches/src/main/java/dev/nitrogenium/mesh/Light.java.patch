@@ -1,0 +1,23 @@
+@@ -2,11 +2,11 @@
+ 
+ import dev.nitrogenium.compat.Mixed;
+ import net.minecraft.client.multiplayer.ClientLevel;
+-import net.minecraft.client.renderer.LevelRenderer;
++import net.minecraft.util.LightCoordsUtil;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.SectionPos;
+-import net.minecraft.client.renderer.block.BlockAndTintGetter;
++import net.minecraft.world.level.BlockAndLightGetter;
+ import net.minecraft.world.level.LightLayer;
+ import net.minecraft.world.level.chunk.DataLayer;
+ import net.minecraft.world.level.lighting.BlockLightEngine;
+@@ -39,7 +39,7 @@
+ 		skyLight = level.getLightEngine().getLayerListener(LightLayer.SKY);
+ 		direct = (lampLight.getClass() == BlockLightEngine.class || lampLight == LayerLightEventListener.DummyLightLayerEventListener.INSTANCE)
+ 				&& (skyLight.getClass() == SkyLightEngine.class || skyLight == LayerLightEventListener.DummyLightLayerEventListener.INSTANCE);
+-		byGame = Mixed.other(LevelRenderer.class, BlockAndTintGetter.class) != null;
++		byGame = Mixed.other(LightCoordsUtil.class, BlockAndLightGetter.class) != null;
+ 	}
+ 
+ 	/** The section is about to be made. */

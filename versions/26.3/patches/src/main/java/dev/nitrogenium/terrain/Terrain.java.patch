@@ -1,4 +1,4 @@
-@@ -1,10 +1,9 @@
+@@ -1,11 +1,10 @@
  package dev.nitrogenium.terrain;
  
 -import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -6,12 +6,13 @@
 +import com.mojang.renderpearl.api.commands.RenderPass;
 +import com.mojang.renderpearl.api.pipeline.RenderPipeline;
  import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.anim.Animations;
  import dev.nitrogenium.compat.Compat;
 -import dev.nitrogenium.compat.GamePrograms;
  import dev.nitrogenium.config.NitrogeniumConfig;
  import dev.nitrogenium.core.Faults;
  import dev.nitrogenium.core.detect.EnvironmentDetector;
-@@ -20,7 +19,6 @@
+@@ -23,7 +22,6 @@
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.multiplayer.ClientLevel;
  import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -19,7 +20,7 @@
  import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
  import net.minecraft.client.renderer.culling.Frustum;
  import net.minecraft.core.BlockPos;
-@@ -30,7 +28,6 @@
+@@ -33,7 +31,6 @@
  import net.minecraft.world.phys.Vec3;
  import org.joml.Matrix4fc;
  
@@ -27,7 +28,7 @@
  import java.util.function.Consumer;
  
  /**
-@@ -50,9 +47,6 @@
+@@ -53,9 +50,6 @@
  	private static String made = "";
  	private static float fog = 1e6f;
  
@@ -37,7 +38,7 @@
  	/** Layers that throw shadows, the solid one first: the others have holes. */
  	public static final int[] SHADOWS = {ChunkSectionLayer.SOLID.ordinal(), ChunkSectionLayer.CUTOUT.ordinal()};
  
-@@ -66,7 +60,7 @@
+@@ -69,7 +63,7 @@
  
  	/** Whether it should. */
  	public static boolean wanted() {
@@ -46,7 +47,7 @@
  	}
  
  	/** Everything that an engine keeps for its whole life. */
-@@ -217,12 +211,11 @@
+@@ -223,12 +217,11 @@
  		}
  	}
  
@@ -59,9 +60,9 @@
  		try {
 -			pass.view(modelView);
  			engine.arrange();
- 			AnimationVisibility.shown(Minecraft.getInstance(), engine.animations());
+ 			Animations.shown(engine.animations());
  		} catch (Throwable t) {
-@@ -232,11 +225,16 @@
+@@ -238,11 +231,16 @@
  		}
  	}
  

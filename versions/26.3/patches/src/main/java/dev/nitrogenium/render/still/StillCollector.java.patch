@@ -1,0 +1,76 @@
+@@ -1,13 +1,13 @@
+ package dev.nitrogenium.render.still;
+ 
+-import com.mojang.blaze3d.PrimitiveTopology;
+ import com.mojang.blaze3d.vertex.BufferBuilder;
+ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+ import com.mojang.blaze3d.vertex.MeshData;
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+-import com.mojang.blaze3d.vertex.VertexFormat;
++import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
++import com.mojang.renderpearl.api.vertex.VertexFormat;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.Font;
+ import net.minecraft.client.gui.font.TextRenderable;
+@@ -23,8 +23,8 @@
+ import net.minecraft.client.renderer.rendertype.RenderType;
+ import net.minecraft.client.renderer.state.level.CameraRenderState;
+ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+-import net.minecraft.client.resources.model.geometry.BakedQuad;
++import net.minecraft.client.renderer.texture.UvMapping;
++import net.minecraft.client.resources.model.geometry.ItemQuads;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.util.FormattedCharSequence;
+ import net.minecraft.world.item.ItemDisplayContext;
+@@ -93,13 +93,12 @@
+ 	}
+ 
+ 	@Override
+-	public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light, int overlay, int color, @Nullable TextureAtlasSprite sprite, int outline,
+-			ModelFeatureRenderer.@Nullable CrumblingOverlay cracks) {
+-		if (outline != 0 || cracks != null) failed = true;
++	public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light, int overlay, int color, @Nullable UvMapping place, int outline) {
++		if (outline != 0) failed = true;
+ 		VertexConsumer out = buffer(type);
+ 		if (failed) return;
+ 		model.setupAnim(state);
+-		model.renderToBuffer(pose, sprite == null ? out : sprite.wrap(out), light, overlay, color);
++		model.renderToBuffer(pose, place == null ? out : place.wrap(out), light, overlay, color);
+ 	}
+ 
+ 	@Override
+@@ -123,6 +122,16 @@
+ 	}
+ 
+ 	// ---- things of other kinds ----
++
++	@Override
++	public <S> void submitCrumblingOverlay(Model<? super S> model, S state, PoseStack pose, RenderType type, int light, int overlay, int color, ModelFeatureRenderer.CrumblingOverlay cracks) {
++		failed = true;
++	}
++
++	@Override
++	public void submitTextBackground(PoseStack pose, float x0, float y0, float x1, float y1, int color, Font.DisplayMode mode, int light) {
++		failed = true;
++	}
+ 
+ 	@Override
+ 	public void submitShadow(PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {
+@@ -155,12 +164,12 @@
+ 	}
+ 
+ 	@Override
+-	public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline, int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) {
++	public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline, int[] tints, ItemQuads quads, ItemStackRenderState.FoilType foil) {
+ 		failed = true;
+ 	}
+ 
+ 	@Override
+-	public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress) {
++	public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress, boolean seeThrough) {
+ 		failed = true;
+ 	}
+ 

@@ -1,4 +1,4 @@
-@@ -10,7 +10,6 @@
+@@ -12,7 +12,6 @@
  import net.minecraft.world.level.chunk.LevelChunk;
  import net.minecraft.world.level.chunk.LevelChunkSection;
  import net.minecraft.world.level.chunk.PalettedContainer;
@@ -6,15 +6,15 @@
  import net.minecraft.world.level.material.FluidState;
  
  import java.util.Map;
-@@ -28,7 +27,6 @@
+@@ -30,7 +29,6 @@
  	@SuppressWarnings("unchecked")
  	private final PalettedContainer<BlockState>[] states = new PalettedContainer[27];
  	private final Map<BlockPos, BlockEntity> entities;
 -	private final boolean debug;
+ 	/** Null: the game mixes the colours. */
+ 	private final Tints tints;
  
- 	LiveRegion(ClientLevel level, int x, int y, int z, Map<BlockPos, BlockEntity> entities) {
- 		super(level, x - 1, y - 1, z - 1, NONE);
-@@ -36,8 +34,6 @@
+@@ -42,8 +40,6 @@
  		minX = x - 1 << 4;
  		minY = y - 1 << 4;
  		minZ = z - 1 << 4;
@@ -23,7 +23,7 @@
  		for (int k = 0; k < 3; k++) {
  			for (int i = 0; i < 3; i++) {
  				LevelChunk chunk = level.getChunk(x + i - 1, z + k - 1);
-@@ -58,7 +54,6 @@
+@@ -64,7 +60,6 @@
  	}
  
  	public BlockState state(int x, int y, int z) {

@@ -1,6 +1,8 @@
 package dev.nitrogenium.mesh;
 
 import dev.nitrogenium.anim.Animations;
+import dev.nitrogenium.compat.Mixed;
+import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.engine.Packer;
 import dev.nitrogenium.render.terrain.TerrainMaterial;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
@@ -54,8 +56,8 @@ public final class Looks {
 
 	final ClientLevel level;
 	final BlockColors colors;
-	/** Smooth lighting. */
-	final boolean smooth;
+	/** Smooth lighting; nothing is drawn between two blocks of leaves; another mod has a say in which sides are drawn. */
+	final boolean smooth, leavesJoined, askSides;
 	/** The fixed shade of a side: twice its direction, one more if the model wants shade. */
 	final float[] shade = new float[12];
 	/** Textures of the liquids: u, v of the near and the far corner of still, flowing, and what one sees through glass. */
@@ -82,6 +84,8 @@ public final class Looks {
 		models = client.getBlockRenderer();
 		colors = client.getBlockColors();
 		smooth = Minecraft.useAmbientOcclusion();
+		leavesJoined = NitrogeniumConfig.get().leavesCulling;
+		askSides = Mixed.other(Block.class, Direction.class) != null;
 		for (Direction d : DIRECTIONS) {
 			shade[d.ordinal() * 2] = level.getShade(d, false);
 			shade[d.ordinal() * 2 + 1] = level.getShade(d, true);

@@ -1,0 +1,12 @@
+@@ -638,8 +638,9 @@
+ 
+ 	/** Red in the lowest byte. */
+ 	static int shaded(float s, int tint) {
+-		if (tint == -1) return (int) (s * 255f) * 0x010101;
+-		return (int) (s * ((tint >> 16 & 255) / 255f) * 255f) | (int) (s * ((tint >> 8 & 255) / 255f) * 255f) << 8 | (int) (s * ((tint & 255) / 255f) * 255f) << 16;
++		s = 255f * s;
++		if (tint == -1) return (int) s * 0x010101;
++		return (int) (s * ((tint >> 16 & 255) / 255f)) | (int) (s * ((tint >> 8 & 255) / 255f)) << 8 | (int) (s * ((tint & 255) / 255f)) << 16;
+ 	}
+ 
+ 	private void put(Side q, int c0, int c1, int c2, int c3, int m0, int m1, int m2, int m3) {

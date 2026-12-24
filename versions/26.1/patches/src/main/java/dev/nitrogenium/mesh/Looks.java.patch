@@ -1,0 +1,192 @@
+@@ -5,23 +5,25 @@
+ import dev.nitrogenium.config.NitrogeniumConfig;
+ import dev.nitrogenium.engine.Packer;
+ import dev.nitrogenium.render.terrain.TerrainMaterial;
+-import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.color.block.BlockColors;
+ import net.minecraft.client.multiplayer.ClientLevel;
+-import net.minecraft.client.renderer.ItemBlockRenderTypes;
+-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+-import net.minecraft.client.renderer.block.LiquidBlockRenderer;
+-import net.minecraft.client.renderer.block.model.BakedQuad;
++import net.minecraft.client.color.block.BlockTintSource;
++import net.minecraft.client.renderer.block.BlockStateModelSet;
++import net.minecraft.client.renderer.block.FluidModel;
++import net.minecraft.client.renderer.block.FluidStateModelSet;
++import net.minecraft.client.renderer.block.ModelBlockRenderer;
++import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
++import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
++import net.minecraft.client.renderer.block.dispatch.SingleVariant;
++import net.minecraft.client.renderer.block.dispatch.WeightedVariants;
++import net.minecraft.client.renderer.block.dispatch.multipart.MultiPartModel;
+ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+-import net.minecraft.client.renderer.block.model.BlockModelPart;
+-import net.minecraft.client.renderer.block.model.BlockStateModel;
+-import net.minecraft.client.renderer.block.model.SimpleModelWrapper;
+-import net.minecraft.client.renderer.block.model.SingleVariant;
+-import net.minecraft.client.renderer.block.model.multipart.MultiPartModel;
++import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+-import net.minecraft.client.resources.model.QuadCollection;
+-import net.minecraft.client.resources.model.WeightedVariants;
++import net.minecraft.client.resources.model.SimpleModelWrapper;
++import net.minecraft.client.resources.model.geometry.BakedQuad;
++import net.minecraft.client.resources.model.geometry.QuadCollection;
+ import net.minecraft.client.model.geom.builders.UVPair;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+@@ -65,9 +67,15 @@
+ 	final TextureAtlasSprite overlay;
+ 	/** Bits of their animations. */
+ 	final long[] stillAnimation = new long[3], flowingAnimation = new long[3];
+-
+-	private final BlockRenderDispatcher models;
+-	private final Map<BlockModelPart, Part> parts = new IdentityHashMap<>();
++	/** Their colours (null: none) and layers. */
++	final BlockTintSource[] liquidTint = new BlockTintSource[3];
++	private final int[] liquidLayer = new int[3];
++	/** See-through leaves. */
++	private final boolean cutoutLeaves;
++
++	private final BlockStateModelSet models;
++	private final FluidStateModelSet liquids;
++	private final Map<BlockStateModelPart, Part> parts = new IdentityHashMap<>();
+ 	private final RandomSource any = RandomSource.create(42L);
+ 	private int count;
+ 
+@@ -81,22 +89,25 @@
+ 	public Looks(ClientLevel level) {
+ 		this.level = level;
+ 		Minecraft client = Minecraft.getInstance();
+-		models = client.getBlockRenderer();
++		models = client.getModelManager().getBlockStateModelSet();
++		liquids = client.getModelManager().getFluidStateModelSet();
++		cutoutLeaves = client.options.cutoutLeaves().get();
+ 		colors = client.getBlockColors();
+-		smooth = Minecraft.useAmbientOcclusion();
++		smooth = client.options.ambientOcclusion().get();
+ 		leavesJoined = NitrogeniumConfig.get().leavesCulling;
+ 		askSides = Mixed.other(Block.class, Direction.class) != null;
+ 		for (Direction d : DIRECTIONS) {
+-			shade[d.ordinal() * 2] = level.getShade(d, false);
+-			shade[d.ordinal() * 2 + 1] = level.getShade(d, true);
+-		}
+-		LiquidBlockRenderer liquids = models.liquidBlockRenderer;
+-		still[1] = liquids.waterStill;
+-		flowing[1] = liquids.waterFlowing;
+-		still[2] = liquids.lavaStill;
+-		flowing[2] = liquids.lavaFlowing;
+-		overlay = liquids.waterOverlay;
++			shade[d.ordinal() * 2] = level.cardinalLighting().up();
++			shade[d.ordinal() * 2 + 1] = level.cardinalLighting().byFace(d);
++		}
++		FluidModel water = liquids.get(Fluids.WATER.defaultFluidState());
++		overlay = water.overlayMaterial() == null ? null : water.overlayMaterial().sprite();
+ 		for (int i = 1; i < 3; i++) {
++			FluidModel m = i == 1 ? water : liquids.get(Fluids.LAVA.defaultFluidState());
++			still[i] = m.stillMaterial().sprite();
++			flowing[i] = m.flowingMaterial().sprite();
++			liquidTint[i] = m.tintSource();
++			liquidLayer[i] = m.layer().ordinal();
+ 			stillAnimation[i] = Animations.mask(still[i]);
+ 			flowingAnimation[i] = Animations.mask(flowing[i]);
+ 		}
+@@ -138,7 +149,7 @@
+ 		BlockStateModel asked = null;
+ 		if (model) {
+ 			try {
+-				BlockStateModel m = models.getBlockModel(s);
++				BlockStateModel m = models.get(s);
+ 				if (m.getClass() == WeightedVariants.class) {
+ 					List<Weighted<BlockStateModel>> list = ((WeightedVariants) m).list.unwrap();
+ 					parts = new Part[list.size()][];
+@@ -174,7 +185,7 @@
+ 		if (!liquid.isEmpty()) {
+ 			Fluid f = liquid.getType();
+ 			kind = f == Fluids.WATER || f == Fluids.FLOWING_WATER ? 1 : f == Fluids.LAVA || f == Fluids.FLOWING_LAVA ? 2 : 0;
+-			if (kind == 0 || FluidRenderHandlerRegistry.INSTANCE.getOverride(f) != null) foreign = true;
++			if (kind == 0 || !liquids.get(liquid).equals(liquids.get(kind == 1 ? Fluids.WATER.defaultFluidState() : Fluids.LAVA.defaultFluidState()))) foreign = true;
+ 			hides = false;
+ 		}
+ 		boolean entity = s.hasBlockEntity(), drawn = asked != null || upTo != null || parts.length != 0 && parts[0].length != 0;
+@@ -186,7 +197,7 @@
+ 		if (hides && !entity && !foreign) cell |= Look.HIDES;
+ 		if (ask) cell |= Look.ASK;
+ 		if (foreign) cell |= Look.FOREIGN;
+-		if (!ask && (!s.isViewBlocking(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || s.getLightBlock() == 0)) cell |= Look.PASSES;
++		if (!ask && (!s.isViewBlocking(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || s.getLightDampening() == 0)) cell |= Look.PASSES;
+ 		Look l = new Look(this, s, cell);
+ 		l.covers = covers;
+ 		l.bare = bare;
+@@ -199,7 +210,8 @@
+ 		l.moved = s.hasOffsetFunction();
+ 		l.leaves = block instanceof LeavesBlock;
+ 		l.entity = entity;
+-		l.layer = ItemBlockRenderTypes.getChunkRenderType(s).ordinal();
++		l.layer = ModelBlockRenderer.forceOpaque(cutoutLeaves, s) ? ChunkSectionLayer.SOLID.ordinal() : -1;
++		l.tints = colors.getTintSources(s).toArray(new BlockTintSource[0]);
+ 		l.material = TerrainMaterial.classify(s);
+ 		l.parts = drawn && asked == null ? parts : null;
+ 		l.upTo = upTo;
+@@ -208,7 +220,7 @@
+ 		l.stops = s.blocksMotion();
+ 		if (kind != 0) {
+ 			l.liquid = kind;
+-			l.liquidLayer = ItemBlockRenderTypes.getRenderLayer(liquid).ordinal();
++			l.liquidLayer = liquidLayer[kind];
+ 			l.height = liquid.getOwnHeight();
+ 			for (int d = 0; d < 6; d++) if (Liquids.hides(s, d ^ 1, 1f)) l.holds |= 1 << d;
+ 		}
+@@ -217,9 +229,9 @@
+ 
+ 	/** The parts of a model that looks the same everywhere, null if it does not. */
+ 	private Part[] same(BlockStateModel m) {
+-		if (m.getClass() == SingleVariant.class) return new Part[]{part(m.collectParts(any).getFirst())};
++		if (m.getClass() == SingleVariant.class) return new Part[]{part(only(m))};
+ 		if (m.getClass() != MultiPartModel.class) return null;
+-		m.collectParts(any);
++		m.collectParts(any, new ArrayList<>());
+ 		List<Part> all = new ArrayList<>();
+ 		for (BlockStateModel piece : ((MultiPartModel) m).models) {
+ 			Part[] some = same(piece);
+@@ -229,12 +241,18 @@
+ 		return all.toArray(new Part[0]);
+ 	}
+ 
++	private BlockStateModelPart only(BlockStateModel m) {
++		List<BlockStateModelPart> one = new ArrayList<>(1);
++		m.collectParts(any, one);
++		return one.getFirst();
++	}
++
+ 	/** Whether all pieces of a model are of the game's own kinds. */
+ 	private void check(BlockStateModel m) {
+ 		if (m.getClass() == SingleVariant.class) {
+-			part(m.collectParts(any).getFirst());
++			part(only(m));
+ 		} else if (m.getClass() == MultiPartModel.class) {
+-			m.collectParts(any);
++			m.collectParts(any, new ArrayList<>());
+ 			for (BlockStateModel piece : ((MultiPartModel) m).models) check(piece);
+ 		} else if (m.getClass() == WeightedVariants.class) {
+ 			for (Weighted<BlockStateModel> w : ((WeightedVariants) m).list.unwrap()) check(w.value());
+@@ -244,7 +262,7 @@
+ 	}
+ 
+ 	/** A part of a model as the mesher wants it. Any thread. */
+-	synchronized Part part(BlockModelPart from) {
++	synchronized Part part(BlockStateModelPart from) {
+ 		Part p = parts.get(from);
+ 		if (p != null) return p;
+ 		if (from.getClass() != SimpleModelWrapper.class || ((SimpleModelWrapper) from).quads().getClass() != QuadCollection.class) throw new Foreign(from.getClass().getName());
+@@ -270,7 +288,8 @@
+ 			uv[v] = Packer.texture(UVPair.unpackU(t)) | Packer.texture(UVPair.unpackV(t)) << 16;
+ 			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
+ 		}
+-		return new Side(at, uv, q.direction().ordinal(), q.shade(), q.tintIndex(), q.lightEmission(), Animations.mask(q.sprite()));
++		BakedQuad.MaterialInfo m = q.materialInfo();
++		return new Side(at, uv, q.direction().ordinal(), m.shade(), m.layer().ordinal(), m.tintIndex(), m.lightEmission(), Animations.mask(m.sprite()));
+ 	}
+ }
+ 

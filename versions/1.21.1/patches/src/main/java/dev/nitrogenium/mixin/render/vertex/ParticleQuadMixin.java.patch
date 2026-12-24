@@ -1,0 +1,18 @@
+@@ -5,7 +5,7 @@
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.particle.Particle;
+ import net.minecraft.client.particle.SingleQuadParticle;
+-import net.minecraft.util.ARGB;
++import net.minecraft.util.FastColor;
+ import org.joml.Quaternionf;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -37,7 +37,7 @@
+ 
+ 	@Inject(method = "renderRotatedQuad(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lorg/joml/Quaternionf;FFFF)V", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$write(VertexConsumer out, Quaternionf turned, float x, float y, float z, float partial, CallbackInfo ci) {
+-		int color = ARGB.color((int) (alpha * 255f), (int) (rCol * 255f), (int) (gCol * 255f), (int) (bCol * 255f));
++		int color = FastColor.ARGB32.color((int) (alpha * 255f), (int) (rCol * 255f), (int) (gCol * 255f), (int) (bCol * 255f));
+ 		if (ParticleWriter.write(out, x, y, z, turned.x, turned.y, turned.z, turned.w, getQuadSize(partial), getU0(), getU1(), getV0(), getV1(), color, getLightColor(partial))) ci.cancel();
+ 	}
+ }

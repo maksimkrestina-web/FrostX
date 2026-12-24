@@ -1,14 +1,15 @@
-@@ -2,8 +2,8 @@
+@@ -2,9 +2,9 @@
  
  import com.mojang.blaze3d.vertex.MeshData;
  import com.mojang.blaze3d.vertex.VertexFormat;
 -import com.mojang.blaze3d.vertex.VertexFormatElement;
  import com.mojang.blaze3d.vertex.VertexSorting;
+ import dev.nitrogenium.Nitrogenium;
 +import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.core.Faults;
  import dev.nitrogenium.engine.Format;
  import dev.nitrogenium.engine.Host;
- import dev.nitrogenium.engine.Mesh;
-@@ -54,7 +54,7 @@
+@@ -67,7 +67,7 @@
  		Minecraft client = Minecraft.getInstance();
  		var models = client.getModelManager();
  		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
@@ -17,7 +18,7 @@
  	}
  
  	@Override
-@@ -150,8 +150,8 @@
+@@ -188,8 +188,8 @@
  		private Packer.Source source(VertexFormat f) {
  			if (f != known) {
  				known = f;

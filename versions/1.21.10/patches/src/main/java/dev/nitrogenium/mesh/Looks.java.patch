@@ -1,0 +1,53 @@
+@@ -22,7 +22,6 @@
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.client.resources.model.QuadCollection;
+ import net.minecraft.client.resources.model.WeightedVariants;
+-import net.minecraft.client.model.geom.builders.UVPair;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.registries.BuiltInRegistries;
+@@ -39,7 +38,6 @@
+ import net.minecraft.world.level.material.Fluids;
+ import net.minecraft.world.phys.shapes.Shapes;
+ import net.minecraft.world.phys.shapes.VoxelShape;
+-import org.joml.Vector3fc;
+ 
+ import java.util.ArrayList;
+ import java.util.IdentityHashMap;
+@@ -91,10 +89,10 @@
+ 			shade[d.ordinal() * 2 + 1] = level.getShade(d, true);
+ 		}
+ 		LiquidBlockRenderer liquids = models.liquidBlockRenderer;
+-		still[1] = liquids.waterStill;
+-		flowing[1] = liquids.waterFlowing;
+-		still[2] = liquids.lavaStill;
+-		flowing[2] = liquids.lavaFlowing;
++		still[1] = liquids.waterIcons[0];
++		flowing[1] = liquids.waterIcons[1];
++		still[2] = liquids.lavaIcons[0];
++		flowing[2] = liquids.lavaIcons[1];
+ 		overlay = liquids.waterOverlay;
+ 		for (int i = 1; i < 3; i++) {
+ 			stillAnimation[i] = Animations.mask(still[i]);
+@@ -259,15 +257,15 @@
+ 	}
+ 
+ 	private static Side side(BakedQuad q) {
++		int[] from = q.vertices();
++		if (from.length != 32) throw new Foreign("quads of another form");
+ 		float[] at = new float[12];
+ 		int[] uv = new int[4];
+ 		for (int v = 0; v < 4; v++) {
+-			Vector3fc p = q.position(v);
+-			at[v * 3] = p.x();
+-			at[v * 3 + 1] = p.y();
+-			at[v * 3 + 2] = p.z();
+-			long t = q.packedUV(v);
+-			uv[v] = Packer.texture(UVPair.unpackU(t)) | Packer.texture(UVPair.unpackV(t)) << 16;
++			int n = v * 8;
++			for (int a = 0; a < 3; a++) at[v * 3 + a] = Float.intBitsToFloat(from[n + a]);
++			if (from[n + 3] != -1) throw new Foreign("a coloured model");
++			uv[v] = Packer.texture(Float.intBitsToFloat(from[n + 4])) | Packer.texture(Float.intBitsToFloat(from[n + 5])) << 16;
+ 			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
+ 		}
+ 		return new Side(at, uv, q.direction().ordinal(), q.shade(), q.tintIndex(), q.lightEmission(), Animations.mask(q.sprite()));

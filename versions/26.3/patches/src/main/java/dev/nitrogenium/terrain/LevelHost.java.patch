@@ -5,9 +5,9 @@
 -import com.mojang.blaze3d.vertex.VertexFormat;
 +import com.mojang.renderpearl.api.vertex.VertexFormat;
  import com.mojang.blaze3d.vertex.VertexSorting;
+ import dev.nitrogenium.Nitrogenium;
  import dev.nitrogenium.compat.VertexLayout;
- import dev.nitrogenium.engine.Format;
-@@ -20,6 +20,7 @@
+@@ -25,6 +25,7 @@
  import net.minecraft.client.renderer.chunk.SectionCompiler;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
@@ -15,16 +15,16 @@
  import net.minecraft.world.level.block.entity.BlockEntity;
  import net.minecraft.world.level.chunk.ChunkAccess;
  import net.minecraft.world.level.chunk.LevelChunk;
-@@ -102,6 +103,12 @@
- 		entities[slot] = (BlockEntity[]) payload;
- 	}
- 
+@@ -115,6 +116,12 @@
+ 		BlockEntity[] list = (BlockEntity[]) payload;
+ 		stills[slot] = Still.carry(entities[slot], stills[slot], list);
+ 		entities[slot] = list;
++	}
++
 +	/** Blocks the game shows on their own until their section is made again. */
 +	@Override
 +	public void shown(int x, int y, int z, long started) {
 +		Minecraft.getInstance().levelRenderer.removeTransientBlocksInSection(SectionPos.asLong(x, y, z), Util.getNanos() - (System.nanoTime() - started));
-+	}
-+
+ 	}
+ 
  	@Override
- 	public Worker worker() {
- 		return new Builder();

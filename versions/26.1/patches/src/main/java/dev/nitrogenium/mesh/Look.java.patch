@@ -1,0 +1,27 @@
+@@ -1,6 +1,7 @@
+ package dev.nitrogenium.mesh;
+ 
+-import net.minecraft.client.renderer.block.model.BlockStateModel;
++import net.minecraft.client.color.block.BlockTintSource;
++import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+ import net.minecraft.world.level.block.state.BlockState;
+ 
+ /** A block state as the mesher sees it. Made once, see {@link Looks}. */
+@@ -26,6 +27,7 @@
+ 	int emission;
+ 	/** Shines on its own whatever the light is; its collision shape is a whole block; it is moved a little by its place. */
+ 	boolean glows, whole, moved, leaves, entity;
++	/** The layer of all its quads; -1: each has its own. */
+ 	int layer;
+ 	/** For the shaders. */
+ 	int material;
+@@ -36,6 +38,9 @@
+ 	int[] upTo;
+ 	/** A model that has to be asked for its parts at every place. */
+ 	BlockStateModel model;
++
++	/** Colours of its quads. */
++	BlockTintSource[] tints;
+ 
+ 	/** Water 1, lava 2, 0 without a liquid. */
+ 	int liquid, liquidLayer;

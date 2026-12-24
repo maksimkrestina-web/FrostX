@@ -1,0 +1,153 @@
+@@ -11,9 +11,11 @@
+ import dev.nitrogenium.terrain.LiveRegion;
+ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+ import net.minecraft.client.renderer.LevelRenderer;
+-import net.minecraft.client.renderer.block.LiquidBlockRenderer;
++import net.minecraft.client.color.block.BlockTintSource;
++import net.minecraft.client.renderer.block.BlockModelLighter;
++import net.minecraft.client.renderer.block.FluidRenderer;
+ import net.minecraft.client.renderer.block.ModelBlockRenderer;
+-import net.minecraft.client.renderer.block.model.BlockModelPart;
++import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+ import net.minecraft.client.renderer.chunk.SectionCompiler;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.util.BitStorage;
+@@ -93,8 +95,8 @@
+ 	final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+ 	private final BlockPos.MutableBlockPos other = new BlockPos.MutableBlockPos();
+ 	private final RandomSource random = RandomSource.create();
+-	private final List<BlockModelPart> asked = new ArrayList<>();
+-	private final Reference2ObjectOpenHashMap<BlockModelPart, Part> parts = new Reference2ObjectOpenHashMap<>();
++	private final List<BlockStateModelPart> asked = new ArrayList<>();
++	private final Reference2ObjectOpenHashMap<BlockStateModelPart, Part> parts = new Reference2ObjectOpenHashMap<>();
+ 	private Part[] list = new Part[8];
+ 	private final List<BlockEntity> entities = new ArrayList<>();
+ 	private int section;
+@@ -126,7 +128,7 @@
+ 	/** Whether nobody else has changed how the game makes them. */
+ 	public static boolean possible() {
+ 		if (OFF) return false;
+-		for (Class<?> c : new Class<?>[]{SectionCompiler.class, ModelBlockRenderer.class, LiquidBlockRenderer.class}) {
++		for (Class<?> c : new Class<?>[]{SectionCompiler.class, ModelBlockRenderer.class, BlockModelLighter.class, FluidRenderer.class}) {
+ 			String other = Mixed.other(c, null);
+ 			if (other == null) continue;
+ 			Nitrogenium.LOGGER.info("[Nitrogenium] Sections are made by the game itself: {} changes how", other);
+@@ -290,7 +292,7 @@
+ 		int c = cell(i);
+ 		if ((c & Look.ASK) == 0) return (c & Look.PASSES) != 0;
+ 		BlockState s = look(c).state;
+-		return !s.isViewBlocking(region, place(i)) || s.getLightBlock() == 0;
++		return !s.isViewBlocking(region, place(i)) || s.getLightDampening() == 0;
+ 	}
+ 
+ 	// ---- light ----
+@@ -310,7 +312,7 @@
+ 
+ 	/** Light of a cell as if this block were in it. */
+ 	private int light(Look k, int i) {
+-		if (light.byGame) return LevelRenderer.getLightColor(LevelRenderer.BrightnessGetter.DEFAULT, region, k.state, place(i));
++		if (light.byGame) return LevelRenderer.getLightCoords(LevelRenderer.BrightnessGetter.DEFAULT, region, k.state, place(i));
+ 		if ((k.cell & Look.ASK) != 0 ? k.state.emissiveRendering(region, place(i)) : k.glows) return 0xF000F0;
+ 		int p = PLACE[i], l = light.at(p >> 12, p & 15, p >> 8 & 15, p >> 4 & 15);
+ 		return (l & 0xF0) < k.emission << 4 ? l & 0xF00000 | k.emission << 4 : l;
+@@ -367,10 +369,17 @@
+ 		l3 = blend(m3, m1, m13, own);
+ 	}
+ 
++	/** Where none comes from a neighbour the block's own light counts, for lamps and the sky apart. Not in the dark. */
+ 	private static int blend(int a, int b, int c, int own) {
+-		if (a == 0) a = own;
+-		if (b == 0) b = own;
+-		if (c == 0) c = own;
++		if ((own >> 20 & 15) > 2 || (own >> 4 & 15) > 2) {
++			int sky = own & 0xFF0000, lamp = own & 0xFF;
++			if ((a & 0xF00000) == 0) a |= sky;
++			if ((a & 0xF0) == 0) a |= lamp;
++			if ((b & 0xF00000) == 0) b |= sky;
++			if ((b & 0xF0) == 0) b |= lamp;
++			if ((c & 0xF00000) == 0) c |= sky;
++			if ((c & 0xF0) == 0) c |= lamp;
++		}
+ 		return a + b + c + own >> 2 & 0xFF00FF;
+ 	}
+ 
+@@ -496,7 +505,7 @@
+ 		int n = asked.size();
+ 		if (list.length < n) list = new Part[n * 2];
+ 		for (int i = 0; i < n; i++) {
+-			BlockModelPart from = asked.get(i);
++			BlockStateModelPart from = asked.get(i);
+ 			Part p = parts.get(from);
+ 			if (p == null) parts.put(from, p = looks.part(from));
+ 			list[i] = p;
+@@ -533,7 +542,7 @@
+ 			return;
+ 		}
+ 		float s = looks.shade[q.shade];
+-		int t = q.tint < 0 ? -1 : tint(q.tint), c = shaded(s, t), l = Packer.light(glow(light, q.emission));
++		int t = q.tint < 0 ? -1 : tint(q.tint), c = tinted((int) (s * 255f), t), l = Packer.light(glow(light, q.emission));
+ 		put(q, c, c, c, c, l, l, l, l);
+ 	}
+ 
+@@ -608,7 +617,7 @@
+ 			m2 = glow(m2, e);
+ 			m3 = glow(m3, e);
+ 		}
+-		put(q, shaded(o0 * s, t), shaded(o1 * s, t), shaded(o2 * s, t), shaded(o3 * s, t), Packer.light(m0), Packer.light(m1), Packer.light(m2), Packer.light(m3));
++		put(q, tinted(grey(o0, s), t), tinted(grey(o1, s), t), tinted(grey(o2, s), t), tinted(grey(o3, s), t), Packer.light(m0), Packer.light(m1), Packer.light(m2), Packer.light(m3));
+ 	}
+ 
+ 	private float share(float[] w, int v) {
+@@ -631,21 +640,28 @@
+ 	private int tint(int index) {
+ 		if (index != tintIndex) {
+ 			tintIndex = index;
+-			tint = looks.colors.getColor(look.state, region, pos, index);
++			BlockTintSource[] t = look.tints;
++			tint = index < t.length && t[index] != null ? t[index].colorInWorld(look.state, region, pos) : -1;
+ 		}
+ 		return tint;
+ 	}
+ 
++	/** Openness of a corner and shade of the side together, 0 to 255. */
++	private static int grey(float open, float shade) {
++		return (int) ((int) (open * 255f) * shade);
++	}
++
+ 	/** Red in the lowest byte. */
+-	static int shaded(float s, int tint) {
+-		if (tint == -1) return (int) (s * 255f) * 0x010101;
+-		return (int) (s * ((tint >> 16 & 255) / 255f) * 255f) | (int) (s * ((tint >> 8 & 255) / 255f) * 255f) << 8 | (int) (s * ((tint & 255) / 255f) * 255f) << 16;
++	private static int tinted(int grey, int tint) {
++		if (tint == -1) return grey * 0x010101;
++		return grey * (tint >> 16 & 255) / 255 | grey * (tint >> 8 & 255) / 255 << 8 | grey * (tint & 255) / 255 << 16;
+ 	}
+ 
+ 	private void put(Side q, int c0, int c1, int c2, int c3, int m0, int m1, int m2, int m3) {
+ 		animated |= q.animated;
+-		long p = quads.next(look.layer, look.moved ? Quads.NONE : q.group);
+-		int xy = shiftXY, z = shiftZ, s = section, step = stride[look.layer];
++		int layer = look.layer < 0 ? q.layer : look.layer;
++		long p = quads.next(layer, look.moved ? Quads.NONE : q.group);
++		int xy = shiftXY, z = shiftZ, s = section, step = stride[layer];
+ 		if (step == Format.WIDE.stride) full(p, step);
+ 		MemoryUtil.memPutLong(p, q.xy0 + xy & 0xFFFFFFFFL | (long) (q.z0 + z | m0) << 32);
+ 		MemoryUtil.memPutLong(p + 8, c0 | s & 0xFFFFFFFFL | (long) q.uv0 << 32);
+@@ -672,7 +688,7 @@
+ 		animated |= q.animated;
+ 		int t = q.tint < 0 ? -1 : tint(q.tint), e = q.emission, material = look.material, xy = shiftXY, z = shiftZ;
+ 		int color = (t >> 16 & 255 | t & 0xFF00 | (t & 255) << 16) | section;
+-		long p = quads.next(look.layer, look.moved ? Quads.NONE : q.group);
++		long p = quads.next(look.layer < 0 ? q.layer : look.layer, look.moved ? Quads.NONE : q.group);
+ 		vertex(p, q.xy0 + xy, q.z0 + z, color, q.uv0, glow(m0, e), o0, material, q.y0 + lift, q.nx, q.ny, q.nz);
+ 		vertex(p + 20, q.xy1 + xy, q.z1 + z, color, q.uv1, glow(m1, e), o1, material, q.y1 + lift, q.nx, q.ny, q.nz);
+ 		vertex(p + 40, q.xy2 + xy, q.z2 + z, color, q.uv2, glow(m2, e), o2, material, q.y2 + lift, q.nx, q.ny, q.nz);
+@@ -703,7 +719,7 @@
+ 		int g = Packer.side(xyz[0], xyz[1], xyz[2], xyz[3], xyz[4], xyz[5], xyz[6], xyz[7], xyz[8], xyz[9], xyz[10], xyz[11]);
+ 		long p = quads.next(k.liquidLayer, g);
+ 		if (!wide) {
+-			int c = (int) (shade * ((tint >> 16 & 255) / 255f) * 255f) | (int) (shade * ((tint >> 8 & 255) / 255f) * 255f) << 8 | (int) (shade * ((tint & 255) / 255f) * 255f) << 16;
++			int c = (int) ((tint >> 16 & 255) * shade) | (int) ((tint >> 8 & 255) * shade) << 8 | (int) ((tint & 255) * shade) << 16;
+ 			int l = Packer.light(light), step = stride[k.liquidLayer];
+ 			if (step == Format.WIDE.stride) full(p, step);
+ 			for (int v = 0; v < 4; v++, p += step) {

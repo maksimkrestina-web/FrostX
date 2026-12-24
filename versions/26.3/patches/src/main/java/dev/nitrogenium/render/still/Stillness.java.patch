@@ -1,0 +1,37 @@
+@@ -20,6 +20,7 @@
+ import net.minecraft.world.level.block.entity.LidBlockEntity;
+ import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+ import net.minecraft.world.level.block.entity.SignBlockEntity;
++import net.minecraft.world.level.block.entity.SignTextSlot;
+ import net.minecraft.world.level.block.entity.SkullBlockEntity;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.ChestType;
+@@ -54,8 +55,8 @@
+ 	static void note(BlockEntity be, Still still) {
+ 		BlockState state = be.getBlockState();
+ 		if (be instanceof SignBlockEntity sign) {
+-			still.first = sign.getFrontText();
+-			still.second = sign.getBackText();
++			still.first = sign.getText(SignTextSlot.FRONT);
++			still.second = sign.getText(SignTextSlot.BACK);
+ 			still.detail = detail(sign);
+ 		} else if (state.hasProperty(ChestBlock.TYPE)) {
+ 			if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) still.other = be.getLevel().getBlockEntity(be.getBlockPos().relative(ChestBlock.getConnectedDirection(state)));
+@@ -78,7 +79,7 @@
+ 			if (be.getBlockState() != still.state || light(be) != still.light || still.other != null && (still.other.isRemoved() || light(still.other) != still.otherLight)) return false;
+ 			still.doubtful = false;
+ 		}
+-		if (be instanceof SignBlockEntity sign) return sign.getFrontText() == still.first && sign.getBackText() == still.second && still.detail == detail(sign);
++		if (be instanceof SignBlockEntity sign) return sign.getText(SignTextSlot.FRONT) == still.first && sign.getText(SignTextSlot.BACK) == still.second && still.detail == detail(sign);
+ 		return resting(be, partial) && (still.other == null || resting(still.other, partial));
+ 	}
+ 
+@@ -86,7 +87,7 @@
+ 	private static boolean detail(SignBlockEntity sign) {
+ 		Minecraft client = Minecraft.getInstance();
+ 		boolean filtered = client.isTextFilteringEnabled();
+-		if (!sign.getFrontText().hasGlowingText() && !sign.getBackText().hasGlowingText()) return filtered;
++		if (!sign.getText(SignTextSlot.FRONT).hasGlowingText() && !sign.getText(SignTextSlot.BACK).hasGlowingText()) return filtered;
+ 		boolean near = client.player != null && client.options.getCameraType().isFirstPerson() && client.player.isScoping();
+ 		Entity eye = client.getCameraEntity();
+ 		return filtered != (near || eye != null && eye.distanceToSqr(Vec3.atCenterOf(sign.getBlockPos())) < 256.0);

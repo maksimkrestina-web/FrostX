@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.Faults;
+import dev.nitrogenium.cull.Hidden;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -77,6 +78,7 @@ public final class StillModels {
 		double x = pos.getX() - camera.x, y = pos.getY() - camera.y, z = pos.getZ() - camera.z, far = Math.min(s.far, limit);
 		shown++;
 		if ((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5) + (z + 0.5) * (z + 0.5) >= far * far) return true;
+		if (Hidden.hides(be)) return true;
 		for (Still.Part p : s.parts) p.into.add(p, (float) x, (float) y, (float) z);
 		return true;
 	}

@@ -1,0 +1,32 @@
+@@ -13,7 +13,7 @@
+ public abstract class ModelCubeMixin implements ShapeHolder {
+ 	@Shadow
+ 	@Final
+-	public ModelPart.Polygon[] polygons;
++	private ModelPart.Polygon[] polygons;
+ 	@Unique
+ 	private Shape nitrogenium$shape;
+ 	@Unique
+@@ -36,14 +36,14 @@
+ 		int at = 0;
+ 		for (int i = 0; i < polygons.length; i++) {
+ 			ModelPart.Polygon side = polygons[i];
+-			if (side == null || side.vertices().length != 4) return null;
+-			sides[i] = Shape.side(side.normal().x(), side.normal().y(), side.normal().z());
+-			for (ModelPart.Vertex v : side.vertices()) {
+-				points[at++] = v.pos().x() / 16f;
+-				points[at++] = v.pos().y() / 16f;
+-				points[at++] = v.pos().z() / 16f;
+-				points[at++] = v.u();
+-				points[at++] = v.v();
++			if (side == null || side.vertices.length != 4) return null;
++			sides[i] = Shape.side(side.normal.x(), side.normal.y(), side.normal.z());
++			for (ModelPart.Vertex v : side.vertices) {
++				points[at++] = v.pos.x() / 16f;
++				points[at++] = v.pos.y() / 16f;
++				points[at++] = v.pos.z() / 16f;
++				points[at++] = v.u;
++				points[at++] = v.v;
+ 			}
+ 		}
+ 		return Shape.of(points, sides);

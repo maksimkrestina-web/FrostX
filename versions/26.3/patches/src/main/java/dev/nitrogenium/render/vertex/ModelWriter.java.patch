@@ -1,0 +1,32 @@
+@@ -6,11 +6,10 @@
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.compat.Mixed;
+-import dev.nitrogenium.mixin.render.vertex.SpriteCoordinateExpanderAccessor;
+ import dev.nitrogenium.render.light.EntityCapture;
+ import net.minecraft.client.model.geom.ModelPart;
+ import net.minecraft.client.renderer.SpriteCoordinateExpander;
+-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
++import net.minecraft.client.renderer.texture.UvMapping;
+ import org.joml.Matrix3f;
+ import org.joml.Matrix4f;
+ 
+@@ -52,12 +51,12 @@
+ 		u = v = 0f;
+ 		du = dv = 1f;
+ 		if (out instanceof SpriteCoordinateExpander inAtlas) {
+-			TextureAtlasSprite sprite = ((SpriteCoordinateExpanderAccessor) inAtlas).nitrogenium$sprite();
+-			u = sprite.getU0();
+-			du = sprite.getU1() - u;
+-			v = sprite.getV0();
+-			dv = sprite.getV1() - v;
+-			out = ((SpriteCoordinateExpanderAccessor) inAtlas).nitrogenium$delegate();
++			UvMapping place = inAtlas.mapping();
++			u = place.getU(0f);
++			du = place.getU(1f) - u;
++			v = place.getV(0f);
++			dv = place.getV(1f) - v;
++			out = inAtlas.delegate();
+ 		}
+ 		if (!(out instanceof VertexRoom r) || !r.nitrogenium$takes(DefaultVertexFormat.ENTITY) || !((PartHolder) (Object) root).nitrogenium$plain()) return false;
+ 		PoseStack.Pose pose = poses.last();

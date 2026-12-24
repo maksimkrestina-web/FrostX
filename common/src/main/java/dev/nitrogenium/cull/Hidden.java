@@ -35,8 +35,8 @@ public final class Hidden {
 	private static final double NEAR = 3, FAR = 128;
 	/** The camera or a thing may move that far before an answer is outdated. */
 	private static final double MOVED = 0.1;
-	/** Frames between two looks at something that can be seen. */
-	private static final int PAUSE = 12;
+	/** Frames between two looks at something that can be seen, and at something hidden although nothing has moved. */
+	private static final int PAUSE = 12, REST = 120;
 
 	private static final Walls WALLS = new Walls();
 	private static boolean active, inWall;
@@ -57,6 +57,7 @@ public final class Hidden {
 		active = client.level != null && client.gameRenderer != null && (cfg.entityCulling || cfg.blockEntityCulling);
 		if (!active) {
 			WALLS.leave();
+			place++;
 			return;
 		}
 		Vec3 at = client.gameRenderer.getMainCamera().position();
@@ -75,13 +76,18 @@ public final class Hidden {
 		}
 	}
 
+	/** A section has to be drawn anew. */
+	public static void stirred(int x, int y, int z) {
+		WALLS.stirred(x, y, z);
+	}
+
 	/** Whether an entity the game would draw can be left out. */
 	public static boolean hides(Entity e) {
 		if (!active || inWall || !NitrogeniumConfig.get().entityCulling) return false;
 		if (e instanceof Player && !NitrogeniumConfig.get().cullPlayers || e.isCurrentlyGlowing() || e.isVehicle() || e.isPassenger() || e.isCustomNameVisible()) return false;
 		Memory m = ((Hideable) e).nitrogenium$memory();
 		double x = e.getX(), y = e.getY(), z = e.getZ(), dx = x - m.x, dy = y - m.y, dz = z - m.z;
-		if (m.hidden ? m.place != place || dx * dx + dy * dy + dz * dz > MOVED * MOVED : m.place != place && frame - m.again >= 0) {
+		if (m.hidden ? m.place != place || frame - m.again >= 0 || dx * dx + dy * dy + dz * dz > MOVED * MOVED : m.place != place && frame - m.again >= 0) {
 			m.x = x;
 			m.y = y;
 			m.z = z;
@@ -100,7 +106,7 @@ public final class Hidden {
 		// these draw far outside their block (beams, outlines)
 		if (e instanceof BeaconBlockEntity || e instanceof TheEndGatewayBlockEntity || e instanceof StructureBlockEntity) return false;
 		Memory m = ((Hideable) e).nitrogenium$memory();
-		if (m.place != place && (m.hidden || frame - m.again >= 0)) {
+		if (m.hidden ? m.place != place || frame - m.again >= 0 : m.place != place && frame - m.again >= 0) {
 			int x = e.getBlockPos().getX(), y = e.getBlockPos().getY(), z = e.getBlockPos().getZ();
 			look(m, x, y, z, x + 1, y + 1, z + 1, x ^ y ^ z);
 		}
@@ -110,8 +116,8 @@ public final class Hidden {
 
 	private static void look(Memory m, double x0, double y0, double z0, double x1, double y1, double z1, int number) {
 		m.place = place;
-		m.again = frame + PAUSE + (number & 7); // not all in the same frame
 		m.hidden = !seen(x0, y0, z0, x1, y1, z1);
+		m.again = frame + (m.hidden ? REST + (number & 63) : PAUSE + (number & 7)); // not all in the same frame
 	}
 
 	private static boolean seen(double x0, double y0, double z0, double x1, double y1, double z1) {

@@ -1,19 +1,16 @@
-@@ -39,12 +39,22 @@
- 	private final boolean[] sorted;
- 	/** Block entities of each section that has some. */
- 	final BlockEntity[][] entities;
+@@ -49,6 +49,8 @@
+ 
+ 	/** For the mod's own mesher; null if all sections are made by the game's. */
+ 	private volatile Looks looks;
++	/** The game's compiler, for sections with something that only it can draw. */
 +	private volatile SectionCompiler compiler;
  
  	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
  		this.level = level;
- 		this.formats = formats;
- 		this.sorted = sorted;
- 		entities = new BlockEntity[slots][];
-+		renew();
-+	}
-+
-+	/** Settings or models are others: they are part of the game's compiler. */
-+	void renew() {
+@@ -62,6 +64,10 @@
+ 	/** Models or settings have changed: all sections are about to be made anew. */
+ 	void renew() {
+ 		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 +		Minecraft client = Minecraft.getInstance();
 +		var models = client.getModelManager();
 +		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
@@ -21,11 +18,11 @@
  	}
  
  	@Override
-@@ -99,7 +109,6 @@
+@@ -118,7 +124,6 @@
  
  	private final class Builder implements Worker {
  		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
 -		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
  		private final Packer packer = new Packer();
- 		private VertexFormat known;
- 		private Packer.Source source;
+ 		private Mesher mesher;
+ 		private final Tints tints = new Tints(level);

@@ -1,0 +1,36 @@
+@@ -28,6 +28,7 @@
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.registries.BuiltInRegistries;
++import net.minecraft.tags.BlockTags;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.util.random.Weighted;
+ import net.minecraft.world.level.EmptyBlockGetter;
+@@ -197,7 +198,7 @@
+ 		if (hides && !entity && !foreign) cell |= Look.HIDES;
+ 		if (ask) cell |= Look.ASK;
+ 		if (foreign) cell |= Look.FOREIGN;
+-		if (!ask && (!s.isViewBlocking(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || s.getLightDampening() == 0)) cell |= Look.PASSES;
++		if (s.isLightPermeable()) cell |= Look.PASSES;
+ 		Look l = new Look(this, s, cell);
+ 		l.covers = covers;
+ 		l.bare = bare;
+@@ -217,7 +218,7 @@
+ 		l.upTo = upTo;
+ 		l.model = asked;
+ 		l.wall = s.isSolid();
+-		l.stops = s.blocksMotion();
++		l.stops = s.is(BlockTags.BLOCKS_FLUID_FLOW);
+ 		if (kind != 0) {
+ 			l.liquid = kind;
+ 			l.liquidLayer = liquidLayer[kind];
+@@ -289,7 +290,8 @@
+ 			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
+ 		}
+ 		BakedQuad.MaterialInfo m = q.materialInfo();
+-		return new Side(at, uv, q.direction().ordinal(), m.shade(), m.layer().ordinal(), m.tintIndex(), m.lightEmission(), Animations.mask(m.sprite()));
++		Direction shade = m.shadeDirectionOverride() == null ? q.direction() : m.shadeDirectionOverride();
++		return new Side(at, uv, q.direction().ordinal(), shade.ordinal(), m.layer().ordinal(), m.tintIndex(), m.lightEmission(), Animations.mask(m.sprite()));
+ 	}
+ }
+ 

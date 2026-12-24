@@ -1,0 +1,28 @@
+@@ -10,8 +10,8 @@
+ import net.minecraft.client.renderer.blockentity.HangingSignRenderer;
+ import net.minecraft.client.renderer.blockentity.LecternRenderer;
+ import net.minecraft.client.renderer.blockentity.ShulkerBoxRenderer;
+-import net.minecraft.client.renderer.blockentity.SignRenderer;
+ import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
++import net.minecraft.client.renderer.blockentity.StandingSignRenderer;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.block.AbstractSkullBlock;
+ import net.minecraft.world.level.block.BedBlock;
+@@ -36,7 +36,7 @@
+ 	static boolean known(BlockEntity be, BlockEntityRenderer<?, ?> renderer) {
+ 		Class<?> r = renderer.getClass();
+ 		if (be instanceof LidBlockEntity) return r == ChestRenderer.class;
+-		if (be instanceof SignBlockEntity) return r == SignRenderer.class || r == HangingSignRenderer.class;
++		if (be instanceof SignBlockEntity) return r == StandingSignRenderer.class || r == HangingSignRenderer.class;
+ 		if (be instanceof ShulkerBoxBlockEntity) return r == ShulkerBoxRenderer.class;
+ 		// the skin of a player's head arrives some time later
+ 		if (be instanceof SkullBlockEntity) return r == SkullBlockRenderer.class && be.getBlockState().getBlock() instanceof AbstractSkullBlock b && b.getType() != SkullBlock.Types.PLAYER;
+@@ -70,7 +70,7 @@
+ 	}
+ 
+ 	private static int light(BlockEntity be) {
+-		return LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos());
++		return LevelRenderer.getLightCoords(be.getLevel(), be.getBlockPos());
+ 	}
+ 
+ 	/**

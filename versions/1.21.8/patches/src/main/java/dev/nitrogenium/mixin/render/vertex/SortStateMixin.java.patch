@@ -1,0 +1,37 @@
+@@ -1,11 +1,12 @@
+ package dev.nitrogenium.mixin.render.vertex;
+ 
+ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+-import com.mojang.blaze3d.vertex.CompactVectorArray;
+ import com.mojang.blaze3d.vertex.MeshData;
+ import com.mojang.blaze3d.vertex.VertexFormat;
+ import com.mojang.blaze3d.vertex.VertexSorting;
+ import dev.nitrogenium.render.vertex.QuadOrder;
++import org.joml.Vector3f;
++import org.joml.Vector3f;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -20,7 +21,7 @@
+ public abstract class SortStateMixin {
+ 	@Shadow
+ 	@Final
+-	private CompactVectorArray centroids;
++	private Vector3f[] centroids;
+ 	@Shadow
+ 	@Final
+ 	private VertexFormat.IndexType indexType;
+@@ -29,11 +30,10 @@
+ 	private void nitrogenium$order(ByteBufferBuilder memory, VertexSorting by, CallbackInfoReturnable<ByteBufferBuilder.Result> cir) {
+ 		boolean flat = by == VertexSorting.ORTHOGRAPHIC_Z;
+ 		if (!flat && by != VertexSorting.DISTANCE_TO_ORIGIN || ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN) return;
+-		int n = centroids.size();
++		int n = centroids.length;
+ 		float[] distance = new float[n];
+-		org.joml.Vector3f v = new org.joml.Vector3f();
+ 		for (int i = 0; i < n; i++) {
+-			centroids.get(i, v);
++			Vector3f v = centroids[i];
+ 			distance[i] = flat ? -v.z : v.x * v.x + (v.y * v.y + v.z * v.z);
+ 		}
+ 		int[] order = QuadOrder.farthestFirst(distance, n);

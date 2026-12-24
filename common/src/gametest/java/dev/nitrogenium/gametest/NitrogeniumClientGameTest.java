@@ -847,7 +847,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 	private static boolean[] occlusionState(net.minecraft.client.Minecraft client) {
 		boolean entity = false;
 		for (net.minecraft.world.entity.Entity e : client.level.entitiesForRendering()) {
-			if (e instanceof net.minecraft.world.entity.decoration.ArmorStand) {
+			if (e instanceof net.minecraft.world.entity.decoration.ArmorStand && e.getX() < 0) { // there is a second one far away
 				entity = ((dev.nitrogenium.cull.Hideable) e).nitrogenium$memory().hidden();
 			}
 		}

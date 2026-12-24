@@ -1,4 +1,4 @@
-@@ -1,33 +1,40 @@
+@@ -1,35 +1,43 @@
  package dev.nitrogenium.mixin.render.terrain;
  
 +import com.llamalad7.mixinextras.sugar.Local;
@@ -6,8 +6,10 @@
  import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
  import com.mojang.blaze3d.vertex.VertexConsumer;
  import com.mojang.blaze3d.vertex.VertexMultiConsumer;
+ import dev.nitrogenium.cull.Hidden;
 +import dev.nitrogenium.render.light.EntityCapture;
 +import dev.nitrogenium.render.light.Lighting;
+ import dev.nitrogenium.render.still.StillModels;
  import dev.nitrogenium.terrain.Terrain;
  import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 +import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -32,7 +34,7 @@
  import net.minecraft.client.renderer.culling.Frustum;
  import net.minecraft.client.resources.model.ModelBakery;
  import net.minecraft.core.BlockPos;
--import net.minecraft.core.SectionPos;
+ import net.minecraft.core.SectionPos;
  import net.minecraft.server.level.BlockDestructionProgress;
 -import net.minecraft.world.level.ChunkPos;
 +import net.minecraft.util.Mth;
@@ -45,7 +47,7 @@
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -36,6 +43,7 @@
+@@ -38,6 +46,7 @@
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  
@@ -53,7 +55,7 @@
  import java.util.SortedSet;
  
  /**
-@@ -61,31 +69,29 @@
+@@ -63,31 +72,29 @@
  	private SectionOcclusionGraph sectionOcclusionGraph;
  	@Shadow
  	@Final
@@ -94,7 +96,7 @@
  
  	@Inject(method = "setLevel", at = @At("HEAD"))
  	private void nitrogenium$level(@Nullable ClientLevel next, CallbackInfo ci) {
-@@ -104,15 +110,18 @@
+@@ -106,15 +113,18 @@
  		level.clearTintCaches();
  		ItemBlockRenderTypes.setFancy(Minecraft.useFancyGraphics());
  		if (!Terrain.restart(level, distance)) return;
@@ -116,7 +118,7 @@
  		ci.cancel();
  	}
  
-@@ -120,15 +129,9 @@
+@@ -122,15 +132,9 @@
  	private void nitrogenium$look(Camera camera, Frustum frustum, boolean kept, boolean spectator, CallbackInfo ci) {
  		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
  		if (viewArea != null) return;
@@ -135,7 +137,7 @@
  		ci.cancel();
  	}
  
-@@ -137,17 +140,36 @@
+@@ -139,17 +143,36 @@
  		if (viewArea == null) ci.cancel();
  	}
  
@@ -178,10 +180,10 @@
  		if (viewArea != null) return;
  		Vec3 at = camera.getPosition();
 +		float partial = time.getGameTimeDeltaPartialTick(false);
- 		Terrain.blockEntities(e -> {
+ 		Terrain.blockEntities(at, partial, destructionProgress, e -> {
  			BlockPos pos = e.getBlockPos();
  			MultiBufferSource source = buffers;
-@@ -155,7 +177,7 @@
+@@ -157,7 +180,7 @@
  			pose.translate(pos.getX() - at.x, pos.getY() - at.y, pos.getZ() - at.z);
  			SortedSet<BlockDestructionProgress> progress = destructionProgress.isEmpty() ? null : destructionProgress.get(pos.asLong());
  			if (progress != null && !progress.isEmpty() && progress.last().getProgress() >= 0) {
@@ -190,7 +192,7 @@
  				source = type -> {
  					VertexConsumer plain = buffers.getBuffer(type);
  					return type.affectsCrumbling() ? VertexMultiConsumer.create(decal, plain) : plain;
-@@ -180,16 +202,10 @@
+@@ -185,16 +208,10 @@
  		ci.cancel();
  	}
  

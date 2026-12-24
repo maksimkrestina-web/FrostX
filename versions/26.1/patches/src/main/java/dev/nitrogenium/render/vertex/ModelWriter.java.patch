@@ -1,0 +1,27 @@
+@@ -59,7 +59,7 @@
+ 			dv = sprite.getV1() - v;
+ 			out = ((SpriteCoordinateExpanderAccessor) inAtlas).nitrogenium$delegate();
+ 		}
+-		if (!(out instanceof VertexRoom r) || !r.nitrogenium$takes(DefaultVertexFormat.NEW_ENTITY) || !((PartHolder) (Object) root).nitrogenium$plain()) return false;
++		if (!(out instanceof VertexRoom r) || !r.nitrogenium$takes(DefaultVertexFormat.ENTITY) || !((PartHolder) (Object) root).nitrogenium$plain()) return false;
+ 		PoseStack.Pose pose = poses.last();
+ 		Matrix4f m = pose.pose();
+ 		if (m.m03() != 0f || m.m13() != 0f || m.m23() != 0f || m.m33() != 1f) return false;
+@@ -204,7 +204,7 @@
+ 			normals[3] = n;
+ 			normals[2] = Shape.opposite(n);
+ 			for (Shape shape : shapes) {
+-				long at = room.nitrogenium$room(shape.vertices, DefaultVertexFormat.NEW_ENTITY);
++				long at = room.nitrogenium$room(shape.vertices, DefaultVertexFormat.ENTITY);
+ 				if (at == 0L) return;
+ 				shape.write(at, a0, a1, a2, b0, b1, b2, c0, c1, c2, t0, t1, t2, normals, abgr, lights, u, du, v, dv);
+ 				if (shadow) EntityCapture.add(at, shape.vertices);
+@@ -330,7 +330,7 @@
+ 			normals[0] = Shape.opposite(normals[1]);
+ 			normals[2] = Shape.opposite(normals[3]);
+ 			for (Shape shape : shapes) {
+-				long at = room.nitrogenium$room(shape.vertices, DefaultVertexFormat.NEW_ENTITY);
++				long at = room.nitrogenium$room(shape.vertices, DefaultVertexFormat.ENTITY);
+ 				if (at == 0L) return;
+ 				shape.write(at, a0, a1, a2, b0, b1, b2, c0, c1, c2, t0, t1, t2, normals, abgr, lights, u, du, v, dv);
+ 				if (shadow) EntityCapture.add(at, shape.vertices);

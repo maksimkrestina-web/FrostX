@@ -1,0 +1,18 @@
+@@ -21,7 +21,7 @@
+  * for all of its blocks. At a border every biome is looked up once. The colours are the game's. One per worker thread.
+  */
+ public final class Tints {
+-	private static final ColorResolver[] KINDS = {BiomeColors.GRASS_COLOR_RESOLVER, BiomeColors.FOLIAGE_COLOR_RESOLVER, BiomeColors.DRY_FOLIAGE_COLOR_RESOLVER, BiomeColors.WATER_COLOR_RESOLVER};
++	private static final ColorResolver[] KINDS = {BiomeColors.GRASS_COLOR_RESOLVER, BiomeColors.FOLIAGE_COLOR_RESOLVER, BiomeColors.WATER_COLOR_RESOLVER};
+ 	private static final int GRASS = 0, NONE = 0;
+ 
+ 	private final ClientLevel level;
+@@ -185,7 +185,7 @@
+ 			moved = new double[cells.length * 3];
+ 		}
+ 		for (int i = 0; i < moved.length; i += 3) moved[i] = Double.NaN;
+-		int low = level.getMinSectionY() << 2, high = (level.getMaxSectionY() << 2) + 3;
++		int low = level.getMinSection() << 2, high = (level.getMaxSection() << 2) - 1;
+ 		Holder<Biome> last = null;
+ 		int number = 0;
+ 		for (int k = 0; k < wide; k++) {

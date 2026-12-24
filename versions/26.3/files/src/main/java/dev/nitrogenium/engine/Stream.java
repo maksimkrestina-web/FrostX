@@ -29,6 +29,11 @@ final class Stream {
 		}
 	}
 
+	/** Whether that much can be written without waiting for the GPU: the game lends more memory when it has to. */
+	boolean fits(long bytes) {
+		return true;
+	}
+
 	void frame() {
 	}
 

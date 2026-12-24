@@ -1,0 +1,22 @@
+@@ -1,5 +1,7 @@
+ package dev.nitrogenium.mesh;
+ 
++import net.minecraft.world.level.EmptyBlockGetter;
++import net.minecraft.core.BlockPos;
+ import net.minecraft.client.renderer.BiomeColors;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.core.Direction;
+@@ -30,10 +32,10 @@
+ 
+ 	/** Whether a block hides the side of a liquid of this height that touches it. */
+ 	static boolean hides(BlockState s, int side, float height) {
+-		VoxelShape shape = s.getFaceOcclusionShape(Looks.DIRECTIONS[side ^ 1]);
+-		if (shape == Shapes.empty()) return false;
++		VoxelShape shape = Looks.side(s, Looks.DIRECTIONS[side ^ 1]);
++		if (shape.isEmpty()) return false;
+ 		if (shape == Shapes.block()) return side != UP || height == 1.0F;
+-		return Shapes.blockOccludes(Shapes.box(0.0, 0.0, 0.0, 1.0, height, 1.0), shape, Looks.DIRECTIONS[side]);
++		return Shapes.blockOccudes(Shapes.box(0.0, 0.0, 0.0, 1.0, height, 1.0), s.getOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), Looks.DIRECTIONS[side]);
+ 	}
+ 
+ 	private Look at(int i) {

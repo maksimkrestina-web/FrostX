@@ -1,0 +1,57 @@
+@@ -6,11 +6,11 @@
+ import dev.nitrogenium.core.Faults;
+ import dev.nitrogenium.cull.Hidden;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.SubmitNodeCollector;
++import net.minecraft.client.renderer.LevelRenderer;
++import net.minecraft.client.renderer.MultiBufferSource;
+ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
++import net.minecraft.client.renderer.texture.OverlayTexture;
+ import net.minecraft.client.renderer.RenderType;
+-import net.minecraft.client.renderer.state.CameraRenderState;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.phys.Vec3;
+@@ -30,7 +30,6 @@
+ 
+ 	private static final Map<RenderType, Bucket> BUCKETS = new IdentityHashMap<>();
+ 	private static final StillCollector COLLECTOR = new StillCollector();
+-	private static final CameraRenderState NO_CAMERA = new CameraRenderState();
+ 	private static boolean failed;
+ 	private static Vec3 camera = Vec3.ZERO;
+ 	private static float partial;
+@@ -83,14 +82,12 @@
+ 		return true;
+ 	}
+ 
+-	private static <T extends BlockEntity, S extends BlockEntityRenderState> Still make(T be) {
+-		BlockEntityRenderer<T, S> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
++	private static <T extends BlockEntity> Still make(T be) {
++		BlockEntityRenderer<T> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
+ 		if (renderer == null || !be.hasLevel() || !be.getType().isValid(be.getBlockState()) || !Stillness.known(be, renderer)) return Still.NEVER;
+ 		COLLECTOR.begin();
+ 		try {
+-			S state = renderer.createRenderState();
+-			renderer.extractRenderState(be, state, partial, camera, null);
+-			renderer.submit(state, new PoseStack(), COLLECTOR, NO_CAMERA);
++			renderer.render(be, partial, new PoseStack(), COLLECTOR, LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos()), OverlayTexture.NO_OVERLAY, camera);
+ 			Still s = COLLECTOR.finish();
+ 			if (s == Still.NEVER) return s;
+ 			s.far = renderer.getViewDistance();
+@@ -105,13 +102,8 @@
+ 	}
+ 
+ 	/** Hands everything that was shown to the game's renderer. */
+-	public static void submit(SubmitNodeCollector to) {
+-		PoseStack pose = null;
+-		for (Bucket b : BUCKETS.values()) {
+-			if (b.size == 0) continue;
+-			if (pose == null) pose = new PoseStack();
+-			to.submitCustomGeometry(pose, b.type, b);
+-		}
++	public static void submit(MultiBufferSource to) {
++		for (Bucket b : BUCKETS.values()) if (b.size != 0) b.render(to.getBuffer(b.type));
+ 	}
+ 
+ 	/** Things that stood still in the last frame (diagnostics). */

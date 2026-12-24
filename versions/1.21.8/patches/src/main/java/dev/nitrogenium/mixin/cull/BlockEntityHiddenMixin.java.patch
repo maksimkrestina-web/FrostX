@@ -1,0 +1,9 @@
+@@ -15,7 +15,7 @@
+ /** Block entities that are too far away or behind walls are left out. */
+ @Mixin(BlockEntityRenderDispatcher.class)
+ public abstract class BlockEntityHiddenMixin {
+-	@WrapOperation(method = "tryExtractRenderState", at = @At(value = "INVOKE",
++	@WrapOperation(method = "render", at = @At(value = "INVOKE",
+ 			target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer;shouldRender(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/phys/Vec3;)Z"))
+ 	@SuppressWarnings("rawtypes")
+ 	private boolean nitrogenium$near(BlockEntityRenderer renderer, BlockEntity e, Vec3 camera, Operation<Boolean> original) {

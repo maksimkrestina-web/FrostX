@@ -2,10 +2,10 @@
  package dev.nitrogenium.mixin.render.terrain;
  
 +import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.mojang.blaze3d.vertex.PoseStack;
  import dev.nitrogenium.render.light.Lighting;
- import dev.nitrogenium.terrain.GameGraph;
- import dev.nitrogenium.terrain.Terrain;
-@@ -19,7 +20,9 @@
+ import dev.nitrogenium.render.still.StillModels;
+@@ -24,7 +25,9 @@
  import net.minecraft.core.SectionPos;
  import net.minecraft.world.level.block.LeavesBlock;
  import org.joml.Matrix4fc;
@@ -15,7 +15,7 @@
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -51,6 +54,8 @@
+@@ -56,6 +59,8 @@
  	private WorldBorderRenderer worldBorderRenderer;
  	@Unique
  	private long nitrogenium$section = Long.MIN_VALUE;
@@ -24,7 +24,7 @@
  
  	@Shadow
  	public abstract void clearVisibleSections();
-@@ -98,6 +103,13 @@
+@@ -103,6 +108,13 @@
  		cir.setReturnValue(Terrain.sections(modelView));
  	}
  

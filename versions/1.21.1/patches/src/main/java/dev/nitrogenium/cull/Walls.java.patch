@@ -1,0 +1,28 @@
+@@ -1,7 +1,9 @@
+ package dev.nitrogenium.cull;
+ 
+ import net.minecraft.client.multiplayer.ClientLevel;
++import net.minecraft.core.BlockPos;
+ import net.minecraft.util.BitStorage;
++import net.minecraft.world.level.EmptyBlockGetter;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.level.chunk.LevelChunkSection;
+@@ -111,7 +113,7 @@
+ 		int kinds = palette.getSize();
+ 		boolean listed = kinds <= solid.length, any = false;
+ 		if (listed) {
+-			for (int k = 0; k < kinds; k++) any |= solid[k] = palette.valueFor(k).isSolidRender();
++			for (int k = 0; k < kinds; k++) any |= solid[k] = palette.valueFor(k).isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+ 			if (!any) return null;
+ 		}
+ 		storage.unpack(raw);
+@@ -120,7 +122,7 @@
+ 			long l = 0;
+ 			for (int k = 0; k < 64; k++, n++) {
+ 				int v = raw[n];
+-				if (listed ? v < kinds && solid[v] : palette.valueFor(v).isSolidRender()) l |= 1L << k;
++				if (listed ? v < kinds && solid[v] : palette.valueFor(v).isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) l |= 1L << k;
+ 			}
+ 			b[w] = l;
+ 		}

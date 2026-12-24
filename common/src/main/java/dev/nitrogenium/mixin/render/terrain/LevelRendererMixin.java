@@ -1,6 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nitrogenium.cull.Hidden;
 import dev.nitrogenium.render.still.StillModels;
 import dev.nitrogenium.terrain.Terrain;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -174,6 +175,7 @@ public abstract class LevelRendererMixin {
 
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirty(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
+		Hidden.stirred(x, y, z);
 		if (viewArea != null) return;
 		Terrain.dirty(x, y, z, byPlayer);
 		ci.cancel();
@@ -182,6 +184,7 @@ public abstract class LevelRendererMixin {
 	@Inject(method = "setBlockDirty(Lnet/minecraft/core/BlockPos;Z)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirtyBlock(BlockPos pos, boolean byPlayer, CallbackInfo ci) {
 		if (viewArea != null) return;
+		Hidden.stirred(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
 		Terrain.dirty(pos, byPlayer);
 		ci.cancel();
 	}

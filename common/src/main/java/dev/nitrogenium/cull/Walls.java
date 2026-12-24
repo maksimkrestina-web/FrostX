@@ -26,41 +26,71 @@ final class Walls {
 	private final long[][] bits = new long[SIZE][];
 	private final int[] raw = new int[4096];
 	private final boolean[] solid = new boolean[4096];
+	/** Places of sections in which something may have changed, to be read before the next look. */
+	private final int[] stirred = new int[SIZE];
+	private final boolean[] waits = new boolean[SIZE];
+	private int stirs;
 	private ClientLevel level;
 	private int now, budget;
-	/** Something was read again because it had changed: what was found out before may be wrong. */
+	/** Another wall than before: what was found out until now may be wrong. */
 	private boolean changed;
 
-	/** @return whether a section has changed since the last frame */
+	/** @return whether walls have changed since the last frame */
 	boolean begin(ClientLevel level) {
 		if (level != this.level) {
 			this.level = level;
 			Arrays.fill(section, null);
 			Arrays.fill(bits, null);
 			Arrays.fill(frame, 0);
+			Arrays.fill(waits, false);
+			stirs = 0;
 		}
 		now++;
 		budget = PER_FRAME;
+		int left = 0;
+		for (int n = 0; n < stirs; n++) {
+			int i = stirred[n];
+			if (budget <= 0) {
+				stirred[left++] = i;
+				continue;
+			}
+			waits[i] = false;
+			if (section[i] != null) at(x[i], y[i], z[i]);
+		}
+		stirs = left;
 		boolean c = changed;
 		changed = false;
 		return c;
 	}
 
+	/** A section has to be drawn anew: maybe one of its blocks is another now. */
+	void stirred(int sx, int sy, int sz) {
+		int i = place(sx, sy, sz);
+		if (waits[i] || section[i] == null || x[i] != sx || y[i] != sy || z[i] != sz) return;
+		waits[i] = true;
+		stirred[stirs++] = i;
+	}
+
+	private static int place(int sx, int sy, int sz) {
+		return (sx & SPAN - 1) << 8 | (sz & SPAN - 1) << 4 | sy & SPAN - 1;
+	}
+
 	/** Bits of a section (y, z, x), null if one can see through all of it. */
 	private long[] at(int sx, int sy, int sz) {
-		int i = (sx & SPAN - 1) << 8 | (sz & SPAN - 1) << 4 | sy & SPAN - 1;
+		int i = place(sx, sy, sz);
 		if (frame[i] == now && x[i] == sx && y[i] == sy && z[i] == sz) return bits[i];
 		LevelChunkSection s = find(sx, sy, sz);
 		boolean same = x[i] == sx && y[i] == sy && z[i] == sz && section[i] == s;
 		if (!same || s != null && changes[i] != ((Changes) s).nitrogenium$changes()) {
 			if (budget-- <= 0) return null;
-			if (same) changed = true;
 			x[i] = sx;
 			y[i] = sy;
 			z[i] = sz;
 			section[i] = s;
 			changes[i] = s == null ? 0 : ((Changes) s).nitrogenium$changes();
-			bits[i] = read(s);
+			long[] b = read(s);
+			if (same && !Arrays.equals(b, bits[i])) changed = true;
+			bits[i] = b;
 		}
 		frame[i] = now;
 		return bits[i];

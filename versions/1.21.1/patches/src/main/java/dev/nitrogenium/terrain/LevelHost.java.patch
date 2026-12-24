@@ -1,4 +1,12 @@
-@@ -16,7 +16,7 @@
+@@ -10,6 +10,7 @@
+ import dev.nitrogenium.engine.Host;
+ import dev.nitrogenium.engine.Mesh;
+ import dev.nitrogenium.engine.Packer;
++import dev.nitrogenium.mesh.Found;
+ import dev.nitrogenium.mesh.Looks;
+ import dev.nitrogenium.mesh.Mesher;
+ import dev.nitrogenium.mesh.Tints;
+@@ -21,7 +22,7 @@
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.multiplayer.ClientLevel;
  import net.minecraft.client.renderer.SectionBufferBuilderPack;
@@ -7,7 +15,7 @@
  import net.minecraft.client.renderer.chunk.SectionCompiler;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
-@@ -30,6 +30,7 @@
+@@ -35,6 +36,7 @@
  import java.nio.ByteBuffer;
  import java.util.BitSet;
  import java.util.HashMap;
@@ -15,28 +23,37 @@
  import java.util.Map;
  
  /** A world of the game, for the engine. */
-@@ -37,14 +38,18 @@
+@@ -42,13 +44,18 @@
  	final ClientLevel level;
  	private final Format[] formats;
  	private final boolean[] sorted;
 -	/** Block entities of each section that has some. */
 -	final BlockEntity[][] entities;
+-	/** Those of them that stand still, finished. */
 +	/** Block entities of each section that has some, and those that are drawn wherever one looks. */
 +	final BlockEntity[][] entities, everywhere;
++	/** Those of the former that stand still, finished. */
+ 	final Still[][] stills;
+ 
+ 	/** For the mod's own mesher; null if all sections are made by the game's. */
+ 	private volatile Looks looks;
 +
-+	private record Found(BlockEntity[] near, BlockEntity[] far) {
++	/** What a mesh carries along; for its section and for everywhere. */
++	public static Object found(List<BlockEntity> near, List<BlockEntity> far) {
++		return new Found(near.toArray(new BlockEntity[0]), far.isEmpty() ? null : far.toArray(new BlockEntity[0]));
 +	}
  
  	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
  		this.level = level;
+@@ -56,6 +63,7 @@
  		this.formats = formats;
  		this.sorted = sorted;
  		entities = new BlockEntity[slots][];
 +		everywhere = new BlockEntity[slots][];
+ 		stills = new Still[slots][];
  	}
  
- 	@Override
-@@ -52,7 +57,7 @@
+@@ -69,7 +77,7 @@
  		for (int k = z - 1; k <= z + 1; k++) {
  			for (int i = x - 1; i <= x + 1; i++) {
  				ChunkAccess chunk = level.getChunk(i, k, ChunkStatus.FULL, false);
@@ -45,14 +62,17 @@
  			}
  		}
  		return true;
-@@ -89,7 +94,13 @@
+@@ -106,9 +114,14 @@
  
  	@Override
  	public void installed(int slot, Object payload) {
--		entities[slot] = (BlockEntity[]) payload;
+-		BlockEntity[] list = (BlockEntity[]) payload;
+-		stills[slot] = Still.carry(entities[slot], stills[slot], list);
+-		entities[slot] = list;
 +		Found f = (Found) payload;
-+		BlockEntity[] far = f == null ? null : f.far, had = everywhere[slot];
-+		entities[slot] = f == null ? null : f.near;
++		BlockEntity[] near = f == null ? null : f.near(), far = f == null ? null : f.far(), had = everywhere[slot];
++		stills[slot] = Still.carry(entities[slot], stills[slot], near);
++		entities[slot] = near;
 +		everywhere[slot] = far;
 +		if (far != null || had != null) {
 +			Minecraft.getInstance().levelRenderer.updateGlobalBlockEntities(had == null ? List.of() : List.of(had), far == null ? List.of() : List.of(far));
@@ -60,7 +80,7 @@
  	}
  
  	@Override
-@@ -115,11 +126,11 @@
+@@ -137,18 +150,23 @@
  			try {
  				results = compiler.compile(SectionPos.of(mesh.x, mesh.y, mesh.z), region, VertexSorting.DISTANCE_TO_ORIGIN, buffers);
  				SectionContext context = SectionContext.current();
@@ -73,10 +93,9 @@
 +					int i = TerrainPass.index(e.getKey());
 +					if (i < 0) continue;
 +					if (context != null) MaterialTagger.tag(data, context, sorted[i]);
- 					int animated = AnimationVisibility.scan(data);
- 					mesh.animations |= animated == 0 ? AnimationVisibility.UNKNOWN : animated & ~AnimationVisibility.COMPUTED;
+ 					mesh.animations = -1L; // nobody knows which: all of them go on
  					ByteBuffer vertices = data.vertexBuffer();
-@@ -127,7 +138,12 @@
+ 					packer.pack(mesh, i, sorted[i], formats[i], source(data.drawState().format()), MemoryUtil.memAddress(vertices), data.drawState().vertexCount() / 4,
  							(float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz));
  				}
  				mesh.links = links(results);
@@ -85,7 +104,7 @@
 +					// the game would draw the far ones a second time with their section
 +					List<BlockEntity> far = results.globalBlockEntities;
 +					if (!far.isEmpty()) results.blockEntities.removeAll(far);
-+					mesh.payload = new Found(results.blockEntities.toArray(new BlockEntity[0]), far.isEmpty() ? null : far.toArray(new BlockEntity[0]));
++					mesh.payload = Found.of(results.blockEntities, far);
 +				}
  				results.release();
  				buffers.clearAll();

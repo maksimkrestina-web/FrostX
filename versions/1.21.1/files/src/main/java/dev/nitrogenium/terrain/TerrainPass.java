@@ -24,7 +24,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /** Draws the engine's layers where the game would draw its own: same targets, same states, same shaders. */
-final class TerrainPass implements Engine.Programs {
+public final class TerrainPass implements Engine.Programs {
 	static final RenderType[] LAYERS = RenderType.chunkBufferLayers().toArray(new RenderType[0]);
 	private static final String[] NAMES = {"solid", "cutout_mipped", "cutout", "translucent", "tripwire"};
 
@@ -61,7 +61,7 @@ final class TerrainPass implements Engine.Programs {
 		partZ = (float) (cameraZ - z);
 	}
 
-	static int index(RenderType layer) {
+	public static int index(RenderType layer) {
 		for (int i = 0; i < LAYERS.length; i++) if (LAYERS[i] == layer) return i;
 		return -1;
 	}

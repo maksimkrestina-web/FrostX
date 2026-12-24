@@ -1,5 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nitrogenium.render.still.StillModels;
 import dev.nitrogenium.terrain.GameGraph;
 import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.Camera;
@@ -9,11 +11,14 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.WorldBorderRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -95,6 +100,11 @@ public abstract class LevelRendererMixin {
 		if (viewArea != null) return;
 		Terrain.arrange(modelView);
 		cir.setReturnValue(Terrain.SECTIONS);
+	}
+
+	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
+	private void nitrogenium$still(PoseStack pose, LevelRenderState state, SubmitNodeCollector to, CallbackInfo ci) {
+		if (viewArea == null) StillModels.submit(to);
 	}
 
 	@Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)

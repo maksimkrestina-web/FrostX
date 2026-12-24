@@ -38,18 +38,18 @@
  			world.getServer().runCommand("gamerule doDaylightCycle false");
  			world.getServer().runCommand("gamerule doWeatherCycle false");
  			world.getServer().runCommand("time set 6000");
-@@ -190,8 +188,8 @@
+@@ -188,8 +186,8 @@
  			context.waitTicks(10);
  			waitForTerrain(context, "leaves-on");
  			context.waitTicks(20);
--			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}% ({})",
+-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: terrain mesh {} KB with, {} KB without, image difference {}%",
 -					leavesOn / 1024, leavesOff / 1024,
-+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: {} quads in view with, {} without, image difference {}% ({})",
++			Nitrogenium.LOGGER.info("[Nitrogenium-Test] leaves culling: {} quads in view with, {} without, image difference {}%",
 +					leavesOn, leavesOff,
- 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100), leavesStats0 + " / " + leavesStats1 + " / " + dev.nitrogenium.compat.Leaves.stats());
+ 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
  			context.runOnClient(client -> client.options.graphicsMode().set(graphicsBefore));
  			context.waitTicks(10);
-@@ -261,7 +259,7 @@
+@@ -259,7 +257,7 @@
  			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
  			context.takeScreenshot("nitrogenium-freelook");
  			context.getInput().releaseKey(Utilities.freelookKey());
@@ -58,7 +58,7 @@
  			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
  			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
  					third, yawBefore, yawDuring, camYaw, firstAgain);
-@@ -315,7 +313,7 @@
+@@ -313,7 +311,7 @@
  				NitrogeniumConfig.get().durabilityHud = true;
  				NitrogeniumConfig.get().lightOverlay = true;
  				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
@@ -67,7 +67,7 @@
  				client.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
  						net.minecraft.world.effect.MobEffects.POISON, 300, 0));
  				client.player.setXRot(60f);
-@@ -739,7 +737,7 @@
+@@ -737,7 +735,7 @@
  
  		// pickup log: the cobblestone just dug and a stack thrown at the player
  		server.runCommand("execute at @a run summon item ~ ~0.5 ~ {Item:{id:\"minecraft:emerald\",count:7}}");
@@ -76,7 +76,7 @@
  		int pickups = 0;
  		for (int i = 0; i < 60 && pickups == 0; i++) {
  			context.waitTicks(1);
-@@ -761,11 +759,14 @@
+@@ -759,11 +757,14 @@
  
  		// drop guard: the first press keeps it, the second throws it
  		context.getInput().pressKey(client -> client.keyDrop);

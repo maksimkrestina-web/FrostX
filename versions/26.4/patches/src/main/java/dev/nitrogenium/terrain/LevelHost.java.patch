@@ -1,33 +1,45 @@
-@@ -1,9 +1,7 @@
+@@ -1,10 +1,8 @@
  package dev.nitrogenium.terrain;
  
  import com.mojang.blaze3d.vertex.MeshData;
 -import com.mojang.renderpearl.api.vertex.VertexFormat;
  import com.mojang.blaze3d.vertex.VertexSorting;
+ import dev.nitrogenium.Nitrogenium;
 -import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.core.Faults;
  import dev.nitrogenium.engine.Format;
  import dev.nitrogenium.engine.Host;
- import dev.nitrogenium.engine.Mesh;
-@@ -11,7 +9,7 @@
+@@ -15,8 +13,8 @@
+ import dev.nitrogenium.mesh.Tints;
  import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
- import dev.nitrogenium.render.anim.AnimationVisibility;
  import dev.nitrogenium.render.terrain.BlockLightColors;
 -import dev.nitrogenium.render.terrain.MaterialTagger;
+ import dev.nitrogenium.render.still.Still;
 +import dev.nitrogenium.render.terrain.FaceReader;
  import dev.nitrogenium.render.terrain.SectionContext;
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.multiplayer.ClientLevel;
-@@ -26,9 +24,7 @@
+@@ -31,9 +29,7 @@
  import net.minecraft.world.level.chunk.LevelChunk;
  import net.minecraft.world.level.chunk.LevelChunkSection;
  import net.minecraft.world.level.chunk.status.ChunkStatus;
 -import org.lwjgl.system.MemoryUtil;
- 
+-
 -import java.nio.ByteBuffer;
++
  import java.util.BitSet;
  import java.util.HashMap;
  import java.util.Map;
-@@ -71,7 +67,6 @@
+@@ -64,7 +60,7 @@
+ 
+ 	/** Models or settings have changed: all sections are about to be made anew. */
+ 	void renew() {
+-		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
++		looks = Mesher.possible() ? new Looks(level) : null;
+ 		Minecraft client = Minecraft.getInstance();
+ 		var models = client.getModelManager();
+ 		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
+@@ -84,7 +80,6 @@
  
  	@Override
  	public boolean empty(int x, int y, int z) {
@@ -35,7 +47,7 @@
  		LevelChunk chunk = level.getChunk(x, z);
  		LevelChunkSection[] sections = chunk.getSections();
  		int at = chunk.getSectionIndexFromSectionY(y);
-@@ -114,11 +109,12 @@
+@@ -129,13 +124,14 @@
  		return new Builder();
  	}
  
@@ -44,27 +56,27 @@
  	private final class Builder implements Worker {
  		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
  		private final Packer packer = new Packer();
++		private final FaceReader reader = new FaceReader();
+ 		private Mesher mesher;
+ 		private final Tints tints = new Tints(level);
 -		private VertexFormat known;
 -		private Packer.Source source;
-+		private final FaceReader reader = new FaceReader();
  
  		@Override
  		@SuppressWarnings("unchecked")
-@@ -135,11 +131,9 @@
+@@ -153,10 +149,8 @@
  					ChunkSectionLayer layer = e.getKey();
  					MeshData data = e.getValue();
  					int i = layer.ordinal();
 -					if (context != null) MaterialTagger.tag(data, context, layer == ChunkSectionLayer.TRANSLUCENT);
--					int animated = AnimationVisibility.scan(data);
-+					int animated = AnimationVisibility.scan(layer, data);
- 					mesh.animations |= animated == 0 ? AnimationVisibility.UNKNOWN : animated & ~AnimationVisibility.COMPUTED;
+ 					mesh.animations = -1L; // nobody knows which: all of them go on
 -					ByteBuffer vertices = data.vertexBuffer();
 -					packer.pack(mesh, i, sorted[i], formats[i], source(data.drawState().format()), MemoryUtil.memAddress(vertices), data.drawState().vertexCount() / 4,
 +					packer.pack(mesh, i, sorted[i], formats[i], VERTICES, reader.read(layer, data, context), data.drawState().vertexCount() / 4,
  							(float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz));
  				}
  				mesh.links = links(results);
-@@ -154,18 +148,10 @@
+@@ -192,18 +186,10 @@
  			}
  		}
  
@@ -81,6 +93,6 @@
  		public void close() {
  			buffers.close();
 +			reader.close();
+ 			if (mesher != null) mesher.close();
  		}
  
- 		private static long links(SectionCompiler.Results results) {

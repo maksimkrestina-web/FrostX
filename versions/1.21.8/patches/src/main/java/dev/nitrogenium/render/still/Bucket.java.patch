@@ -1,0 +1,30 @@
+@@ -1,18 +1,16 @@
+ package dev.nitrogenium.render.still;
+ 
+-import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+ import dev.nitrogenium.render.light.EntityCapture;
+ import dev.nitrogenium.render.vertex.Shape;
+ import dev.nitrogenium.render.vertex.VertexRoom;
+-import net.minecraft.client.renderer.SubmitNodeCollector;
+ import net.minecraft.client.renderer.RenderType;
+ import org.lwjgl.system.MemoryUtil;
+ 
+ import java.util.Arrays;
+ 
+ /** Everything of one render type that is in the picture this frame. */
+-final class Bucket implements SubmitNodeCollector.CustomGeometryRenderer {
++final class Bucket {
+ 	final RenderType type;
+ 	final int stride;
+ 	private Still.Part[] parts = new Still.Part[16];
+@@ -42,8 +40,7 @@
+ 		size = 0;
+ 	}
+ 
+-	@Override
+-	public void render(PoseStack.Pose pose, VertexConsumer out) {
++	void render(VertexConsumer out) {
+ 		VertexRoom room = out instanceof VertexRoom r ? r : null;
+ 		boolean creature = stride == Shape.VERTEX, shadow = creature && EntityCapture.capturing();
+ 		int words = (stride - 12) / 8;

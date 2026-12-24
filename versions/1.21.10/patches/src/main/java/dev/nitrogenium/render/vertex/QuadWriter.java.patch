@@ -1,0 +1,43 @@
+@@ -4,13 +4,11 @@
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import dev.nitrogenium.anim.Animations;
+ import dev.nitrogenium.render.light.EntityCapture;
+-import net.minecraft.client.model.geom.builders.UVPair;
+ import net.minecraft.client.renderer.LightTexture;
+ import net.minecraft.client.renderer.block.model.BakedQuad;
+ import net.minecraft.util.ARGB;
+ import org.joml.Matrix4f;
+ import org.joml.Vector3f;
+-import org.joml.Vector3fc;
+ import org.lwjgl.system.MemoryUtil;
+ 
+ import java.nio.ByteOrder;
+@@ -24,7 +22,8 @@
+ 
+ 	/** One side with one light and one colour. False if the game has to do it. */
+ 	public static boolean write(VertexRoom room, PoseStack.Pose pose, BakedQuad quad, float r, float g, float b, float a, int light, int overlay) {
+-		if (!POSSIBLE) return false;
++		int[] from = quad.vertices();
++		if (!POSSIBLE || from.length != 32) return false;
+ 		long p = room.nitrogenium$room(4, DefaultVertexFormat.NEW_ENTITY);
+ 		if (p == 0L) return false;
+ 		Matrix4f m = pose.pose();
+@@ -35,15 +34,13 @@
+ 		Animations.used(quad.sprite());
+ 		long first = p;
+ 		for (int i = 0; i < 4; i++, p += Shape.VERTEX) {
+-			Vector3fc at = quad.position(i);
+-			long uv = quad.packedUV(i);
+-			float x = at.x(), y = at.y(), z = at.z();
++			int k = i * 8;
++			float x = Float.intBitsToFloat(from[k]), y = Float.intBitsToFloat(from[k + 1]), z = Float.intBitsToFloat(from[k + 2]);
+ 			MemoryUtil.memPutFloat(p, m00 * x + (m10 * y + (m20 * z + m30)));
+ 			MemoryUtil.memPutFloat(p + 4, m01 * x + (m11 * y + (m21 * z + m31)));
+ 			MemoryUtil.memPutFloat(p + 8, m02 * x + (m12 * y + (m22 * z + m32)));
+ 			MemoryUtil.memPutInt(p + 12, abgr);
+-			MemoryUtil.memPutFloat(p + 16, UVPair.unpackU(uv));
+-			MemoryUtil.memPutFloat(p + 20, UVPair.unpackV(uv));
++			MemoryUtil.memPutLong(p + 16, from[k + 4] & 0xFFFFFFFFL | (long) from[k + 5] << 32);
+ 			MemoryUtil.memPutLong(p + 24, lights);
+ 			MemoryUtil.memPutInt(p + 32, normal);
+ 		}

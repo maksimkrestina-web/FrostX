@@ -1,11 +1,12 @@
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  package dev.nitrogenium.mixin.render.terrain;
  
+ import com.mojang.blaze3d.vertex.PoseStack;
 +import dev.nitrogenium.render.light.Lighting;
+ import dev.nitrogenium.render.still.StillModels;
  import dev.nitrogenium.terrain.GameGraph;
  import dev.nitrogenium.terrain.Terrain;
- import net.minecraft.client.Camera;
-@@ -90,15 +91,21 @@
+@@ -95,11 +96,17 @@
  		if (viewArea == null) ci.cancel();
  	}
  
@@ -24,6 +25,10 @@
 +	@Inject(method = "executeSolid", at = @At("RETURN"))
 +	private void nitrogenium$solidDone(CallbackInfo ci) {
 +		Lighting.solidDone();
+ 	}
+ 
+ 	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
+@@ -108,7 +115,7 @@
  	}
  
  	@Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)

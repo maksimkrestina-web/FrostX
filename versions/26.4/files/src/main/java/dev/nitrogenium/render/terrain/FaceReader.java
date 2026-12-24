@@ -20,6 +20,7 @@ public final class FaceReader implements AutoCloseable {
 
 	private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
 	private final float[] x = new float[4], y = new float[4], z = new float[4];
+	private BlockLightColors.Lamps lamps;
 	private long memory, room;
 
 	/**
@@ -35,6 +36,7 @@ public final class FaceReader implements AutoCloseable {
 			memory = MemoryUtil.nmemAllocChecked(room = need + need / 2);
 		}
 		boolean translucent = layer == ChunkSectionLayer.TRANSLUCENT;
+		lamps = ctx != null && ctx.colors ? BlockLightColors.lamps() : null;
 		long from = MemoryUtil.memAddress(built.vertexBuffer()), shapes = from + (long) faces * faceSize;
 		for (int f = 0; f < faces; f++) {
 			long at = from + (long) f * faceSize, out = memory + f * 4L * STRIDE;
@@ -92,9 +94,9 @@ public final class FaceReader implements AutoCloseable {
 			MemoryUtil.memPutInt(v + COLOR, tint & 0xFFFFFF | alpha << 24);
 			int light = MemoryUtil.memGetInt(v + LIGHT), open = 1 + Math.round(Math.min(1f, (brightness >>> 8 * i & 255) / (255f * shade)) * 14f);
 			light |= open << 28;
-			if (ctx.colors && (light & 255) != 0) {
+			if (lamps != null && (light & 255) != 0) {
 				// light reaching the corner comes from in front of the face
-				int color = BlockLightColors.colorAt(ctx.ox + x[i] + nx * 0.5f, ctx.oy + y[i] + ny * 0.5f, ctx.oz + z[i] + nz * 0.5f);
+				int color = lamps.at(ctx.ox + x[i] + nx * 0.5f, ctx.oy + y[i] + ny * 0.5f, ctx.oz + z[i] + nz * 0.5f);
 				if (color != 0) light |= (color & 0xFF) << 8 | (color >> 8 & 15) << 24;
 			}
 			MemoryUtil.memPutInt(v + LIGHT, light);

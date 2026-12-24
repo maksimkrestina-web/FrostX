@@ -1,0 +1,129 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.render.still;
+ 
++import com.mojang.blaze3d.PrimitiveTopology;
+ import com.mojang.blaze3d.vertex.BufferBuilder;
+ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+@@ -9,24 +10,26 @@
+ import com.mojang.blaze3d.vertex.VertexFormat;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.Font;
++import net.minecraft.client.gui.font.TextRenderable;
+ import net.minecraft.client.model.Model;
+-import net.minecraft.client.model.geom.ModelPart;
+ import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+ import net.minecraft.client.renderer.SubmitNodeCollector;
+ import net.minecraft.client.renderer.block.MovingBlockRenderState;
+-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+ import net.minecraft.client.renderer.entity.state.EntityRenderState;
+ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
++import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
+ import net.minecraft.client.renderer.item.ItemStackRenderState;
+ import net.minecraft.client.renderer.rendertype.RenderType;
+ import net.minecraft.client.renderer.state.level.CameraRenderState;
++import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.client.resources.model.geometry.BakedQuad;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.util.FormattedCharSequence;
+ import net.minecraft.world.item.ItemDisplayContext;
+ import net.minecraft.world.phys.Vec3;
++import net.minecraft.world.phys.shapes.VoxelShape;
+ import org.jetbrains.annotations.Nullable;
+ import org.joml.Quaternionf;
+ import org.lwjgl.system.MemoryUtil;
+@@ -46,10 +49,10 @@
+ 		BufferBuilder b = started.get(type);
+ 		if (b != null) return b;
+ 		VertexFormat f = type.format();
+-		if (type.mode() != VertexFormat.Mode.QUADS || f != DefaultVertexFormat.ENTITY && f != DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP) failed = true;
++		if (type.primitiveTopology() != PrimitiveTopology.QUADS || f != DefaultVertexFormat.ENTITY && f != DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP) failed = true;
+ 		int i = started.size();
+ 		if (i == memory.size()) memory.add(new ByteBufferBuilder(8192));
+-		b = new BufferBuilder(memory.get(i), type.mode(), f);
++		b = new BufferBuilder(memory.get(i), PrimitiveTopology.QUADS, f);
+ 		started.put(type, b);
+ 		return b;
+ 	}
+@@ -100,18 +103,23 @@
+ 	}
+ 
+ 	@Override
+-	public void submitModelPart(ModelPart part, PoseStack pose, RenderType type, int light, int overlay, @Nullable TextureAtlasSprite sprite, boolean sheeted, boolean foil, int color,
+-			ModelFeatureRenderer.@Nullable CrumblingOverlay cracks, int outline) {
+-		if (outline != 0 || cracks != null || sheeted || foil) failed = true;
+-		VertexConsumer out = buffer(type);
+-		if (!failed) part.render(pose, sprite == null ? out : sprite.wrap(out), light, overlay, color);
++	public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text, boolean shadow, Font.DisplayMode mode, int light, int color, int background, int outline) {
++		Font font = Minecraft.getInstance().font;
++		if (outline == 0) {
++			write(font.prepareText(text, x, y, color, shadow, false, background), pose, mode, light);
++		} else {
++			write(font.prepare8xTextOutline(text, x, y, outline), pose, Font.DisplayMode.NORMAL, light);
++			write(font.prepareText(text, x, y, color, false, false, 0), pose, Font.DisplayMode.POLYGON_OFFSET, light);
++		}
+ 	}
+ 
+-	@Override
+-	public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text, boolean shadow, Font.DisplayMode mode, int light, int color, int background, int outline) {
+-		Font font = Minecraft.getInstance().font;
+-		if (outline == 0) font.drawInBatch(text, x, y, color, shadow, pose.last().pose(), this::buffer, mode, background, light);
+-		else font.drawInBatch8xOutline(text, x, y, color, outline, pose.last().pose(), this::buffer, light);
++	private void write(Font.PreparedText text, PoseStack pose, Font.DisplayMode mode, int light) {
++		text.visit(new Font.GlyphVisitor() {
++			@Override
++			public void acceptRenderable(TextRenderable glyph) {
++				glyph.render(pose.last().pose(), buffer(glyph.renderType(mode)), light, false);
++			}
++		});
+ 	}
+ 
+ 	// ---- things of other kinds ----
+@@ -122,7 +130,7 @@
+ 	}
+ 
+ 	@Override
+-	public void submitNameTag(PoseStack pose, @Nullable Vec3 at, int offset, Component name, boolean through, int light, double distance, CameraRenderState camera) {
++	public void submitNameTag(PoseStack pose, @Nullable Vec3 at, int offset, Component name, boolean through, int light, CameraRenderState camera) {
+ 		failed = true;
+ 	}
+ 
+@@ -137,7 +145,7 @@
+ 	}
+ 
+ 	@Override
+-	public void submitMovingBlock(PoseStack pose, MovingBlockRenderState block) {
++	public void submitMovingBlock(PoseStack pose, MovingBlockRenderState block, int outline) {
+ 		failed = true;
+ 	}
+ 
+@@ -152,7 +160,7 @@
+ 	}
+ 
+ 	@Override
+-	public void submitBreakingBlockModel(PoseStack pose, BlockStateModel model, long seed, int progress) {
++	public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress) {
+ 		failed = true;
+ 	}
+ 
+@@ -162,7 +170,17 @@
+ 	}
+ 
+ 	@Override
+-	public void submitParticleGroup(ParticleGroupRenderer renderer) {
++	public void submitShapeOutline(PoseStack pose, VoxelShape shape, RenderType type, int color, float width, boolean afterTerrain) {
++		failed = true;
++	}
++
++	@Override
++	public void submitQuadParticleGroup(QuadParticleRenderState particles) {
++		failed = true;
++	}
++
++	@Override
++	public void submitGizmoPrimitives(DrawableGizmoPrimitives.Group group, CameraRenderState camera, boolean onTop) {
+ 		failed = true;
+ 	}
+ }

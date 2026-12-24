@@ -1,6 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nitrogenium.cull.Hidden;
 import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +62,7 @@ public abstract class LevelExtractorMixin {
 		Vec3 at = camera.position();
 		var broken = level.destructionProgress();
 		BlockEntityRenderDispatcher dispatcher = levelRenderer.blockEntityRenderDispatcher();
-		Terrain.blockEntities(e -> {
+		Terrain.blockEntities(at, partial, broken, e -> {
 			ModelFeatureRenderer.CrumblingOverlay cracks = null;
 			if (!broken.isEmpty()) {
 				BlockPos pos = e.getBlockPos();
@@ -83,6 +85,7 @@ public abstract class LevelExtractorMixin {
 
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirty(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
+		Hidden.stirred(x, y, z);
 		if (!Terrain.active()) return;
 		Terrain.dirty(x, y, z, byPlayer);
 		ci.cancel();
@@ -91,6 +94,7 @@ public abstract class LevelExtractorMixin {
 	@Inject(method = "setBlockDirty(Lnet/minecraft/core/BlockPos;Z)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirtyBlock(BlockPos pos, boolean byPlayer, CallbackInfo ci) {
 		if (!Terrain.active()) return;
+		Hidden.stirred(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
 		Terrain.dirty(pos, byPlayer);
 		ci.cancel();
 	}

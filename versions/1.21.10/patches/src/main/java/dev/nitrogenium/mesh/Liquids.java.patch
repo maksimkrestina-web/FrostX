@@ -1,0 +1,17 @@
+@@ -90,6 +90,16 @@
+ 				v3 = flowing.getV(0.5F + (-c - s));
+ 				animation = looks.flowingAnimation[kind];
+ 			}
++			// a little inside of the picture
++			float mu = (u0 + u1 + u2 + u3) / 4f, mv = (v0 + v1 + v2 + v3) / 4f, in = still.uvShrinkRatio();
++			u0 = Mth.lerp(in, u0, mu);
++			u1 = Mth.lerp(in, u1, mu);
++			u2 = Mth.lerp(in, u2, mu);
++			u3 = Mth.lerp(in, u3, mu);
++			v0 = Mth.lerp(in, v0, mv);
++			v1 = Mth.lerp(in, v1, mv);
++			v2 = Mth.lerp(in, v2, mv);
++			v3 = Mth.lerp(in, v3, mv);
+ 			vertex(0, x, y + nw, z, u0, v0);
+ 			vertex(1, x, y + sw, z + 1f, u1, v1);
+ 			vertex(2, x + 1f, y + se, z + 1f, u2, v2);
