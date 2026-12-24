@@ -2,6 +2,7 @@ package dev.nitrogenium.render.vertex;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.Random;
 import java.util.stream.IntStream;
 
@@ -17,7 +18,7 @@ class QuadOrderTest {
 				float[] d = new float[n];
 				for (int i = 0; i < n; i++) d[i] = kind == 0 ? r.nextFloat() * 900f : kind == 1 ? r.nextInt(5) : r.nextFloat() * 60f - 30f;
 				int[] want = IntStream.range(0, n).boxed().sorted((a, b) -> Float.compare(d[b], d[a])).mapToInt(i -> i).toArray();
-				assertArrayEquals(want, QuadOrder.farthestFirst(d.clone(), n), n + " sides of kind " + kind);
+				assertArrayEquals(want, Arrays.copyOf(QuadOrder.farthestFirst(d.clone(), n), n), n + " sides of kind " + kind);
 			}
 		}
 	}

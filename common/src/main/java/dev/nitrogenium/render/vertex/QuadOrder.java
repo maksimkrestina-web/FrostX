@@ -9,15 +9,43 @@ import org.lwjgl.system.MemoryUtil;
 public final class QuadOrder {
 	private static final int DIGIT = 11, HEAPS = 1 << DIGIT, SMALL = 48;
 
+	/** Arrays that a thread uses again and again: this happens in every frame. */
+	private static final class Room {
+		float[] distance = new float[256];
+		int[] key = new int[256], otherKey = new int[256], order = new int[256], other = new int[256];
+		final int[] count = new int[HEAPS * 3];
+
+		void hold(int n) {
+			if (key.length >= n) return;
+			int size = Integer.highestOneBit(n - 1) << 1;
+			key = new int[size];
+			otherKey = new int[size];
+			order = new int[size];
+			other = new int[size];
+		}
+	}
+
+	private static final ThreadLocal<Room> ROOM = ThreadLocal.withInitial(Room::new);
+
 	private QuadOrder() {
+	}
+
+	/** An array for the distances of so many sides, for {@link #farthestFirst} right after. */
+	public static float[] distances(int n) {
+		Room r = ROOM.get();
+		if (r.distance.length < n) r.distance = new float[Integer.highestOneBit(n - 1) << 1];
+		return r.distance;
 	}
 
 	/**
 	 * @param distance of each side; it is used up
-	 * @return numbers of the sides, the greatest distance first, equal ones as they came
+	 * @return numbers of the sides, the greatest distance first, equal ones as they came. Good until the thread asks again;
+	 *     only the first {@code n} count
 	 */
 	public static int[] farthestFirst(float[] distance, int n) {
-		int[] order = new int[n];
+		Room r = ROOM.get();
+		r.hold(n);
+		int[] order = r.order;
 		if (n < SMALL) {
 			for (int i = 0; i < n; i++) {
 				float d = distance[i];
@@ -31,7 +59,8 @@ public final class QuadOrder {
 			}
 			return order;
 		}
-		int[] key = new int[n], otherKey = new int[n], other = new int[n], count = new int[HEAPS * 3];
+		int[] key = r.key, otherKey = r.otherKey, other = r.other, count = r.count;
+		java.util.Arrays.fill(count, 0);
 		for (int i = 0; i < n; i++) {
 			int bits = Float.floatToRawIntBits(distance[i]);
 			// ascending keys for descending distances

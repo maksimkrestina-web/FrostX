@@ -30,7 +30,7 @@ public abstract class SortStateMixin {
 		boolean flat = by == VertexSorting.ORTHOGRAPHIC_Z;
 		if (!flat && by != VertexSorting.DISTANCE_TO_ORIGIN || ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN) return;
 		int n = centroids.size();
-		float[] distance = new float[n];
+		float[] distance = QuadOrder.distances(n);
 		org.joml.Vector3f v = new org.joml.Vector3f();
 		for (int i = 0; i < n; i++) {
 			centroids.get(i, v);

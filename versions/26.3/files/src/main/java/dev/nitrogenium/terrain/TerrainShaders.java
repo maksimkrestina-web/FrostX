@@ -16,6 +16,9 @@ public final class TerrainShaders {
 	/** Since 26.4 the shader puts a vertex together from faces and shapes in a buffer. */
 	private static final Pattern FACES = Pattern.compile("(?m)^[ \\t]*uniform\\s+usamplerBuffer\\s+TerrainVertexBuffer\\s*;[^\\n]*");
 	private static final Pattern DECODED = Pattern.compile("=\\s*decodeVertex\\s*\\([^;]*\\)\\s*;");
+	private static final Pattern MADE = Pattern.compile("\\bVertexData\\s+(\\w+)\\s*=\\s*decodeVertex\\s*\\([^;]*\\)\\s*;");
+	private static final Pattern DECODE = Pattern.compile("\\bVertexData\\s+decodeVertex\\s*\\([^)]*\\)\\s*\\{");
+	private static final Pattern VERTEX = Pattern.compile("\\bstruct\\s+VertexData\\s*\\{([^}]*)\\}");
 	private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void\\s*)?\\)\\s*\\{");
 	private static final Pattern VERSION = Pattern.compile("(?m)^[ \\t]*#version[^\\n]*\\n(?:[ \\t]*#extension[^\\n]*\\n)*");
 
@@ -26,8 +29,31 @@ public final class TerrainShaders {
 	public static String plain(String src) {
 		if (src == null || !FACES.matcher(src).find()) return src;
 		String s = FACES.matcher(src).replaceAll("");
-		return top(DECODED.matcher(s).replaceAll("= VertexData(Position, Color, UV0, vec2(UV2) * (1.0 / 255.0));"),
-				"layout(location = 3) in vec3 Position;\nlayout(location = 4) in vec4 Color;\nlayout(location = 5) in vec2 UV0;\nlayout(location = 6) in ivec2 UV2;\n");
+		String[] parts = {"Position", "Color", "UV0", "(vec2(UV2) * (1.0 / 255.0))"};
+		Matcher made = MADE.matcher(s), kind = VERTEX.matcher(s), function = DECODE.matcher(s);
+		int end = function.find() ? closing(s, function.end() - 1) : -1;
+		if (end > 0 && made.find(end) && kind.find()) {
+			// the parts of a vertex are what the engine has unpacked, and the function that put them together is not needed
+			String rest = s.substring(0, function.start()) + s.substring(end, made.start()) + s.substring(made.end());
+			Matcher field = Pattern.compile("(\\w+)\\s*;").matcher(kind.group(1));
+			for (int i = 0; i < parts.length && field.find(); i++) {
+				rest = rest.replaceAll("\\b" + made.group(1) + "\\s*\\.\\s*" + field.group(1) + "\\b", Matcher.quoteReplacement(parts[i]));
+			}
+			s = rest;
+		} else {
+			s = DECODED.matcher(s).replaceAll("= VertexData(" + String.join(", ", parts) + ");");
+		}
+		return top(s, "layout(location = 3) in vec3 Position;\nlayout(location = 4) in vec4 Color;\nlayout(location = 5) in vec2 UV0;\nlayout(location = 6) in ivec2 UV2;\n");
+	}
+
+	/** The place behind the brace that closes the one at {@code open}, or -1. */
+	private static int closing(String s, int open) {
+		for (int i = open, deep = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '{') deep++;
+			else if (c == '}' && --deep == 0) return i + 1;
+		}
+		return -1;
 	}
 
 	/** Null if the shader does not have the form it is expected to have. */
