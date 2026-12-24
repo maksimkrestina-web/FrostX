@@ -1,0 +1,19 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.engine;
+ 
++import com.mojang.renderpearl.api.commands.RenderPass;
+ import org.lwjgl.system.MemoryUtil;
+ 
+ import java.util.function.IntFunction;
+@@ -525,6 +526,11 @@
+ 		int use(int layer, boolean fading);
+ 	}
+ 
++	/** The pass of the game that the next layers go into; null when it ends. */
++	public void into(RenderPass pass) {
++		painter.pass = pass;
++	}
++
+ 	/** Whether there is anything to draw in a layer. */
+ 	public boolean any(int layer) {
+ 		return layers[layer].batches.n > 0;

@@ -1,0 +1,19 @@
+@@ -37,8 +37,8 @@
+ import org.lwjgl.opengl.GL31;
+ import org.lwjgl.opengl.GL33;
+ 
++import java.util.Optional;
+ import java.util.OptionalDouble;
+-import java.util.OptionalInt;
+ 
+ /** Draws the engine's layers where the game would draw its own: same targets, same states, same shaders. */
+ final class TerrainPass implements Engine.Programs {
+@@ -76,7 +76,7 @@
+ 		Minecraft client = Minecraft.getInstance();
+ 		RenderTarget target = group.outputTarget();
+ 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+-		try (RenderPass pass = encoder.createRenderPass(() -> "Terrain " + group.label(), target.getColorTextureView(), OptionalInt.empty(),
++		try (RenderPass pass = encoder.createRenderPass(() -> "Terrain " + group.label(), target.getColorTextureView(), Optional.empty(),
+ 				target.getDepthTextureView(), OptionalDouble.empty())) {
+ 			GpuTextureView atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+ 			atlasWidth = atlas.getWidth(0);

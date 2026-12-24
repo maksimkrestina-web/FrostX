@@ -4,7 +4,6 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.ScreenRedirect;
-import dev.nitrogenium.render.terrain.ChunkStreaming;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;

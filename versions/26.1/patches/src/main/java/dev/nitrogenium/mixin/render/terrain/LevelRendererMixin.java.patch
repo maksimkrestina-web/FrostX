@@ -1,0 +1,43 @@
+@@ -7,7 +7,6 @@
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.renderer.CloudRenderer;
+-import net.minecraft.client.renderer.ItemBlockRenderTypes;
+ import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.client.renderer.SectionOcclusionGraph;
+ import net.minecraft.client.renderer.ViewArea;
+@@ -18,7 +17,7 @@
+ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+ import net.minecraft.client.renderer.culling.Frustum;
+ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+-import net.minecraft.client.renderer.state.LevelRenderState;
++import net.minecraft.client.renderer.state.level.LevelRenderState;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.server.level.BlockDestructionProgress;
+@@ -102,7 +101,6 @@
+ 		int distance = minecraft.options.getEffectiveRenderDistance();
+ 		boolean leaves = minecraft.options.cutoutLeaves().get();
+ 		level.clearTintCaches();
+-		ItemBlockRenderTypes.setCutoutLeaves(leaves);
+ 		LeavesBlock.setCutoutLeaves(leaves);
+ 		if (!Terrain.restart(level, distance)) return;
+ 		cloudRenderer.markForRebuild();
+@@ -139,7 +137,7 @@
+ 	}
+ 
+ 	@Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
+-	private void nitrogenium$arrange(Matrix4fc modelView, double x, double y, double z, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
++	private void nitrogenium$arrange(Matrix4fc modelView, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+ 		if (viewArea != null) return;
+ 		Terrain.arrange(modelView);
+ 		cir.setReturnValue(Terrain.SECTIONS);
+@@ -187,7 +185,7 @@
+ 	@Inject(method = "onChunkReadyToRender", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$arrived(ChunkPos pos, CallbackInfo ci) {
+ 		if (viewArea != null) return;
+-		Terrain.chunkArrived(pos.x, pos.z);
++		Terrain.chunkArrived(pos.x(), pos.z());
+ 		ci.cancel();
+ 	}
+ 

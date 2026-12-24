@@ -1,0 +1,32 @@
+@@ -17,7 +17,6 @@
+ import com.mojang.blaze3d.textures.GpuTextureView;
+ import dev.nitrogenium.engine.Engine;
+ import dev.nitrogenium.engine.Format;
+-import dev.nitrogenium.mixin.render.shader.GlCommandEncoderAccessor;
+ import dev.nitrogenium.render.light.Lighting;
+ import dev.nitrogenium.render.post.GlProgram;
+ import dev.nitrogenium.render.post.GlStateCache;
+@@ -82,7 +81,7 @@
+ 			GpuTextureView atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+ 			atlasWidth = atlas.getWidth(0);
+ 			atlasHeight = atlas.getHeight(0);
+-			texture(2, client.gameRenderer.lightTexture().getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
++			texture(2, client.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+ 			texture(0, atlas, sampler);
+ 			block(0, RenderSystem.getProjectionMatrixBuffer());
+ 			block(1, RenderSystem.getShaderFog());
+@@ -91,11 +90,13 @@
+ 			boolean lines = SharedConstants.DEBUG_HOTKEYS && client.wireframe;
+ 			for (ChunkSectionLayer l : group.layers()) {
+ 				if (!engine.any(l.ordinal())) continue;
+-				((GlCommandEncoderAccessor) encoder).nitrogenium$applyState(lines ? RenderPipelines.WIREFRAME : l.pipeline());
++				GlStateCache.encoder().nitrogenium$applyState(lines ? RenderPipelines.WIREFRAME : l.pipeline());
+ 				engine.draw(l.ordinal(), this);
+ 			}
+ 			// the game binds its program again before it draws
+ 			GlStateCache.invalidateProgram();
++		} catch (IllegalAccessException e) {
++			throw new IllegalStateException(e);
+ 		}
+ 	}
+ 

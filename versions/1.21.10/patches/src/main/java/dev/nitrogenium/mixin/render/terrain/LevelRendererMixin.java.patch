@@ -1,0 +1,68 @@
+@@ -23,10 +23,9 @@
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.server.level.BlockDestructionProgress;
+ import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.block.LeavesBlock;
+ import net.minecraft.world.phys.Vec3;
+ import org.joml.Matrix4fc;
+-import org.jspecify.annotations.Nullable;
++import org.jetbrains.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -100,10 +99,8 @@
+ 	private void nitrogenium$restart(CallbackInfo ci) {
+ 		if (level == null) return;
+ 		int distance = minecraft.options.getEffectiveRenderDistance();
+-		boolean leaves = minecraft.options.cutoutLeaves().get();
+ 		level.clearTintCaches();
+-		ItemBlockRenderTypes.setCutoutLeaves(leaves);
+-		LeavesBlock.setCutoutLeaves(leaves);
++		ItemBlockRenderTypes.setFancy(Minecraft.useFancyGraphics());
+ 		if (!Terrain.restart(level, distance)) return;
+ 		cloudRenderer.markForRebuild();
+ 		lastViewDistance = distance;
+@@ -121,7 +118,7 @@
+ 	private void nitrogenium$look(Camera camera, Frustum frustum, boolean spectator, CallbackInfo ci) {
+ 		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
+ 		if (viewArea != null) return;
+-		Vec3 at = camera.position();
++		Vec3 at = camera.getPosition();
+ 		int x = SectionPos.posToSectionCoord(at.x), y = SectionPos.posToSectionCoord(at.y), z = SectionPos.posToSectionCoord(at.z);
+ 		if (x != lastCameraSectionX || y != lastCameraSectionY || z != lastCameraSectionZ) {
+ 			lastCameraSectionX = x;
+@@ -129,7 +126,7 @@
+ 			lastCameraSectionZ = z;
+ 			worldBorderRenderer.invalidate();
+ 		}
+-		Terrain.look(camera, frustum, !minecraft.smartCull || spectator && level.getBlockState(camera.blockPosition()).isSolidRender());
++		Terrain.look(camera, frustum, !minecraft.smartCull || spectator && level.getBlockState(camera.getBlockPosition()).isSolidRender());
+ 		ci.cancel();
+ 	}
+ 
+@@ -141,14 +138,14 @@
+ 	@Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$arrange(Matrix4fc modelView, double x, double y, double z, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+ 		if (viewArea != null) return;
+-		Terrain.arrange(modelView);
++		Terrain.arrange(modelView, x, y, z);
+ 		cir.setReturnValue(Terrain.SECTIONS);
+ 	}
+ 
+ 	@Inject(method = "extractVisibleBlockEntities", at = @At("HEAD"))
+ 	private void nitrogenium$blockEntities(Camera camera, float partial, LevelRenderState state, CallbackInfo ci) {
+ 		if (viewArea != null) return;
+-		Vec3 at = camera.position();
++		Vec3 at = camera.getPosition();
+ 		Terrain.blockEntities(e -> {
+ 			ModelFeatureRenderer.CrumblingOverlay cracks = null;
+ 			if (!destructionProgress.isEmpty()) {
+@@ -191,7 +188,7 @@
+ 		ci.cancel();
+ 	}
+ 
+-	@Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)
++	@Inject(method = "isSectionCompiled", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$shows(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+ 		if (viewArea == null) cir.setReturnValue(Terrain.shows(pos));
+ 	}

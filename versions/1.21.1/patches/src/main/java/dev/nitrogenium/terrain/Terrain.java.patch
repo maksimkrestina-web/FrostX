@@ -1,0 +1,116 @@
+@@ -1,6 +1,6 @@
+ package dev.nitrogenium.terrain;
+ 
+-import com.mojang.blaze3d.buffers.GpuBufferSlice;
++import com.mojang.blaze3d.vertex.BufferUploader;
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.compat.Compat;
+ import dev.nitrogenium.compat.GamePrograms;
+@@ -18,9 +18,7 @@
+ import net.minecraft.client.Camera;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.multiplayer.ClientLevel;
+-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+-import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
+-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
++import net.minecraft.client.renderer.RenderType;
+ import net.minecraft.client.renderer.culling.Frustum;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.SectionPos;
+@@ -29,7 +27,6 @@
+ import net.minecraft.world.phys.Vec3;
+ import org.joml.Matrix4fc;
+ 
+-import java.util.EnumMap;
+ import java.util.function.Consumer;
+ 
+ /**
+@@ -49,11 +46,8 @@
+ 	private static String made = "";
+ 	private static float fog = 1e6f;
+ 
+-	/** Handed to the game in place of its own list of sections to draw. */
+-	public static final ChunkSectionsToRender SECTIONS = new ChunkSectionsToRender(new EnumMap<>(ChunkSectionLayer.class), 0, new GpuBufferSlice[0]);
+-
+ 	/** Layers that throw shadows, the solid one first: the others have holes. */
+-	public static final int[] SHADOWS = {ChunkSectionLayer.SOLID.ordinal(), ChunkSectionLayer.CUTOUT_MIPPED.ordinal(), ChunkSectionLayer.CUTOUT.ordinal()};
++	public static final int[] SHADOWS = {0, 1, 2};
+ 
+ 	private Terrain() {
+ 	}
+@@ -94,15 +88,17 @@
+ 		try {
+ 			if (engine != null && Terrain.level == level && Terrain.distance == distance && made.equals(recipe)) {
+ 				engine.clear();
++				BufferUploader.invalidate();
+ 				return true;
+ 			}
+ 			leave();
+ 			Engine.Options o = options(client);
+-			engine = new Engine(slots -> host = new LevelHost(level, slots, o.formats, o.sorted), o, distance, level.getMinSectionY(), level.getSectionsCount());
++			engine = new Engine(slots -> host = new LevelHost(level, slots, o.formats, o.sorted), o, distance, level.getMinSection(), level.getSectionsCount());
+ 			pass = new TerrainPass(o.formats);
+ 			Terrain.level = level;
+ 			Terrain.distance = distance;
+ 			made = recipe;
++			BufferUploader.invalidate();
+ 			return true;
+ 		} catch (Throwable t) {
+ 			fail("start", t);
+@@ -120,7 +116,7 @@
+ 		o.sorted = new boolean[n];
+ 		o.formats = new Format[n];
+ 		for (int i = 0; i < n; i++) {
+-			o.sorted[i] = TerrainPass.LAYERS[i] == ChunkSectionLayer.TRANSLUCENT;
++			o.sorted[i] = TerrainPass.LAYERS[i] == RenderType.translucent();
+ 			o.formats[i] = light || o.sorted[i] ? Format.WIDE : Format.NARROW;
+ 		}
+ 		o.threads = ThreadBudget.workerThreads(cfg, env);
+@@ -142,6 +138,7 @@
+ 		if (pass != null) pass.close();
+ 		pass = null;
+ 		if (e != null) e.close();
++		BufferUploader.invalidate();
+ 	}
+ 
+ 	private static void fail(String what, Throwable t) {
+@@ -162,9 +159,9 @@
+ 
+ 	// ---- what the game tells ----
+ 
+-	/** Distances in blocks where the fog of this frame hides everything: of the air, and at the edge of the world. */
+-	public static void fog(float air, float edge) {
+-		fog = Math.min(air, edge);
++	/** Distance in blocks where the fog of this frame hides everything. */
++	public static void fog(float end) {
++		fog = end;
+ 	}
+ 
+ 	public static void dirty(int x, int y, int z, boolean byPlayer) {
+@@ -206,6 +203,7 @@
+ 		} catch (Throwable t) {
+ 			fail("chunks", t);
+ 		} finally {
++			BufferUploader.invalidate(); // the game remembers which vertex array it bound last
+ 			FrameProfiler.end(FrameProfiler.CHUNKS);
+ 		}
+ 	}
+@@ -221,15 +219,16 @@
+ 		} catch (Throwable t) {
+ 			fail("draw lists", t);
+ 		} finally {
++			BufferUploader.invalidate();
+ 			FrameProfiler.end(FrameProfiler.DRAW);
+ 		}
+ 	}
+ 
+-	public static void draw(ChunkSectionLayerGroup group) {
++	public static void draw(RenderType layer, Matrix4fc projection) {
+ 		if (engine == null) return;
+ 		FrameProfiler.begin(FrameProfiler.DRAW);
+ 		try {
+-			pass.draw(engine, group);
++			pass.draw(engine, layer, projection);
+ 		} catch (Throwable t) {
+ 			fail("drawing", t);
+ 		} finally {

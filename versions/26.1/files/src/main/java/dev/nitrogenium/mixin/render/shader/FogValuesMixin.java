@@ -3,6 +3,7 @@ package dev.nitrogenium.mixin.render.shader;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.render.light.Lighting;
+import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
@@ -19,6 +20,7 @@ public abstract class FogValuesMixin {
 	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V"))
 	private void nitrogenium$clearAir(FogRenderer renderer, FogData fog, Operation<Void> original) {
+		if (fog != null) Terrain.fog(FogRenderer.fogEnabled ? fog.environmentalEnd : 1e6f, FogRenderer.fogEnabled ? fog.renderDistanceEnd : 1e6f);
 		if (fog != null && Lighting.running()) {
 			Lighting.fog(fog.environmentalStart, fog.environmentalEnd);
 			FogData clear = NITROGENIUM$CLEAR;

@@ -1,0 +1,40 @@
+@@ -1,5 +1,6 @@
+ package dev.nitrogenium.mixin.render.terrain;
+ 
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import dev.nitrogenium.render.light.Lighting;
+ import dev.nitrogenium.terrain.GameGraph;
+ import dev.nitrogenium.terrain.Terrain;
+@@ -19,7 +20,9 @@
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.world.level.block.LeavesBlock;
+ import org.joml.Matrix4fc;
++import org.joml.Vector4f;
+ import org.jspecify.annotations.Nullable;
++import org.objectweb.asm.Opcodes;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -51,6 +54,8 @@
+ 	private WorldBorderRenderer worldBorderRenderer;
+ 	@Unique
+ 	private long nitrogenium$section = Long.MIN_VALUE;
++	@Unique
++	private static final Vector4f NITROGENIUM$NOTHING = new Vector4f(0f, 0f, 0f, 0f);
+ 
+ 	@Shadow
+ 	public abstract void clearVisibleSections();
+@@ -98,6 +103,13 @@
+ 		cir.setReturnValue(Terrain.sections(modelView));
+ 	}
+ 
++	/** The sky of the built-in shaders comes when the solid blocks are drawn. */
++	@ModifyExpressionValue(method = "lambda$addMainPass$0", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
++			target = "Lnet/minecraft/client/renderer/fog/FogData;color:Lorg/joml/Vector4f;"))
++	private Vector4f nitrogenium$startFromNothing(Vector4f fog) {
++		return Lighting.drawing() ? NITROGENIUM$NOTHING.set(0f, 0f, 0f, 0f) : fog;
++	}
++
+ 	/** Built-in shaders: the world is finished before anything see-through is drawn. */
+ 	@Inject(method = "executeSolid", at = @At("RETURN"))
+ 	private void nitrogenium$solidDone(CallbackInfo ci) {

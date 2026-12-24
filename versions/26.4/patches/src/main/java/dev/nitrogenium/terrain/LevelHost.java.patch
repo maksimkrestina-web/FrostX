@@ -1,0 +1,86 @@
+@@ -1,9 +1,7 @@
+ package dev.nitrogenium.terrain;
+ 
+ import com.mojang.blaze3d.vertex.MeshData;
+-import com.mojang.renderpearl.api.vertex.VertexFormat;
+ import com.mojang.blaze3d.vertex.VertexSorting;
+-import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.engine.Format;
+ import dev.nitrogenium.engine.Host;
+ import dev.nitrogenium.engine.Mesh;
+@@ -11,7 +9,7 @@
+ import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
+ import dev.nitrogenium.render.anim.AnimationVisibility;
+ import dev.nitrogenium.render.terrain.BlockLightColors;
+-import dev.nitrogenium.render.terrain.MaterialTagger;
++import dev.nitrogenium.render.terrain.FaceReader;
+ import dev.nitrogenium.render.terrain.SectionContext;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.multiplayer.ClientLevel;
+@@ -26,9 +24,7 @@
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.level.chunk.LevelChunkSection;
+ import net.minecraft.world.level.chunk.status.ChunkStatus;
+-import org.lwjgl.system.MemoryUtil;
+ 
+-import java.nio.ByteBuffer;
+ import java.util.BitSet;
+ import java.util.HashMap;
+ import java.util.Map;
+@@ -71,7 +67,6 @@
+ 
+ 	@Override
+ 	public boolean empty(int x, int y, int z) {
+-		if (level.isDebug()) return y != 60 >> 4 && y != 70 >> 4;
+ 		LevelChunk chunk = level.getChunk(x, z);
+ 		LevelChunkSection[] sections = chunk.getSections();
+ 		int at = chunk.getSectionIndexFromSectionY(y);
+@@ -114,11 +109,12 @@
+ 		return new Builder();
+ 	}
+ 
++	private static final Packer.Source VERTICES = new Packer.Source(FaceReader.STRIDE, FaceReader.POSITION, FaceReader.COLOR, FaceReader.TEXTURE, FaceReader.LIGHT);
++
+ 	private final class Builder implements Worker {
+ 		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
+ 		private final Packer packer = new Packer();
+-		private VertexFormat known;
+-		private Packer.Source source;
++		private final FaceReader reader = new FaceReader();
+ 
+ 		@Override
+ 		@SuppressWarnings("unchecked")
+@@ -135,11 +131,9 @@
+ 					ChunkSectionLayer layer = e.getKey();
+ 					MeshData data = e.getValue();
+ 					int i = layer.ordinal();
+-					if (context != null) MaterialTagger.tag(data, context, layer == ChunkSectionLayer.TRANSLUCENT);
+-					int animated = AnimationVisibility.scan(data);
++					int animated = AnimationVisibility.scan(layer, data);
+ 					mesh.animations |= animated == 0 ? AnimationVisibility.UNKNOWN : animated & ~AnimationVisibility.COMPUTED;
+-					ByteBuffer vertices = data.vertexBuffer();
+-					packer.pack(mesh, i, sorted[i], formats[i], source(data.drawState().format()), MemoryUtil.memAddress(vertices), data.drawState().vertexCount() / 4,
++					packer.pack(mesh, i, sorted[i], formats[i], VERTICES, reader.read(layer, data, context), data.drawState().vertexCount() / 4,
+ 							(float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz));
+ 				}
+ 				mesh.links = links(results);
+@@ -154,18 +148,10 @@
+ 			}
+ 		}
+ 
+-		private Packer.Source source(VertexFormat f) {
+-			if (f != known) {
+-				known = f;
+-				source = new Packer.Source(f.getVertexSize(), VertexLayout.offset(f, VertexLayout.Attr.POSITION), VertexLayout.offset(f, VertexLayout.Attr.COLOR),
+-						VertexLayout.offset(f, VertexLayout.Attr.UV0), VertexLayout.offset(f, VertexLayout.Attr.UV2));
+-			}
+-			return source;
+-		}
+-
+ 		@Override
+ 		public void close() {
+ 			buffers.close();
++			reader.close();
+ 		}
+ 
+ 		private static long links(SectionCompiler.Results results) {

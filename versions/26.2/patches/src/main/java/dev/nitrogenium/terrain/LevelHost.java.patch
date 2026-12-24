@@ -1,0 +1,30 @@
+@@ -2,8 +2,8 @@
+ 
+ import com.mojang.blaze3d.vertex.MeshData;
+ import com.mojang.blaze3d.vertex.VertexFormat;
+-import com.mojang.blaze3d.vertex.VertexFormatElement;
+ import com.mojang.blaze3d.vertex.VertexSorting;
++import dev.nitrogenium.compat.VertexLayout;
+ import dev.nitrogenium.engine.Format;
+ import dev.nitrogenium.engine.Host;
+ import dev.nitrogenium.engine.Mesh;
+@@ -54,7 +54,7 @@
+ 		Minecraft client = Minecraft.getInstance();
+ 		var models = client.getModelManager();
+ 		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
+-				client.getBlockColors(), client.getBlockEntityRenderDispatcher());
++				client.getBlockColors());
+ 	}
+ 
+ 	@Override
+@@ -150,8 +150,8 @@
+ 		private Packer.Source source(VertexFormat f) {
+ 			if (f != known) {
+ 				known = f;
+-				source = new Packer.Source(f.getVertexSize(), f.getOffset(VertexFormatElement.POSITION), f.getOffset(VertexFormatElement.COLOR),
+-						f.getOffset(VertexFormatElement.UV0), f.getOffset(VertexFormatElement.UV2));
++				source = new Packer.Source(f.getVertexSize(), VertexLayout.offset(f, VertexLayout.Attr.POSITION), VertexLayout.offset(f, VertexLayout.Attr.COLOR),
++						VertexLayout.offset(f, VertexLayout.Attr.UV0), VertexLayout.offset(f, VertexLayout.Attr.UV2));
+ 			}
+ 			return source;
+ 		}

@@ -17,9 +17,17 @@ public interface Host {
 	/** Main thread. A mesh was installed (or a section emptied: {@code payload} null). */
 	void installed(int slot, Object payload);
 
+	/** Main thread. The mesh of a section is in place; {@code started}: when a worker began with it ({@link System#nanoTime}). */
+	default void shown(int x, int y, int z, long started) {
+	}
+
 	interface Worker {
 		/** Fills the mesh: {@link Mesh#links}, {@link Mesh#payload}, and the layers through a {@link Packer}. */
 		void build(Mesh mesh, Object prepared, Camera camera) throws Exception;
+
+		/** The thread ends: gives back the memory it worked in. */
+		default void close() {
+		}
 	}
 
 	/** Where the camera was when the frame began. */

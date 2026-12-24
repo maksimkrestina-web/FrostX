@@ -1,0 +1,51 @@
+@@ -5,14 +5,14 @@
+ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+ import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+-import com.mojang.renderpearl.api.pipeline.ShaderSource;
++import com.mojang.blaze3d.pipeline.RenderPipeline;
++import com.mojang.blaze3d.pipeline.ShaderSource;
++import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+ import com.mojang.renderpearl.api.pipeline.ShaderType;
+ import com.mojang.renderpearl.api.pipeline.UniformType;
+ import dev.nitrogenium.engine.Format;
+ import dev.nitrogenium.render.light.Lighting;
+ import net.minecraft.resources.Identifier;
+-import net.minecraft.util.Util;
+ 
+ import java.util.HashMap;
+ import java.util.List;
+@@ -24,7 +24,7 @@
+ 	private static final Identifier OURS = Identifier.fromNamespaceAndPath("nitrogenium", "core/terrain");
+ 	private static final BindGroupLayout FADES = BindGroupLayout.builder().withUniform("NeFade", UniformType.UNIFORM_BUFFER).build();
+ 
+-	private record Key(RenderPipeline game, Format format, boolean fading) {
++	private record Key(RenderPipeline game, Format format, boolean fading, RenderPassLayout.Subpass into) {
+ 	}
+ 
+ 	private final Map<Key, CompiledRenderPipeline> made = new HashMap<>();
+@@ -36,12 +36,12 @@
+ 		made.clear();
+ 	}
+ 
+-	CompiledRenderPipeline get(RenderPipeline game, Format format, boolean fading) {
++	CompiledRenderPipeline get(RenderPipeline game, Format format, boolean fading, RenderPassLayout.Subpass into) {
+ 		if (cache != RenderSystem.currentPipelineCache) {
+ 			forget();
+ 			cache = RenderSystem.currentPipelineCache;
+ 		}
+-		return made.computeIfAbsent(new Key(game, format, fading), Pipelines::make);
++		return made.computeIfAbsent(new Key(game, format, fading, into), Pipelines::make);
+ 	}
+ 
+ 	private static CompiledRenderPipeline make(Key k) {
+@@ -76,7 +76,7 @@
+ 			else b.withColorTargetState(i, colors.get(i));
+ 		}
+ 		RenderPipeline p = b.build();
+-		CompiledRenderPipeline done = RenderSystem.getDevice().compilePipeline(p, new Source(source, vertex, fragment), Util.backgroundExecutor()).join().finishCompile();
++		CompiledRenderPipeline done = RenderSystem.getPipelineBuilder().compilePipeline(p, k.into, new Source(source, vertex, fragment)).finishCompile();
+ 		if (done == null) throw new IllegalStateException("the graphics driver refuses " + p.getLocation());
+ 		return done;
+ 	}

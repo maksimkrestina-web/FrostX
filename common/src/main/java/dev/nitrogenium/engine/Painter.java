@@ -141,6 +141,11 @@ final class Painter {
 		rest();
 	}
 
+	/** How far each section of a region has faded in, one byte each; {@code at} is what {@link Engine.Programs#use} gave. */
+	void fades(int at, long values) {
+		GL30.nglUniform1uiv(at, 64, values);
+	}
+
 	void rest() {
 		GL30.glBindVertexArray(spare);
 	}

@@ -1,0 +1,34 @@
+@@ -11,6 +11,7 @@
+ import org.joml.Vector3f;
+ import org.lwjgl.opengl.GL11;
+ import org.lwjgl.opengl.GL12;
++import org.lwjgl.opengl.GL13;
+ import org.lwjgl.opengl.GL14;
+ import org.lwjgl.opengl.GL15;
+ import org.lwjgl.opengl.GL20;
+@@ -19,7 +20,7 @@
+ 
+ /**
+  * What the sun (or the moon) sees: up to three depth maps of growing size around the player, drawn with raw GL
+- * straight from the region arenas, or from the game's shared terrain buffers where the arenas are off. The near map is fine and drawn every frame; the wide ones change little from frame
++ * straight from the game's shared terrain buffers. The near map is fine and drawn every frame; the wide ones change little from frame
+  * to frame and are kept while they still fit. Every map remembers the direction and the place it was drawn for, so a
+  * kept one stays exact while the player walks. The caller saves and restores GL state.
+  */
+@@ -46,7 +47,7 @@
+ 
+ 	private static final Map[] MAP = {new Map(), new Map(), new Map()};
+ 	private static int texture, fbo, size, used;
+-	private static int vao, entityVao, entityVbo, quadIndices, quadIndexCapacity;
++	private static int faceTexture, vao, entityVao, entityVbo, quadIndices, quadIndexCapacity;
+ 	private static int world;
+ 	private static int draws, drawCalls, entityQuads;
+ 	private static final float[] M = new float[16];
+@@ -192,6 +193,7 @@
+ 		if (fbo == 0) {
+ 			fbo = GL30.glGenFramebuffers();
+ 			vao = GL30.glGenVertexArrays();
++			faceTexture = GL11.glGenTextures();
+ 			entityVao = GL30.glGenVertexArrays();
+ 			entityVbo = GL15.glGenBuffers();
+ 			quadIndices = GL15.glGenBuffers();

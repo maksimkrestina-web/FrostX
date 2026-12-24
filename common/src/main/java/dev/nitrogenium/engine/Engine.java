@@ -343,6 +343,7 @@ public final class Engine implements AutoCloseable {
 		}
 		m.free();
 		host.installed(s, m.payload);
+		host.shown(m.x, m.y, m.z, m.started);
 	}
 
 	/** Close to the camera sections appear at once. */
@@ -520,7 +521,7 @@ public final class Engine implements AutoCloseable {
 
 	/** Binds the shader of a layer. */
 	public interface Programs {
-		/** @param fading whether the sections of a region come with {@code nitroFade}; its location, or -1 */
+		/** @param fading whether the sections of a region come with {@code neFade}; its location, or -1 */
 		int use(int layer, boolean fading);
 	}
 
@@ -563,7 +564,7 @@ public final class Engine implements AutoCloseable {
 			for (int s = 0; s < 256; s++) {
 				MemoryUtil.memPutByte(fadeValues + s, (byte) (Grid.has(l.has, first + s) ? Math.round(shown(first + s, view.now) * 255f) : 0));
 			}
-			org.lwjgl.opengl.GL30.nglUniform1uiv(at, 64, fadeValues);
+			painter.fades(at, fadeValues);
 		}
 		painter.draw(l, grid, i, i + 1);
 	}

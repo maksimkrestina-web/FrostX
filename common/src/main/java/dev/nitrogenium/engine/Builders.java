@@ -81,7 +81,14 @@ final class Builders implements AutoCloseable {
 
 	private void run() {
 		Host.Worker worker = host.worker();
-		Packer packer = new Packer();
+		try {
+			serve(worker, new Packer());
+		} finally {
+			worker.close();
+		}
+	}
+
+	private void serve(Host.Worker worker, Packer packer) {
 		while (true) {
 			Job j;
 			lock.lock();
@@ -105,6 +112,7 @@ final class Builders implements AutoCloseable {
 			}
 			Mesh m = j.mesh;
 			try {
+				m.started = System.nanoTime();
 				worker.build(m, j.prepared, camera);
 			} catch (Throwable t) {
 				m.free();

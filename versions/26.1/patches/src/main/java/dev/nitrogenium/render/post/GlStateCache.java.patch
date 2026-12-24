@@ -48,16 +48,25 @@
  	}
  
  	/** Index of the active unit (0 = GL_TEXTURE0), as GlStateManager stores it. */
-@@ -120,10 +141,10 @@
+@@ -120,13 +141,18 @@
  	}
  
  	/** The next render pass binds its program again (we bound ours with raw GL). */
 -	public static void invalidateProgram() {
 +	public static void invalidateProgram() throws IllegalAccessException {
++		encoder().nitrogenium$setCurrentProgram(null);
++	}
++
++	/** The game's own, which sets the states of its pipelines. */
++	public static GlCommandEncoderAccessor encoder() throws IllegalAccessException {
  		var device = RenderSystem.getDevice();
  		if (device != encoderDevice || encoder == null) {
 -			encoder = (GlCommandEncoderAccessor) device.createCommandEncoder();
 +			encoder = glEncoder();
  			encoderDevice = device;
  		}
- 		encoder.nitrogenium$setCurrentProgram(null);
+-		encoder.nitrogenium$setCurrentProgram(null);
++		return encoder;
+ 	}
+ }
+ 

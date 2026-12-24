@@ -1,0 +1,25 @@
+@@ -5,7 +5,6 @@
+ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+ import com.mojang.renderpearl.api.commands.RenderPass;
+ import com.mojang.renderpearl.api.pipeline.IndexType;
+-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+ import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+@@ -20,13 +19,13 @@
+ 	}
+ 
+ 	private static GpuBufferSlice transform(Matrix4fc modelView) {
+-		var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
++		var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
+ 		return RenderSystem.getDynamicUniforms().writeTerrainTransform(modelView, atlas.getWidth(0), atlas.getHeight(0));
+ 	}
+ 
+ 	@Override
+-	protected void render(ChunkSectionLayer layer, RenderPass pass, @Nullable GpuBuffer indices, @Nullable IndexType indexType, @Nullable RenderPipeline instead, @Nullable RenderPipeline insteadIndirect) {
+-		Terrain.draw(layer, pass, insteadIndirect != null ? insteadIndirect : layer.pipeline(true));
++	protected void render(ChunkSectionLayer layer, RenderPass pass, @Nullable GpuBuffer indices, @Nullable IndexType indexType, boolean improvedFog, boolean cloudsInFog, boolean lines, @Nullable OitStage stage, boolean waterMask) {
++		Terrain.draw(layer, pass, layer.pipeline(true, improvedFog, cloudsInFog, lines, stage, waterMask));
+ 	}
+ }
+ 

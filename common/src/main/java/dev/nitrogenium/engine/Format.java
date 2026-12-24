@@ -20,7 +20,7 @@ public enum Format {
 	NARROW(16), WIDE(20);
 
 	/** The attributes in a shader, by their place. */
-	public static final String[] ATTRIBUTES = {"nitroAt", "nitroTint", "nitroTexture", "nitroMore", "nitroRegion"};
+	public static final String[] ATTRIBUTES = {"neAt", "neTint", "neTexture", "neMore", "neRegion"};
 
 	/** Bytes of a vertex and of four. */
 	public final int stride, quad;
@@ -42,30 +42,30 @@ public enum Format {
 		}
 	}
 
-	/** Unpacks a vertex into the names the game's shaders use. {@code nitroFetch()} must run first in {@code main}. */
+	/** Unpacks a vertex into the names the game's shaders use. {@code neFetch()} must run first in {@code main}. */
 	public String shader(boolean fading) {
 		return """
-				in uvec4 nitroAt;
-				in uvec4 nitroTint;
-				in uvec2 nitroTexture;
-				%sin ivec4 nitroRegion;
+				in uvec4 neAt;
+				in uvec4 neTint;
+				in uvec2 neTexture;
+				%sin ivec4 neRegion;
 				vec3 Position;
 				vec4 Color;
 				vec2 UV0;
 				ivec2 UV2;
-				ivec3 nitroOrigin;
-				%svoid nitroFetch() {
-				    uint s = nitroTint.w;
-				    Position = vec3(nitroAt.xyz) * (1.0 / 2048.0) - 8.0;
-				    Color = vec4(vec3(nitroTint.xyz) * (1.0 / 255.0), %s);
-				    UV0 = vec2(nitroTexture) * (1.0 / 65536.0);
-				    UV2 = ivec2(nitroAt.w & 127u, nitroAt.w >> 7u & 127u) * 2%s;
-				    nitroOrigin = nitroRegion.xyz + ivec3(s & 7u, s >> 6u, s >> 3u & 7u) * 16;
+				ivec3 neOrigin;
+				%svoid neFetch() {
+				    uint s = neTint.w;
+				    Position = vec3(neAt.xyz) * (1.0 / 2048.0) - 8.0;
+				    Color = vec4(vec3(neTint.xyz) * (1.0 / 255.0), %s);
+				    UV0 = vec2(neTexture) * (1.0 / 65536.0);
+				    UV2 = ivec2(neAt.w & 127u, neAt.w >> 7u & 127u) * 2%s;
+				    neOrigin = neRegion.xyz + ivec3(s & 7u, s >> 6u, s >> 3u & 7u) * 16;
 				%s}
-				""".formatted(this == WIDE ? "in uvec4 nitroMore;\n" : "",
-				fading ? "uniform uint nitroFade[64];\nflat out float nitroShown;\n" : "",
-				this == WIDE ? "float(nitroMore.x) * (1.0 / 255.0)" : "1.0",
-				this == WIDE ? " + ivec2(nitroMore.yz) * 256" : "",
-				fading ? "    nitroShown = float(nitroFade[s >> 2u] >> ((s & 3u) * 8u) & 255u) * (1.0 / 255.0);\n" : "");
+				""".formatted(this == WIDE ? "in uvec4 neMore;\n" : "",
+				fading ? "uniform uint neFade[64];\nflat out float neShown;\n" : "",
+				this == WIDE ? "float(neMore.x) * (1.0 / 255.0)" : "1.0",
+				this == WIDE ? " + ivec2(neMore.yz) * 256" : "",
+				fading ? "    neShown = float(neFade[s >> 2u] >> ((s & 3u) * 8u) & 255u) * (1.0 / 255.0);\n" : "");
 	}
 }

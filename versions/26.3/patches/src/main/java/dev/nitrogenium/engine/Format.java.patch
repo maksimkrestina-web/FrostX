@@ -1,0 +1,69 @@
+@@ -1,5 +1,7 @@
+ package dev.nitrogenium.engine;
+ 
++import com.mojang.renderpearl.api.GpuFormat;
++import com.mojang.renderpearl.api.vertex.VertexFormat;
+ import org.lwjgl.opengl.GL11;
+ import org.lwjgl.opengl.GL20;
+ import org.lwjgl.opengl.GL30;
+@@ -21,16 +23,23 @@
+ 
+ 	/** The attributes in a shader, by their place. */
+ 	public static final String[] ATTRIBUTES = {"neAt", "neTint", "neTexture", "neMore", "neRegion"};
++	/** Where a region is, once per draw. */
++	public static final VertexFormat REGION = VertexFormat.builder(1).addAttribute("neRegion", GpuFormat.RGBA32_SINT).build();
+ 
+ 	/** Bytes of a vertex and of four. */
+ 	public final int stride, quad;
++	/** For the game's pipelines. */
++	public final VertexFormat binding;
+ 
+ 	Format(int stride) {
+ 		this.stride = stride;
+ 		quad = stride * 4;
++		VertexFormat.Builder b = VertexFormat.builder(0).addAttribute("neAt", GpuFormat.RGBA16_UINT).addAttribute("neTint", GpuFormat.RGBA8_UINT).addAttribute("neTexture", GpuFormat.RG16_UINT);
++		if (stride > 16) b.addAttribute("neMore", GpuFormat.RGBA8_UINT);
++		binding = b.build();
+ 	}
+ 
+-	/** For the bound vertex array and array buffer. */
++	/** For the bound vertex array and array buffer: shadow maps in OpenGL. */
+ 	void attributes() {
+ 		for (int i = Heaps.POSITION; i <= Heaps.TEXTURE; i++) GL20.glEnableVertexAttribArray(i);
+ 		GL30.glVertexAttribIPointer(Heaps.POSITION, 4, GL11.GL_UNSIGNED_SHORT, stride, 0L);
+@@ -45,15 +54,16 @@
+ 	/** Unpacks a vertex into the names the game's shaders use. {@code neFetch()} must run first in {@code main}. */
+ 	public String shader(boolean fading) {
+ 		return """
+-				in uvec4 neAt;
+-				in uvec4 neTint;
+-				in uvec2 neTexture;
+-				%sin ivec4 neRegion;
++				layout(location = 0) in uvec4 neAt;
++				layout(location = 1) in uvec4 neTint;
++				layout(location = 2) in uvec2 neTexture;
++				%slayout(location = 4) in ivec4 neRegion;
+ 				vec3 Position;
+ 				vec4 Color;
+ 				vec2 UV0;
+ 				ivec2 UV2;
+ 				ivec3 neOrigin;
++				float neShown = 1.0;
+ 				%svoid neFetch() {
+ 				    uint s = neTint.w;
+ 				    Position = vec3(neAt.xyz) * (1.0 / 2048.0) - 8.0;
+@@ -62,11 +72,11 @@
+ 				    UV2 = ivec2(neAt.w & 127u, neAt.w >> 7u & 127u) * 2%s;
+ 				    neOrigin = neRegion.xyz + ivec3(s & 7u, s >> 6u, s >> 3u & 7u) * 16;
+ 				%s}
+-				""".formatted(this == WIDE ? "in uvec4 neMore;\n" : "",
+-				fading ? "uniform uint neFade[64];\nflat out float neShown;\n" : "",
++				""".formatted(this == WIDE ? "layout(location = 3) in uvec4 neMore;\n" : "",
++				fading ? "layout(std140) uniform NeFade {\n    uvec4 neFade[16];\n};\n" : "",
+ 				this == WIDE ? "float(neMore.x) * (1.0 / 255.0)" : "1.0",
+ 				this == WIDE ? " + ivec2(neMore.yz) * 256" : "",
+-				fading ? "    neShown = float(neFade[s >> 2u] >> ((s & 3u) * 8u) & 255u) * (1.0 / 255.0);\n" : "");
++				fading ? "    neShown = float(neFade[s >> 4u][s >> 2u & 3u] >> ((s & 3u) * 8u) & 255u) * (1.0 / 255.0);\n" : "");
+ 	}
+ }
+ 

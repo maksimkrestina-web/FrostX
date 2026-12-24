@@ -273,8 +273,8 @@ public final class SunShadows {
 		program.set("LightMat", M);
 		program.set("Atlas", 0);
 		int x = (int) Math.floor(map.x), y = (int) Math.floor(map.y), z = (int) Math.floor(map.z);
-		program.set("nitroCamera", x, y, z);
-		program.set("nitroCameraPart", (float) (x - map.x), (float) (y - map.y), (float) (z - map.z));
+		program.set("neCamera", x, y, z);
+		program.set("neCameraPart", (float) (x - map.x), (float) (y - map.y), (float) (z - map.z));
 		int[] solid = Terrain.SHADOWS;
 		for (int i = 0; i < solid.length; i++) {
 			boolean holes = i > 0;

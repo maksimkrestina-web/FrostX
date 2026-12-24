@@ -1,0 +1,31 @@
+@@ -39,12 +39,22 @@
+ 	private final boolean[] sorted;
+ 	/** Block entities of each section that has some. */
+ 	final BlockEntity[][] entities;
++	private volatile SectionCompiler compiler;
+ 
+ 	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
+ 		this.level = level;
+ 		this.formats = formats;
+ 		this.sorted = sorted;
+ 		entities = new BlockEntity[slots][];
++		renew();
++	}
++
++	/** Settings or models are others: they are part of the game's compiler. */
++	void renew() {
++		Minecraft client = Minecraft.getInstance();
++		var models = client.getModelManager();
++		compiler = new SectionCompiler(client.options.ambientOcclusion().get(), client.options.cutoutLeaves().get(), models.getBlockStateModelSet(), models.getFluidStateModelSet(),
++				client.getBlockColors(), client.getBlockEntityRenderDispatcher());
+ 	}
+ 
+ 	@Override
+@@ -99,7 +109,6 @@
+ 
+ 	private final class Builder implements Worker {
+ 		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
+-		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
+ 		private final Packer packer = new Packer();
+ 		private VertexFormat known;
+ 		private Packer.Source source;

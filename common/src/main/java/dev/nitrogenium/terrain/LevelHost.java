@@ -147,6 +147,11 @@ final class LevelHost implements Host {
 			return source;
 		}
 
+		@Override
+		public void close() {
+			buffers.close();
+		}
+
 		private static long links(SectionCompiler.Results results) {
 			BitSet data = ((VisibilitySetAccessor) results.visibilitySet).nitrogenium$data();
 			long[] words = data.toLongArray();

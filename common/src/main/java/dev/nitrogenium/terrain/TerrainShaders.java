@@ -30,16 +30,16 @@ public final class TerrainShaders {
 		Matcher in = INPUT.matcher(src);
 		if (!in.find()) return null;
 		String s = in.replaceAll("");
-		StringBuilder set = new StringBuilder("\n    nitroFetch();\n");
+		StringBuilder set = new StringBuilder("\n    neFetch();\n");
 		StringBuilder names = new StringBuilder();
 		if (s.contains("Normal")) names.append("vec3 Normal = vec3(0.0, 1.0, 0.0);\n");
 		if (SECTION.matcher(s).find()) {
 			s = SECTION.matcher(s).replaceAll("");
 			names.append("uniform mat4 ModelViewMat;\nuniform ivec2 TextureSize;\nivec3 ChunkPosition;\nfloat ChunkVisibility = 1.0;\n");
-			set.append("    ChunkPosition = nitroOrigin;\n");
-			if (fading) set.append("    ChunkVisibility = nitroShown;\n");
+			set.append("    ChunkPosition = neOrigin;\n");
+			if (fading) set.append("    ChunkVisibility = neShown;\n");
 		} else {
-			names.append("uniform ivec3 nitroCamera;\nuniform vec3 nitroCameraPart;\n");
+			names.append("uniform ivec3 neCamera;\nuniform vec3 neCameraPart;\n");
 			String offset;
 			if (TRANSFORMS.matcher(s).find()) {
 				s = TRANSFORMS.matcher(s).replaceAll("");
@@ -51,7 +51,7 @@ public final class TerrainShaders {
 				s = o.replaceAll("vec3 ChunkOffset;");
 				offset = "ChunkOffset";
 			}
-			set.append("    ").append(offset).append(" = vec3(nitroOrigin - nitroCamera) + nitroCameraPart;\n");
+			set.append("    ").append(offset).append(" = vec3(neOrigin - neCamera) + neCameraPart;\n");
 		}
 		int main = -1;
 		Matcher m = MAIN.matcher(s);
@@ -67,7 +67,7 @@ public final class TerrainShaders {
 		if (SECTION.matcher(s).find()) {
 			s = SECTION.matcher(s).replaceAll("");
 			names.append("uniform mat4 ModelViewMat;\nuniform ivec2 TextureSize;\nconst ivec3 ChunkPosition = ivec3(0);\n");
-			names.append(fading ? "flat in float nitroShown;\n#define ChunkVisibility nitroShown\n" : "const float ChunkVisibility = 1.0;\n");
+			names.append(fading ? "flat in float neShown;\n#define ChunkVisibility neShown\n" : "const float ChunkVisibility = 1.0;\n");
 		} else if (TRANSFORMS.matcher(s).find()) {
 			s = TRANSFORMS.matcher(s).replaceAll("");
 			names.append("uniform mat4 ModelViewMat;\nconst vec4 ColorModulator = vec4(1.0);\nconst vec3 ModelOffset = vec3(0.0);\nconst mat4 TextureMat = mat4(1.0);\nconst float LineWidth = 1.0;\n");

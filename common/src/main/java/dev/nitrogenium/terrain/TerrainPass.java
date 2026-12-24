@@ -122,7 +122,7 @@ final class TerrainPass implements Engine.Programs {
 		GL20.glUseProgram(p.id);
 		p.set("ModelViewMat", matrix);
 		p.set("TextureSize", atlasWidth, atlasHeight);
-		return fading ? p.loc("nitroFade") : -1;
+		return fading ? p.loc("neFade") : -1;
 	}
 
 	private GlProgram program(int layer, boolean fading) {

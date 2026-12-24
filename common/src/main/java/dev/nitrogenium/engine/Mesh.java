@@ -31,6 +31,8 @@ public final class Mesh {
 	public Object payload;
 	/** Camera when the translucent quads were sorted. */
 	float sortX, sortY, sortZ;
+	/** When the work began ({@link System#nanoTime}). */
+	long started;
 	Throwable error;
 
 	Mesh(int slot, int stamp, int x, int y, int z, boolean urgent, int layers) {
