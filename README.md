@@ -38,6 +38,7 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 
 **Speed**
 - A world engine of its own: everything in sight goes to the graphics card in a few commands. Chunks and faces that cannot be seen are not drawn.
+- On phones the mod can measure who draws the world faster there, the engine or the game, and keeps the better one.
 - A chunk builder of its own: blocks, light and water look exactly as the game draws them and are ready several times sooner.
 - Chests, signs, beds and heads are put together once instead of in every frame. What is behind a wall is not drawn.
 - Less needless work in every frame: the picture is not written out and read back between passes, which matters to the graphics cores of phones.
@@ -59,6 +60,7 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 ## When something is wrong
 
 - A part of the mod that hits an error switches itself off, and a chat message says which one.
+- *Bug Report → Copy* on the settings' first page puts device, settings, mods and the end of the log into the clipboard, without names and addresses.
 - Holes or flickering in the world: *Advanced → World → Terrain Renderer → Vanilla*.
 - Start without the optimizations: Java argument `-Dnitrogenium.safeMode=true`.
 - Attach `latest.log` and the benchmark result to a report.

@@ -91,11 +91,11 @@ final class MapPainter {
 						high = y;
 						water = true;
 					}
-					add(wr * 1.25f + 0.02f, wg * 1.25f + 0.03f, wb * 1.2f + 0.04f, 0.42f);
+					add(wr * 1.25f + 0.02f, wg * 1.25f + 0.03f, wb * 1.2f + 0.04f, 0.55f);
 				}
 				// each block of water takes some light away and is a little darker than the one above
 				float dark = Math.max(0.35f, 1f - (high - y) * 0.035f);
-				add(wr * dark, wg * dark, wb * dark, 0.13f);
+				add(wr * dark, wg * dark, wb * dark, 0.2f);
 			} else {
 				wet = false;
 			}

@@ -78,7 +78,8 @@ public final class Report {
 		if (!h.isEmpty()) s.append("\nLast benchmark:\n").append(BenchmarkScreen.text(h.get(0))).append('\n');
 		String log = log();
 		String name = client.getUser().getName();
-		return clean(s + "\n--- latest.log ---\n" + log, name);
+		// addresses are only in the log; elsewhere four numbers are a version
+		return HOME.matcher(s).replaceAll("$1<user>") + "\n--- latest.log ---\n" + clean(log, name);
 	}
 
 	/** Takes out what is nobody's business. */
