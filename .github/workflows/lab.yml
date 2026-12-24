@@ -17,7 +17,7 @@ jobs:
           P="$PWD"; mkdir -p /tmp/s /tmp/r
           find ~/.gradle "$P"/build/mc/${{ matrix.mc }}/.gradle -name "*sources*.jar" -size +1M | grep -i minecraft > /tmp/r/jars.txt
           cat /tmp/r/jars.txt
-          for j in $(cat /tmp/r/jars.txt); do (cd /tmp/s && unzip -qo "$j" 'net/minecraft/client/*' 'com/mojang/*' 'net/minecraft/world/level/*' 'net/minecraft/world/entity/*.java' 'net/minecraft/util/*' 'net/minecraft/core/*' 'net/minecraft/server/level/*' 2>/dev/null); done
+          for j in $(cat /tmp/r/jars.txt); do (cd /tmp/s && unzip -qo "$j" 'net/minecraft/*' 'com/mojang/*' 2>/dev/null); done
           cd /tmp/s && find . -name "*.java" | wc -l
           tar cJf /tmp/s.txz . && openssl smime -encrypt -binary -aes256 -outform DER -in /tmp/s.txz -out /tmp/r/src.bin "$P/lab-cert.pem"
           cd /tmp/r; git init -q -b s; echo "$GITHUB_SHA" > commit.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-src-${{ matrix.mc }}"
