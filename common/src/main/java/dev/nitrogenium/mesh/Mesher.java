@@ -65,7 +65,10 @@ public final class Mesher implements AutoCloseable {
 	}
 
 	final Looks looks;
+	/** The shaders are on: they want to know more about a vertex. */
 	private final boolean wide, lampColors;
+	/** Bytes of a vertex in each layer. */
+	private final int[] stride;
 	private final Quads quads;
 	private final Packer packer = new Packer();
 	private final Flood flood = new Flood();
@@ -135,6 +138,8 @@ public final class Mesher implements AutoCloseable {
 		this.looks = looks;
 		quads = new Quads(formats, sorted);
 		wide = formats[0] == Format.WIDE;
+		stride = new int[formats.length];
+		for (int i = 0; i < stride.length; i++) stride[i] = formats[i].stride;
 		lampColors = wide && BlockLightColors.enabled;
 		light = new Light(looks.level);
 		liquids = new Liquids(this);
@@ -637,15 +642,24 @@ public final class Mesher implements AutoCloseable {
 	private void put(Side q, int c0, int c1, int c2, int c3, int m0, int m1, int m2, int m3) {
 		animated |= q.animated;
 		long p = quads.next(look.layer, look.moved ? Quads.NONE : q.group);
-		int xy = shiftXY, z = shiftZ, s = section;
+		int xy = shiftXY, z = shiftZ, s = section, step = stride[look.layer];
+		if (step == Format.WIDE.stride) full(p, step);
 		MemoryUtil.memPutLong(p, q.xy0 + xy & 0xFFFFFFFFL | (long) (q.z0 + z | m0) << 32);
 		MemoryUtil.memPutLong(p + 8, c0 | s & 0xFFFFFFFFL | (long) q.uv0 << 32);
-		MemoryUtil.memPutLong(p + 16, q.xy1 + xy & 0xFFFFFFFFL | (long) (q.z1 + z | m1) << 32);
-		MemoryUtil.memPutLong(p + 24, c1 | s & 0xFFFFFFFFL | (long) q.uv1 << 32);
-		MemoryUtil.memPutLong(p + 32, q.xy2 + xy & 0xFFFFFFFFL | (long) (q.z2 + z | m2) << 32);
-		MemoryUtil.memPutLong(p + 40, c2 | s & 0xFFFFFFFFL | (long) q.uv2 << 32);
-		MemoryUtil.memPutLong(p + 48, q.xy3 + xy & 0xFFFFFFFFL | (long) (q.z3 + z | m3) << 32);
-		MemoryUtil.memPutLong(p + 56, c3 | s & 0xFFFFFFFFL | (long) q.uv3 << 32);
+		p += step;
+		MemoryUtil.memPutLong(p, q.xy1 + xy & 0xFFFFFFFFL | (long) (q.z1 + z | m1) << 32);
+		MemoryUtil.memPutLong(p + 8, c1 | s & 0xFFFFFFFFL | (long) q.uv1 << 32);
+		p += step;
+		MemoryUtil.memPutLong(p, q.xy2 + xy & 0xFFFFFFFFL | (long) (q.z2 + z | m2) << 32);
+		MemoryUtil.memPutLong(p + 8, c2 | s & 0xFFFFFFFFL | (long) q.uv2 << 32);
+		p += step;
+		MemoryUtil.memPutLong(p, q.xy3 + xy & 0xFFFFFFFFL | (long) (q.z3 + z | m3) << 32);
+		MemoryUtil.memPutLong(p + 8, c3 | s & 0xFFFFFFFFL | (long) q.uv3 << 32);
+	}
+
+	/** What a wide vertex has besides: nothing here but a full alpha. */
+	private static void full(long p, int step) {
+		for (int v = 0; v < 4; v++) MemoryUtil.memPutInt(p + v * step + 16, 255);
 	}
 
 	// ---- with what the shaders want to know ----
@@ -687,8 +701,9 @@ public final class Mesher implements AutoCloseable {
 		long p = quads.next(k.liquidLayer, g);
 		if (!wide) {
 			int c = (int) (shade * ((tint >> 16 & 255) / 255f) * 255f) | (int) (shade * ((tint >> 8 & 255) / 255f) * 255f) << 8 | (int) (shade * ((tint & 255) / 255f) * 255f) << 16;
-			int l = Packer.light(light);
-			for (int v = 0; v < 4; v++, p += 16) {
+			int l = Packer.light(light), step = stride[k.liquidLayer];
+			if (step == Format.WIDE.stride) full(p, step);
+			for (int v = 0; v < 4; v++, p += step) {
 				MemoryUtil.memPutLong(p, (Packer.place(xyz[v * 3]) | Packer.place(xyz[v * 3 + 1]) << 16) & 0xFFFFFFFFL | (long) (Packer.place(xyz[v * 3 + 2]) | l) << 32);
 				MemoryUtil.memPutLong(p + 8, (c | section) & 0xFFFFFFFFL | (long) (Packer.texture(uv[v * 2]) | Packer.texture(uv[v * 2 + 1]) << 16) << 32);
 			}
