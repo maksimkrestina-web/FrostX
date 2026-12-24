@@ -5,7 +5,7 @@
  import com.mojang.blaze3d.pipeline.RenderTarget;
  import dev.nitrogenium.Nitrogenium;
  import dev.nitrogenium.compat.Compat;
-@@ -261,7 +260,7 @@
+@@ -264,7 +263,7 @@
  
  	/** Gives a target a colour texture that holds light: numbers far above 1, and fine steps in the dark. */
  	public static void makeBright(RenderTarget target) {
@@ -14,7 +14,7 @@
  		int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
  		GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
  		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, target.width, target.height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
-@@ -284,7 +283,7 @@
+@@ -287,7 +286,7 @@
  	public static boolean beginWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
  		drawing = false;
  		RenderTarget target = RenderScaler.override();
@@ -23,7 +23,7 @@
  		Matrix4f rotation = null, projection = null;
  		for (Matrix4f m : matrices) {
  			if (m == null) continue;
-@@ -298,10 +297,10 @@
+@@ -301,10 +300,10 @@
  		dt = lastNanos == 0 ? 0.05f : Math.min(0.25f, (now - lastNanos) / 1e9f);
  		lastNanos = now;
  		var camera = client.gameRenderer.getMainCamera();
@@ -37,7 +37,7 @@
  		width = target.width;
  		height = target.height;
  
-@@ -414,7 +413,7 @@
+@@ -417,7 +416,7 @@
  
  	private static boolean rainsHere(Minecraft client) {
  		var at = client.gameRenderer.getMainCamera().getBlockPosition();
@@ -46,7 +46,7 @@
  				== net.minecraft.world.level.biome.Biome.Precipitation.RAIN;
  	}
  
-@@ -429,7 +428,7 @@
+@@ -432,7 +431,7 @@
  
  	private static int atlas(Minecraft client) {
  		AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
@@ -55,7 +55,7 @@
  	}
  
  	/** Everything solid is drawn; water, glass and particles follow. */
-@@ -475,7 +474,7 @@
+@@ -478,7 +477,7 @@
  		if (!drawing) return false;
  		drawing = prepared = false;
  		boolean same = out.width == width && out.height == height;

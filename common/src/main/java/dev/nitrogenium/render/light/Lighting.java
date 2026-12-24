@@ -204,7 +204,10 @@ public final class Lighting {
 			return source;
 		}
 		if (p == null) {
-			if (WorldShaders.kind(namespace, path, null) == WorldShaders.Kind.TERRAIN && failure == null) {
+			// 26.4: the game's own blocks are lists of faces, but the engine draws them with a program of its own
+			String blocks = vertex ? source : other;
+			boolean faces = blocks != null && blocks.contains("decodeVertex");
+			if (!faces && WorldShaders.kind(namespace, path, null) == WorldShaders.Kind.TERRAIN && failure == null) {
 				fail("core/terrain", new IllegalStateException("a resource pack replaces the shader of the blocks"));
 			}
 			return source;
