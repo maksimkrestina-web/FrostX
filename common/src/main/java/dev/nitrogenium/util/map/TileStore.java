@@ -13,10 +13,10 @@ final class TileStore {
 
 	static final class Tile {
 		final int cx, cz;
-		final int[] height = new int[256];
-		final int[] rgb = new int[256];
+		int[] height = new int[256];
+		int[] rgb = new int[256];
 		/** Per column: {@link MapPainter#WATER}, {@link #KNOWN}. */
-		final byte[] flags = new byte[256];
+		byte[] flags = new byte[256];
 		final int[] argb = new int[256];
 		/** Bumped whenever the samples change. */
 		int version;
@@ -24,7 +24,8 @@ final class TileStore {
 		long shadedStamp = Long.MIN_VALUE;
 		long sampledAt;
 		int sampledY;
-		boolean dirty;
+		/** Has to be painted again; is being painted. */
+		boolean dirty, waiting;
 
 		Tile(int cx, int cz) {
 			this.cx = cx;
@@ -72,6 +73,10 @@ final class TileStore {
 	void markDirty(int cx, int cz) {
 		Tile t = tiles.get(key(cx, cz));
 		if (t != null) t.dirty = true;
+	}
+
+	void allDirty() {
+		for (Tile t : tiles.values()) t.dirty = true;
 	}
 
 	/** Called after a tile's samples were rewritten. */
@@ -153,5 +158,23 @@ final class TileStore {
 			}
 		}
 		return found;
+	}
+
+	/** The heights of the same area, {@link MapPainter#NONE} where nothing is known. */
+	void heights(int[] dst, int x0, int z0, int w, int h) {
+		java.util.Arrays.fill(dst, 0, w * h, MapPainter.NONE);
+		for (int cz = z0 >> 4; cz <= z0 + h - 1 >> 4; cz++) {
+			for (int cx = x0 >> 4; cx <= x0 + w - 1 >> 4; cx++) {
+				Tile t = tiles.get(key(cx, cz));
+				if (t == null) continue;
+				int bx = cx << 4, bz = cz << 4;
+				for (int z = Math.max(z0, bz); z < Math.min(z0 + h, bz + 16); z++) {
+					for (int x = Math.max(x0, bx); x < Math.min(x0 + w, bx + 16); x++) {
+						int i = (z - bz) * 16 + x - bx;
+						if ((t.flags[i] & KNOWN) != 0) dst[(z - z0) * w + x - x0] = t.height[i];
+					}
+				}
+			}
+		}
 	}
 }

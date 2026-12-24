@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 /** Contents of the tabs of {@link NitrogeniumOptionsScreen}. */
@@ -52,6 +53,13 @@ public final class OptionPages {
 		return dev.nitrogenium.compat.Compat.SODIUM
 				? Component.translatable("nitrogenium.status.sodium_terrain").withStyle(net.minecraft.ChatFormatting.GOLD)
 				: Component.empty();
+	}
+
+	/** Who draws the world now. */
+	private static Component drawnBy() {
+		if (dev.nitrogenium.compat.Compat.SODIUM) return sodiumStatus();
+		String now = I18n.get(dev.nitrogenium.terrain.DrawChoice.way() == NitrogeniumConfig.DrawWay.GAME ? "nitrogenium.status.drawn_by_game" : "nitrogenium.status.drawn_by_engine");
+		return Component.literal(now + (dev.nitrogenium.terrain.DrawChoice.measured() ? I18n.get("nitrogenium.status.draw_measured") : ""));
 	}
 
 	private static Component percent(double v) {
@@ -242,7 +250,7 @@ public final class OptionPages {
 
 	/** What the short page shows, in this order; "#" starts a section. */
 	private static final String[] SIMPLE_KEYS = {"perf_profile",
-			"#simple_speed", "view_distance", "max_fps", "render_scale", "benchmark",
+			"#simple_speed", "view_distance", "max_fps", "render_scale", "benchmark", "report",
 			"#simple_look", "shader_quality", "shader_shadows", "brightness", "fullbright",
 			"#simple_panels", "telemetry_hud", "info_hud", "minimap", "hud_editor"};
 
@@ -421,7 +429,8 @@ public final class OptionPages {
 					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
 							() -> cfg().drawBackend, v -> {
 								cfg().drawBackend = v;
-							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
+							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::drawnBy),
+					new ActionOption("draw_choice", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.bench.ChoiceScreen(mc.screen)); }, Impact.of(Level.HIGH, Target.GPU_CPU, Level.NONE)),
 					new SectionOption("chunks"),
 					new BooleanOption("memory_guard", () -> cfg().memoryGuard, v -> cfg().memoryGuard = v,
 							Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),
@@ -488,6 +497,8 @@ public final class OptionPages {
 
 			case GOVERNOR -> List.of(
 					new ActionOption("benchmark", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.bench.BenchmarkScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ActionOption("report", dev.nitrogenium.core.Report::copy, Impact.of(Level.NONE, Target.NONE, Level.NONE))
+							.withStatus(() -> dev.nitrogenium.core.Report.justCopied() ? Component.translatable("nitrogenium.report.copied").withStyle(net.minecraft.ChatFormatting.GREEN) : Component.empty()),
 					new SectionOption("auto_tuning"),
 					new BooleanOption("governor", () -> cfg().governorEnabled,
 							v -> cfg().governorEnabled = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.HIGH)),

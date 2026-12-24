@@ -52,6 +52,9 @@ public final class NitrogeniumConfig {
 	/** 0 = automatic (thermal-aware). */
 	public int chunkUpdateThreads = 0;
 	public DrawBackend drawBackend = DrawBackend.AUTO;
+	/** For AUTO: the fastest way on the device {@link #autoWayFor}, as measured there; and the device whose player was asked. */
+	public DrawWay autoWay = null;
+	public String autoWayFor = "", autoWayAsked = "";
 	/** Android: keeps the render distance where the heap can hold it (32 chunks on a 2 GB heap ends in a crash). */
 	public boolean memoryGuard = true;
 
@@ -250,6 +253,9 @@ public final class NitrogeniumConfig {
 	/** AUTO and REGIONS use the Nitrogenium region renderer; VANILLA keeps a buffer and draw per section. */
 	public enum DrawBackend { AUTO, REGIONS, VANILLA }
 
+	/** All blocks in a few commands, a list of commands for each region, every command by itself; or not the mod at all. */
+	public enum DrawWay { ALL, REGIONS, SINGLE, GAME }
+
 	public enum UpscaleFilter { NEAREST, BILINEAR }
 
 	public enum HudPosition { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
@@ -302,6 +308,8 @@ public final class NitrogeniumConfig {
 		}
 		// v4: "regions" was the default; the engine now chooses between its two ways to draw by itself
 		if (configVersion < 4 && drawBackend == DrawBackend.REGIONS) drawBackend = DrawBackend.AUTO;
+		if (autoWayFor == null) autoWayFor = "";
+		if (autoWayAsked == null) autoWayAsked = "";
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
 		if (disabledModules == null) disabledModules = new java.util.ArrayList<>();

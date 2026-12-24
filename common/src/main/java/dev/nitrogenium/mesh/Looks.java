@@ -123,6 +123,11 @@ public final class Looks {
 		return l;
 	}
 
+	/** For somebody else than the mesher: not kept. */
+	synchronized Look fresh(BlockState s) {
+		return build(s, 0);
+	}
+
 	/** How many there are. */
 	synchronized int count() {
 		return count;

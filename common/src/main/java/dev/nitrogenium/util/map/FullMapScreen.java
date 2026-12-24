@@ -38,7 +38,6 @@ import net.minecraft.world.entity.player.Player;
 public final class FullMapScreen extends CryoScreen {
 	private static final Identifier ID = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "fullmap");
 	private static final float MIN_ZOOM = 0.25f, MAX_ZOOM = 12f;
-	private static final long SAMPLE_BUDGET_NANOS = 3_000_000L;
 	private static final int TILES_PER_FRAME = 400;
 	private static final long UPLOAD_INTERVAL_NANOS = 166_000_000L;
 	private static float rememberedZoom = 2f;
@@ -186,7 +185,7 @@ public final class FullMapScreen extends CryoScreen {
 		NativeImage img = texture.getPixels();
 		if (img == null) return;
 		int view = minecraft.options.getEffectiveRenderDistance();
-		MapTiles.update(minecraft, view, SAMPLE_BUDGET_NANOS);
+		MapTiles.update(minecraft, view);
 		TileStore store = MapTiles.current(minecraft);
 		if (store == null) return;
 		// re-centre the texture window when the view gets near its edge
@@ -212,7 +211,7 @@ public final class FullMapScreen extends CryoScreen {
 		for (int cz = cz0; cz <= cz1 && budget > 0; cz++) {
 			for (int cx = cx0; cx <= cx1 && budget > 0; cx++) {
 				TileStore.Tile t = store.get(cx, cz);
-				if (t == null) continue;
+				if (t == null || t.version == 0) continue;
 				int[] argb = store.shaded(t);
 				long key = TileStore.key(cx, cz);
 				int stamp = (int) (t.shadedStamp ^ (t.shadedStamp >>> 32));

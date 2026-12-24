@@ -16,35 +16,39 @@ import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.system.MemoryUtil;
 
 /**
- * Round HUD minimap: one block per pixel over a 128-block circle, north up or turning with the
- * player. Terrain comes from the shared tile cache ({@link MapTiles}); the frame, arrow, dots and
- * markers are smooth anti-aliased art from {@link MapArt}. The full map is {@link FullMapScreen}.
+ * Round HUD minimap, north up or turning with the player. The ground comes from the shared tiles ({@link MapTiles}) in the
+ * blocks' own colours; the frame, arrow, dots and markers are smooth art from {@link MapArt}. The full map is
+ * {@link FullMapScreen}.
  * <p>
- * Each tick the cache samples what is new or old around the player within a small time budget,
- * and the texture is recomposed from cached tiles only when the player moved to another block or a
- * tile changed. Between recompositions the arrow moves off-centre by the distance walked, so the
- * circle never wobbles.
+ * The picture is finer than the blocks: at zoom 1 a block is two pixels wide, at zoom 4 eight, and from there on steps
+ * between blocks get a light or a dark edge. It is put together once per tick around the place the player really is, and
+ * between ticks moved along by what is left, so the ground glides under the arrow.
  */
 public final class Minimap {
-	private static final int SIZE = 128, PAD = 7;
-	/** Chunks around the player the minimap keeps fresh (its 64-block radius plus one). */
+	/** Blocks across at zoom 1, pixels of the picture for each of them, pixels across. */
+	private static final int BLOCKS = 128, FINE = 2, SIZE = BLOCKS * FINE, PAD = 7;
+	/** Chunks around the player the minimap keeps fresh (its 64 blocks plus one). */
 	private static final int RADIUS_CHUNKS = 5;
-	private static final long SAMPLE_BUDGET_NANOS = 1_500_000L;
 	private static final Identifier ID = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "minimap");
 	private static DynamicTexture texture;
 	private static boolean failed;
-	private static final int[] PIXELS = new int[SIZE * SIZE];
+	/** The ground with a border of one block, and the heights to it. */
+	private static final int WIDE = BLOCKS + 3;
+	private static final int[] GROUND = new int[WIDE * WIDE], HEIGHT = new int[WIDE * WIDE];
+	private static final int[] COLUMN = new int[SIZE], INSIDE = new int[SIZE];
 	private static final boolean[] MASK = new boolean[SIZE * SIZE];
-	private static int shownX, shownZ; // centre of the finished image on screen
+	private static double shownX = Double.NaN, shownZ; // middle of the finished picture
 	private static int composedRevision = -1;
 	private static TileStore composedStore;
 	private static int composedZoom;
 	private static final double[] AT = new double[3];
 
 	static {
-		float half = SIZE / 2f, r2 = (half + 1f) * (half + 1f);
+		float half = SIZE / 2f, r2 = (half + 1.5f) * (half + 1.5f);
 		for (int row = 0; row < SIZE; row++) {
 			for (int col = 0; col < SIZE; col++) {
 				float dx = col + 0.5f - half, dz = row + 0.5f - half;
@@ -71,15 +75,12 @@ public final class Minimap {
 			}
 			NativeImage img = texture.getPixels();
 			if (img == null) return;
-			MapTiles.update(client, RADIUS_CHUNKS, SAMPLE_BUDGET_NANOS);
+			MapTiles.update(client, RADIUS_CHUNKS);
 			TileStore store = MapTiles.current(client);
-			int px = client.player.getBlockX(), pz = client.player.getBlockZ();
-			int zoom = NitrogeniumConfig.get().minimapZoom, region = SIZE / zoom;
+			double px = client.player.getX(), pz = client.player.getZ();
+			int zoom = NitrogeniumConfig.get().minimapZoom;
 			if (store == null || (store == composedStore && zoom == composedZoom && store.revision == composedRevision && px == shownX && pz == shownZ)) return;
-			store.compose(PIXELS, px - region / 2, pz - region / 2, region, region);
-			for (int row = 0, i = 0; row < SIZE; row++) {
-				for (int col = 0; col < SIZE; col++, i++) img.setPixel(col, row, MASK[i] ? PIXELS[row / zoom * region + col / zoom] : 0);
-			}
+			compose(store, img, px, pz, zoom);
 			texture.upload();
 			shownX = px;
 			shownZ = pz;
@@ -93,12 +94,50 @@ public final class Minimap {
 		}
 	}
 
+	private static void compose(TileStore store, NativeImage img, double px, double pz, int zoom) {
+		int fine = FINE * zoom, across = BLOCKS / zoom + 3;
+		double x0 = px - BLOCKS / 2.0 / zoom, z0 = pz - BLOCKS / 2.0 / zoom;
+		int bx = (int) Math.floor(x0) - 1, bz = (int) Math.floor(z0) - 1;
+		store.compose(GROUND, bx, bz, across, across);
+		boolean edges = fine >= 4;
+		if (edges) store.heights(HEIGHT, bx, bz, across, across);
+		for (int col = 0; col < SIZE; col++) {
+			double x = (x0 - bx) * fine + col;
+			COLUMN[col] = (int) (x / fine);
+			INSIDE[col] = (int) x - COLUMN[col] * fine;
+		}
+		long at = img.getPointer();
+		for (int row = 0, i = 0; row < SIZE; row++) {
+			double z = (z0 - bz) * fine + row;
+			int line = (int) (z / fine), below = (int) z - line * fine;
+			for (int col = 0; col < SIZE; col++, i++) {
+				int c = 0;
+				if (MASK[i]) {
+					int k = line * across + COLUMN[col];
+					c = GROUND[k];
+					if (edges && c != 0) {
+						int h = HEIGHT[k], d = 0;
+						if (below == 0) d = step(h, HEIGHT[k - across]);
+						if (d == 0 && INSIDE[col] == 0) d = step(h, HEIGHT[k - 1]);
+						if (d != 0) c = c & 0xFF000000 | MapPainter.scale(c, d > 0 ? 1.13f : 0.84f);
+					}
+				}
+				MemoryUtil.memPutInt(at + i * 4L, c & 0xFF00FF00 | c >> 16 & 255 | (c & 255) << 16);
+			}
+		}
+	}
+
+	/** Up 1, down -1, level (or unknown) 0. */
+	private static int step(int h, int next) {
+		return h == MapPainter.NONE || next == MapPainter.NONE ? 0 : Integer.compare(h, next);
+	}
+
 	// ---------------------------------------------------------------- HUD
 
 	public static void render(GuiGraphics c, Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (cfg.waypoints) Waypoints.renderMarkers(c, client);
-		if (!cfg.minimap || failed || texture == null || composedStore == null || client.player == null) return;
+		if (!cfg.minimap || failed || texture == null || composedStore == null || Double.isNaN(shownX) || client.player == null) return;
 		Font tr = client.font;
 		int size = cfg.minimapSize;
 		int box = size + 2 * PAD;
@@ -113,28 +152,32 @@ public final class Minimap {
 		HudLayout.begin(c, HudLayout.Panel.MINIMAP, defX, defY, box, boxH);
 		float cx = PAD + size / 2f, cy = PAD + size / 2f;
 		float radius = size / 2f;
-		float scale = size / (float) SIZE * composedZoom;
+		float scale = size / (float) BLOCKS * composedZoom;
 		float yaw = client.player.getYRot();
 		boolean rotate = cfg.minimapRotate;
 		// map rotation: with "rotate", the player's heading points up
 		float ang = rotate ? (float) Math.toRadians(-(yaw + 180f)) : 0f;
 		float cos = (float) Math.cos(ang), sin = (float) Math.sin(ang);
 
+		// between two ticks the player is on his way: the ground follows, as far as the frame hides its edge
+		Vec3 now = client.player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(true));
+		double px = now.x, pz = now.z, py = now.y;
+		float gx = Math.clamp((float) (shownX - px) * scale, -1.5f, 1.5f), gz = Math.clamp((float) (shownZ - pz) * scale, -1.5f, 1.5f);
+
 		MapArt.drawFrame(c, false);
 		var m = c.pose();
 		m.pushMatrix();
 		m.translate(cx, cy);
 		if (rotate) m.rotate(ang);
-		m.translate(-cx, -cy);
+		m.translate(gx - cx, gz - cy);
 		c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
 		m.popMatrix();
 
-		double px = client.player.getX(), pz = client.player.getZ();
-		double py = client.player.getY();
-		double ox = shownX + 0.5, oz = shownZ + 0.5;
+		// the block under the middle of the map
+		double ox = shownX - gx / scale, oz = shownZ - gz / scale;
 
 		// entities: soft-shadowed dots, faded when far above or below
-		double range = (SIZE / 2.0 - 3) / composedZoom;
+		double range = (BLOCKS / 2.0 - 3) / composedZoom;
 		for (Entity e : client.level.entitiesForRendering()) {
 			if (e == client.player) continue;
 			double dx = e.getX() - ox, dz = e.getZ() - oz;
@@ -176,7 +219,7 @@ public final class Minimap {
 		compass(c, tr, cx, cy, radius, 0f, 1f, cos, sin, CompassBar.side(client, 4), 0xF0101822, CryoTheme.TEXT_DIM);
 		compass(c, tr, cx, cy, radius, -1f, 0f, cos, sin, CompassBar.side(client, 6), 0xF0101822, CryoTheme.TEXT_DIM);
 
-		// player arrow, off-centre by the distance walked since the last finished pass
+		// player arrow: in the middle, except at high speed
 		float ax = (float) ((px - ox) * scale), az = (float) ((pz - oz) * scale);
 		float sx = cx + ax * cos - az * sin, sz = cy + ax * sin + az * cos;
 		m.pushMatrix();
@@ -215,7 +258,7 @@ public final class Minimap {
 	public static void reset() {
 		composedRevision = -1;
 		composedStore = null;
-		shownX = shownZ = Integer.MIN_VALUE;
+		shownX = shownZ = Double.NaN;
 	}
 
 	/**

@@ -19,6 +19,10 @@ public final class Engine implements AutoCloseable {
 		public Format[] formats = {Format.NARROW, Format.NARROW, Format.WIDE};
 		public int threads = 2, threadPriority = Thread.NORM_PRIORITY - 1;
 		public boolean indirect = true, mapped = true;
+		/** Without {@link #indirect}: every command by itself instead of a list for each region. */
+		public boolean single;
+		/** Fewer hidden quads than this are drawn along rather than skipped with one more command. */
+		public int gap = 12;
 		/** Bytes of the first vertex buffer and of the biggest, and of the ring that feeds them. */
 		public int firstHeap = 16 << 20, biggestHeap = 64 << 20, stream = 16 << 20;
 		/** For tests: no reuse of what was found for another camera; time spent on the lists in {@link #updateNanos}. */
@@ -107,6 +111,7 @@ public final class Engine implements AutoCloseable {
 		host = hosts.apply(grid.slots);
 		Gpu gpu = new Gpu(options.indirect, options.mapped);
 		painter = new Painter(gpu, grid, options.stream);
+		painter.single = options.single;
 		layers = new Layer[options.sorted.length];
 		for (int i = 0; i < layers.length; i++) {
 			// narrow, wide, wide and sorted: three kinds of buffers at most
@@ -117,7 +122,7 @@ public final class Engine implements AutoCloseable {
 				if (kind == 2) first = Math.max(first, options.biggestHeap / 4 / f.quad);
 				heaps[kind] = new Heaps(painter, f, options.sorted[i], first, most);
 			}
-			layers[i] = new Layer(i, options.sorted[i], heaps[kind], grid);
+			layers[i] = new Layer(i, options.sorted[i], heaps[kind], grid, options.gap);
 		}
 		painter.moved = () -> {
 			if (heaps[2] != null) heaps[2].rebind();

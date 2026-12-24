@@ -13,7 +13,7 @@ final class Layer {
 	/** Groups: west, north, up, no side, east, south, down. */
 	static final int GROUPS = 7, WEST = 0, NORTH = 1, UP = 2, NONE = 3, EAST = 4, SOUTH = 5, DOWN = 6;
 	/** Fewer hidden quads than this are drawn along rather than skipped with one more command. */
-	static final int GAP = 12;
+	final int gap;
 	/** Quads one command can draw: 16-bit indices. */
 	static final int MOST = 16384;
 	/** In {@link #high}: the groups do not say anything about sides. */
@@ -45,10 +45,11 @@ final class Layer {
 	boolean changed = true;
 	long quads;
 
-	Layer(int id, boolean sorted, Heaps heaps, Grid grid) {
+	Layer(int id, boolean sorted, Heaps heaps, Grid grid, int gap) {
 		this.id = id;
 		this.sorted = sorted;
 		this.heaps = heaps;
+		this.gap = gap;
 		int n = grid.slots;
 		range = new int[n];
 		base = new int[n];
@@ -90,7 +91,7 @@ final class Layer {
 				if ((sides >>> g & 1) != 0) {
 					if (start < 0) {
 						start = at;
-					} else if (at - end > GAP) {
+					} else if (at - end > gap) {
 						emit(region, start, end - start, where, 0);
 						start = at;
 					}

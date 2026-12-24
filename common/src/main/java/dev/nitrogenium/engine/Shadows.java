@@ -88,7 +88,7 @@ final class Shadows {
 		for (int g = 0; g < Layer.GROUPS; g++) {
 			int n = l.quads(slot, g);
 			if (n != 0 && (sides >>> g & 1) != 0) {
-				if (start >= 0 && at - end > Layer.GAP) {
+				if (start >= 0 && at - end > l.gap) {
 					run(r, start, end - start, where);
 					start = at;
 				} else if (start < 0) {

@@ -31,6 +31,8 @@ final class Painter {
 	/** Called when {@link #sortedIndices} is another buffer. */
 	Runnable moved = () -> {
 	};
+	/** Every command by itself. Translators from OpenGL to a phone's OpenGL ES take lists of commands apart in costly ways. */
+	boolean single;
 	/** Calls of the last frame. */
 	int calls;
 
@@ -134,7 +136,14 @@ final class Painter {
 				GL30.glVertexAttribI4i(Heaps.REGION, grid.regionX[r] << 7, (grid.regionY[r] << 2) + grid.minY << 4, grid.regionZ[r] << 7, 0);
 				long p = commands.address(list);
 				int n = commands.size(list), f = b.from[i];
-				GL32.nglMultiDrawElementsBaseVertex(GL11.GL_TRIANGLES, p + n * 8L + f * 4L, type, p + f * 8L, b.count[i], p + n * 12L + f * 4L);
+				if (single) {
+					for (int c = f, end = f + b.count[i]; c < end; c++) {
+						GL32.nglDrawElementsBaseVertex(GL11.GL_TRIANGLES, MemoryUtil.memGetInt(p + n * 8L + c * 4L), type, MemoryUtil.memGetLong(p + c * 8L), MemoryUtil.memGetInt(p + n * 12L + c * 4L));
+					}
+					calls += b.count[i] - 1;
+				} else {
+					GL32.nglMultiDrawElementsBaseVertex(GL11.GL_TRIANGLES, p + n * 8L + f * 4L, type, p + f * 8L, b.count[i], p + n * 12L + f * 4L);
+				}
 			}
 			calls++;
 		}

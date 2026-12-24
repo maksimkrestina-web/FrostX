@@ -69,13 +69,13 @@ public final class Terrain {
 
 	/** Whether it should. */
 	public static boolean wanted() {
-		return !failed && Compat.ownTerrain() && NitrogeniumConfig.get().drawBackend != NitrogeniumConfig.DrawBackend.VANILLA && !GamePrograms.absent();
+		return !failed && Compat.ownTerrain() && DrawChoice.way() != NitrogeniumConfig.DrawWay.GAME && !GamePrograms.absent();
 	}
 
 	/** Everything that an engine keeps for its whole life. */
 	private static String recipe(Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		return Lighting.running() + " " + cfg.drawBackend + " " + cfg.chunkUpdateThreads + " " + fade(client);
+		return Lighting.running() + " " + DrawChoice.way() + " " + cfg.chunkUpdateThreads + " " + fade(client);
 	}
 
 	private static int fade(Minecraft client) {
@@ -136,7 +136,11 @@ public final class Terrain {
 			o.formats[i] = light || o.sorted[i] ? Format.WIDE : Format.NARROW;
 		}
 		o.threads = ThreadBudget.workerThreads(cfg, env);
-		o.indirect = cfg.drawBackend != NitrogeniumConfig.DrawBackend.REGIONS && !env.android();
+		NitrogeniumConfig.DrawWay way = DrawChoice.way();
+		o.indirect = way == NitrogeniumConfig.DrawWay.ALL;
+		o.single = way == NitrogeniumConfig.DrawWay.SINGLE;
+		// a command costs a phone as much as a few hundred corners
+		if (env.android()) o.gap = 96;
 		if (env.android()) {
 			o.firstHeap = 8 << 20;
 			o.biggestHeap = 32 << 20;

@@ -2,6 +2,8 @@ package dev.nitrogenium.bench;
 
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.config.NitrogeniumConfig.DrawWay;
+import dev.nitrogenium.terrain.DrawChoice;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.governor.Pace;
 import dev.nitrogenium.governor.Phases;
@@ -42,8 +44,12 @@ public final class Benchmark {
 	private static final Step OFF = new Step("off", false, Benchmark::switchOff), ON = new Step("on", false, c -> {
 	});
 	private static List<Step> steps = List.of(OFF, ON, ON, OFF);
+	/** Runs that only find out who draws the world fastest: the ways, each in the order of the runs. */
+	private static List<DrawWay> ways;
 	/** Seconds of one full turn; a run measures two. */
 	private static final double TURN = Double.parseDouble(System.getProperty("nitrogenium.benchTurn", "6"));
+	/** The same for the runs that go on now. */
+	private static double turn = TURN;
 	/** Longest wait for chunks before a run is measured anyway. */
 	private static final double MAX_WAIT = 30;
 	/** Longest wait before the first run: right after joining, chunks keep arriving for a while. */
@@ -107,18 +113,49 @@ public final class Benchmark {
 		if (dev.nitrogenium.cpu.Cores.mixed()) s.add(new Step("on, fast cores only", true, c -> {
 		}));
 		s.add(new Step("on, no object culling", false, c -> c.entityCulling = c.blockEntityCulling = false));
-		s.add(new Step("on, vanilla chunk drawing", false, c -> {
-			c.drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
-		}));
-		s.add(new Step("on, one draw call per region", false, c -> c.drawBackend = NitrogeniumConfig.DrawBackend.REGIONS));
+		s.add(new Step("on, vanilla chunk drawing", false, c -> c.drawBackend = NitrogeniumConfig.DrawBackend.VANILLA));
+		for (DrawWay w : List.of(DrawWay.ALL, DrawWay.REGIONS, DrawWay.SINGLE)) {
+			if (w != DrawChoice.way() && (w != DrawWay.ALL || !EnvironmentDetector.get().android())) s.add(new Step("on, " + name(w), false, c -> draw(c, w)));
+		}
 		s.add(new Step("on, all animations", false, c -> c.animateOnlyVisible = false));
 		s.add(ON);
 		s.add(OFF);
 		start(client, s);
 	}
 
+	private static String name(DrawWay w) {
+		return switch (w) {
+			case ALL -> "engine, all blocks at once";
+			case REGIONS -> "engine, one draw call per region";
+			case SINGLE -> "engine, single draw calls";
+			case GAME -> "vanilla chunk drawing";
+		};
+	}
+
+	private static void draw(NitrogeniumConfig c, DrawWay w) {
+		c.drawBackend = NitrogeniumConfig.DrawBackend.AUTO;
+		c.autoWay = w;
+		c.autoWayFor = DrawChoice.device();
+	}
+
+	/** About a minute: the game's own world renderer against the engine, there and back so that heat hurts both alike. */
+	public static void startChoice(Minecraft client) {
+		if (running || !dev.nitrogenium.compat.Compat.ownTerrain()) return;
+		DrawWay engine = DrawChoice.engine();
+		List<DrawWay> plan = List.of(DrawWay.GAME, engine, DrawWay.REGIONS, engine, DrawWay.GAME);
+		List<Step> s = new ArrayList<>();
+		for (DrawWay w : plan) s.add(new Step(name(w), false, c -> draw(c, w)));
+		start(client, s, plan);
+	}
+
 	private static void start(Minecraft client, List<Step> plan) {
+		start(client, plan, null);
+	}
+
+	private static void start(Minecraft client, List<Step> plan, List<DrawWay> choice) {
 		if (running || client.player == null || client.level == null) return;
+		ways = choice;
+		turn = choice == null ? TURN : TURN * 0.6;
 		steps = plan;
 		table = new float[plan.size()][BenchStats.COLUMNS][CAPACITY];
 		count = new int[plan.size()];
@@ -211,21 +248,22 @@ public final class Benchmark {
 				record(ms, cpu);
 				if (ms > 25 && HITCHES.size() < MAX_HITCHES * steps.size()) HITCHES.add(hitch(ms, (float) t, cpu));
 			}
-			if (t >= 2 * TURN) {
+			if (t >= turns() * turn) {
 				if (run + 1 == steps.size()) {
-					finish(client);
+					if (ways != null) choose(client);
+					else finish(client);
 					return;
 				}
 				beginRun(client, run + 1);
 				t = 0;
 			}
-		} else if (t >= TURN && t % TURN < 0.25 * TURN && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
+		} else if (t >= turn && t % turn < 0.25 * turn && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
 			// whole turns only, so every run is measured over the same views
 			measuring = true;
 			phaseStart = now;
 			t = 0;
 		}
-		double a = t / TURN;
+		double a = t / turn;
 		p.setYRot(yaw0 + (float) (360 * (a - Math.floor(a))));
 		p.setXRot((float) (8 + 14 * Math.sin(2 * Math.PI * a)));
 		p.yRotO = p.getYRot();
@@ -272,12 +310,47 @@ public final class Benchmark {
 	 * mod, the mod would look better than it is: a phone report had 26 hitches there and none later.
 	 */
 	private static boolean settled(Minecraft client, long now, double t) {
-		return t >= 2 * TURN && now - quietSince >= TURN * 1e9 || t >= MAX_FIRST_WAIT;
+		return t >= 2 * turn && now - quietSince >= turn * 1e9 || t >= MAX_FIRST_WAIT;
 	}
 
 	/** All chunk sections in view are built. */
 	private static boolean ready(Minecraft client) {
 		return dev.nitrogenium.compat.Compat.SODIUM || client.levelRenderer.hasRenderedAllSections();
+	}
+
+	private static int turns() {
+		return ways == null ? 2 : 1;
+	}
+
+	/** Keeps the fastest way for this device and says so. */
+	private static void choose(Minecraft client) {
+		DrawWay best = null;
+		double most = 0, game = 0, engine = 0;
+		StringBuilder all = new StringBuilder();
+		for (DrawWay w : new java.util.LinkedHashSet<>(ways)) {
+			double sum = 0;
+			int n = 0;
+			for (int i = 0; i < ways.size(); i++) {
+				if (ways.get(i) != w) continue;
+				sum += BenchStats.fps(ms(i), count[i]);
+				n++;
+			}
+			double fps = sum / n;
+			all.append(all.isEmpty() ? "" : ", ").append(w).append(' ').append(Math.round(fps));
+			if (w == DrawWay.GAME) game = fps;
+			else engine = Math.max(engine, fps);
+			// a few percent are chance: then what is known to work on such devices stays
+			double fair = fps * (w == ways.get(EnvironmentDetector.get().android() ? 0 : 1) ? 1.03 : 1);
+			if (fair > most) {
+				most = fair;
+				best = w;
+			}
+		}
+		draw(userConfig, best);
+		Nitrogenium.LOGGER.info("[Nitrogenium] World drawn by {}: {} fps on {}", best, all, DrawChoice.device());
+		restore(client);
+		NitrogeniumConfig.save();
+		Ui.chat(client, Component.translatable(best == DrawWay.GAME ? "nitrogenium.choice.game" : "nitrogenium.choice.engine", Math.round(engine), Math.round(game)));
 	}
 
 	private static void finish(Minecraft client) {
@@ -395,8 +468,8 @@ public final class Benchmark {
 	public static void render(GuiGraphics c, Minecraft client) {
 		if (!running) return;
 		double t = (System.nanoTime() - phaseStart) / 1e9;
-		double part = measuring ? (1 + Math.min(1, t / (2 * TURN)) * 2) / 3 : Math.min(1, t / TURN) / 3;
-		Component text = Component.translatable("nitrogenium.bench.progress", (int) Math.round((run + part) / steps.size() * 100));
+		double part = measuring ? (1 + Math.min(1, t / (turns() * turn)) * 2) / 3 : Math.min(1, t / turn) / 3;
+		Component text = Component.translatable(ways == null ? "nitrogenium.bench.progress" : "nitrogenium.choice.progress", (int) Math.round((run + part) / steps.size() * 100));
 		int w = client.font.width(text) + 16, x = (c.guiWidth() - w) / 2, y = c.guiHeight() / 4;
 		CryoTheme.glass(c, x, y, w, 18, 0xD80B1017, CryoTheme.BORDER_HI);
 		Ui.text(c, client.font, text, x + 8, y + 5, 0xFFFFFFFF, true);
