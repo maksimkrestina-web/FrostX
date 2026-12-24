@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 
 /**
@@ -44,10 +43,12 @@ final class MapPainter {
 	 */
 	boolean paint(ClientLevel level, LevelChunk chunk, int from) {
 		boolean whole = true;
+		// not from the game's map of heights: in chunks that were made in two goes it can be wrong
+		int sky = level.getMinY() + (chunk.getHighestFilledSectionIndex() + 1) * 16 - 1;
 		int bx = chunk.getPos().getMinBlockX(), bz = chunk.getPos().getMinBlockZ();
 		for (int z = 0; z < 16; z++) {
 			for (int x = 0; x < 16; x++) {
-				int top = from != NONE ? from : chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+				int top = from != NONE ? from : sky;
 				whole &= column(level, chunk, bx + x, bz + z, top, from != NONE, z * 16 + x);
 			}
 		}
@@ -57,7 +58,7 @@ final class MapPainter {
 	private boolean column(ClientLevel level, LevelChunk chunk, int x, int z, int top, boolean cave, int i) {
 		r = g = b = 0f;
 		left = 1f;
-		int high = NONE, bottom = cave ? Math.max(level.getMinY(), top - DOWN) : level.getMinY(), seen = 0;
+		int high = NONE, first = NONE, bottom = cave ? Math.max(level.getMinY(), top - DOWN) : level.getMinY(), seen = 0;
 		boolean wet = false, water = false, whole = true, wall = false;
 		float wr = 0f, wg = 0f, wb = 0f;
 		for (int y = top; y >= bottom && left > 0.03f && seen < THROUGH; y--) {
@@ -66,7 +67,7 @@ final class MapPainter {
 				wet = false;
 				continue;
 			}
-			seen++;
+			if (seen++ == 0) first = y;
 			TopView v = TopView.of(s);
 			if (v == null) {
 				whole = false;
@@ -122,7 +123,7 @@ final class MapPainter {
 		}
 		// what is left of the light finds nothing any more
 		float k = 1f / Math.max(0.25f, 1f - left * 0.6f) * (wall ? 0.22f : 1f);
-		height[i] = high == NONE ? top : high;
+		height[i] = high == NONE ? first : high;
 		rgb[i] = number(r * k) << 16 | number(g * k) << 8 | number(b * k);
 		flags[i] = (byte) (TileStore.KNOWN | (water ? WATER : 0));
 		return whole;

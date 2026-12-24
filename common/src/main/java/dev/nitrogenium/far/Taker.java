@@ -9,7 +9,6 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 
 /**
@@ -30,9 +29,9 @@ final class Taker {
 
 	/** @param around the chunks to the north, south, west and east, null if they are not there */
 	Field.Columns take(ClientLevel level, LevelChunk chunk, LevelChunk[] around, Palette palette) {
-		int low = level.getMinY(), high = low;
-		for (int i = 0; i < 256; i++) high = Math.max(high, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i & 15, i >> 4) + 1);
-		height = Math.max(1, high - low + 1);
+		// not from the game's map of heights: in chunks that were made in two goes it can be wrong
+		int low = level.getMinY();
+		height = (chunk.getHighestFilledSectionIndex() + 1) * 16 + 1;
 		if (cells.length < W * W * height) cells = new byte[W * W * height];
 		daylight = level.dimensionType().hasSkyLight();
 		lampLight = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
@@ -131,14 +130,15 @@ final class Taker {
 			java.util.Arrays.fill(cells, c, c + height, (byte) OPEN);
 			return;
 		}
-		int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) - low;
-		boolean above = true;
+		boolean above = true, sky = true;
+		int filled = (chunk.getHighestFilledSectionIndex() + 1) * 16;
 		for (int i = height - 1; i >= 0; i--) {
-			if (i > top) {
+			byte kind = i >= filled ? Kinds.VOID : kinds.of(chunk.getBlockState(pos.set(bx + x, low + i, bz + z)));
+			if (sky && kind == Kinds.VOID) { // nothing has been above it yet
 				cells[c + i] = OPEN;
 				continue;
 			}
-			byte kind = kinds.of(chunk.getBlockState(pos.set(bx + x, low + i, bz + z)));
+			sky = false;
 			boolean open = false;
 			if (kind == Kinds.WET) open = above || !daylight || skyLight.getLightValue(pos) > 0;
 			else if (kind == Kinds.VOID || kind == Kinds.LAYER) open = !daylight || skyLight.getLightValue(pos) > 0;
