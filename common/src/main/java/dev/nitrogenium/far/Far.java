@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Far {
 	/** From a change until the chunk is taken: light and neighbours need a moment, and changes come in crowds. */
-	private static final long DELAY = 2_000L, SPREAD = 1_000L, SAVE = 5_000L;
+	private static final long DELAY = 2_000L, LONGEST = 12_000L, SPREAD = 1_000L, SAVE = 5_000L;
 	private static final int WAITING = 6, ERRORS = 40;
 
 	/** One dimension of one world. */
@@ -46,7 +46,8 @@ public final class Far {
 		}
 	}
 
-	private static final LinkedHashMap<Long, Long> DUE = new LinkedHashMap<>();
+	/** Chunks to be taken: when, and when that was first wanted. The next one is in front. */
+	private static final LinkedHashMap<Long, long[]> DUE = new LinkedHashMap<>();
 	private static ExecutorService thread;
 	private static Taker taker;
 	private static World world;
@@ -88,7 +89,14 @@ public final class Far {
 	}
 
 	private static void due(int x, int z) {
-		DUE.putIfAbsent((long) x << 32 | z & 0xffffffffL, System.currentTimeMillis() + DELAY);
+		long k = (long) x << 32 | z & 0xffffffffL, now = System.currentTimeMillis();
+		long[] d = DUE.get(k);
+		// while it goes on changing it can wait, but not for ever
+		if (d != null && (now - d[1] > LONGEST || d[0] - now > DELAY - 200)) return;
+		if (d == null) d = new long[]{0, now};
+		else DUE.remove(k);
+		d[0] = now + DELAY;
+		DUE.put(k, d);
 	}
 
 	public static void onTick(Minecraft client) {
@@ -104,7 +112,7 @@ public final class Far {
 		long now = System.currentTimeMillis();
 		for (var i = DUE.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
 			var e = i.next();
-			if (e.getValue() > now) break;
+			if (e.getValue()[0] > now) break;
 			i.remove();
 			int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey();
 			LevelChunk c = chunk(level, x, z);
@@ -217,9 +225,9 @@ public final class Far {
 		}
 	}
 
-	/** Whether everything seen so far has been taken (tests). */
-	public static boolean idle() {
-		return world != null && world.ready() && DUE.isEmpty() && WAIT.get() == 0 && !spreading;
+	/** Chunks that will be taken next (tests); -1 if nothing is being remembered. */
+	public static int pending() {
+		return world == null || !world.ready() ? -1 : DUE.size() + WAIT.get();
 	}
 
 	/** For tests and the report. */

@@ -82,6 +82,11 @@ final class Taker {
 							}
 							if (d == 1 && i == 0 || (cells[n] & OPEN) == 0) continue;
 							pos.set(bx + x + (d == 4 ? -1 : d == 5 ? 1 : 0), y + (d == 0 ? 1 : d == 1 ? -1 : 0), bz + z + (d == 2 ? -1 : d == 3 ? 1 : 0));
+							if (d > 1 && around[d - 2] == null && (d == 2 ? z == 0 : d == 3 ? z == 15 : d == 4 ? x == 0 : x == 15)) { // the edge of the known world
+								lamp = Math.max(lamp, 0);
+								sky = 15;
+								continue;
+							}
 							lamp = Math.max(lamp, lampLight.getLightValue(pos));
 							sky = Math.max(sky, daylight ? skyLight.getLightValue(pos) : 15);
 						}

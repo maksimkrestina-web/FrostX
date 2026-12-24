@@ -45,6 +45,17 @@ public abstract class GameRendererUtilMixin {
 		if (Zoom.hideHand()) ci.cancel();
 	}
 
+	/** Behind the open 3D map nothing of the world can be seen. What the game does besides drawing there goes on. */
+	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
+	private void nitrogenium$behindMap(GameRenderer renderer, DeltaTracker counter, Operation<Void> original) {
+		if (!dev.nitrogenium.far.FarScreen.covers(minecraft)) {
+			original.call(renderer, counter);
+		} else if (minecraft.level != null) {
+			minecraft.level.pollLightUpdates();
+			minecraft.level.getChunkSource().getLightEngine().runLightUpdates();
+		}
+	}
+
 	@Inject(method = "renderLevel", at = @At("HEAD"))
 	private void nitrogenium$beginScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
 		RenderScaler.beginWorld(minecraft);

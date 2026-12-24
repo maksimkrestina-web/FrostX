@@ -71,7 +71,7 @@ public final class FarScreen extends Screen {
 			toPitch = pitch = keptPitch;
 			toDistance = distance = keptDistance;
 			Far.World w = Far.world();
-			FarView.cut(w != null && w.roof ? (minecraft.player.getBlockY() + 12 + 7) / 8 * 8 : 9999);
+			FarView.cut(w != null && w.roof ? (minecraft.player.getBlockY() + 8 + 7) / 8 * 8 : 9999);
 		}
 		int right = width - 4;
 		right -= 70;
@@ -115,7 +115,7 @@ public final class FarScreen extends Screen {
 
 	private void move(float dt, float partial) {
 		var player = minecraft.player;
-		if (!started && (FarView.settled() && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 1_500_000_000L)) started = true;
+		if (!started && (FarView.settled() && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 2_500_000_000L)) started = true;
 		if (leaving) flight = Math.max(0f, flight - dt / BACK);
 		else if (started) flight = Math.min(1f, flight + dt / FLIGHT);
 		float k = 1f - (float) Math.exp(-9f * dt);
@@ -173,14 +173,15 @@ public final class FarScreen extends Screen {
 			sky[1] = end ? 0xFF1C1430 : 0xFF3A110C;
 			return;
 		}
-		double a = level.getDayTime() % 24000L / 24000.0 * Math.PI * 2;
+		// the sun is up from 23215 to 12786
+		double t = (level.getDayTime() + 785) % 24000L, a = t < 13571 ? t / 13571 * Math.PI : Math.PI + (t - 13571) / 10429 * Math.PI;
 		float up = (float) Math.sin(a), day = step(-0.08f, 0.28f, up);
 		boolean moon = up < -0.04f;
 		sun.set((float) Math.cos(a) * (moon ? -1 : 1) + 0.25f, Math.max(0.12f, Math.abs(up)), -0.55f).normalize();
 		float warm = 1f - step(0.05f, 0.5f, up), rain = 1f - level.getRainLevel(1f) * 0.6f;
-		float s = moon ? 0.16f * step(0.04f, 0.3f, -up) : 1.75f * step(-0.04f, 0.2f, up) * rain;
+		float s = moon ? 0.3f * step(0.04f, 0.3f, -up) : 1.75f * step(-0.04f, 0.2f, up) * rain;
 		set(l, new float[]{s * (moon ? 0.62f : 1.08f), s * (moon ? 0.78f : 1f - warm * 0.32f), s * (moon ? 1.2f : 0.88f - warm * 0.5f),
-				0.05f + 0.5f * day, 0.065f + 0.58f * day, 0.12f + 0.68f * day, 2.4f, 1.5f, 0.72f});
+				0.085f + 0.465f * day, 0.115f + 0.53f * day, 0.2f + 0.6f * day, 2.4f, 1.5f, 0.72f});
 		sky[0] = blend(0xFF04060D, 0xFF3F7CC6, day * rain);
 		sky[1] = blend(0xFF121A2E, warm > 0f && day > 0f ? blend(0xFFC4DFF3, 0xFFF0A878, warm) : 0xFFC4DFF3, day * rain);
 	}
@@ -229,6 +230,7 @@ public final class FarScreen extends Screen {
 			if (drawn) c.blit(FarView.ID, 0, 0, width, height, 0f, 1f, 1f, 0f);
 		}
 		float over = step(0.75f, 1f, flight);
+		for (var w0 : children()) if (w0 instanceof net.minecraft.client.gui.components.AbstractWidget b) b.visible = over > 0.3f;
 		if (over > 0.05f) marks(c, over);
 		String text;
 		if (!started) text = Component.translatable("nitrogenium.map3d.waiting").getString();
@@ -408,6 +410,11 @@ public final class FarScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** Whether nothing of the real world can be seen behind the map: then it need not be drawn. */
+	public static boolean covers(Minecraft client) {
+		return client.screen instanceof FarScreen f && f.flight >= 1f;
 	}
 
 	/** For tests: puts the camera somewhere at once. */

@@ -63,7 +63,7 @@ void main() {
     float hemisphere = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.42 : n.x != 0.0 ? 0.72 : 0.62;
     float sun = max(dot(n, Sun.xyz), 0.0);
     if (sun > 0.0) sun *= lit(n) * smoothstep(0.1, 0.8, open);
-    vec3 light = SkyLight.rgb * hemisphere * (0.06 + 0.94 * open) + SunLight.rgb * sun + LampLight.rgb * lamp * lamp;
+    vec3 light = SkyLight.rgb * hemisphere * (0.2 + 0.8 * open) + SunLight.rgb * sun + LampLight.rgb * lamp * lamp;
     vec3 c = own * light;
     if (what.w >= 8) c = own * (light * 0.4 + 1.5);
     float a = 1.0;
@@ -72,7 +72,7 @@ void main() {
     float mirror = 0.03 + 0.97 * pow(1.0 - abs(dot(v, n)), 5.0);
     vec3 h = normalize(Sun.xyz - v);
     c = mix(c * 0.75, SkyLight.rgb * vec3(0.75, 0.9, 1.1), mirror * 0.8) + SunLight.rgb * pow(max(dot(h, n), 0.0), 180.0) * 0.6;
-    a = mix(0.74, 0.97, mirror);
+    a = mix(0.8, 0.97, mirror);
 #endif
     float far = length(place.xz) / SunLight.w;
     a *= 1.0 - smoothstep(0.7, 1.0, far);

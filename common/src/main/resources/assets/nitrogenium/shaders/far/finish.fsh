@@ -18,8 +18,11 @@ in vec2 at;
 
 out vec4 color;
 
-vec3 place(vec2 uv) {
-    float d = texelFetch(Depth, ivec2(clamp(uv, vec2(0.0), vec2(0.9999)) * Lens.zw), 0).r * 2.0 - 1.0;
+// Always the middle of a point: between two of them rounding would take now one, now the other.
+vec3 place(vec2 at) {
+    ivec2 i = ivec2(clamp(at * Lens.zw + 0.25, vec2(0.0), Lens.zw - 1.0));
+    vec2 uv = (vec2(i) + 0.5) / Lens.zw;
+    float d = texelFetch(Depth, i, 0).r * 2.0 - 1.0;
     float near = SkyLight.w, far = LampLight.w;
     float z = 2.0 * near * far / (far + near - d * (far - near));
     return vec3((uv * 2.0 - 1.0) * Lens.xy * z, z);
@@ -34,7 +37,7 @@ float corners(vec3 p, vec3 n, float reach) {
         float a = turn + float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 10.0) * size;
         vec3 v = place(at + vec2(cos(a) * Lens.y / Lens.x, sin(a)) * r) - p;
         float d = dot(v, v);
-        sum += max(0.0, dot(v, n) - 0.02 * reach) / (d / reach + 0.25 * reach) * smoothstep(6.0 * reach, 2.0 * reach, sqrt(d));
+        sum += max(0.0, dot(v, n) - 0.03 * reach - 0.0006 * p.z) / (d / reach + 0.25 * reach) * smoothstep(6.0 * reach, 2.0 * reach, sqrt(d));
     }
     return clamp(1.0 - sum * 0.32, 0.25, 1.0);
 }
