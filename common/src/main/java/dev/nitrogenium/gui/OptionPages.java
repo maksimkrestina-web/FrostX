@@ -420,23 +420,11 @@ public final class OptionPages {
 					new SectionOption("renderer"),
 					new CycleOption<>("draw_backend", Arrays.asList(DrawBackend.values()), OptionPages::enumText,
 							() -> cfg().drawBackend, v -> {
-								if (cfg().drawBackend != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
 								cfg().drawBackend = v;
 							}, Impact.of(Level.HIGH, Target.GPU_CPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
-					new BooleanOption("directional_face_culling", () -> cfg().directionalFaceCulling,
-							v -> cfg().directionalFaceCulling = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::sodiumStatus),
 					new SectionOption("chunks"),
 					new BooleanOption("memory_guard", () -> cfg().memoryGuard, v -> cfg().memoryGuard = v,
 							Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),
-					new BooleanOption("budgeted_chunk_uploads", () -> cfg().budgetedChunkUploads,
-							v -> cfg().budgetedChunkUploads = v, Impact.of(Level.MEDIUM, Target.GPU_CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
-					new SliderOption("chunk_upload_budget", 0.5, 6.0, 0.25,
-							v -> Component.translatable("nitrogenium.unit.ms", String.format(Locale.ROOT, "%.1f", v)),
-							() -> cfg().chunkUploadBudgetMs, v -> cfg().chunkUploadBudgetMs = v,
-							Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
-					new BooleanOption("camera_priority_rebuilds", () -> cfg().cameraPriorityRebuilds,
-							v -> cfg().cameraPriorityRebuilds = v, Impact.of(Level.LOW, Target.CPU, Level.NONE)).withStatus(OptionPages::sodiumStatus),
-					new VanillaOption("chunk_builder", Options::prioritizeChunkUpdates, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)),
 					SliderOption.ofInt("chunk_update_threads", 0, 8, 1,
 							v -> v < 0.5
 									? Component.translatable("nitrogenium.value.auto_threads",
@@ -445,11 +433,7 @@ public final class OptionPages {
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
 							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
-							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
-					new BooleanOption("always_defer_chunk_updates", () -> cfg().alwaysDeferChunkUpdates,
-							v -> cfg().alwaysDeferChunkUpdates = v, Impact.of(Level.MEDIUM, Target.CPU, Level.LOW)).withStatus(OptionPages::sodiumStatus),
-					new BooleanOption("pooled_chunk_snapshots", () -> cfg().pooledChunkSnapshots,
-							v -> cfg().pooledChunkSnapshots = v, Impact.of(Level.LOW, Target.MEMORY, Level.LOW)).withStatus(OptionPages::sodiumStatus));
+							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)));
 
 			case GPU -> List.of(
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,
@@ -476,7 +460,7 @@ public final class OptionPages {
 					new BooleanOption("entity_culling", () -> cfg().entityCulling,
 							v -> cfg().entityCulling = v, Impact.of(Level.HIGH, Target.GPU_CPU, Level.LOW)),
 					new BooleanOption("leaves_culling", () -> cfg().leavesCulling, v -> {
-								if (cfg().leavesCulling != v) dev.nitrogenium.render.region.RegionRenderer.requestReload();
+								if (cfg().leavesCulling != v) dev.nitrogenium.terrain.Terrain.requestReload();
 								cfg().leavesCulling = v;
 							}, Impact.of(Level.HIGH, Target.GPU, Level.LOW)),
 					new BooleanOption("block_entity_culling", () -> cfg().blockEntityCulling,

@@ -17,9 +17,9 @@ import net.minecraft.resources.Identifier;
  * section drawn in the last frame contains them: no frame change, no copy into the atlas.
  * <p>
  * When a section is meshed, the texture coordinates of its quads are checked against the atlas
- * rectangles of those sprites, and the result travels with the section's vertex buffer as a bit
- * mask. Every drawn section adds its mask to the frame's set; the client tick then advances only the
- * animators whose sprite was in it. A paused animation simply continues from its frame when it comes
+ * rectangles of those sprites, and the engine keeps the result as a bit mask. The sections in the
+ * picture together make the frame's set; the client tick then advances only the animators whose
+ * sprite is in it. A paused animation simply continues from its frame when it comes
  * into view again (the frame shown is always a real one, nothing jumps or tears). Sprites that also
  * appear outside terrain (fire on burning mobs, sea lanterns in the inventory, any texture a resource
  * pack animates) are not tracked and always animate. Sections meshed before the table existed carry
@@ -31,12 +31,13 @@ public final class AnimationVisibility {
 	/** Sprites tracked, by bit. Only textures nothing but terrain draws. */
 	static final String[] TRACKED = {"block/water_still", "block/water_flow", "block/lava_still", "block/lava_flow", "block/nether_portal"};
 	private static final int ALL = (1 << TRACKED.length) - 1;
+	/** Mask of a mesh nothing is known about. */
+	public static final int UNKNOWN = ALL;
 
 	/** minU, minV, maxU, maxV per tracked sprite (NaN when the atlas lacks it); null until the atlas exists. */
 	private static volatile float[] rects;
 	// render thread
-	private static int drawnMask;
-	private static boolean unknownDrawn;
+	private static TextureAtlasSprite atlasKey;
 	private static volatile int visibleMask = ALL;
 
 	private AnimationVisibility() {
@@ -52,21 +53,10 @@ public final class AnimationVisibility {
 		return -1;
 	}
 
-	/**
-	 * Render thread, start of the terrain draw list: publishes the last frame's set for the client
-	 * tick and refreshes the atlas rectangles (they change with a resource reload).
-	 */
-	public static void beginFrame(Minecraft client) {
-		visibleMask = unknownDrawn ? ALL : drawnMask & ALL;
-		drawnMask = 0;
-		unknownDrawn = false;
+	/** Render thread: the sprites the terrain in this picture shows ({@link #UNKNOWN}: could be any). */
+	public static void shown(Minecraft client, long mask) {
+		visibleMask = (int) mask & ALL;
 		refreshRects(client);
-	}
-
-	/** Render thread: a section's vertex buffer is drawn this frame. */
-	public static void markDrawn(int mask) {
-		if ((mask & COMPUTED) == 0) unknownDrawn = true;
-		else drawnMask |= mask;
 	}
 
 	/** Client tick: whether the animator of the tracked sprite {@code bit} advances (-1: not tracked). */
@@ -87,6 +77,8 @@ public final class AnimationVisibility {
 		}
 		if (atlas == null) return;
 		TextureAtlasSprite missing = atlas.missingSprite();
+		if (missing == atlasKey) return; // the same atlas as last time
+		atlasKey = missing;
 		float[] s = SCRATCH;
 		for (int i = 0; i < TRACKED.length; i++) {
 			TextureAtlasSprite sp = atlas.getSprite(Identifier.fromNamespaceAndPath("minecraft", TRACKED[i]));

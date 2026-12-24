@@ -34,8 +34,8 @@ import java.nio.file.StandardCopyOption;
  * old one, and only when the content changed.
  */
 public final class NitrogeniumConfig {
-	/** 2: own region renderer as the default backend. 3: tolerant loading, HUD positions validated. */
-	public static final int CURRENT_VERSION = 3;
+	/** 2: own region renderer as the default backend. 3: tolerant loading, HUD positions validated. 4: one engine for all. */
+	public static final int CURRENT_VERSION = 4;
 	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
 	public static final int HUD_PANELS = 9;
 
@@ -51,8 +51,7 @@ public final class NitrogeniumConfig {
 	// ---- Tab 2: Terrain & render engine -------------------------------------------------------
 	/** 0 = automatic (thermal-aware). */
 	public int chunkUpdateThreads = 0;
-	public boolean alwaysDeferChunkUpdates = true;
-	public DrawBackend drawBackend = DrawBackend.REGIONS;
+	public DrawBackend drawBackend = DrawBackend.AUTO;
 	/** Android: keeps the render distance where the heap can hold it (32 chunks on a 2 GB heap ends in a crash). */
 	public boolean memoryGuard = true;
 
@@ -104,13 +103,6 @@ public final class NitrogeniumConfig {
 	public boolean infoHudSpeed = false;
 	/** Info panel: the matching coordinates in the other dimension (Nether ×1/8, Overworld ×8). */
 	public boolean infoHudNether = true;
-	/** Spread finished chunk-mesh uploads over frames instead of uploading all at once. */
-	public boolean budgetedChunkUploads = true;
-	public double chunkUploadBudgetMs = 2.0;
-	/** Build chunk sections in front of the camera first. */
-	public boolean cameraPriorityRebuilds = true;
-	/** Skip quad groups that face away from the camera (terrain engine stage 1). */
-	public boolean directionalFaceCulling = true;
 	/** Cap Minecraft's background worker pool on phones (applies after restart). */
 	public boolean limitWorkerThreads = true;
 	/** Write tuned G1 garbage-collector flags into the launcher profile (Pojav-family launchers). */
@@ -156,8 +148,6 @@ public final class NitrogeniumConfig {
 
 	/** Built-in shaders save GL state from Blaze3D's cache instead of glGet (no driver stalls). */
 	public boolean cachedGlState = true;
-	/** Experimental: reuse the arrays of the per-frame chunk-section copies made for meshing. */
-	public boolean pooledChunkSnapshots = false;
 	/**
 	 * Mixin packages to leave out at startup (applies after restart), for tracking down conflicts:
 	 * "cull", "render.terrain", "render.shader", "render.entity", "render.anim", "util", "world".
@@ -302,17 +292,18 @@ public final class NitrogeniumConfig {
 		if (shaders == null) shaders = new dev.nitrogenium.render.light.LightSettings();
 		shaders.sanitize();
 		if (lastPreset == null) lastPreset = "";
-		if (drawBackend == null) drawBackend = DrawBackend.REGIONS;
+		if (drawBackend == null) drawBackend = DrawBackend.AUTO;
 		if (configVersion < 2) {
 			// v2: Nitrogenium's own chunk renderer is the explicit default (once, for existing configs too)
-			drawBackend = DrawBackend.REGIONS;
+			drawBackend = DrawBackend.AUTO;
 			memoryGuard = true;
 		}
+		// v4: "regions" was the default; the engine now chooses between its two ways to draw by itself
+		if (configVersion < 4 && drawBackend == DrawBackend.REGIONS) drawBackend = DrawBackend.AUTO;
 		if (upscaleFilter == null) upscaleFilter = UpscaleFilter.BILINEAR;
 		if (hudPosition == null) hudPosition = HudPosition.TOP_LEFT;
 		if (disabledModules == null) disabledModules = new java.util.ArrayList<>();
 		chunkUpdateThreads = clamp(chunkUpdateThreads, 0, 8);
-		chunkUploadBudgetMs = clamp(chunkUploadBudgetMs, 0.5, 8.0);
 		if (!scalerIntroduced) {
 			// The scale slider existed before the scaler did; start from native resolution once.
 			renderScale = 1.0;

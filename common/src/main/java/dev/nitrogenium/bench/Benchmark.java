@@ -109,9 +109,8 @@ public final class Benchmark {
 		s.add(new Step("on, no object culling", false, c -> c.entityCulling = c.blockEntityCulling = false));
 		s.add(new Step("on, vanilla chunk drawing", false, c -> {
 			c.drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
-			c.directionalFaceCulling = false;
 		}));
-		s.add(new Step("on, vanilla chunk updates", false, c -> c.budgetedChunkUploads = c.cameraPriorityRebuilds = c.alwaysDeferChunkUpdates = false));
+		s.add(new Step("on, one draw call per region", false, c -> c.drawBackend = NitrogeniumConfig.DrawBackend.REGIONS));
 		s.add(new Step("on, all animations", false, c -> c.animateOnlyVisible = false));
 		s.add(ON);
 		s.add(OFF);
@@ -160,7 +159,7 @@ public final class Benchmark {
 		c.backgroundFpsLimit = 0;
 		step.change().accept(c);
 		NitrogeniumConfig.set(c);
-		dev.nitrogenium.render.region.RegionRenderer.requestReload();
+		dev.nitrogenium.terrain.Terrain.requestReload();
 	}
 
 	private static void keepOnFastCores(boolean on) {
@@ -174,7 +173,6 @@ public final class Benchmark {
 	/** Everything that can be switched off while the game runs, back to what vanilla does. */
 	static void switchOff(NitrogeniumConfig c) {
 		c.drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
-		c.directionalFaceCulling = false;
 		c.leavesCulling = false;
 		c.entityCulling = false;
 		c.blockEntityCulling = false;
@@ -184,9 +182,6 @@ public final class Benchmark {
 		c.thinParticles = false;
 		c.animateOnlyVisible = false;
 		c.animateWater = c.animateLava = c.animateFire = c.animatePortal = c.animateOther = true;
-		c.budgetedChunkUploads = false;
-		c.cameraPriorityRebuilds = false;
-		c.alwaysDeferChunkUpdates = false;
 	}
 
 	/** Start of every frame, render thread. */
@@ -384,7 +379,7 @@ public final class Benchmark {
 			client.player.setYRot(yaw0);
 			client.player.setXRot(0);
 		}
-		dev.nitrogenium.render.region.RegionRenderer.requestReload();
+		dev.nitrogenium.terrain.Terrain.requestReload();
 	}
 
 	private static int temperature() {

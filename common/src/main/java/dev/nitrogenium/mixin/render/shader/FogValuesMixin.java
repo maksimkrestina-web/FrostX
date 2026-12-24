@@ -3,6 +3,7 @@ package dev.nitrogenium.mixin.render.shader;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nitrogenium.render.light.Lighting;
+import dev.nitrogenium.terrain.Terrain;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import org.joml.Vector4f;
@@ -16,6 +17,7 @@ public abstract class FogValuesMixin {
 			target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"))
 	private void nitrogenium$clearAir(FogRenderer self, ByteBuffer buffer, int position, Vector4f color, float start, float end,
 			float farStart, float farEnd, float sky, float cloud, Operation<Void> original) {
+		Terrain.fog(FogRenderer.fogEnabled ? end : 1e6f, FogRenderer.fogEnabled ? farEnd : 1e6f);
 		if (Lighting.running()) {
 			Lighting.fog(start, end);
 			start = farStart = 1e8f;

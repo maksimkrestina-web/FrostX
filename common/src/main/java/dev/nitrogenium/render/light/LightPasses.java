@@ -1,9 +1,9 @@
 package dev.nitrogenium.render.light;
 
+import dev.nitrogenium.engine.Format;
 import dev.nitrogenium.compat.GamePrograms;
 import dev.nitrogenium.render.post.GlProgram;
 import dev.nitrogenium.render.post.GlState;
-import dev.nitrogenium.render.region.SunShadows;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.LinkedHashMap;
@@ -86,7 +86,7 @@ public final class LightPasses {
 	}
 
 	private final Map<String, GlProgram> programs = new LinkedHashMap<>();
-	private GlProgram map;
+	private GlProgram map, blocks;
 
 	private final Image transmittance = new Image(GL30.GL_RGBA16F, true), multi = new Image(GL30.GL_RGBA16F, true);
 	private final Image sky = new Image(GL30.GL_RGBA16F, true), table = new Image(GL30.GL_RGBA16F, false);
@@ -121,6 +121,9 @@ public final class LightPasses {
 			for (String n : SCREEN) programs.put(n, GlProgram.begin(n, screen, ShaderFiles.withDefines(ShaderFiles.source(n + ".fsh"), defines)));
 			map = GlProgram.begin("shadow_map", ShaderFiles.withDefines(ShaderFiles.source("shadow_map.vsh"), defines), ShaderFiles.source("shadow_map.fsh"));
 			programs.put("shadow_map", map);
+			blocks = GlProgram.begin("shadow_blocks", ShaderFiles.withDefines(ShaderFiles.source("shadow_blocks.vsh"), defines + Format.WIDE.shader(false)),
+					ShaderFiles.source("shadow_map.fsh"), Format.ATTRIBUTES);
+			programs.put("shadow_blocks", blocks);
 			for (GlProgram p : programs.values()) {
 				p.finish();
 				connect(p.id, false);
@@ -325,6 +328,11 @@ public final class LightPasses {
 	/** The program the shadow maps are drawn with; its atlas is read through a sharp sampler. */
 	GlProgram shadowProgram() {
 		return map;
+	}
+
+	/** The same for the blocks of the world, which come from the engine. */
+	GlProgram blockShadowProgram() {
+		return blocks;
 	}
 
 	void sharpAtlas(boolean on) {

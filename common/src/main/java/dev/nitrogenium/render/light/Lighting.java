@@ -10,7 +10,6 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.render.post.GlState;
 import dev.nitrogenium.render.post.Upscaler;
-import dev.nitrogenium.render.region.SunShadows;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.render.terrain.BlockLightColors;
 import java.io.IOException;
@@ -335,7 +334,7 @@ public final class Lighting {
 			if (maps > 0) {
 				GlState.markCapsChanged();
 				PASSES.sharpAtlas(true);
-				SunShadows.draw(PASSES.shadowProgram(), atlas(client), EntityCapture.OTHERS.data, EntityCapture.OTHERS.vertices(),
+				SunShadows.draw(PASSES.shadowProgram(), PASSES.blockShadowProgram(), atlas(client), EntityCapture.OTHERS.data, EntityCapture.OTHERS.vertices(),
 						(float) (EntityCapture.camX - at.x), (float) (EntityCapture.camY - at.y), (float) (EntityCapture.camZ - at.z),
 						EntityCapture.OWN.data, EntityCapture.OWN.vertices());
 				PASSES.sharpAtlas(false);

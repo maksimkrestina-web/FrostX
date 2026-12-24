@@ -67,9 +67,9 @@ public final class GlProgram {
 		this.fragmentSource = fragmentSource;
 	}
 
-	/** Compiles and links now (blocking). Throws with the driver's log on failure. */
-	public static GlProgram create(String name, String vertex, String fragment) {
-		GlProgram p = begin(name, vertex, fragment);
+	/** Compiles and links now (blocking). Throws with the driver's log on failure. {@code attributes}: names, by their place. */
+	public static GlProgram create(String name, String vertex, String fragment, String... attributes) {
+		GlProgram p = begin(name, vertex, fragment, attributes);
 		p.finish();
 		return p;
 	}
@@ -78,7 +78,7 @@ public final class GlProgram {
 	 * Starts compiling and linking. With parallel compilation the driver works in the background and
 	 * {@link #ready()} answers without waiting; otherwise the first {@link #ready()} blocks as before.
 	 */
-	public static GlProgram begin(String name, String vertex, String fragment) {
+	public static GlProgram begin(String name, String vertex, String fragment, String... attributes) {
 		int vs = 0, fs = 0, p = 0;
 		try {
 			vs = shader(GL20.GL_VERTEX_SHADER, vertex);
@@ -87,6 +87,7 @@ public final class GlProgram {
 			if (p == 0) throw new IllegalStateException("glCreateProgram failed for " + name + " (no GL context?)");
 			GL20.glAttachShader(p, vs);
 			GL20.glAttachShader(p, fs);
+			for (int i = 0; i < attributes.length; i++) GL20.glBindAttribLocation(p, i, attributes[i]);
 			GL20.glLinkProgram(p);
 			return new GlProgram(p, name, vs, fs, vertex, fragment);
 		} catch (Throwable t) {
@@ -237,6 +238,25 @@ public final class GlProgram {
 		if (s.valid && s.a == v) return;
 		GL20.glUniform1i(s.loc, v);
 		s.a = v;
+		s.valid = true;
+	}
+
+	public void set(String name, int x, int y) {
+		Slot s = slot(name);
+		if (s.loc < 0 || s.valid && s.a == x && s.b == y) return;
+		GL20.glUniform2i(s.loc, x, y);
+		s.a = x;
+		s.b = y;
+		s.valid = true;
+	}
+
+	public void set(String name, int x, int y, int z) {
+		Slot s = slot(name);
+		if (s.loc < 0 || s.valid && s.a == x && s.b == y && s.c == z) return;
+		GL20.glUniform3i(s.loc, x, y, z);
+		s.a = x;
+		s.b = y;
+		s.c = z;
 		s.valid = true;
 	}
 

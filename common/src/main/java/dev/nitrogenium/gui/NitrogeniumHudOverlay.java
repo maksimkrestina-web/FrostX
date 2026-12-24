@@ -4,13 +4,12 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.governor.NitrogeniumRuntime;
-import dev.nitrogenium.render.terrain.FaceCulling;
+import dev.nitrogenium.engine.Engine;
+import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.resources.language.I18n;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.cryo.CryoTheme;
@@ -191,25 +190,20 @@ public final class NitrogeniumHudOverlay {
 
 		int upload = 0;
 		int build = 0;
-		LevelRenderer wr = client.levelRenderer;
-		if (wr != null && client.level != null) {
-			SectionRenderDispatcher builder = wr.getSectionRenderDispatcher();
-			if (builder != null) {
-				upload = builder.getToUpload();
-				build = builder.getCompileQueueSize();
-			}
+		Engine engine = Terrain.engine();
+		if (engine != null) {
+			upload = (int) (engine.bytes()[1] >> 20);
+			build = engine.working();
 		}
-		line2 = I18n.get("nitrogenium.hud.line2", upload, build, EnvironmentDetector.get().backend().displayName())
+		line2 = I18n.get("nitrogenium.hud.line2", build, upload, EnvironmentDetector.get().backend().displayName())
 				+ (gov.level() > 0 ? I18n.get("nitrogenium.hud.governor", gov.cpuLevel(), gov.gpuLevel(),
 						I18n.get("nitrogenium.governor.bottleneck." + gov.bottleneck())) : "");
 
-		int submitted = FaceCulling.lastSubmittedQuads();
-		int culled = FaceCulling.lastCulledQuads();
-		int pct = submitted + culled > 0 ? Math.round(100f * culled / (submitted + culled)) : 0;
+		int pct = engine == null || engine.visibleSections() == 0 ? 0 : Math.round(100f - 100f * engine.sections() / engine.visibleSections());
 		tempText = Temperatures.line(dev.nitrogenium.gui.hud.HudLayout.editing);
-		line3 = I18n.get("nitrogenium.hud.line3", ms(FrameProfiler.smoothed(FrameProfiler.CULL)),
+		line3 = I18n.get("nitrogenium.hud.line3", ms(engine == null ? 0f : engine.searchNanos / 1e6f),
 				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
-				dev.nitrogenium.render.region.RegionRenderer.lastDrawCalls(),
+				engine == null ? 0 : engine.calls(),
 				dev.nitrogenium.render.cull.OcclusionCuller.lastEntitiesHidden(),
 				dev.nitrogenium.render.cull.OcclusionCuller.lastBlockEntitiesHidden());
 	}

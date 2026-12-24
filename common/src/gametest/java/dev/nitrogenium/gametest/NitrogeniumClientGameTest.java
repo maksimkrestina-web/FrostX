@@ -2,7 +2,6 @@ package dev.nitrogenium.gametest;
 
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.governor.NitrogeniumRuntime;
-import dev.nitrogenium.render.region.RegionRenderer;
 import dev.nitrogenium.util.FreeLook;
 import dev.nitrogenium.util.Utilities;
 import dev.nitrogenium.util.Zoom;
@@ -10,11 +9,11 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.render.light.EntityCapture;
 import dev.nitrogenium.render.light.LightSettings;
 import dev.nitrogenium.render.light.Lighting;
-import dev.nitrogenium.render.region.SunShadows;
+import dev.nitrogenium.render.light.SunShadows;
+import dev.nitrogenium.terrain.Terrain;
 import dev.nitrogenium.governor.PerformanceGovernor;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
 import dev.nitrogenium.gui.OptionPages;
-import dev.nitrogenium.render.terrain.FaceCulling;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -57,7 +56,6 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();
 			cfg.telemetryHud = true;
 			cfg.hudPosition = NitrogeniumConfig.HudPosition.TOP_RIGHT;
-			cfg.directionalFaceCulling = true;
 		});
 
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
@@ -104,77 +102,45 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				Nitrogenium.LOGGER.info("[Nitrogenium-Test] companion frame {} ms", String.format(java.util.Locale.ROOT, "%.1f", irisMs));
 			}
 			if (!companion) {
-			// 0) Region renderer vs vanilla terrain path: identical image, far fewer draw calls.
+			// 0) The engine against the game's own world renderer: the same picture from two places, with one call per
+			// layer and with one per region.
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().telemetryHud = false;
 				client.options.hideGui = true;
 			});
-			context.waitTicks(20);
-			Path regions = context.takeScreenshot("nitrogenium-terrain-regions");
-			int regionDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
-			int batched = context.computeOnClient(client -> RegionRenderer.lastSectionsBatched());
-			String arenaInfo = context.computeOnClient(client -> String.format(java.util.Locale.ROOT,
-					"%d regions, arenas %.1f MB (%.1f MB used), %d repacks", RegionRenderer.regionCount(),
-					RegionRenderer.arenaBytes() / 1048576.0, RegionRenderer.usedBytes() / 1048576.0, RegionRenderer.repackCount()));
-			float regionMs = measureFrameMs(context);
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.VANILLA;
-				RegionRenderer.requestReload();
-			});
-			context.waitTicks(10);
-			waitForTerrain(context, "vanilla-path");
-			context.waitTicks(20);
-			Path vanillaPath = context.takeScreenshot("nitrogenium-terrain-vanilla-path");
-			int vanillaDraws = context.computeOnClient(client -> RegionRenderer.lastDrawCalls());
-			int leftover = context.computeOnClient(client -> RegionRenderer.regionCount());
-			float vanillaMs = measureFrameMs(context);
-			double pathDiff = imageDiff(regions, vanillaPath);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] region renderer: {} draw calls for {} sections ({}), vanilla path: {} draw calls, "
-							+ "{} regions left after switching, frame {} ms vs {} ms, image difference {}%",
-					regionDraws, batched, arenaInfo, vanillaDraws, leftover,
-					String.format(java.util.Locale.ROOT, "%.2f", regionMs), String.format(java.util.Locale.ROOT, "%.2f", vanillaMs),
-					String.format(java.util.Locale.ROOT, "%.4f", pathDiff * 100));
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.AUTO;
-				RegionRenderer.requestReload();
-			});
-			context.waitTicks(10);
-			waitForTerrain(context, "regions-again");
-			context.waitTicks(20);
-			Path regions2 = context.takeScreenshot("nitrogenium-terrain-regions-again");
-			double againDiff = imageDiff(regions, regions2);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] back to regions: image difference {}%, draw calls {}",
-					String.format(java.util.Locale.ROOT, "%.4f", againDiff * 100),
-					context.computeOnClient(client -> RegionRenderer.lastDrawCalls()));
-			// experimental pooled chunk snapshots: rebuilt terrain must look exactly the same, also on
-			// the second rebuild, which reads copies made in arrays the first one handed back
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().pooledChunkSnapshots = true;
-				RegionRenderer.requestReload();
-			});
-			context.waitTicks(10);
-			waitForTerrain(context, "pooled-snapshots");
-			context.waitTicks(20);
-			Path pooled = context.takeScreenshot("nitrogenium-terrain-pooled-snapshots");
-			context.runOnClient(client -> RegionRenderer.requestReload());
-			context.waitTicks(10);
-			waitForTerrain(context, "pooled-snapshots-2");
-			context.waitTicks(20);
-			Path pooled2 = context.takeScreenshot("nitrogenium-terrain-pooled-snapshots-2");
-			context.runOnClient(client -> {
-				NitrogeniumConfig.get().pooledChunkSnapshots = false;
-				RegionRenderer.requestReload();
-			});
-			double pooledDiff = imageDiff(regions, pooled);
-			double pooled2Diff = imageDiff(regions, pooled2);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] pooled chunk snapshots: image difference {}% first rebuild, {}% second rebuild",
-					String.format(java.util.Locale.ROOT, "%.4f", pooledDiff * 100),
-					String.format(java.util.Locale.ROOT, "%.4f", pooled2Diff * 100));
-			if (Math.max(pooledDiff, pooled2Diff) > 0.001) {
-				throw new AssertionError("Pooled chunk snapshots changed the terrain: " + pooled2Diff * 100 + "%");
+			String[] places = {"tp @a -2 -40 -2 -45 15", "tp @a 27 -45 0 60 -35"};
+			Path[][] shots = new Path[3][places.length];
+			NitrogeniumConfig.DrawBackend[] backends = {NitrogeniumConfig.DrawBackend.AUTO, NitrogeniumConfig.DrawBackend.REGIONS, NitrogeniumConfig.DrawBackend.VANILLA};
+			for (int i = 0; i < backends.length; i++) {
+				NitrogeniumConfig.DrawBackend backend = backends[i];
+				context.runOnClient(client -> NitrogeniumConfig.get().drawBackend = backend);
+				for (int k = 0; k < places.length; k++) {
+					world.getServer().runCommand(places[k]);
+					context.waitTicks(10);
+					waitForTerrain(context, backend + " " + k);
+					context.waitTicks(20);
+					shots[i][k] = context.takeScreenshot("nitrogenium-world-" + backend.name().toLowerCase(java.util.Locale.ROOT) + "-" + k);
+				}
+				boolean engine = context.computeOnClient(client -> Terrain.active());
+				String state = context.computeOnClient(client -> String.valueOf(client.levelRenderer.getSectionStatistics()));
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] world drawn by {}: engine {}, {}, frame {} ms", backend, engine, state,
+						String.format(java.util.Locale.ROOT, "%.2f", measureFrameMs(context)));
+				if (engine != (backend != NitrogeniumConfig.DrawBackend.VANILLA)) throw new AssertionError("Wrong renderer for " + backend);
 			}
+			for (int k = 0; k < places.length; k++) {
+				double one = imageDiff(shots[0][k], shots[2][k]), many = imageDiff(shots[1][k], shots[2][k]);
+				Nitrogenium.LOGGER.info("[Nitrogenium-Test] place {}: difference to the game's own picture {}%, region by region {}%", k,
+						String.format(java.util.Locale.ROOT, "%.4f", one * 100), String.format(java.util.Locale.ROOT, "%.4f", many * 100));
+				if (Math.max(one, many) > 0.03) throw new AssertionError("The engine draws another picture than the game: " + one * 100 + "% / " + many * 100 + "%");
+			}
+			context.runOnClient(client -> NitrogeniumConfig.get().drawBackend = NitrogeniumConfig.DrawBackend.AUTO);
+			world.getServer().runCommand(places[0]);
 			context.waitTicks(10);
-			waitForTerrain(context, "pooled-off");
+			waitForTerrain(context, "engine again");
+			context.waitTicks(20);
+			Path regions = context.takeScreenshot("nitrogenium-world-again");
+			double againDiff = imageDiff(shots[0][0], regions);
+			if (againDiff > 0.03) throw new AssertionError("Another picture after switching renderers: " + againDiff * 100 + "%");
 			// particle cap within a single tick, and animated texture switches
 			int[] particleCounts = context.computeOnClient(client -> {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -207,35 +173,32 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			if (particleCounts[1] > Math.max(0, 500 - particleCounts[0]) || afterTick > 500 + 50) {
 				throw new AssertionError("Particle cap not applied within a tick: created " + particleCounts[1] + ", after tick " + afterTick);
 			}
-			// chunk fade-in: fading sections get their own uniform block inside the region path
-			context.runOnClient(client -> {
-				client.options.chunkSectionFadeInTime().set(1.0);
-				RegionRenderer.requestReload();
-			});
+			// sections that fade in are drawn on their own until they are done
+			context.runOnClient(client -> client.options.chunkSectionFadeInTime().set(1.0));
 			context.waitTicks(10);
 			waitForTerrain(context, "fade");
 			context.waitTicks(60);
-			Path faded = context.takeScreenshot("nitrogenium-terrain-regions-fade");
+			Path faded = context.takeScreenshot("nitrogenium-world-faded-in");
 			double fadeDiff = imageDiff(regions, faded);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] chunk fade with regions: image difference after fade-in {}%",
+			Nitrogenium.LOGGER.info("[Nitrogenium-Test] chunk fade: image difference after fade-in {}%",
 					String.format(java.util.Locale.ROOT, "%.4f", fadeDiff * 100));
 			context.runOnClient(client -> client.options.chunkSectionFadeInTime().set(0.0));
 			context.waitTicks(5);
 			if (fadeDiff > 0.03) throw new AssertionError("Fade-in left a different image: " + fadeDiff * 100 + "%");
 			// leaves culling: mesh size with and without inner leaf faces
-			long leavesOn = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			long leavesOn = context.computeOnClient(client -> Terrain.engine().bytes()[1]);
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = false;
-				RegionRenderer.requestReload();
+				Terrain.requestReload();
 			});
 			context.waitTicks(10);
 			waitForTerrain(context, "leaves-off");
 			context.waitTicks(20);
-			long leavesOff = context.computeOnClient(client -> RegionRenderer.usedBytes());
+			long leavesOff = context.computeOnClient(client -> Terrain.engine().bytes()[1]);
 			Path leavesOffShot = context.takeScreenshot("nitrogenium-leaves-culling-off");
 			context.runOnClient(client -> {
 				NitrogeniumConfig.get().leavesCulling = true;
-				RegionRenderer.requestReload();
+				Terrain.requestReload();
 			});
 			context.waitTicks(10);
 			waitForTerrain(context, "leaves-on");
@@ -244,39 +207,9 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 					leavesOn / 1024, leavesOff / 1024,
 					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
 			if (leavesOn >= leavesOff) throw new AssertionError("Leaves culling removed nothing");
-			if (batched == 0) throw new AssertionError("Region renderer drew no sections");
-			if (pathDiff > 0.03 || againDiff > 0.03) {
-				throw new AssertionError("Region renderer changed the image: " + pathDiff * 100 + "% / " + againDiff * 100 + "%");
-			}
-
-			// 1) Face culling must not change the image.
-			context.waitTicks(3);
-			Path on = context.takeScreenshot("nitrogenium-terrain-cull-on");
-			int culled = context.computeOnClient(client -> FaceCulling.lastCulledQuads());
-			int submitted = context.computeOnClient(client -> FaceCulling.lastSubmittedQuads());
-			context.runOnClient(client -> NitrogeniumConfig.get().directionalFaceCulling = false);
-			context.waitTicks(3);
-			Path off = context.takeScreenshot("nitrogenium-terrain-cull-off");
-			// second viewpoint: below the floating slab, looking up and across
-			world.getServer().runCommand("tp @a 27 -45 0 60 -35");
-			context.runOnClient(client -> NitrogeniumConfig.get().directionalFaceCulling = true);
+			world.getServer().runCommand(places[1]);
 			context.waitTicks(40);
-			Path on2 = context.takeScreenshot("nitrogenium-terrain2-cull-on");
-			int culled2 = context.computeOnClient(client -> FaceCulling.lastCulledQuads());
-			context.runOnClient(client -> NitrogeniumConfig.get().directionalFaceCulling = false);
-			context.waitTicks(3);
-			Path off2 = context.takeScreenshot("nitrogenium-terrain2-cull-off");
-			double diff2 = imageDiff(on2, off2);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] viewpoint 2: culled {} quads, image difference {}%", culled2,
-					String.format(java.util.Locale.ROOT, "%.4f", diff2 * 100));
-			context.runOnClient(client -> NitrogeniumConfig.get().directionalFaceCulling = true);
-			double diff = imageDiff(on, off);
-			Nitrogenium.LOGGER.info("[Nitrogenium-Test] face culling: culled {} of {} quads ({}%), image difference {}%",
-					culled, culled + submitted, culled + submitted > 0 ? 100 * culled / (culled + submitted) : 0,
-					String.format(java.util.Locale.ROOT, "%.4f", diff * 100));
-			if (diff > 0.03 || diff2 > 0.03) {
-				throw new AssertionError("Face culling changed the rendered image: " + diff * 100 + "% / " + diff2 * 100 + "%");
-			}
+			Path off2 = context.takeScreenshot("nitrogenium-native");
 
 			// 1b) Utilities: render scale, zoom, free look (still at viewpoint 2, HUD hidden).
 			context.runOnClient(client -> {
@@ -894,20 +827,11 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			return;
 		}
 		for (int second = 0; second <= 90; second += 5) {
-			String state = context.computeOnClient(client -> {
-				var builder = client.levelRenderer.getSectionRenderDispatcher();
-				return "upload=" + builder.getToUpload() + " scheduled=" + builder.getCompileQueueSize()
-						+ " complete=" + client.levelRenderer.hasRenderedAllSections()
-						+ " built=" + client.levelRenderer.countRenderedSections()
-						+ " budget=" + NitrogeniumConfig.get().budgetedChunkUploads;
-			});
+			String state = context.computeOnClient(client -> "complete=" + client.levelRenderer.hasRenderedAllSections() + " drawn=" + client.levelRenderer.countRenderedSections()
+					+ " " + (Terrain.active() ? Terrain.engine().state() : "the game's own"));
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} t={}s {}", label, second, state);
 			if (second >= 5 && context.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()
 					&& client.levelRenderer.countRenderedSections() > 50)) return;
-			if (second == 40) {
-				Nitrogenium.LOGGER.info("[Nitrogenium-Test] still loading after 40 s, disabling upload budget");
-				context.runOnClient(client -> NitrogeniumConfig.get().budgetedChunkUploads = false);
-			}
 			context.waitTicks(100);
 		}
 		Nitrogenium.LOGGER.info("[Nitrogenium-Test] terrain {} never completed", label);
