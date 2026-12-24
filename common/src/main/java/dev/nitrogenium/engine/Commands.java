@@ -54,7 +54,7 @@ final class Commands {
 		}
 		int i = s.now;
 		if (s.fence[i] != 0) {
-			GL32.glClientWaitSync(s.fence[i], GL32.GL_SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000L);
+			Stream.done(s.fence[i], true);
 			GL32.glDeleteSync(s.fence[i]);
 			s.fence[i] = 0;
 		}

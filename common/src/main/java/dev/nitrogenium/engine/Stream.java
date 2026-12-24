@@ -97,19 +97,24 @@ final class Stream {
 			if (!wait) return false;
 			mark(); // one frame alone filled the ring
 		}
-		int i = oldest, state;
-		do {
-			// as long as it takes: what is written over too early turns into torn blocks
-			state = GL32.glClientWaitSync(fence[i], wait ? GL32.GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 1_000_000_000L : 0L);
-			if (state == GL32.GL_TIMEOUT_EXPIRED && !wait) return false;
-		} while (state == GL32.GL_TIMEOUT_EXPIRED);
-		if (state == GL32.GL_WAIT_FAILED) GL11.glFinish();
+		int i = oldest;
+		if (!done(fence[i], wait)) return false;
 		if (wait) waits++;
 		GL32.glDeleteSync(fence[i]);
 		tail = end[i];
 		oldest = (oldest + 1) % FRAMES;
 		frames--;
 		return true;
+	}
+
+	/** Whether the GPU has got to the fence. {@code wait}: as long as it takes; what is written over too early turns into torn blocks. */
+	static boolean done(long fence, boolean wait) {
+		while (true) {
+			int state = GL32.glClientWaitSync(fence, wait ? GL32.GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 1_000_000_000L : 0L);
+			if (state == GL32.GL_WAIT_FAILED) GL11.glFinish();
+			if (state != GL32.GL_TIMEOUT_EXPIRED) return true;
+			if (!wait) return false;
+		}
 	}
 
 	void close() {
