@@ -503,10 +503,6 @@ public final class Mesher implements AutoCloseable {
 		int n = cell(i + STEP[d]);
 		if ((n & (Look.COVERS | Look.AIR)) != 0) return (n & Look.AIR) != 0;
 		Look next = look(n);
-		if (k.leaves && looks.thinLeaves && next.leaves) {
-			int beyond = cell(i + 2 * STEP[d]);
-			return (beyond & Look.SOLID) == 0 && !look(beyond).leaves;
-		}
 		int back = d ^ 1;
 		if ((next.covers >> back & 1) != 0) return false;
 		if (k.state.skipRendering(next.state, Looks.DIRECTIONS[d])) return false;

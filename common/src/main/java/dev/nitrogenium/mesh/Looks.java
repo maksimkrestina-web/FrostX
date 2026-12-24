@@ -1,8 +1,6 @@
 package dev.nitrogenium.mesh;
 
-import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.engine.Packer;
-import dev.nitrogenium.mixin.cull.LeavesBlockAccess;
 import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.TerrainMaterial;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
@@ -58,8 +56,6 @@ public final class Looks {
 	final BlockColors colors;
 	/** Smooth lighting. */
 	final boolean smooth;
-	/** Sides between leaves are left out where nobody misses them. */
-	final boolean thinLeaves;
 	/** The fixed shade of a side: twice its direction, one more if the model wants shade. */
 	final float[] shade = new float[12];
 	/** Textures of the liquids: u, v of the near and the far corner of still, flowing, and what one sees through glass. */
@@ -86,7 +82,6 @@ public final class Looks {
 		models = client.getBlockRenderer();
 		colors = client.getBlockColors();
 		smooth = Minecraft.useAmbientOcclusion();
-		thinLeaves = LeavesBlockAccess.cutout() && NitrogeniumConfig.get().leavesCulling;
 		for (Direction d : DIRECTIONS) {
 			shade[d.ordinal() * 2] = level.getShade(d, false);
 			shade[d.ordinal() * 2 + 1] = level.getShade(d, true);

@@ -12,6 +12,7 @@ import dev.nitrogenium.engine.Mesh;
 import dev.nitrogenium.engine.Packer;
 import dev.nitrogenium.mesh.Looks;
 import dev.nitrogenium.mesh.Mesher;
+import dev.nitrogenium.mesh.Tints;
 import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
 import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.BlockLightColors;
@@ -116,13 +117,14 @@ final class LevelHost implements Host {
 		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
 		private final Packer packer = new Packer();
 		private Mesher mesher;
+		private final Tints tints = new Tints(level);
 		private VertexFormat known;
 		private Packer.Source source;
 
 		@Override
 		@SuppressWarnings("unchecked")
 		public void build(Mesh mesh, Object prepared, Camera camera) {
-			LiveRegion region = new LiveRegion(level, mesh.x, mesh.y, mesh.z, (Map<BlockPos, BlockEntity>) prepared);
+			LiveRegion region = new LiveRegion(level, mesh.x, mesh.y, mesh.z, (Map<BlockPos, BlockEntity>) prepared, tints);
 			int ox = mesh.x << 4, oy = mesh.y << 4, oz = mesh.z << 4;
 			BlockLightColors.scan(region, ox, oy, oz);
 			if (made(mesh, region, (float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz))) return;

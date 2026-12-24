@@ -26,7 +26,6 @@ public final class AmbientBiomes {
 
 	/** Start of the tick's particle search around a block. */
 	public static void begin(Level world, int x, int y, int z) {
-		BiomeArea.onTick();
 		plain = null;
 		int x0 = (x - REACH) >> 4, x1 = (x + REACH) >> 4, z0 = (z - REACH) >> 4, z1 = (z + REACH) >> 4;
 		int y0 = (y - REACH) >> 4, y1 = (y + REACH) >> 4;

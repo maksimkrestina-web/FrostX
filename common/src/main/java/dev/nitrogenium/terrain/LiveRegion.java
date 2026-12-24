@@ -1,8 +1,10 @@
 package dev.nitrogenium.terrain;
 
+import dev.nitrogenium.mesh.Tints;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCopy;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -29,10 +31,14 @@ public final class LiveRegion extends RenderSectionRegion {
 	private final PalettedContainer<BlockState>[] states = new PalettedContainer[27];
 	private final Map<BlockPos, BlockEntity> entities;
 	private final boolean debug;
+	/** Null: the game mixes the colours. */
+	private final Tints tints;
 
-	public LiveRegion(Level level, int x, int y, int z, Map<BlockPos, BlockEntity> entities) {
+	public LiveRegion(Level level, int x, int y, int z, Map<BlockPos, BlockEntity> entities, Tints tints) {
 		super(level, x - 1, y - 1, z - 1, NONE);
 		this.entities = entities;
+		this.tints = tints;
+		if (tints != null) tints.begin(x, y, z);
 		minX = x - 1 << 4;
 		minY = y - 1 << 4;
 		minZ = z - 1 << 4;
@@ -74,6 +80,11 @@ public final class LiveRegion extends RenderSectionRegion {
 	@Override
 	public FluidState getFluidState(BlockPos pos) {
 		return getBlockState(pos).getFluidState();
+	}
+
+	@Override
+	public int getBlockTint(BlockPos pos, ColorResolver resolver) {
+		return tints == null ? super.getBlockTint(pos, resolver) : tints.at(pos, resolver);
 	}
 
 	@Override
