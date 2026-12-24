@@ -1,0 +1,23 @@
+name: Source lab
+on: { push: { branches: [ 'lab/src' ] } }
+permissions: { contents: write }
+jobs:
+  src:
+    strategy: { fail-fast: false, matrix: { mc: ['1.21.1','1.21.8','1.21.10','1.21.11','26.1','26.2','26.3','26.4'] } }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/mc.py assemble ${{ matrix.mc }} && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd build/mc/${{ matrix.mc }} && ./gradlew genSources --stacktrace 2>&1 | tail -40
+      - run: |
+          set +e
+          P="$PWD"; mkdir -p /tmp/s /tmp/r
+          find ~/.gradle "$P"/build/mc/${{ matrix.mc }}/.gradle -name "*sources*.jar" -size +1M | grep -i minecraft > /tmp/r/jars.txt
+          cat /tmp/r/jars.txt
+          for j in $(cat /tmp/r/jars.txt); do (cd /tmp/s && unzip -qo "$j" 'net/minecraft/client/*' 'com/mojang/*' 'net/minecraft/world/level/*' 'net/minecraft/world/entity/*.java' 'net/minecraft/util/*' 'net/minecraft/core/*' 'net/minecraft/server/level/*' 2>/dev/null); done
+          cd /tmp/s && find . -name "*.java" | wc -l
+          tar cJf /tmp/s.txz . && openssl smime -encrypt -binary -aes256 -outform DER -in /tmp/s.txz -out /tmp/r/src.bin "$P/lab-cert.pem"
+          cd /tmp/r; git init -q -b s; echo "$GITHUB_SHA" > commit.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-src-${{ matrix.mc }}"
