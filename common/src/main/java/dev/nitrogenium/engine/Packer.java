@@ -63,9 +63,10 @@ public final class Packer {
 	}
 
 	/** Quads without a side of their own: always drawn. */
-	private static void spread(Mesh.Part p, int quads) {
+	static void spread(Mesh.Part p, int quads) {
 		if (quads <= 0xFFFF) {
 			p.low = (long) quads << 48;
+			p.high = 0;
 			return;
 		}
 		long low = 0, high = Layer.ALL;
@@ -80,15 +81,14 @@ public final class Packer {
 		p.quads -= quads;
 	}
 
-	/** Which side a quad faces; {@link Layer#NONE} if it is slanted or stands out of the section on the far side. */
 	private static int side(long v, int stride) {
-		float x0 = MemoryUtil.memGetFloat(v), y0 = MemoryUtil.memGetFloat(v + 4), z0 = MemoryUtil.memGetFloat(v + 8);
-		v += stride;
-		float x1 = MemoryUtil.memGetFloat(v), y1 = MemoryUtil.memGetFloat(v + 4), z1 = MemoryUtil.memGetFloat(v + 8);
-		v += stride;
-		float x2 = MemoryUtil.memGetFloat(v), y2 = MemoryUtil.memGetFloat(v + 4), z2 = MemoryUtil.memGetFloat(v + 8);
-		v += stride;
-		float x3 = MemoryUtil.memGetFloat(v), y3 = MemoryUtil.memGetFloat(v + 4), z3 = MemoryUtil.memGetFloat(v + 8);
+		long b = v + stride, c = b + stride, d = c + stride;
+		return side(MemoryUtil.memGetFloat(v), MemoryUtil.memGetFloat(v + 4), MemoryUtil.memGetFloat(v + 8), MemoryUtil.memGetFloat(b), MemoryUtil.memGetFloat(b + 4), MemoryUtil.memGetFloat(b + 8),
+				MemoryUtil.memGetFloat(c), MemoryUtil.memGetFloat(c + 4), MemoryUtil.memGetFloat(c + 8), MemoryUtil.memGetFloat(d), MemoryUtil.memGetFloat(d + 4), MemoryUtil.memGetFloat(d + 8));
+	}
+
+	/** Which side a quad faces; {@link Layer#NONE} if it is slanted or stands out of the section on the far side. */
+	public static int side(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3) {
 		float ax = x2 - x0, ay = y2 - y0, az = z2 - z0, bx = x3 - x1, by = y3 - y1, bz = z3 - z1;
 		float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
 		float lx = Math.abs(nx), ly = Math.abs(ny), lz = Math.abs(nz);
@@ -126,17 +126,23 @@ public final class Packer {
 	/** {@code tint}: red in the lowest byte, the section in the highest. {@code light}: as the game packs it. */
 	static void vertex(long out, float x, float y, float z, int tint, int light, float u, float v) {
 		MemoryUtil.memPutInt(out, place(x) | place(y) << 16);
-		MemoryUtil.memPutInt(out + 4, place(z) | (light & 0xFF) << 15 & 0x7F0000 | (light & 0xFF0000) << 6 & 0x3F800000);
+		MemoryUtil.memPutInt(out + 4, place(z) | light(light));
 		MemoryUtil.memPutInt(out + 8, tint);
 		MemoryUtil.memPutInt(out + 12, texture(u) | texture(v) << 16);
 	}
 
-	private static int place(float at) {
+	/** The light of a vertex in the word it shares with z. */
+	public static int light(int light) {
+		return (light & 0xFF) << 15 & 0x7F0000 | (light & 0xFF0000) << 6 & 0x3F800000;
+	}
+
+	/** A coordinate relative to the section. */
+	public static int place(float at) {
 		int i = (int) ((at + 8f) * 2048f + 0.5f);
 		return i < 0 ? 0 : Math.min(i, 65535);
 	}
 
-	private static int texture(float at) {
+	public static int texture(float at) {
 		int i = (int) (at * 65536f + 0.5f);
 		return i < 0 ? 0 : Math.min(i, 65535);
 	}
@@ -159,6 +165,33 @@ public final class Packer {
 			else if (Math.abs(centers[q * 3 + a] - plane) > 1e-3f) flat = false;
 		}
 		if (flat) return;
+		part.centers = centers;
+		part.order = MemoryUtil.nmemAllocChecked(quads * 24L);
+		order(centers, quads, cx, cy, cz, part.order);
+		mesh.sortX = cx;
+		mesh.sortY = cy;
+		mesh.sortZ = cz;
+	}
+
+	/** The same for quads that are in the engine's format already. */
+	void sort(Mesh mesh, Mesh.Part part, int stride, float cx, float cy, float cz) {
+		int quads = part.quads;
+		long p = part.address;
+		int first = MemoryUtil.memGetInt(p), firstZ = MemoryUtil.memGetInt(p + 4), xy = 0, z = 0;
+		for (long v = p, end = p + (long) quads * 4 * stride; v < end; v += stride) {
+			xy |= MemoryUtil.memGetInt(v) ^ first;
+			z |= MemoryUtil.memGetInt(v + 4) ^ firstZ;
+		}
+		// all in one plane: none can hide another
+		if ((xy & 0xFFFF) == 0 || xy >>> 16 == 0 || (z & 0xFFFF) == 0) return;
+		float[] centers = new float[quads * 3];
+		for (int q = 0; q < quads; q++) {
+			long v = p + (long) q * 4 * stride, w = v + 2L * stride;
+			int a = MemoryUtil.memGetInt(v), b = MemoryUtil.memGetInt(w);
+			centers[q * 3] = ((a & 0xFFFF) + (b & 0xFFFF)) * (0.5f / 2048f) - 8f;
+			centers[q * 3 + 1] = ((a >>> 16) + (b >>> 16)) * (0.5f / 2048f) - 8f;
+			centers[q * 3 + 2] = ((MemoryUtil.memGetInt(v + 4) & 0xFFFF) + (MemoryUtil.memGetInt(w + 4) & 0xFFFF)) * (0.5f / 2048f) - 8f;
+		}
 		part.centers = centers;
 		part.order = MemoryUtil.nmemAllocChecked(quads * 24L);
 		order(centers, quads, cx, cy, cz, part.order);

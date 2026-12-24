@@ -21,7 +21,7 @@ import java.util.Map;
  * change marks the section.
  */
 public final class LiveRegion extends RenderSectionRegion {
-	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+	public static final BlockState AIR = Blocks.AIR.defaultBlockState();
 	private static final SectionCopy[] NONE = new SectionCopy[27];
 
 	private final int minX, minY, minZ;
@@ -30,7 +30,7 @@ public final class LiveRegion extends RenderSectionRegion {
 	private final Map<BlockPos, BlockEntity> entities;
 	private final boolean debug;
 
-	LiveRegion(Level level, int x, int y, int z, Map<BlockPos, BlockEntity> entities) {
+	public LiveRegion(Level level, int x, int y, int z, Map<BlockPos, BlockEntity> entities) {
 		super(level, x - 1, y - 1, z - 1, NONE);
 		this.entities = entities;
 		minX = x - 1 << 4;
@@ -64,6 +64,11 @@ public final class LiveRegion extends RenderSectionRegion {
 		z -= minZ;
 		PalettedContainer<BlockState> s = states[((y >> 4) * 3 + (z >> 4)) * 3 + (x >> 4)];
 		return s == null ? AIR : s.get(x & 15, y & 15, z & 15);
+	}
+
+	/** Blocks of one of the 27 sections ({@code (y * 3 + z) * 3 + x}, from the lowest corner), null if there is only air. */
+	public PalettedContainer<BlockState> blocks(int section) {
+		return states[section];
 	}
 
 	@Override

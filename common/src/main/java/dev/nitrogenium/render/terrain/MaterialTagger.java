@@ -46,6 +46,7 @@ public final class MaterialTagger {
 				&& VertexFormatElement.NORMAL.type() == VertexFormatElement.Type.BYTE;
 		int normalOff = byteNormal ? format.getOffset(VertexFormatElement.NORMAL) : -1;
 		BlockPos.MutableBlockPos cell = CELL.get();
+		BlockLightColors.Lamps lamps = ctx.colors ? BlockLightColors.lamps() : null;
 
 		for (int q = 0; q < quads; q++) {
 			int v0 = base + q * 4 * stride;
@@ -113,11 +114,11 @@ public final class MaterialTagger {
 					float y = b.getFloat(v + posOff + 4);
 					b.put(v + colorOff + 3, (byte) TerrainMaterial.alpha(tag, y - blockY, 0f));
 				}
-				if (!ctx.colors) continue;
+				if (lamps == null) continue;
 				short lamp = b.getShort(v + lightOff);
 				if ((lamp & 0xFF) == 0) continue;
 				// light reaching the corner comes from in front of the face
-				int color = BlockLightColors.colorAt(ctx.ox + b.getFloat(v + posOff) + nx * 0.5f,
+				int color = lamps.at(ctx.ox + b.getFloat(v + posOff) + nx * 0.5f,
 						ctx.oy + b.getFloat(v + posOff + 4) + ny * 0.5f, ctx.oz + b.getFloat(v + posOff + 8) + nz * 0.5f);
 				if (color != 0) TerrainMaterial.packLampColor(b, v + lightOff, color);
 			}

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.compat.Mixed;
 import dev.nitrogenium.mixin.render.vertex.SpriteCoordinateExpanderAccessor;
 import dev.nitrogenium.render.light.EntityCapture;
 import net.minecraft.client.model.geom.ModelPart;
@@ -13,8 +14,6 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
 import java.nio.ByteOrder;
 
 /**
@@ -42,20 +41,9 @@ public final class ModelWriter {
 
 	/** Other mods change how a part is drawn (moving hair, thick skins): then their code has to run for every part. */
 	private static boolean alone() {
-		try {
-			for (Method m : ModelPart.class.getDeclaredMethods()) {
-				for (Annotation a : m.getDeclaredAnnotations()) {
-					if (!a.annotationType().getSimpleName().equals("MixinMerged")) continue;
-					String mixin = String.valueOf(a.annotationType().getMethod("mixin").invoke(a));
-					if (mixin.startsWith("dev.nitrogenium.")) continue;
-					Nitrogenium.LOGGER.info("[Nitrogenium] Models are written by the game itself: {} changes how they are drawn", mixin);
-					return false;
-				}
-			}
-			return true;
-		} catch (ReflectiveOperationException | LinkageError e) {
-			return true;
-		}
+		String other = Mixed.other(ModelPart.class, null);
+		if (other != null) Nitrogenium.LOGGER.info("[Nitrogenium] Models are written by the game itself: {} changes how they are drawn", other);
+		return other == null;
 	}
 
 	/** A model with all its parts. False if the game has to do it. */

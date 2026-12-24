@@ -96,7 +96,7 @@ public final class StillModels {
 			return s;
 		} catch (Throwable t) {
 			failed = true;
-			Faults.report("still models");
+			Faults.report("still_models");
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Chests and signs are drawn by the game itself now", t);
 			return Still.NEVER;
 		}

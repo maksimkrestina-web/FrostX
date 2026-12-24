@@ -73,7 +73,11 @@ public final class TerrainMaterial {
 
 	/** {@code open}: 0 a dark corner .. 1 an open one. */
 	static void packOcclusion(java.nio.ByteBuffer b, int light, float open) {
-		int code = 1 + Math.round(Math.max(0f, Math.min(1f, open)) * 14f);
-		b.putShort(light + 2, (short) (b.getShort(light + 2) & 0x0FFF | code << 12));
+		b.putShort(light + 2, (short) (b.getShort(light + 2) & 0x0FFF | openness(open) << 12));
+	}
+
+	/** Openness of a corner as the shaders read it, 1 to 15. */
+	public static int openness(float open) {
+		return 1 + Math.round(Math.max(0f, Math.min(1f, open)) * 14f);
 	}
 }

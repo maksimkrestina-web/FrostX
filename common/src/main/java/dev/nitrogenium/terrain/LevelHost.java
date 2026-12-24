@@ -4,10 +4,14 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.core.Faults;
 import dev.nitrogenium.engine.Format;
 import dev.nitrogenium.engine.Host;
 import dev.nitrogenium.engine.Mesh;
 import dev.nitrogenium.engine.Packer;
+import dev.nitrogenium.mesh.Looks;
+import dev.nitrogenium.mesh.Mesher;
 import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
 import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.BlockLightColors;
@@ -43,8 +47,12 @@ final class LevelHost implements Host {
 	/** Those of them that stand still, finished. */
 	final Still[][] stills;
 
+	/** For the mod's own mesher; null if all sections are made by the game's. */
+	private volatile Looks looks;
+
 	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
 		this.level = level;
+		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 		this.formats = formats;
 		this.sorted = sorted;
 		entities = new BlockEntity[slots][];
@@ -107,6 +115,7 @@ final class LevelHost implements Host {
 		private final SectionBufferBuilderPack buffers = new SectionBufferBuilderPack();
 		private final SectionCompiler compiler = new SectionCompiler(Minecraft.getInstance().getBlockRenderer(), Minecraft.getInstance().getBlockEntityRenderDispatcher());
 		private final Packer packer = new Packer();
+		private Mesher mesher;
 		private VertexFormat known;
 		private Packer.Source source;
 
@@ -116,6 +125,7 @@ final class LevelHost implements Host {
 			LiveRegion region = new LiveRegion(level, mesh.x, mesh.y, mesh.z, (Map<BlockPos, BlockEntity>) prepared);
 			int ox = mesh.x << 4, oy = mesh.y << 4, oz = mesh.z << 4;
 			BlockLightColors.scan(region, ox, oy, oz);
+			if (made(mesh, region, (float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz))) return;
 			SectionContext.begin(region, ox, oy, oz);
 			SectionCompiler.Results results = null;
 			try {
@@ -144,6 +154,24 @@ final class LevelHost implements Host {
 			}
 		}
 
+		/** Whether the mod's own mesher could make it. */
+		private boolean made(Mesh mesh, LiveRegion region, float x, float y, float z) {
+			Looks l = looks;
+			if (l == null) return false;
+			if (mesher == null) mesher = new Mesher(l, formats, sorted);
+			try {
+				return mesher.build(mesh, region, x, y, z);
+			} catch (Throwable t) {
+				mesh.reset();
+				if (looks != null) {
+					looks = null;
+					Faults.report("mesher");
+					Nitrogenium.LOGGER.error("[Nitrogenium] Sections are made by the game again", t);
+				}
+				return false;
+			}
+		}
+
 		private Packer.Source source(VertexFormat f) {
 			if (f != known) {
 				known = f;
@@ -156,6 +184,7 @@ final class LevelHost implements Host {
 		@Override
 		public void close() {
 			buffers.close();
+			if (mesher != null) mesher.close();
 		}
 
 		private static long links(SectionCompiler.Results results) {

@@ -52,37 +52,67 @@ public final class BlockLightColors {
 
 	/** Most emitters one section considers; lava lakes and the Nether reach it, a normal base does not. */
 	static final int MAX_EMITTERS = 512;
-	/** Emitters found for the section being built on this thread: x, y, z, luminance, r, g, b. */
-	private static final ThreadLocal<float[]> EMITTERS = ThreadLocal.withInitial(() -> new float[7 * MAX_EMITTERS]);
-	private static final ThreadLocal<int[]> COUNT = ThreadLocal.withInitial(() -> new int[1]);
+
+	/** Whether the shaders colour the light of lamps. */
+	public static volatile boolean enabled;
 
 	/**
-	 * Per-thread memo of colours on a grid of half blocks around the current section (the section and one
-	 * block on every side). A corner samples the air in front of its face, so neighbouring faces share
-	 * points; each point's weighted sum over all emitters is computed once per section build. {@code stamp} marks which entries
-	 * belong to the current build, so nothing has to be cleared between sections.
+	 * The light sources around the section a thread is building, and the colours of their light on a grid of half
+	 * blocks (the section and one block on every side). A corner samples the air in front of its face, so
+	 * neighbouring faces share points; each point's weighted sum over all sources is computed once per section.
+	 * {@code stamp} marks which entries belong to the current section, so nothing has to be cleared in between.
 	 */
-	private static final class Memo {
-		static final int SIZE = 37;
-		final int[] code = new int[SIZE * SIZE * SIZE];
-		final int[] stamp = new int[SIZE * SIZE * SIZE];
-		int generation;
-		int ox, oy, oz;
-		/** Scan cursor, reused by every section build of this thread. */
-		final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+	public static final class Lamps {
+		private static final int SIZE = 37;
+		/** x, y, z, luminance, r, g, b of each source. */
+		private final float[] emitters = new float[7 * MAX_EMITTERS];
+		private int count;
+		private final int[] code = new int[SIZE * SIZE * SIZE], stamp = new int[SIZE * SIZE * SIZE];
+		private int generation, ox, oy, oz;
+		private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+		/**
+		 * Colour of the light that reaches a world point: red and blue as shares of the whole, six bits each (green is
+		 * the rest); 0 = no source nearby. Corners of neighbouring faces ask for the same points, so the colour runs
+		 * smoothly over walls instead of changing from face to face.
+		 */
+		public int at(float x, float y, float z) {
+			if (count == 0) return 0;
+			int lx = Math.round((x - ox) * 2f), ly = Math.round((y - oy) * 2f), lz = Math.round((z - oz) * 2f);
+			if (lx < 0 || ly < 0 || lz < 0 || lx >= SIZE || ly >= SIZE || lz >= SIZE) return compute(x, y, z);
+			int i = (ly * SIZE + lz) * SIZE + lx;
+			if (stamp[i] == generation) return code[i];
+			stamp[i] = generation;
+			return code[i] = compute(ox + lx * 0.5f, oy + ly * 0.5f, oz + lz * 0.5f);
+		}
+
+		private int compute(float cx, float cy, float cz) {
+			float[] e = emitters;
+			float r = 0, g = 0, b = 0;
+			for (int i = 0, end = count * 7; i < end; i += 7) {
+				float dx = e[i] - cx, dy = e[i + 1] - cy, dz = e[i + 2] - cz;
+				float d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz); // light spreads in Manhattan steps
+				float reach = e[i + 3] + 1.5f - d;
+				if (reach <= 0) continue;
+				float w = reach * reach;
+				w *= w; // the nearest source wins, others blend in
+				r += e[i + 4] * w;
+				g += e[i + 5] * w;
+				b += e[i + 6] * w;
+			}
+			float sum = r + g + b;
+			if (sum <= 0) return 0;
+			int red = Math.round(r / sum * 63f), blue = Math.round(b / sum * 63f);
+			return Math.max(1, red | blue << 6);
+		}
 	}
 
-	private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
+	private static final ThreadLocal<Lamps> LOCAL = ThreadLocal.withInitial(Lamps::new);
 
-	public static volatile boolean enabled;
-	public static final java.util.concurrent.atomic.AtomicInteger SCANS = new java.util.concurrent.atomic.AtomicInteger();
-	public static final java.util.concurrent.atomic.AtomicInteger EMITTERS_FOUND = new java.util.concurrent.atomic.AtomicInteger();
-	public static final java.util.concurrent.atomic.AtomicInteger CODES = new java.util.concurrent.atomic.AtomicInteger();
-	public static final java.util.concurrent.atomic.AtomicInteger SEEN = new java.util.concurrent.atomic.AtomicInteger();
-	public static final java.util.concurrent.atomic.AtomicInteger WRAPS = new java.util.concurrent.atomic.AtomicInteger();
-	public static volatile int lastLight;
-	public static volatile String consumerClass = "-";
-	public static final java.util.concurrent.atomic.AtomicInteger ENCODED = new java.util.concurrent.atomic.AtomicInteger();
+	/** The sources around the section this thread builds, see {@link #scan}. */
+	public static Lamps lamps() {
+		return LOCAL.get();
+	}
 
 	private static final java.util.function.Predicate<BlockState> SHINES = s -> s.getLightEmission() > 0;
 
@@ -115,19 +145,17 @@ public final class BlockLightColors {
 
 	/** Called at the start of a section build. */
 	public static void scan(BlockAndTintGetter world, int ox, int oy, int oz) {
-		int[] count = COUNT.get();
-		count[0] = 0;
 		if (!enabled) return;
-		Memo memo = MEMO.get();
-		memo.generation++;
-		memo.ox = ox - 1;
-		memo.oy = oy - 1;
-		memo.oz = oz - 1;
-		float[] e = EMITTERS.get();
-		BlockPos.MutableBlockPos p = memo.cursor;
-		int n = 0;
+		Lamps lamps = LOCAL.get();
+		lamps.count = 0;
+		lamps.generation++;
+		lamps.ox = ox - 1;
+		lamps.oy = oy - 1;
+		lamps.oz = oz - 1;
 		int lit = litSections(ox, oy, oz);
 		if (lit == 0) return;
+		float[] e = lamps.emitters;
+		int n = 0;
 		scan:
 		for (int y = oy - 8; y < oy + 24; y++) {
 			for (int z = oz - 8; z < oz + 24; z++) {
@@ -139,7 +167,7 @@ public final class BlockLightColors {
 					}
 					BlockState s;
 					try {
-						s = world.getBlockState(p.set(x, y, z));
+						s = world.getBlockState(lamps.cursor.set(x, y, z));
 					} catch (Throwable t) {
 						continue;
 					}
@@ -147,7 +175,7 @@ public final class BlockLightColors {
 					if (lum <= 0) continue;
 					if (n >= MAX_EMITTERS) break scan;
 					float[] rgb = COLORS.getOrDefault(s.getBlock(), UNKNOWN);
-					int i = n * 7;
+					int i = n++ * 7;
 					e[i] = x + 0.5f;
 					e[i + 1] = y + 0.5f;
 					e[i + 2] = z + 0.5f;
@@ -155,53 +183,10 @@ public final class BlockLightColors {
 					e[i + 4] = rgb[0];
 					e[i + 5] = rgb[1];
 					e[i + 6] = rgb[2];
-					n++;
 				}
 			}
 		}
-		count[0] = n;
-		if (n > 0) EMITTERS_FOUND.addAndGet(n);
-	}
-
-	/**
-	 * Colour of the light that reaches a world point, for the section this thread builds: red and blue as shares
-	 * of the whole, six bits each (green is the rest); 0 = no source nearby. Corners of neighbouring faces ask for
-	 * the same points, so the colour runs smoothly over walls instead of changing from face to face.
-	 */
-	public static int colorAt(float x, float y, float z) {
-		int n = COUNT.get()[0];
-		if (n == 0) return 0;
-		Memo memo = MEMO.get();
-		// answers are kept on a grid of half blocks
-		int lx = Math.round((x - memo.ox) * 2f), ly = Math.round((y - memo.oy) * 2f), lz = Math.round((z - memo.oz) * 2f);
-		if (lx < 0 || ly < 0 || lz < 0 || lx >= Memo.SIZE || ly >= Memo.SIZE || lz >= Memo.SIZE) return compute(n, x, y, z);
-		int idx = (ly * Memo.SIZE + lz) * Memo.SIZE + lx;
-		if (memo.stamp[idx] == memo.generation) return memo.code[idx];
-		int c = compute(n, memo.ox + lx * 0.5f, memo.oy + ly * 0.5f, memo.oz + lz * 0.5f);
-		memo.code[idx] = c;
-		memo.stamp[idx] = memo.generation;
-		return c;
-	}
-
-	private static int compute(int n, float cx, float cy, float cz) {
-		float[] e = EMITTERS.get();
-		float r = 0, g = 0, b = 0;
-		for (int k = 0; k < n; k++) {
-			int i = k * 7;
-			float dx = e[i] - cx, dy = e[i + 1] - cy, dz = e[i + 2] - cz;
-			float d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz); // light spreads in Manhattan steps
-			float reach = e[i + 3] + 1.5f - d;
-			if (reach <= 0) continue;
-			float w = reach * reach;
-			w *= w; // the nearest source wins, others blend in
-			r += e[i + 4] * w;
-			g += e[i + 5] * w;
-			b += e[i + 6] * w;
-		}
-		float sum = r + g + b;
-		if (sum <= 0) return 0;
-		int red = Math.round(r / sum * 63f), blue = Math.round(b / sum * 63f);
-		return Math.max(1, red | blue << 6);
+		lamps.count = n;
 	}
 
 	private static float[] hsv(float hue, float sat) {

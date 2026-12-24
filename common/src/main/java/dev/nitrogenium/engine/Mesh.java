@@ -46,8 +46,16 @@ public final class Mesh {
 	}
 
 	/** Place of this section in its region, as the vertices carry it. */
-	int local() {
+	public int local() {
 		return slot & 255;
+	}
+
+	/** As if nothing had been done. */
+	public void reset() {
+		free();
+		links = Grid.OPEN;
+		animations = 0;
+		payload = null;
 	}
 
 	void free() {
