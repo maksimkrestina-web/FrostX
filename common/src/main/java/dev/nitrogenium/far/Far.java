@@ -8,6 +8,7 @@ import dev.nitrogenium.mesh.Swatch;
 import dev.nitrogenium.util.map.Waypoints;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.nio.file.Path;
@@ -48,6 +49,7 @@ public final class Far {
 
 	/** Chunks to be taken: when, and when that was first wanted. The next one is in front. */
 	private static final LinkedHashMap<Long, long[]> DUE = new LinkedHashMap<>();
+	private static final java.util.ArrayList<Long> DARK = new java.util.ArrayList<>();
 	private static ExecutorService thread;
 	private static Taker taker;
 	private static World world;
@@ -117,10 +119,16 @@ public final class Far {
 			int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey();
 			LevelChunk c = chunk(level, x, z);
 			if (c == null) continue;
+			if (!level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(x, z))) { // its light is still on the way: everything would be black
+				DARK.add(e.getKey());
+				continue;
+			}
 			LevelChunk[] around = {chunk(level, x, z - 1), chunk(level, x, z + 1), chunk(level, x - 1, z), chunk(level, x + 1, z)};
 			WAIT.incrementAndGet();
 			run(() -> take(w, c, around, x, z));
 		}
+		for (long k : DARK) due((int) (k >> 32), (int) k);
+		DARK.clear();
 		if (now >= nextSpread && !spreading) {
 			nextSpread = now + SPREAD;
 			spreading = true;
