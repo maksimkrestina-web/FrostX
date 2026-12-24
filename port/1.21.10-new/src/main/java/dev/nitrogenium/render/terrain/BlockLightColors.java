@@ -1,0 +1,206 @@
+package dev.nitrogenium.render.terrain;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Colored block light. Each section build scans the light sources around it (the region the
+ * builder can see: the section plus 8 blocks on every side); every block then gets the weighted
+ * color of nearby sources. The color travels as a hue/saturation code in the unused high bits of
+ * the block-light coordinate and is decoded by the patched terrain shader. Brightness still comes
+ * from vanilla light propagation, so walls keep blocking light.
+ */
+public final class BlockLightColors {
+	/** Light color of each listed block as linear r, g, b (precomputed once, shared read-only by workers). */
+	private static final Map<Block, float[]> COLORS = new IdentityHashMap<>();
+	/** Unlisted light sources: warm. */
+	private static final float[] UNKNOWN = hsv(30, 0.55f);
+
+	static {
+		put(30, 0.75f, Blocks.TORCH, Blocks.WALL_TORCH, Blocks.LANTERN, Blocks.CAMPFIRE, Blocks.FIRE, Blocks.JACK_O_LANTERN, Blocks.CANDLE,
+				Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER);
+		put(190, 0.75f, Blocks.SOUL_TORCH, Blocks.SOUL_WALL_TORCH, Blocks.SOUL_LANTERN, Blocks.SOUL_CAMPFIRE, Blocks.SOUL_FIRE);
+		put(0, 0.85f, Blocks.REDSTONE_TORCH, Blocks.REDSTONE_WALL_TORCH, Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.REDSTONE_LAMP);
+		put(18, 0.9f, Blocks.LAVA, Blocks.MAGMA_BLOCK);
+		put(45, 0.6f, Blocks.GLOWSTONE, Blocks.SHROOMLIGHT, Blocks.OCHRE_FROGLIGHT);
+		put(185, 0.35f, Blocks.SEA_LANTERN, Blocks.CONDUIT, Blocks.BEACON);
+		put(220, 0.12f, Blocks.END_ROD);
+		put(275, 0.6f, Blocks.AMETHYST_CLUSTER, Blocks.LARGE_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.SMALL_AMETHYST_BUD,
+				Blocks.CRYING_OBSIDIAN, Blocks.NETHER_PORTAL, Blocks.RESPAWN_ANCHOR, Blocks.ENDER_CHEST, Blocks.PEARLESCENT_FROGLIGHT);
+		put(120, 0.55f, Blocks.VERDANT_FROGLIGHT, Blocks.GLOW_LICHEN, Blocks.SEA_PICKLE, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT);
+		put(160, 0.55f, Blocks.SCULK_CATALYST, Blocks.SCULK_SENSOR, Blocks.CALIBRATED_SCULK_SENSOR);
+		put(50, 0.45f, Blocks.COPPER_BULB, Blocks.EXPOSED_COPPER_BULB, Blocks.WEATHERED_COPPER_BULB, Blocks.OXIDIZED_COPPER_BULB);
+	}
+
+	private static void put(float hue, float sat, Block... blocks) {
+		float[] rgb = hsv(hue, sat);
+		for (Block b : blocks) COLORS.put(b, rgb);
+	}
+
+	private BlockLightColors() {
+	}
+
+	/** Colour of the light of a block that shines, red, green, blue, 0..1. Not a copy. */
+	public static float[] of(Block block) {
+		return COLORS.getOrDefault(block, UNKNOWN);
+	}
+
+	/** Most emitters one section considers; lava lakes and the Nether reach it, a normal base does not. */
+	static final int MAX_EMITTERS = 512;
+
+	/** Whether the shaders colour the light of lamps. */
+	public static volatile boolean enabled;
+
+	/**
+	 * The light sources around the section a thread is building, and the colours of their light on a grid of half
+	 * blocks (the section and one block on every side). A corner samples the air in front of its face, so
+	 * neighbouring faces share points; each point's weighted sum over all sources is computed once per section.
+	 * {@code stamp} marks which entries belong to the current section, so nothing has to be cleared in between.
+	 */
+	public static final class Lamps {
+		private static final int SIZE = 37;
+		/** x, y, z, luminance, r, g, b of each source. */
+		private final float[] emitters = new float[7 * MAX_EMITTERS];
+		private int count;
+		private final int[] code = new int[SIZE * SIZE * SIZE], stamp = new int[SIZE * SIZE * SIZE];
+		private int generation, ox, oy, oz;
+		private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+		/**
+		 * Colour of the light that reaches a world point: red and blue as shares of the whole, six bits each (green is
+		 * the rest); 0 = no source nearby. Corners of neighbouring faces ask for the same points, so the colour runs
+		 * smoothly over walls instead of changing from face to face.
+		 */
+		public int at(float x, float y, float z) {
+			if (count == 0) return 0;
+			int lx = Math.round((x - ox) * 2f), ly = Math.round((y - oy) * 2f), lz = Math.round((z - oz) * 2f);
+			if (lx < 0 || ly < 0 || lz < 0 || lx >= SIZE || ly >= SIZE || lz >= SIZE) return compute(x, y, z);
+			int i = (ly * SIZE + lz) * SIZE + lx;
+			if (stamp[i] == generation) return code[i];
+			stamp[i] = generation;
+			return code[i] = compute(ox + lx * 0.5f, oy + ly * 0.5f, oz + lz * 0.5f);
+		}
+
+		private int compute(float cx, float cy, float cz) {
+			float[] e = emitters;
+			float r = 0, g = 0, b = 0;
+			for (int i = 0, end = count * 7; i < end; i += 7) {
+				float dx = e[i] - cx, dy = e[i + 1] - cy, dz = e[i + 2] - cz;
+				float d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz); // light spreads in Manhattan steps
+				float reach = e[i + 3] + 1.5f - d;
+				if (reach <= 0) continue;
+				float w = reach * reach;
+				w *= w; // the nearest source wins, others blend in
+				r += e[i + 4] * w;
+				g += e[i + 5] * w;
+				b += e[i + 6] * w;
+			}
+			float sum = r + g + b;
+			if (sum <= 0) return 0;
+			int red = Math.round(r / sum * 63f), blue = Math.round(b / sum * 63f);
+			return Math.max(1, red | blue << 6);
+		}
+	}
+
+	private static final ThreadLocal<Lamps> LOCAL = ThreadLocal.withInitial(Lamps::new);
+
+	/** The sources around the section this thread builds, see {@link #scan}. */
+	public static Lamps lamps() {
+		return LOCAL.get();
+	}
+
+	private static final java.util.function.Predicate<BlockState> SHINES = s -> s.getLightEmission() > 0;
+
+	/**
+	 * Which of the 27 chunk sections around a section can hold a light source (bit (dy+1)*9 + (dz+1)*3 + dx+1),
+	 * by their block palettes. The scan visits 32768 blocks; most sections have no source at all.
+	 */
+	private static int litSections(int ox, int oy, int oz) {
+		net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+		if (level == null) return -1;
+		int bits = 0;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				try {
+					net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunk((ox >> 4) + dx, (oz >> 4) + dz);
+					for (int dy = -1; dy <= 1; dy++) {
+						int i = chunk.getSectionIndexFromSectionY((oy >> 4) + dy);
+						if (i < 0 || i >= chunk.getSectionsCount()) continue;
+						net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(i);
+						if (!section.hasOnlyAir() && section.maybeHas(SHINES)) bits |= 1 << ((dy + 1) * 9 + (dz + 1) * 3 + dx + 1);
+					}
+				} catch (RuntimeException e) {
+					// the chunk changes right now: look at all its blocks
+					for (int dy = 0; dy < 3; dy++) bits |= 1 << (dy * 9 + (dz + 1) * 3 + dx + 1);
+				}
+			}
+		}
+		return bits;
+	}
+
+	/** Called at the start of a section build. */
+	public static void scan(BlockAndTintGetter world, int ox, int oy, int oz) {
+		if (!enabled) return;
+		Lamps lamps = LOCAL.get();
+		lamps.count = 0;
+		lamps.generation++;
+		lamps.ox = ox - 1;
+		lamps.oy = oy - 1;
+		lamps.oz = oz - 1;
+		int lit = litSections(ox, oy, oz);
+		if (lit == 0) return;
+		float[] e = lamps.emitters;
+		int n = 0;
+		scan:
+		for (int y = oy - 8; y < oy + 24; y++) {
+			for (int z = oz - 8; z < oz + 24; z++) {
+				int row = (((y - oy) >> 4) + 1) * 9 + (((z - oz) >> 4) + 1) * 3;
+				for (int x = ox - 8; x < ox + 24; x++) {
+					if ((lit >> (row + ((x - ox) >> 4) + 1) & 1) == 0) {
+						x |= 15; // nothing in this chunk section shines: on to the next one
+						continue;
+					}
+					BlockState s;
+					try {
+						s = world.getBlockState(lamps.cursor.set(x, y, z));
+					} catch (Throwable t) {
+						continue;
+					}
+					int lum = s.getLightEmission();
+					if (lum <= 0) continue;
+					if (n >= MAX_EMITTERS) break scan;
+					float[] rgb = COLORS.getOrDefault(s.getBlock(), UNKNOWN);
+					int i = n++ * 7;
+					e[i] = x + 0.5f;
+					e[i + 1] = y + 0.5f;
+					e[i + 2] = z + 0.5f;
+					e[i + 3] = lum;
+					e[i + 4] = rgb[0];
+					e[i + 5] = rgb[1];
+					e[i + 6] = rgb[2];
+				}
+			}
+		}
+		lamps.count = n;
+	}
+
+	private static float[] hsv(float hue, float sat) {
+		double h = ((hue % 360) + 360) % 360 / 60.0;
+		double c = sat;
+		double x = c * (1 - Math.abs(h % 2 - 1));
+		double m = 1 - c;
+		double r, g, b;
+		if (h < 1) { r = c; g = x; b = 0; }
+		else if (h < 2) { r = x; g = c; b = 0; }
+		else if (h < 3) { r = 0; g = c; b = x; }
+		else if (h < 4) { r = 0; g = x; b = c; }
+		else if (h < 5) { r = x; g = 0; b = c; }
+		else { r = c; g = 0; b = x; }
+		return new float[]{(float) (r + m), (float) (g + m), (float) (b + m)};
+	}
+}

@@ -1,0 +1,54 @@
+name: Bench lab
+on: { push: { branches: [ 'lab/bench', 'lab/bench2' ] } }
+permissions: { contents: write }
+concurrency: { group: 'lab-bench-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix: { mc: ['1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4', ], gl: ['noop', ] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null; lscpu | grep "Model name\|^CPU(s)"
+      - shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1', NITROGENIUM_TEST_BACKEND: opengl, SDL_VIDEO_X11_FORCE_EGL: '1', SDL_VIDEO_FORCE_EGL: '1' }
+        run: |
+          set +e; mkdir -p /tmp/r; lscpu | grep "Model name" > /tmp/r/bench.txt
+          [ "${{ matrix.gl }}" = noop ] && export GALLIUM_NOOP=1 GALLIUM_THREAD=0
+          ( while sleep 10; do L=$(ls -t /tmp/r/log-*.txt 2>/dev/null | head -1); echo "$(date +%T) free $(free -m | awk 'NR==2{print $7}') MB; $(ps -eo rss,comm --sort=-rss | sed -n 2,3p | awk '{printf "%s %d MB, ", $2, $1/1024}') $(tail -n 1 "$L" 2>/dev/null | cut -c1-140)"; done ) &
+          for cfg in "new:new:" "old:old:" ; do
+            IFS=: read -r name tree opts <<< "$cfg"
+            P="$PWD/port/${{ matrix.mc }}-$tree"; [ -d "$P" ] || continue
+            cd "$P"; chmod +x gradlew
+            R=build/run/clientGameTest; mkdir -p $R/config $R/mods; mkdir -p /tmp/old-$name; mv $R/saves $R/*.jfr $R/hs_err* $R/screenshots /tmp/old-$name/ 2>/dev/null
+            echo '{"configVersion":3,"governorEnabled":false,"dynamicResolution":false,"menuFpsLimit":0,"backgroundFpsLimit":0}' > $R/config/nitrogenium.json
+            mv $R/mods /tmp/mods-$name-$RANDOM 2>/dev/null; mkdir -p $R/mods
+            FLAGS="-Dbench.distance=12 -Dfabric.client.gametest.disableNetworkSynchronizer=true"
+            [[ "$opts" == *safe* ]] && FLAGS="$FLAGS -Dnitrogenium.safeMode=true"
+            if [[ "$opts" == *sodium* ]]; then
+              src=$(grep '^sodium.jar' compat-mods.txt | cut -d' ' -f2); mcv=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+              if [[ "$src" == modrinth:* ]]; then src=$(curl -sSfL -G "https://api.modrinth.com/v2/project/sodium/version" --data-urlencode "game_versions=[\"$mcv\"]" --data-urlencode 'loaders=["fabric"]' | jq -r '.[0].files[0].url // empty'); fi
+              [ -n "$src" ] || { echo "== $name: none for this version" >> /tmp/r/bench.txt; cd - >/dev/null; continue; }
+              curl -sSfL -o $R/mods/sodium.jar "$src"
+            fi
+            echo "== $name" >> /tmp/r/bench.txt
+            JAVA_TOOL_OPTIONS="$FLAGS" timeout -k 20 25m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest -PkeepRunDir=true --stacktrace > /tmp/r/log-$name.txt 2>&1
+            grep "\[Bench\]" /tmp/r/log-$name.txt | sed 's/.*\[Bench\] //' >> /tmp/r/bench.txt
+            grep -q "\[Bench\] end" /tmp/r/log-$name.txt || grep -n "error:\|Exception\|AssertionError\|Caused by\|InjectionError\|symbol:\|location:" /tmp/r/log-$name.txt | grep -v "ALSA\|flite\|OpenAL\|SignedJWT\|authlib\|Realms" | head -40 >> /tmp/r/bench.txt
+            for h in $(find $R -name "hs_err*.log"); do sed -n '/^Native frames/,/^$/p; /^Java frames/,/^$/p' $h | head -45 >> /tmp/r/bench.txt; done
+            J=$(find $R -name "nitrogenium.jfr" -size +100k | head -1); [ -n "$J" ] || J=$(find $R -name "hs_err*.jfr" | head -1); [ -n "$J" ] && python3 "$GITHUB_WORKSPACE/bench-prof.py" "$J" /tmp/r/log-$name.txt > /tmp/r/prof-$name.txt 2>&1
+            S=$(find $R -type d -name screenshots | head -1); [ -n "$S" ] && [ "${{ matrix.gl }}" != noop ] && for f in "$S"/*.png; do cp "$f" "/tmp/r/$name-$(basename "$f")"; done
+            cd - > /dev/null
+          done
+          cat /tmp/r/bench.txt
+      - if: always()
+        shell: bash
+        run: |
+          cd /tmp/r; for f in log-*.txt; do tail -c 150000 $f | gzip > $f.gz; done; mkdir -p /tmp/q && mv log-*.txt /tmp/q/
+          git init -q -b s; echo "$GITHUB_SHA" > commit.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/lab-bench${{ endsWith(github.ref, '2') && '2' || '' }}-${{ matrix.mc }}-${{ matrix.gl }}"
