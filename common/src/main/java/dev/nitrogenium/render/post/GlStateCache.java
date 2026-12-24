@@ -107,8 +107,9 @@ public final class GlStateCache {
 		return v >= org.lwjgl.opengl.GL13.GL_TEXTURE0 ? v - org.lwjgl.opengl.GL13.GL_TEXTURE0 : v;
 	}
 
+	/** 0 for a texture that is gone and one that is not known. */
 	static int boundTexture(int unit) {
-		return unit < GlStateManager.TEXTURES.length ? GlStateManager.TEXTURES[unit].binding : 0;
+		return unit < GlStateManager.TEXTURES.length ? Math.max(0, GlStateManager.TEXTURES[unit].binding) : 0;
 	}
 
 	static int readFramebuffer() {

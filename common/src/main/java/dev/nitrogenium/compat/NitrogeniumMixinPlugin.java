@@ -34,10 +34,11 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"cull.BlockEntity", new String[]{"entityculling"},
 			"cull.LeavesBlock", new String[]{"moreculling"},
 			"cull.Particle", new String[]{"particlecore"},
+			"render.draw.Gui", new String[]{"immediatelyfast"},
 			"anim.", new String[]{"sodium-extra"});
 
 	/** Everything that changes rendering or game behaviour; safe mode leaves all of these out. */
-	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "render.pass.", "anim.", "util.", "world.", "inv."};
+	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "render.pass.", "render.draw.", "anim.", "util.", "world.", "inv."};
 
 	/**
 	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would
@@ -47,6 +48,7 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"render.terrain.", new String[]{"sodium"},
 			"render.vertex.", new String[]{"sodium"},
 			"render.pass.", new String[]{"iris"},
+			"render.draw.TextureFilter", new String[]{"iris"},
 			"util.FramebufferOverride", new String[]{"iris"});
 
 	private NitrogeniumConfig config;
