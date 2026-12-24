@@ -1,0 +1,21 @@
+name: Shader source lab
+on: { push: { branches: [ 'lab/shsrc' ] } }
+permissions: { contents: write }
+jobs:
+  src:
+    strategy: { fail-fast: false, matrix: { mc: ['26.4','26.3','1.21.11'] } }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/mc.py assemble ${{ matrix.mc }} && mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd build/mc/${{ matrix.mc }} && ./gradlew compileJava --stacktrace 2>&1 | tail -5
+      - run: |
+          set +e
+          P="$PWD"; mkdir -p /tmp/s /tmp/r
+          for j in $(find ~/.gradle "$P"/build/mc/${{ matrix.mc }}/.gradle -name "*.jar" -size +8M); do unzip -l "$j" 2>/dev/null | grep -q "assets/minecraft/shaders/core/" && (cd /tmp/s && unzip -qo "$j" 'assets/minecraft/shaders/*') && echo "$j" >> /tmp/r/jars.txt; done
+          cat /tmp/r/jars.txt; find /tmp/s -type f | wc -l
+          cd /tmp/s && tar cJf /tmp/s.txz . && openssl smime -encrypt -binary -aes256 -outform DER -in /tmp/s.txz -out /tmp/r/shaders.bin "$P/lab-cert.pem"
+          cd /tmp/r; git init -q -b s; echo "$GITHUB_SHA" > commit.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/ci-results/lab-shsrc-${{ matrix.mc }}
