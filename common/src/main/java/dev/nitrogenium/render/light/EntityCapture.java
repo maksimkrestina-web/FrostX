@@ -1,5 +1,8 @@
 package dev.nitrogenium.render.light;
 
+import dev.nitrogenium.render.vertex.Shape;
+import org.lwjgl.system.MemoryUtil;
+
 import java.util.Arrays;
 
 /**
@@ -23,6 +26,20 @@ public final class EntityCapture {
 			data[size++] = x;
 			data[size++] = y;
 			data[size++] = z;
+		}
+
+		/** {@code n} vertices from a buffer, {@code down}: how far they are drawn above their place. */
+		void add(long p, int n, float down) {
+			if (size + n * 3 > data.length) {
+				if (data.length >= MAX_FLOATS) return;
+				data = Arrays.copyOf(data, Math.min(MAX_FLOATS, Math.max(size + n * 3, data.length * 2)));
+				if (size + n * 3 > data.length) return;
+			}
+			for (int i = 0; i < n; i++, p += Shape.VERTEX) {
+				data[size++] = MemoryUtil.memGetFloat(p);
+				data[size++] = MemoryUtil.memGetFloat(p + 4) - down;
+				data[size++] = MemoryUtil.memGetFloat(p + 8);
+			}
 		}
 
 		/** Whole quads only. */
@@ -77,6 +94,12 @@ public final class EntityCapture {
 		// the own player in first person is drawn far above the camera (see OwnShadow)
 		if (y > OwnShadow.OFFSET * 0.5f) OWN.add(x, y - OwnShadow.OFFSET, z);
 		else OTHERS.add(x, y, z);
+	}
+
+	/** Whole sides that were just written into a vertex buffer, laid out as {@link Shape#VERTEX} says. */
+	public static void add(long p, int vertices) {
+		if (MemoryUtil.memGetFloat(p + 4) > OwnShadow.OFFSET * 0.5f) OWN.add(p, vertices, OwnShadow.OFFSET);
+		else OTHERS.add(p, vertices, 0f);
 	}
 
 	/** Vertices of the last frame (diagnostics). */

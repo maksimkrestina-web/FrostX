@@ -12,6 +12,7 @@ import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
 import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.BlockLightColors;
 import dev.nitrogenium.render.terrain.MaterialTagger;
+import dev.nitrogenium.render.still.Still;
 import dev.nitrogenium.render.terrain.SectionContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -39,12 +40,15 @@ final class LevelHost implements Host {
 	private final boolean[] sorted;
 	/** Block entities of each section that has some. */
 	final BlockEntity[][] entities;
+	/** Those of them that stand still, finished. */
+	final Still[][] stills;
 
 	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
 		this.level = level;
 		this.formats = formats;
 		this.sorted = sorted;
 		entities = new BlockEntity[slots][];
+		stills = new Still[slots][];
 	}
 
 	@Override
@@ -89,7 +93,9 @@ final class LevelHost implements Host {
 
 	@Override
 	public void installed(int slot, Object payload) {
-		entities[slot] = (BlockEntity[]) payload;
+		BlockEntity[] list = (BlockEntity[]) payload;
+		stills[slot] = Still.carry(entities[slot], stills[slot], list);
+		entities[slot] = list;
 	}
 
 	@Override

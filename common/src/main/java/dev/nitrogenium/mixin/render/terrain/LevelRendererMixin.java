@@ -1,6 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nitrogenium.render.still.StillModels;
 import dev.nitrogenium.terrain.Terrain;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.client.Camera;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.WorldBorderRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -149,7 +151,7 @@ public abstract class LevelRendererMixin {
 	private void nitrogenium$blockEntities(Camera camera, float partial, LevelRenderState state, CallbackInfo ci) {
 		if (viewArea != null) return;
 		Vec3 at = camera.position();
-		Terrain.blockEntities(e -> {
+		Terrain.blockEntities(at, partial, destructionProgress, e -> {
 			ModelFeatureRenderer.CrumblingOverlay cracks = null;
 			if (!destructionProgress.isEmpty()) {
 				BlockPos pos = e.getBlockPos();
@@ -163,6 +165,11 @@ public abstract class LevelRendererMixin {
 			BlockEntityRenderState s = blockEntityRenderDispatcher.tryExtractRenderState(e, partial, cracks);
 			if (s != null) state.blockEntityRenderStates.add(s);
 		});
+	}
+
+	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
+	private void nitrogenium$still(PoseStack pose, LevelRenderState state, SubmitNodeStorage to, CallbackInfo ci) {
+		if (viewArea == null) StillModels.submit(to);
 	}
 
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)

@@ -16,6 +16,9 @@ import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.mixin.render.terrain.FrustumAccessor;
 import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.light.Lighting;
+import dev.nitrogenium.render.still.Still;
+import dev.nitrogenium.render.still.StillModels;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -98,6 +101,7 @@ public final class Terrain {
 		Minecraft client = Minecraft.getInstance();
 		String recipe = recipe(client);
 		try {
+			StillModels.clear();
 			if (engine != null && Terrain.level == level && Terrain.distance == distance && made.equals(recipe)) {
 				engine.clear();
 				return true;
@@ -244,13 +248,26 @@ public final class Terrain {
 		}
 	}
 
-	/** Every block entity in the picture. */
-	public static void blockEntities(Consumer<BlockEntity> each) {
+	/**
+	 * Every block entity in the picture that the game has to draw. The others stand still: they are drawn by
+	 * {@link StillModels}.
+	 *
+	 * @param broken places of blocks that somebody is breaking
+	 */
+	public static void blockEntities(Vec3 camera, float partial, Long2ObjectMap<?> broken, Consumer<BlockEntity> each) {
 		if (engine == null) return;
 		BlockEntity[][] all = host.entities;
+		Still[][] stills = host.stills;
+		StillModels.begin(camera, partial);
+		boolean cracks = !broken.isEmpty();
 		engine.entities(slot -> {
 			BlockEntity[] list = all[slot];
-			if (list != null) for (BlockEntity e : list) each.accept(e);
+			if (list == null) return;
+			Still[] still = stills[slot];
+			for (int i = 0; i < list.length; i++) {
+				BlockEntity e = list[i];
+				if (cracks && broken.containsKey(e.getBlockPos().asLong()) || !StillModels.show(e, still, i)) each.accept(e);
+			}
 		});
 	}
 
