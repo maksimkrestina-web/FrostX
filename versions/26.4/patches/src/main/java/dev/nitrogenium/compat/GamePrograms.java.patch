@@ -5,9 +5,9 @@
 -import com.mojang.renderpearl.backend.api.SpvModule;
 +import com.mojang.renderpearl.api.pipeline.SpvModule;
  import dev.nitrogenium.render.post.GlStateCache;
+ import dev.nitrogenium.terrain.Terrain;
  import java.util.ArrayList;
- import java.util.List;
-@@ -26,7 +26,7 @@
+@@ -27,7 +27,7 @@
  	private static final int FIRST = 80;
  
  	/** Render thread: a shader the game is about to draw with is being compiled. The ones prepared in the background stay plain. */
@@ -16,17 +16,8 @@
  	private static PipelineCache seen;
  
  	private GamePrograms() {
-@@ -39,7 +39,7 @@
- 
- 	/** Lines for the top of every shader with our code in it. */
- 	public static String defines() {
--		return "#define NITRO_AT(n) layout(location = n)\n#define NITRO_REVERSED_DEPTH\n"
-+		return "#define NITRO_AT(n) layout(location = n)\n#define NITRO_REVERSED_DEPTH\n#define NITRO_FACES\n"
- 				+ (GlContext.available() && DepthConvention.zeroToOne() ? "#define NITRO_ZERO_TO_ONE\n" : "");
- 	}
- 
-@@ -47,12 +47,7 @@
- 	public static void forget() {
+@@ -49,12 +49,7 @@
+ 		Terrain.shadersChanged();
  		if (RenderSystem.currentPipelineCache == null) return;
  		RenderSystem.currentPipelineCache.clear();
 -		if (!GlContext.available()) return;

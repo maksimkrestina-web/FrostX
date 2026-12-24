@@ -12,6 +12,7 @@ import dev.nitrogenium.render.post.GlState;
 import dev.nitrogenium.render.post.Upscaler;
 import dev.nitrogenium.render.scale.RenderScaler;
 import dev.nitrogenium.render.terrain.BlockLightColors;
+import dev.nitrogenium.terrain.Terrain;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
@@ -23,7 +24,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 /**
- * The built-in shaders. The world is drawn once, by the game, with our light in its shaders ({@link WorldShaders}),
+ * The built-in shaders. The world is drawn once, as ever, with our light in the game's shaders ({@link WorldShaders}),
  * into a target that holds light instead of screen colours. A frame:
  * <ol>
  *   <li>{@link #beginWorld}: sun and weather, the tables of the sky, the shadow maps;</li>
@@ -101,7 +102,8 @@ public final class Lighting {
 	/** Translation key of the reason why the shaders cannot run in this setup, or null. */
 	public static String obstacle() {
 		if (!Compat.ownTerrain()) return "nitrogenium.status.shader_sodium";
-		return GamePrograms.absent() ? "nitrogenium.status.shader_backend" : null;
+		if (GamePrograms.absent()) return "nitrogenium.status.shader_backend";
+		return Terrain.wanted() ? null : "nitrogenium.status.shader_terrain";
 	}
 
 	/** Tries again after a failure (the player chose a quality level). */
@@ -161,7 +163,7 @@ public final class Lighting {
 			// the blocks carry data for the shaders: build them anew
 			boolean first = meshKey == -1;
 			meshKey = mesh;
-			if ((!first || mesh != 0) && client.level != null && client.levelRenderer != null) client.levelRenderer.allChanged();
+			if (!first || mesh != 0) Terrain.requestReload();
 		}
 	}
 

@@ -18,7 +18,7 @@ import org.lwjgl.system.MemoryUtil;
 
 /**
  * What the sun (or the moon) sees: up to three depth maps of growing size around the player, drawn with raw GL
- * straight from the region arenas. The near map is fine and drawn every frame; the wide ones change little from frame
+ * straight from the engine's memory. The near map is fine and drawn every frame; the wide ones change little from frame
  * to frame and are kept while they still fit. Every map remembers the direction and the place it was drawn for, so a
  * kept one stays exact while the player walks. The caller saves and restores GL state.
  */
@@ -257,7 +257,6 @@ public final class SunShadows {
 		GL20.glEnableVertexAttribArray(0);
 		GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
 		program.set("Offset", ox, oy, oz);
-		program.set("Sway", 0);
 		program.set("Holes", 0);
 		GL11.glDrawElements(GL11.GL_TRIANGLES, quads * 6, GL11.GL_UNSIGNED_INT, 0L);
 		GL30.glBindVertexArray(vao);

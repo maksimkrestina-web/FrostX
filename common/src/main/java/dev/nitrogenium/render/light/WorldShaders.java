@@ -98,8 +98,6 @@ public final class WorldShaders {
 	private static final Pattern POSITION_IN_PLACE = Pattern.compile("vec4\\s*\\(\\s*(Position[^,;]*?)\\s*,\\s*1\\.0\\s*\\)");
 	private static final Pattern TEXTURE = Pattern.compile("vec4\\s+color\\s*=\\s*([^;]+?)\\s*\\*\\s*vertexColor\\b");
 	private static final Pattern LIGHTMAP = Pattern.compile("\\b(?:texelFetch|texture|\\w*sample_lightmap)\\s*\\(\\s*Sampler2\\b");
-	/** Since 26.4 a function puts the vertex together from faces and shapes. */
-	private static final Pattern DECODE = Pattern.compile("\\bVertexData\\s+(\\w+)\\s*=\\s*decodeVertex\\s*\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*,[^;]*;");
 	private static final Pattern FACE_LIGHT = Pattern.compile("\\bminecraft_mix_light\\w*\\s*\\(");
 	/** Names the mod's files declare on the top level. */
 	private static final Pattern DECLARED = Pattern.compile(
@@ -143,16 +141,9 @@ public final class WorldShaders {
 
 	private static Pair terrain(String vertex, String fragment, String defines) throws IOException {
 		int[] vm = mainOf(vertex), fm = mainOf(fragment);
-		if (vm == null || fm == null || !vertex.contains("UV2") || !vertex.contains("Color")) return null;
+		if (vm == null || fm == null || !vertex.contains("UV2") || !vertex.contains("Color") || vertex.contains("decodeVertex")) return null;
 		String body = vertex.substring(vm[0], vm[2]), position = position(body);
 		if (position == null) return null;
-		String faces = "";
-		if (vertex.contains("decodeVertex")) {
-			Matcher d = DECODE.matcher(body);
-			if (!d.find()) return null;
-			faces = "#define NITRO_FACES\n#define NITRO_DECODE " + d.group() + "\n#define NITRO_VERTEX " + d.group(1)
-					+ "\n#define NITRO_BUFFER " + d.group(2) + "\n#define NITRO_START " + d.group(3) + "\n";
-		}
 		Matcher t = TEXTURE.matcher(fragment).region(fm[0], fm[2]);
 		String texture = t.find() ? t.group(1) : null;
 		if (texture == null) return null;
@@ -160,7 +151,7 @@ public final class WorldShaders {
 		boolean fades = fragment.contains("in float chunkVisibility") && vertex.contains("out float chunkVisibility");
 		if (fades) keep += " chunkVisibility = mix(1.0, ChunkVisibility, clamp(length(pos) / 16.0 - 1.0, 0.0, 1.0));";
 		String v = ShaderFiles.withDefines(vertex.substring(0, vm[0]), defines) + vertex.substring(vm[2]) + "\n" + ShaderFiles.source("frame.glsl")
-				+ own("terrain.vsh", faces + "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
+				+ own("terrain.vsh", "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
 		String visibility = fades ? "#define NITRO_VISIBILITY chunkVisibility\n" : fragment.contains("ChunkVisibility") ? "#define NITRO_VISIBILITY ChunkVisibility\n" : "";
 		String f = ShaderFiles.withDefines(fragment.substring(0, fm[0]), defines) + fragment.substring(fm[2]) + "\n" + ShaderFiles.source("frame.glsl")
 				+ own("terrain.fsh", "#define NITRO_TEXTURE (" + texture + ")\n" + visibility);

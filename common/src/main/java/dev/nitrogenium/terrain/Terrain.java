@@ -94,6 +94,7 @@ public final class Terrain {
 			leave();
 			return false;
 		}
+		reload = false;
 		Minecraft client = Minecraft.getInstance();
 		String recipe = recipe(client);
 		try {

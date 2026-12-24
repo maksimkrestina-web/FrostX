@@ -79,13 +79,13 @@
  	private static final Pattern LIGHTMAP = Pattern.compile("\\b(?:texelFetch|texture|\\w*sample_lightmap)\\s*\\(\\s*Sampler2\\b");
 +	/** Below which alpha a pixel is not drawn. */
 +	private static final Pattern CUTOUT = Pattern.compile("\\.a\\s*<\\s*([0-9.]+)");
- 	/** Since 26.4 a function puts the vertex together from faces and shapes. */
- 	private static final Pattern DECODE = Pattern.compile("\\bVertexData\\s+(\\w+)\\s*=\\s*decodeVertex\\s*\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*,[^;]*;");
  	private static final Pattern FACE_LIGHT = Pattern.compile("\\bminecraft_mix_light\\w*\\s*\\(");
-@@ -161,9 +160,11 @@
+ 	/** Names the mod's files declare on the top level. */
+ 	private static final Pattern DECLARED = Pattern.compile(
+@@ -152,9 +151,11 @@
  		if (fades) keep += " chunkVisibility = mix(1.0, ChunkVisibility, clamp(length(pos) / 16.0 - 1.0, 0.0, 1.0));";
  		String v = ShaderFiles.withDefines(vertex.substring(0, vm[0]), defines) + vertex.substring(vm[2]) + "\n" + ShaderFiles.source("frame.glsl")
- 				+ own("terrain.vsh", faces + "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
+ 				+ own("terrain.vsh", "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");
 +		Matcher cut = CUTOUT.matcher(fragment).region(fm[0], fm[2]);
 +		String holes = cut.find() ? "#define ALPHA_CUTOUT " + cut.group(1) + "\n" : "";
  		String visibility = fades ? "#define NITRO_VISIBILITY chunkVisibility\n" : fragment.contains("ChunkVisibility") ? "#define NITRO_VISIBILITY ChunkVisibility\n" : "";
