@@ -1,0 +1,30 @@
+@@ -5,6 +5,7 @@
+ import net.minecraft.client.Camera;
+ import net.minecraft.client.DeltaTracker;
+ import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.components.debug.DebugFact;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+@@ -26,6 +27,8 @@
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ import java.util.SortedSet;
++import java.util.function.BiConsumer;
++import java.util.function.Consumer;
+ 
+ /** What the game finds out about the world before it draws it. See {@link LevelRendererMixin}. */
+ @Mixin(LevelExtractor.class)
+@@ -106,8 +109,10 @@
+ 	}
+ 
+ 	@Inject(method = "sectionStatistics", at = @At("HEAD"), cancellable = true)
+-	private void nitrogenium$statistics(CallbackInfoReturnable<String> cir) {
+-		if (Terrain.active()) cir.setReturnValue(Terrain.statistics());
++	private void nitrogenium$statistics(BiConsumer<String, Consumer<DebugFact>> facts, CallbackInfo ci) {
++		if (!Terrain.active()) return;
++		facts.accept("Chunk Sections", fact -> fact.value(Terrain.statistics()));
++		ci.cancel();
+ 	}
+ }
+ 

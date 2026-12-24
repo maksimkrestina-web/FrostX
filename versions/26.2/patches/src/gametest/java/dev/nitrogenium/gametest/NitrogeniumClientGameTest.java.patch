@@ -36,7 +36,7 @@
  				}
  				boolean engine = context.computeOnClient(client -> Terrain.active());
 -				String state = context.computeOnClient(client -> String.valueOf(client.levelRenderer.getSectionStatistics()));
-+				String state = context.computeOnClient(client -> String.valueOf(client.levelExtractor.sectionStatistics()));
++				String state = context.computeOnClient(client -> String.valueOf(Terrain.statistics()));
  				Nitrogenium.LOGGER.info("[Nitrogenium-Test] world drawn by {}: engine {}, {}, frame {} ms", backend, engine, state,
  						String.format(java.util.Locale.ROOT, "%.2f", measureFrameMs(context)));
  				if (engine != (backend != NitrogeniumConfig.DrawBackend.VANILLA)) throw new AssertionError("Wrong renderer for " + backend);
