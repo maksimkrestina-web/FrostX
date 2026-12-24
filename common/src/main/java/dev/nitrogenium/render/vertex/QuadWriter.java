@@ -28,7 +28,7 @@ public final class QuadWriter {
 		if (p == 0L) return false;
 		Matrix4f m = pose.pose();
 		Vector3f n = pose.transformNormal(quad.direction().getUnitVec3f(), new Vector3f());
-		int normal = Shape.pack(n.x, n.y, n.z), argb = ARGB.colorFromFloat(a, r, g, b), abgr = argb & 0xFF00FF00 | (argb & 0xFF0000) >>> 16 | (argb & 0xFF) << 16;
+		int normal = Shape.pack(n.x * 127f, n.y * 127f, n.z * 127f), argb = ARGB.colorFromFloat(a, r, g, b), abgr = argb & 0xFF00FF00 | (argb & 0xFF0000) >>> 16 | (argb & 0xFF) << 16;
 		long lights = overlay & 0xFFFFFFFFL | (long) LightTexture.lightCoordsWithEmission(light, quad.lightEmission()) << 32;
 		float m00 = m.m00(), m01 = m.m01(), m02 = m.m02(), m10 = m.m10(), m11 = m.m11(), m12 = m.m12(), m20 = m.m20(), m21 = m.m21(), m22 = m.m22(), m30 = m.m30(), m31 = m.m31(), m32 = m.m32();
 		long first = p;
