@@ -1,0 +1,17 @@
+@@ -7,6 +7,7 @@
+ import net.minecraft.client.renderer.texture.TextureAtlas;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.core.BlockPos;
++import net.minecraft.data.AtlasIds;
+ import net.minecraft.world.level.block.state.BlockState;
+ 
+ import java.util.Map;
+@@ -73,7 +74,7 @@
+ 
+ 	/** Main thread: looks at blocks somebody asked for, for about that long. */
+ 	public static void work(ClientLevel level, long nanos) {
+-		if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas a)) return;
++		TextureAtlas a = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+ 		if (a.texturesByName != atlas || looks == null) {
+ 			atlas = a.texturesByName;
+ 			sprites = a.texturesByName.values().toArray(new TextureAtlasSprite[0]);
