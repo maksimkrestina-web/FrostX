@@ -85,6 +85,8 @@ public final class NitrogeniumConfig {
 	public boolean containerTooltip = true;
 	/** Minimap in a HUD panel. */
 	public boolean minimap = false;
+	/** Keeps the world one has seen on the disk, for the 3D map; which map opens. */
+	public boolean rememberWorld = true, map3d = true;
 	public int minimapSize = 96;
 	/** Minimap turns with the player (heading up) instead of north up. */
 	public boolean minimapRotate = false;

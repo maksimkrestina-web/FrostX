@@ -2,6 +2,7 @@ package dev.nitrogenium.util.map;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
@@ -101,6 +102,14 @@ public final class FullMapScreen extends CryoScreen {
 		x -= 70;
 		addRenderableWidget(new CryoButton(x, y, 70, 20, Component.translatable("nitrogenium.waypoint.title"),
 				b -> minecraft.setScreen(new WaypointScreen(this))));
+		if (NitrogeniumConfig.get().rememberWorld) {
+			x -= 30;
+			addRenderableWidget(new CryoButton(x, y, 28, 20, Component.literal("3D"), b -> {
+				NitrogeniumConfig.get().map3d = true;
+				NitrogeniumConfig.save();
+				minecraft.setScreen(dev.nitrogenium.far.FarScreen.map(parent));
+			}));
+		}
 		x -= 58;
 		addRenderableWidget(new CryoButton(x, y, 56, 20, Component.translatable("nitrogenium.map.center"), b -> centering = true).primary());
 		x -= bw + 2;

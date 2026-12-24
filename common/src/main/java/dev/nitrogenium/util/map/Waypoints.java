@@ -138,6 +138,14 @@ public final class Waypoints {
 		return WorldKeys.sanitize(k);
 	}
 
+	/** Where the remembered world of the 3D map lies: with the save, so it goes when the save goes, or under the server's name. */
+	public static Path folder(Minecraft client) {
+		if (client.isLocalServer() && client.getSingleplayerServer() != null) {
+			return client.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().resolve("nitrogenium").resolve("far");
+		}
+		return FabricLoader.getInstance().getGameDir().resolve("nitrogenium").resolve("far").resolve(key(client));
+	}
+
 	private static Path file(String key) {
 		return FabricLoader.getInstance().getConfigDir().resolve("nitrogenium").resolve("waypoints").resolve(key + ".json");
 	}

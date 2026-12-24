@@ -54,6 +54,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			client.options.save();
 			NitrogeniumConfig.save();
+			dev.nitrogenium.far.Far.stop();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(NitrogeniumClient::onEndTick);
 		// leaving a world: drop per-world caches so the closed ClientWorld and its buffers are not kept
@@ -62,7 +63,10 @@ public final class NitrogeniumClient implements ClientModInitializer {
 				(handler, client) -> client.execute(NitrogeniumClient::onWorldLeave));
 		// a (re)loaded chunk is sampled again by the map cache on its next pass
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register(
-				(world, chunk) -> dev.nitrogenium.util.map.MapTiles.onChunkLoad(world, chunk.getPos().x, chunk.getPos().z));
+				(world, chunk) -> {
+					dev.nitrogenium.util.map.MapTiles.onChunkLoad(world, chunk.getPos().x, chunk.getPos().z);
+					dev.nitrogenium.far.Far.chunkLoaded(chunk.getPos().x, chunk.getPos().z);
+				});
 
 		Nitrogenium.LOGGER.info("[Nitrogenium] Initialized");
 	}
@@ -143,6 +147,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.FreeLook.reset(client);
 		dev.nitrogenium.util.inv.InventoryTweaks.reset();
 		dev.nitrogenium.util.inv.ContainerTooltip.reset();
+		dev.nitrogenium.far.Far.leave();
 		dev.nitrogenium.util.map.MapTiles.clear();
 		dev.nitrogenium.util.map.Minimap.reset();
 		dev.nitrogenium.render.post.LightOverlay.reset();
@@ -152,6 +157,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.anim.Animations.tick();
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
+		dev.nitrogenium.far.Far.onTick(client);
 		dev.nitrogenium.core.Faults.onTick(client);
 		dev.nitrogenium.util.DangerAlerts.onTick(client);
 		dev.nitrogenium.util.tool.AutoTool.onTick(client);

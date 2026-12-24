@@ -29,8 +29,13 @@ public final class WaypointKeys {
 			Screens.getButtons(screen).add(new CryoButton(4, 4, 90, 20, Component.translatable("nitrogenium.waypoint.title"),
 					b -> client.setScreen(new WaypointScreen(screen))));
 			Screens.getButtons(screen).add(new CryoButton(4, 26, 90, 20, Component.translatable("nitrogenium.map.title"),
-					b -> client.setScreen(new FullMapScreen(screen))));
+					b -> client.setScreen(dev.nitrogenium.far.FarScreen.map(screen))));
 		});
+	}
+
+	/** The key that opens the map closes it too. */
+	public static boolean isMapKey(net.minecraft.client.input.KeyEvent key) {
+		return fullMapKey != null && fullMapKey.matches(key);
 	}
 
 	public static void onTick(Minecraft client) {
@@ -45,7 +50,7 @@ public final class WaypointKeys {
 			if (client.screen == null) client.setScreen(new WaypointScreen(null));
 		}
 		while (fullMapKey.consumeClick()) {
-			if (client.screen == null) client.setScreen(new FullMapScreen(null));
+			if (client.screen == null) client.setScreen(dev.nitrogenium.far.FarScreen.map(null));
 		}
 		while (mapKey.consumeClick()) {
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();

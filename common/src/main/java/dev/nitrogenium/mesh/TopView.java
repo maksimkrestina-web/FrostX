@@ -73,16 +73,7 @@ public final class TopView {
 
 	/** Main thread: looks at blocks somebody asked for, for about that long. */
 	public static void work(ClientLevel level, long nanos) {
-		if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas a)) return;
-		if (a.texturesByName != atlas || looks == null) {
-			atlas = a.texturesByName;
-			sprites = a.texturesByName.values().toArray(new TextureAtlasSprite[0]);
-			looks = new Looks(level);
-			last = null;
-			KNOWN.clear();
-			generation++;
-		}
-		if (WANTED.isEmpty()) return;
+		if (!ready(level) || WANTED.isEmpty()) return;
 		long end = System.nanoTime() + nanos;
 		for (var i = WANTED.iterator(); i.hasNext() && System.nanoTime() < end; ) {
 			BlockState s = i.next();
@@ -95,6 +86,24 @@ public final class TopView {
 			KNOWN.put(s, v);
 			i.remove();
 		}
+	}
+
+	/** Main thread: has the block textures of now at hand, false if there are none. */
+	static boolean ready(ClientLevel level) {
+		if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas a)) return false;
+		if (a.texturesByName != atlas || looks == null) {
+			atlas = a.texturesByName;
+			sprites = a.texturesByName.values().toArray(new TextureAtlasSprite[0]);
+			looks = new Looks(level);
+			last = null;
+			KNOWN.clear();
+			generation++;
+		}
+		return true;
+	}
+
+	static Looks looks() {
+		return looks;
 	}
 
 	/** The world is gone. */
@@ -184,7 +193,7 @@ public final class TopView {
 				|| hit(q, q.xy0, q.z0, q.y0, q.uv0, q.xy2, q.z2, q.y2, q.uv2, q.xy3, q.z3, q.y3, q.uv3, x, z, at);
 	}
 
-	private static float place(int p) {
+	static float place(int p) {
 		return (p & 0xffff) / 2048f - 8f;
 	}
 
@@ -222,7 +231,7 @@ public final class TopView {
 
 	private static TextureAtlasSprite last;
 
-	private static TextureAtlasSprite sprite(float u, float v) {
+	static TextureAtlasSprite sprite(float u, float v) {
 		if (last != null && in(last, u, v)) return last;
 		for (TextureAtlasSprite s : sprites) if (in(s, u, v)) return last = s;
 		return null;

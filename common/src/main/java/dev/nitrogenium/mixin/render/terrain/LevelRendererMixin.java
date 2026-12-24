@@ -176,6 +176,7 @@ public abstract class LevelRendererMixin {
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirty(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
 		Hidden.stirred(x, y, z);
+		dev.nitrogenium.far.Far.dirty(x, z);
 		if (viewArea != null) return;
 		Terrain.dirty(x, y, z, byPlayer);
 		ci.cancel();
@@ -186,6 +187,7 @@ public abstract class LevelRendererMixin {
 		if (viewArea != null) return;
 		Hidden.stirred(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
 		Terrain.dirty(pos, byPlayer);
+		dev.nitrogenium.far.Far.dirty(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
 		ci.cancel();
 	}
 
