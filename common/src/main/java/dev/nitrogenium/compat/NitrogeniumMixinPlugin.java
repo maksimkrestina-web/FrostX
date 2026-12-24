@@ -34,10 +34,10 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 			"cull.BlockEntity", new String[]{"entityculling"},
 			"cull.LeavesBlock", new String[]{"moreculling"},
 			"cull.Particle", new String[]{"particlecore"},
-			"render.anim.", new String[]{"sodium-extra"});
+			"anim.", new String[]{"sodium-extra"});
 
 	/** Everything that changes rendering or game behaviour; safe mode leaves all of these out. */
-	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "render.anim.", "util.", "world.", "inv."};
+	static final String[] MODULES = {"cull.", "render.terrain.", "render.shader.", "render.entity.", "render.vertex.", "anim.", "util.", "world.", "inv."};
 
 	/**
 	 * Packages that must never load next to these mods, whatever yieldToOtherMods says: both would

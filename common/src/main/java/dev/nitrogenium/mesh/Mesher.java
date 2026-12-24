@@ -97,7 +97,8 @@ public final class Mesher implements AutoCloseable {
 	private final Reference2ObjectOpenHashMap<BlockModelPart, Part> parts = new Reference2ObjectOpenHashMap<>();
 	private Part[] list = new Part[8];
 	private final List<BlockEntity> entities = new ArrayList<>();
-	private int animated, section;
+	private int section;
+	private long animated;
 	private BlockLightColors.Lamps lamps;
 
 	// the block at hand
@@ -144,6 +145,11 @@ public final class Mesher implements AutoCloseable {
 		light = new Light(looks.level);
 		liquids = new Liquids(this);
 		for (int i = 0; i < 27; i++) stores[i] = new Store();
+	}
+
+	/** Whether it works with this knowledge about the blocks. */
+	public boolean knows(Looks l) {
+		return looks == l;
 	}
 
 	/**
@@ -691,7 +697,7 @@ public final class Mesher implements AutoCloseable {
 	 * @param tint  its colour, {@code shade}: how much of it is left on this side
 	 * @param group side it faces for the engine, -1: to be found out
 	 */
-	void liquid(Look k, float[] xyz, float[] uv, int tint, float shade, int light, int animation) {
+	void liquid(Look k, float[] xyz, float[] uv, int tint, float shade, int light, long animation) {
 		animated |= animation;
 		int g = Packer.side(xyz[0], xyz[1], xyz[2], xyz[3], xyz[4], xyz[5], xyz[6], xyz[7], xyz[8], xyz[9], xyz[10], xyz[11]);
 		long p = quads.next(k.liquidLayer, g);

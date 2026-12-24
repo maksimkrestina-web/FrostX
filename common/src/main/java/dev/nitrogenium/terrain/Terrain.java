@@ -3,6 +3,7 @@ package dev.nitrogenium.terrain;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.textures.GpuSampler;
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.anim.Animations;
 import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.compat.GamePrograms;
 import dev.nitrogenium.config.NitrogeniumConfig;
@@ -14,7 +15,6 @@ import dev.nitrogenium.engine.Engine;
 import dev.nitrogenium.engine.Format;
 import dev.nitrogenium.governor.FrameProfiler;
 import dev.nitrogenium.mixin.render.terrain.FrustumAccessor;
-import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.render.still.Still;
 import dev.nitrogenium.render.still.StillModels;
@@ -102,7 +102,9 @@ public final class Terrain {
 		String recipe = recipe(client);
 		try {
 			StillModels.clear();
+			Animations.restart();
 			if (engine != null && Terrain.level == level && Terrain.distance == distance && made.equals(recipe)) {
+				host.renew();
 				engine.clear();
 				return true;
 			}
@@ -153,6 +155,7 @@ public final class Terrain {
 		if (pass != null) pass.forget();
 		pass = null;
 		if (e != null) e.close();
+		Animations.unknown();
 	}
 
 	private static void fail(String what, Throwable t) {
@@ -228,7 +231,7 @@ public final class Terrain {
 		try {
 			pass.view(modelView);
 			engine.arrange();
-			AnimationVisibility.shown(Minecraft.getInstance(), engine.animations());
+			Animations.shown(engine.animations());
 		} catch (Throwable t) {
 			fail("draw lists", t);
 		} finally {

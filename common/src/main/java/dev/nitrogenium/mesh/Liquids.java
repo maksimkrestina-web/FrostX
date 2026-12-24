@@ -70,7 +70,7 @@ final class Liquids {
 			here = light(i);
 			Vec3 flow = rests(k) ? Vec3.ZERO : k.state.getFluidState().getFlow(mesher.region, mesher.pos);
 			float u0, v0, u1, v1, u2, v2, u3, v3;
-			int animation;
+			long animation;
 			if (flow.x == 0.0 && flow.z == 0.0) {
 				u0 = u1 = still.getU(0f);
 				v0 = v3 = still.getV(0f);
@@ -147,7 +147,7 @@ final class Liquids {
 			TextureAtlasSprite s = window ? looks.overlay : flowing;
 			float u0 = s.getU(0f), u1 = s.getU(0.5F), v0 = s.getV((1f - h0) * 0.5F), v1 = s.getV((1f - h1) * 0.5F), low = s.getV(0.5F);
 			float shade = up * looks.shade[(d < WEST ? NORTH : WEST) * 2 + 1];
-			int animation = window ? 0 : looks.flowingAnimation[kind];
+			long animation = window ? 0 : looks.flowingAnimation[kind];
 			vertex(0, x0, y + h0, z0, u0, v0);
 			vertex(1, x1, y + h1, z1, u1, v1);
 			vertex(2, x1, y + floor, z1, u1, low);

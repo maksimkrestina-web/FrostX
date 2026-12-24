@@ -1,7 +1,7 @@
 package dev.nitrogenium.mesh;
 
+import dev.nitrogenium.anim.Animations;
 import dev.nitrogenium.engine.Packer;
-import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.TerrainMaterial;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
 import net.minecraft.client.Minecraft;
@@ -62,7 +62,7 @@ public final class Looks {
 	final TextureAtlasSprite[] still = new TextureAtlasSprite[3], flowing = new TextureAtlasSprite[3];
 	final TextureAtlasSprite overlay;
 	/** Bits of their animations. */
-	final int[] stillAnimation = new int[3], flowingAnimation = new int[3];
+	final long[] stillAnimation = new long[3], flowingAnimation = new long[3];
 
 	private final BlockRenderDispatcher models;
 	private final Map<BlockModelPart, Part> parts = new IdentityHashMap<>();
@@ -93,14 +93,9 @@ public final class Looks {
 		flowing[2] = liquids.lavaFlowing;
 		overlay = liquids.waterOverlay;
 		for (int i = 1; i < 3; i++) {
-			stillAnimation[i] = animation(still[i]);
-			flowingAnimation[i] = animation(flowing[i]);
+			stillAnimation[i] = Animations.mask(still[i]);
+			flowingAnimation[i] = Animations.mask(flowing[i]);
 		}
-	}
-
-	private static int animation(TextureAtlasSprite sprite) {
-		int bit = AnimationVisibility.bitOf(sprite.contents().name());
-		return bit < 0 ? 0 : 1 << bit;
 	}
 
 	/** Whether the engine keeps a block entity for its section. */
@@ -271,6 +266,6 @@ public final class Looks {
 			uv[v] = Packer.texture(UVPair.unpackU(t)) | Packer.texture(UVPair.unpackV(t)) << 16;
 			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
 		}
-		return new Side(at, uv, q.direction().ordinal(), q.shade(), q.tintIndex(), q.lightEmission(), animation(q.sprite()));
+		return new Side(at, uv, q.direction().ordinal(), q.shade(), q.tintIndex(), q.lightEmission(), Animations.mask(q.sprite()));
 	}
 }

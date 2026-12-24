@@ -152,6 +152,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	}
 
 	private static void onEndTick(Minecraft client) {
+		dev.nitrogenium.anim.Animations.tick();
 		dev.nitrogenium.util.Utilities.onTick(client);
 		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.core.Faults.onTick(client);

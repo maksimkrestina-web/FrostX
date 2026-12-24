@@ -147,21 +147,21 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 				int before = cfg.maxParticles;
 				cfg.maxParticles = 500;
 				net.minecraft.client.particle.ParticleEngine pm = client.particleEngine;
-				int existing = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
+				int existing = dev.nitrogenium.cull.Particles.live();
 				net.minecraft.client.player.LocalPlayer p = client.player;
 				int created = 0;
 				for (int i = 0; i < 3000; i++) {
 					if (pm.createParticle(net.minecraft.core.particles.ParticleTypes.FLAME,
 							p.getX(), p.getY() + 1.5, p.getZ(), 0.0, 0.0, 0.0) != null) created++;
 				}
-				int counted = ((dev.nitrogenium.render.cull.ParticleCounter) pm).nitrogenium$liveParticles();
+				int counted = dev.nitrogenium.cull.Particles.live();
 				cfg.animateWater = cfg.animateLava = cfg.animateFire = cfg.animatePortal = cfg.animateOther = false;
 				cfg.maxParticles = before;
 				return new int[]{existing, created, counted};
 			});
 			context.waitTicks(1);
 			int afterTick = context.computeOnClient(client ->
-					((dev.nitrogenium.render.cull.ParticleCounter) client.particleEngine).nitrogenium$liveParticles());
+					dev.nitrogenium.cull.Particles.live());
 			context.waitTicks(5);
 			context.runOnClient(client -> {
 				NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -848,11 +848,11 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		boolean entity = false;
 		for (net.minecraft.world.entity.Entity e : client.level.entitiesForRendering()) {
 			if (e instanceof net.minecraft.world.entity.decoration.ArmorStand) {
-				entity = ((dev.nitrogenium.render.cull.Cullable) e).nitrogenium$isOccluded();
+				entity = ((dev.nitrogenium.cull.Hideable) e).nitrogenium$memory().hidden();
 			}
 		}
 		net.minecraft.world.level.block.entity.BlockEntity be = client.level.getBlockEntity(new net.minecraft.core.BlockPos(-20, -60, 31));
-		boolean chest = be != null && ((dev.nitrogenium.render.cull.Cullable) be).nitrogenium$isOccluded();
+		boolean chest = be != null && ((dev.nitrogenium.cull.Hideable) be).nitrogenium$memory().hidden();
 		return new boolean[]{entity, chest};
 	}
 

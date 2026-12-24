@@ -31,12 +31,12 @@ final class Side {
 	/** Light of its own. */
 	final int emission;
 	/** Animated textures that only the terrain shows, a bit for each. */
-	final int animated;
+	final long animated;
 	/** For the shaders: where it really looks, and the heights of the vertices in the block. */
 	final float nx, ny, nz, y0, y1, y2, y3;
 
 	/** @param at x y z of the four vertices */
-	Side(float[] at, int[] uv, int looks, boolean shaded, int tint, int emission, int animated) {
+	Side(float[] at, int[] uv, int looks, boolean shaded, int tint, int emission, long animated) {
 		this.looks = looks;
 		this.tint = tint;
 		this.emission = emission;

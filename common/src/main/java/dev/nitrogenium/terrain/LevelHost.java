@@ -14,7 +14,6 @@ import dev.nitrogenium.mesh.Looks;
 import dev.nitrogenium.mesh.Mesher;
 import dev.nitrogenium.mesh.Tints;
 import dev.nitrogenium.mixin.render.terrain.VisibilitySetAccessor;
-import dev.nitrogenium.render.anim.AnimationVisibility;
 import dev.nitrogenium.render.terrain.BlockLightColors;
 import dev.nitrogenium.render.terrain.MaterialTagger;
 import dev.nitrogenium.render.still.Still;
@@ -53,11 +52,16 @@ final class LevelHost implements Host {
 
 	LevelHost(ClientLevel level, int slots, Format[] formats, boolean[] sorted) {
 		this.level = level;
-		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
+		renew();
 		this.formats = formats;
 		this.sorted = sorted;
 		entities = new BlockEntity[slots][];
 		stills = new Still[slots][];
+	}
+
+	/** Models or settings have changed: all sections are about to be made anew. */
+	void renew() {
+		looks = level.isDebug() || !Mesher.possible() ? null : new Looks(level);
 	}
 
 	@Override
@@ -138,8 +142,7 @@ final class LevelHost implements Host {
 					MeshData data = e.getValue();
 					int i = layer.ordinal();
 					if (context != null) MaterialTagger.tag(data, context, layer == ChunkSectionLayer.TRANSLUCENT);
-					int animated = AnimationVisibility.scan(data);
-					mesh.animations |= animated == 0 ? AnimationVisibility.UNKNOWN : animated & ~AnimationVisibility.COMPUTED;
+					mesh.animations = -1L; // nobody knows which: all of them go on
 					ByteBuffer vertices = data.vertexBuffer();
 					packer.pack(mesh, i, sorted[i], formats[i], source(data.drawState().format()), MemoryUtil.memAddress(vertices), data.drawState().vertexCount() / 4,
 							(float) (camera.x() - ox), (float) (camera.y() - oy), (float) (camera.z() - oz));
@@ -160,7 +163,10 @@ final class LevelHost implements Host {
 		private boolean made(Mesh mesh, LiveRegion region, float x, float y, float z) {
 			Looks l = looks;
 			if (l == null) return false;
-			if (mesher == null) mesher = new Mesher(l, formats, sorted);
+			if (mesher == null || !mesher.knows(l)) {
+				if (mesher != null) mesher.close();
+				mesher = new Mesher(l, formats, sorted);
+			}
 			try {
 				return mesher.build(mesh, region, x, y, z);
 			} catch (Throwable t) {

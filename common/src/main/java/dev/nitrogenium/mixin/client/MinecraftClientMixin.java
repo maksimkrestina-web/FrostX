@@ -23,7 +23,8 @@ public abstract class MinecraftClientMixin {
 		Minecraft self = (Minecraft) (Object) this;
 		PerformanceGovernor.get().onFrame(self);
 		dev.nitrogenium.util.Utilities.onFrame(self);
-		dev.nitrogenium.render.cull.OcclusionCuller.onFrameStart(self);
+		dev.nitrogenium.cull.Hidden.frame(self);
+		dev.nitrogenium.cull.Particles.frame(self);
 		dev.nitrogenium.render.light.Lighting.onFrame(self);
 	}
 

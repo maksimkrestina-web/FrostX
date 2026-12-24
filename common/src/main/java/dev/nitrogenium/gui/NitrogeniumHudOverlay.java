@@ -204,7 +204,7 @@ public final class NitrogeniumHudOverlay {
 		line3 = I18n.get("nitrogenium.hud.line3", ms(engine == null ? 0f : engine.searchNanos / 1e6f),
 				ms(FrameProfiler.smoothed(FrameProfiler.CHUNKS)), ms(FrameProfiler.smoothed(FrameProfiler.DRAW)), pct,
 				engine == null ? 0 : engine.calls(),
-				dev.nitrogenium.render.cull.OcclusionCuller.lastEntitiesHidden(),
-				dev.nitrogenium.render.cull.OcclusionCuller.lastBlockEntitiesHidden());
+				dev.nitrogenium.cull.Hidden.entities(),
+				dev.nitrogenium.cull.Hidden.blockEntities());
 	}
 }

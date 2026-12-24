@@ -120,8 +120,10 @@ public final class NitrogeniumConfig {
 	public boolean entityCulling = true;
 	public boolean blockEntityCulling = true;
 	public boolean cullPlayers = false;
-	/** Blocks; 64 = vanilla (no extra limit). */
-	public int blockEntityDistance = 64;
+	/** With this {@link #blockEntityDistance} only the game's own limits count. */
+	public static final int BLOCK_ENTITIES_ALL = 64;
+	/** Blocks; {@link #BLOCK_ENTITIES_ALL} = no extra limit. */
+	public int blockEntityDistance = BLOCK_ENTITIES_ALL;
 	/** Blocks; 128 = unlimited. */
 	public int particleDistance = 64;
 	/** 16384 = vanilla. */
@@ -150,7 +152,7 @@ public final class NitrogeniumConfig {
 	public boolean cachedGlState = true;
 	/**
 	 * Mixin packages to leave out at startup (applies after restart), for tracking down conflicts:
-	 * "cull", "render.terrain", "render.shader", "render.entity", "render.anim", "util", "world".
+	 * "cull", "render.terrain", "render.shader", "render.entity", "anim", "util", "world".
 	 * Starting the game with {@code -Dnitrogenium.safeMode=true} leaves out all of them.
 	 */
 	public java.util.List<String> disabledModules = new java.util.ArrayList<>();
