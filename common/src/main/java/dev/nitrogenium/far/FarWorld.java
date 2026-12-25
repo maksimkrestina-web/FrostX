@@ -251,7 +251,7 @@ public final class FarWorld {
 		LOOK.z = at.z;
 		LOOK.focal = main.height / 2f * Math.abs(PROJECTION.m11());
 		LOOK.coarse = switch (cfg.farDetail) {
-			case LOW -> 4.5f;
+			case LOW -> 6.5f;
 			case MEDIUM -> 2.8f;
 			case HIGH -> 1.7f;
 			case ULTRA -> 1.1f;
