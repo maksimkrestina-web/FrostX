@@ -1,7 +1,7 @@
 package dev.nitrogenium.mixin.util;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import dev.nitrogenium.util.FreeLook;
+import dev.nitrogenium.util.view.FreeLook;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

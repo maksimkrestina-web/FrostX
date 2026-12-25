@@ -1,6 +1,6 @@
 package dev.nitrogenium.mixin.util;
 
-import dev.nitrogenium.util.ScreenshotGallery;
+import dev.nitrogenium.util.shots.Shots;
 import net.minecraft.client.Screenshot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ScreenshotMixin {
 	@Inject(method = "grab*", at = @At("HEAD"))
 	private static void nitrogenium$grab(CallbackInfo ci) {
-		ScreenshotGallery.onGrab();
+		Shots.onGrab();
 	}
 }

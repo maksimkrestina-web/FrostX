@@ -37,7 +37,7 @@ public final class NitrogeniumConfig {
 	/** 2: own region renderer as the default backend. 3: tolerant loading, HUD positions validated. 4: one engine for all. */
 	public static final int CURRENT_VERSION = 4;
 	/** Number of HudLayout.Panel values (kept here so the config needs no client classes). */
-	public static final int HUD_PANELS = 9;
+	public static final int HUD_PANELS = 10;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static volatile NitrogeniumConfig instance;
@@ -112,6 +112,14 @@ public final class NitrogeniumConfig {
 	public boolean minimapRotate = false;
 	/** Small surprises, all of them; and the one that can be in the way: a dizzy moment after a quick way up from the deep. */
 	public boolean easterEggs = true, ascentCurse = false;
+
+	/** The whole interface of the game in the style of the mod, part by part. */
+	public boolean theme = false;
+	public boolean themeMenus = true, themeWindows = true, themeHud = true, themeHearts = true, themeChat = true, themeTitle = true, themeSmooth = true;
+	/** The colours of the mod's menus and panels, and of the game's with {@link #theme}. */
+	public dev.nitrogenium.gui.theme.Palette themePalette = dev.nitrogenium.gui.theme.Palette.ICE;
+	/** How much of the world shines through windows. */
+	public double themeClear = 0.1;
 	/** Day of the last visit and of the last jerk at three, as numbers of days. */
 	public long lastSeen, lastJerk;
 	/** The minimap as a model seen from above at a slant, and how steeply, in degrees. */
@@ -208,7 +216,7 @@ public final class NitrogeniumConfig {
 	/** Size of all Nitrogenium panels relative to the GUI scale. */
 	public double hudScale = 1.0;
 	/** Per panel (telemetry, info, look-at, durability): position as a fraction of free space; -1 = automatic. */
-	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+	public double[][] hudPositions = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 
 	/** Built-in shaders. */
 	public dev.nitrogenium.render.light.LightSettings shaders = new dev.nitrogenium.render.light.LightSettings();
@@ -259,6 +267,22 @@ public final class NitrogeniumConfig {
 	public boolean zoomScroll = true;
 	public boolean zoomReduceSensitivity = true;
 	public boolean zoomHideHand = true;
+	/** How far away is what one zooms at; the camera turns softly meanwhile. */
+	public boolean zoomRange = true, zoomCinematic = false;
+	/** Slots of the inventory that sorting and dropping leave alone, one bit for each; the button for it. */
+	public long lockedSlots = 0L;
+	public boolean slotLocks = true;
+	public dev.nitrogenium.util.inv.InventoryTweaks.Order sortOrder = dev.nitrogenium.util.inv.InventoryTweaks.Order.KIND;
+	/** A field to search in chests; food and wear in tooltips. */
+	public boolean chestSearch = true, itemInfo = true;
+	/** Heads of who writes; the same line again and again is one with a number. */
+	public boolean chatHeads = true, chatStack = true;
+	/** A small picture in the corner after a screenshot. */
+	public boolean shotPreview = true;
+	/** Wear in percent instead of points. */
+	public boolean gearPercent = false;
+	/** The keys one plays with and clicks per second. */
+	public boolean keysHud = false;
 	public boolean freelookToggle = false;
 	public boolean fullbright = false;
 	public boolean hideWeather = false;
@@ -355,6 +379,9 @@ public final class NitrogeniumConfig {
 		renderScale = clamp(renderScale, 0.25, 1.0);
 		zoomLevel = clamp(zoomLevel, 1.5, 50.0);
 		hudOpacity = clamp(hudOpacity, 0.0, 1.0);
+		themeClear = clamp(themeClear, 0.0, 0.6);
+		if (sortOrder == null) sortOrder = dev.nitrogenium.util.inv.InventoryTweaks.Order.KIND;
+		if (themePalette == null) themePalette = dev.nitrogenium.gui.theme.Palette.ICE;
 		fullbrightStrength = clamp(fullbrightStrength, 0.2, 1.0);
 		dangerHealth = clamp(dangerHealth, 2, 16);
 		toolGuardUses = clamp(toolGuardUses, 1, 50);

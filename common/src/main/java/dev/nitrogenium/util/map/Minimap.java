@@ -138,7 +138,6 @@ public final class Minimap {
 
 	public static void render(GuiGraphics c, Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		if (cfg.waypoints) Waypoints.renderMarkers(c, client);
 		if (!cfg.minimap || failed || texture == null || composedStore == null || Double.isNaN(shownX) || client.player == null) return;
 		Font tr = client.font;
 		int size = cfg.minimapSize;
@@ -146,12 +145,10 @@ public final class Minimap {
 		int boxH = box + 12;
 		int pw = HudLayout.scaled(box);
 		int defX = c.guiWidth() - pw - 4;
-		int below = HudLayout.bottomOfTopPanel(HudLayout.Panel.TELEMETRY, defX, defX + pw);
-		int defY = below > 0 ? below + 3 : 4;
 		int s = MapArt.density(client, true);
 		if (!MapArt.sprites(client, s) || !MapArt.frame(client, size, PAD, s, HudLayout.bg(0xF00A0F16))) return;
 
-		HudLayout.begin(c, HudLayout.Panel.MINIMAP, defX, defY, box, boxH);
+		HudLayout.begin(c, HudLayout.Panel.MINIMAP, defX, HudLayout.down(HudLayout.Panel.MINIMAP, true, 4, HudLayout.scaled(boxH)), box, boxH);
 		float cx = PAD + size / 2f, cy = PAD + size / 2f;
 		float radius = size / 2f;
 		float scale = size / (float) BLOCKS * composedZoom;

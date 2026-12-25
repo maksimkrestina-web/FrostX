@@ -9,13 +9,13 @@ import dev.nitrogenium.core.detect.EnvironmentInfo;
 import dev.nitrogenium.core.detect.GraphicsBackend;
 import dev.nitrogenium.governor.ThermalProbe;
 import dev.nitrogenium.gui.NitrogeniumOptionsScreen;
-import dev.nitrogenium.gui.NitrogeniumHudOverlay;
 import dev.nitrogenium.mixin.client.MinecraftClientInvoker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -40,15 +40,14 @@ public final class NitrogeniumClient implements ClientModInitializer {
 				"key.nitrogenium.toggle_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, category));
 		dev.nitrogenium.util.Utilities.registerKeys(category);
 		dev.nitrogenium.util.inv.InventoryTweaks.register();
-		dev.nitrogenium.util.chat.ChatCopy.register();
-		dev.nitrogenium.util.AutoReconnect.register();
+		dev.nitrogenium.util.chat.ChatLines.register();
+		dev.nitrogenium.util.net.AutoReconnect.register();
 		dev.nitrogenium.util.inv.ContainerTooltip.register();
 		dev.nitrogenium.util.map.Waypoints.register();
 		dev.nitrogenium.util.map.WaypointKeys.register(category);
 
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+		// before the chat: after the last element of the game they would be drawn over the shade behind windows
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, "panels"), dev.nitrogenium.util.hud.HudPanels::render);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(NitrogeniumClient::onClientStarted);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -137,16 +136,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	/** Client thread, after a disconnect (also when a singleplayer world is closed). */
 	private static void onWorldLeave() {
 		Minecraft client = Minecraft.getInstance();
-		dev.nitrogenium.util.HudExtras.reset();
-		dev.nitrogenium.util.InfoHud.reset();
-		dev.nitrogenium.util.Zoom.reset();
-		dev.nitrogenium.util.DangerAlerts.reset();
-		dev.nitrogenium.util.tool.AutoTool.reset();
-		dev.nitrogenium.util.hud.PickupLog.reset();
-		dev.nitrogenium.util.hud.FlightPanel.reset();
-		dev.nitrogenium.util.FreeLook.reset(client);
-		dev.nitrogenium.util.inv.InventoryTweaks.reset();
-		dev.nitrogenium.util.inv.ContainerTooltip.reset();
+		dev.nitrogenium.util.Utilities.leave(client);
 		dev.nitrogenium.far.Far.leave();
 		dev.nitrogenium.util.map.MapTiles.clear();
 		dev.nitrogenium.util.map.Minimap.reset();
@@ -156,20 +146,12 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	private static void onEndTick(Minecraft client) {
 		dev.nitrogenium.anim.Animations.tick();
 		dev.nitrogenium.util.Utilities.onTick(client);
-		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.far.Far.onTick(client);
 		dev.nitrogenium.egg.Eggs.onTick(client);
+		dev.nitrogenium.gui.theme.Theme.onTick();
 		dev.nitrogenium.cpu.threading.SmartThreads.onTick(client);
 		dev.nitrogenium.cpu.threading.Nice.start(dev.nitrogenium.far.Far.android());
 		dev.nitrogenium.core.Faults.onTick(client);
-		dev.nitrogenium.util.DangerAlerts.onTick(client);
-		dev.nitrogenium.util.tool.AutoTool.onTick(client);
-		dev.nitrogenium.util.tool.DropGuard.onTick(client);
-		dev.nitrogenium.util.hud.PickupLog.onTick(client);
-		dev.nitrogenium.util.MemoryGuard.onTick(client);
-		dev.nitrogenium.util.inv.InventoryTweaks.onTick(client);
-		dev.nitrogenium.util.AutoSprint.onTick(client);
-		dev.nitrogenium.util.ScreenshotGallery.onTick(client);
 		dev.nitrogenium.render.post.LightOverlay.onTick(client);
 		dev.nitrogenium.util.map.Minimap.onTick(client);
 		dev.nitrogenium.util.map.Waypoints.onTick(client);

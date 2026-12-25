@@ -8,40 +8,32 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Keeps a good tool from breaking: with only a few uses left it stops digging, so the tool can be
- * repaired. Applies to enchanted tools and to anything tougher than iron; sneaking digs anyway.
- * Fighting is never blocked.
- */
+/** Stops digging when a good tool has only a few strokes left, so that it can be mended. Sneaking digs on; a fight is never stopped. */
 public final class ToolGuard {
-	private static long lastMessage;
+	private static long said;
 
 	private ToolGuard() {
 	}
 
-	/** Worth keeping: enchanted, or more durable than iron (diamond, netherite, elytra, trident is not). */
-	public static boolean valuable(ItemStack stack) {
-		return stack.isDamageableItem() && (stack.isEnchanted() || stack.getMaxDamage() > 400);
+	/** Worth mending: enchanted, or tougher than iron. */
+	public static boolean valuable(ItemStack s) {
+		return s.isDamageableItem() && (s.isEnchanted() || s.getMaxDamage() > 400);
 	}
 
-	/** True when the tool is good and nearly broken. */
-	public static boolean nearlyBroken(ItemStack stack) {
-		return valuable(stack) && stack.getMaxDamage() - stack.getDamageValue() <= NitrogeniumConfig.get().toolGuardUses;
+	public static boolean nearlyBroken(ItemStack s) {
+		return valuable(s) && s.getMaxDamage() - s.getDamageValue() <= NitrogeniumConfig.get().toolGuardUses;
 	}
 
-	/** Before a block is dug: true to stop it. */
+	/** Before a stroke; true if it is not to be. */
 	public static boolean blocks(Minecraft client, BlockPos pos) {
-		if (!NitrogeniumConfig.get().toolGuard || client.player == null || client.level == null) return false;
-		if (client.player.getAbilities().instabuild || client.player.isShiftKeyDown()) return false;
+		if (!NitrogeniumConfig.get().toolGuard || client.player == null || client.level == null || client.player.getAbilities().instabuild || client.player.isShiftKeyDown()) return false;
 		ItemStack held = client.player.getMainHandItem();
-		if (!nearlyBroken(held)) return false;
-		// blocks that break at once (grass, torches) cost no durability
-		if (client.level.getBlockState(pos).getDestroySpeed(client.level, pos) == 0f) return false;
+		// grass and torches cost nothing
+		if (!nearlyBroken(held) || client.level.getBlockState(pos).getDestroySpeed(client.level, pos) == 0f) return false;
 		long now = System.currentTimeMillis();
-		if (now - lastMessage > 1500) {
-			lastMessage = now;
-			Ui.overlay(client, Component.translatable("nitrogenium.tool_guard.stopped", held.getHoverName(),
-					held.getMaxDamage() - held.getDamageValue()).withStyle(ChatFormatting.GOLD));
+		if (now - said > 1500) {
+			said = now;
+			Ui.overlay(client, Component.translatable("nitrogenium.tool_guard.stopped", held.getHoverName(), held.getMaxDamage() - held.getDamageValue()).withStyle(ChatFormatting.GOLD));
 		}
 		return true;
 	}

@@ -95,7 +95,7 @@ final class MapArt {
 		float sd = arrowSd(x, y);
 		int out = cover(sd - 0.8f, px, 0xF0050A12);
 		float t = Math.max(0f, Math.min(1f, (y + 5f) / 10f));
-		int body = 0xFF000000 | MapPainter.mix(0xFFFFFF, 0x7DD3FC, t * 0.85f);
+		int body = 0xFF000000 | MapPainter.mix(0xFFFFFF, dev.nitrogenium.gui.cryo.CryoTheme.ICE & 0xFFFFFF, t * 0.85f);
 		// fold line down the middle: right half a little darker, reads as 3D
 		if (x > 0.05f) body = 0xFF000000 | MapPainter.mix(body & 0xFFFFFF, 0x38BDF8, 0.35f);
 		return over(out, cover(sd, px, body));

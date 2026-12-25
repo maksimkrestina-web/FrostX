@@ -246,6 +246,13 @@ public final class GlState {
 		GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
 	}
 
+	/** The next draws lie over the target as thickly as their alpha says, until {@link #replace}. */
+	public static void over() {
+		capsChanged = true;
+		GL11.glEnable(GL11.GL_BLEND);
+		org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
+	}
+
 	public static void replace() {
 		GL11.glDisable(GL11.GL_BLEND);
 		GlStateCache.restoreBlendFunc();

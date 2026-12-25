@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
  * (0, 0); {@link #begin} moves and scales them, {@link #end} restores the matrix.
  */
 public final class HudLayout {
-	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY, EFFECTS, MINIMAP, COMPASS, PICKUPS, FLIGHT }
+	public enum Panel { TELEMETRY, INFO, LOOK_AT, DURABILITY, EFFECTS, MINIMAP, COMPASS, PICKUPS, FLIGHT, KEYS }
 
 	/** True while the panel editor is open: empty panels show sample content. */
 	public static boolean editing;
@@ -42,9 +42,29 @@ public final class HudLayout {
 		return ((int) Math.round(a * Math.min(1.0, o / 0.7)) << 24) | (argb & 0xFFFFFF);
 	}
 
+	/** How far the panels that have no place of their own reach: down at the left edge, down at the right edge, up from the lower right corner. */
+	private static int left, right, corner;
+
 	/** Called once per HUD frame before the panels. */
 	public static void newFrame() {
 		frame++;
+		left = right = corner = 4;
+	}
+
+	/** The next free height at the left or right edge, not above {@code wish}, for a panel that is {@code h} high on the screen. */
+	public static int down(Panel panel, boolean atRight, int wish, int h) {
+		int y = Math.max(atRight ? right : left, wish);
+		if (isCustom(panel)) return y;
+		if (atRight) right = y + h + 3;
+		else left = y + h + 3;
+		return y;
+	}
+
+	/** The same from the lower right corner upwards: how far from the bottom. The panel may be null. */
+	public static int up(Panel panel, int wish, int h) {
+		int y = Math.max(corner, wish);
+		if (panel == null || !isCustom(panel)) corner = y + h + 3;
+		return y;
 	}
 
 	/**

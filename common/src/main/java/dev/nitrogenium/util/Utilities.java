@@ -1,124 +1,88 @@
 package dev.nitrogenium.util;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import dev.nitrogenium.util.hud.DangerGlow;
+import dev.nitrogenium.util.hud.HudPanels;
+import dev.nitrogenium.util.hud.PickupLog;
+import dev.nitrogenium.util.inv.ContainerTooltip;
+import dev.nitrogenium.util.inv.InventoryTweaks;
+import dev.nitrogenium.util.tool.AutoSprint;
+import dev.nitrogenium.util.tool.AutoTool;
+import dev.nitrogenium.util.tool.DropGuard;
+import dev.nitrogenium.util.tool.Reminders;
+import dev.nitrogenium.util.view.FreeLook;
+import dev.nitrogenium.util.view.ViewKeys;
+import dev.nitrogenium.util.view.Zoom;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/** Key bindings and per-frame state of the quality-of-life utilities. */
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/** All utilities in one place: their keys, what they do every tick, and what they forget when a world is left. */
 public final class Utilities {
-	private static KeyMapping zoomKey;
-	private static KeyMapping freelookKey;
-	private static KeyMapping fullbrightKey;
-	private static KeyMapping infoHudKey;
-	private static KeyMapping hideWeatherKey;
-	private static KeyMapping lightOverlayKey;
-	private static KeyMapping chunkBordersKey;
-	private static KeyMapping compassKey, autoToolKey;
-	private static boolean zoomToggled;
-	private static boolean freelookToggled;
+	/** A key that switches something on and off. {@code quiet}: one sees at once whether it is on. */
+	private record Switch(KeyMapping key, String option, boolean quiet, Predicate<NitrogeniumConfig> is, Consumer<NitrogeniumConfig> turn) {
+	}
+
+	private interface Tick {
+		void tick(Minecraft client);
+	}
+
+	private static Switch[] switches = {};
+	private static final Tick[] TICKS = {Reminders::onTick, DangerGlow::onTick, AutoTool::onTick, DropGuard::onTick, PickupLog::onTick, MemoryGuard::onTick, InventoryTweaks::onTick, AutoSprint::onTick,
+			dev.nitrogenium.util.shots.Shots::onTick};
 
 	private Utilities() {
 	}
 
 	public static void registerKeys(KeyMapping.Category category) {
-		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				// Z: C is vanilla's "save hotbar activator" (creative). Players who already bound zoom keep their key.
-				"key.nitrogenium.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
-		freelookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
-		fullbrightKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.fullbright", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		infoHudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.info_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		hideWeatherKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.hide_weather", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		lightOverlayKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.light_overlay", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, category));
-		chunkBordersKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.nitrogenium.chunk_borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		compassKey = Ui.unboundKey("key.nitrogenium.compass", category);
-		autoToolKey = Ui.unboundKey("key.nitrogenium.auto_tool", category);
+		ViewKeys.register(category);
+		switches = new Switch[]{
+				new Switch(Ui.unboundKey("key.nitrogenium.fullbright", category), "fullbright", false, c -> c.fullbright, c -> c.fullbright = !c.fullbright),
+				new Switch(Ui.unboundKey("key.nitrogenium.info_hud", category), "info_hud", true, c -> c.infoHud, c -> c.infoHud = !c.infoHud),
+				new Switch(Ui.unboundKey("key.nitrogenium.hide_weather", category), "hide_weather", false, c -> c.hideWeather, c -> c.hideWeather = !c.hideWeather),
+				new Switch(Ui.key("key.nitrogenium.light_overlay", GLFW.GLFW_KEY_F7, category), "light_overlay", false, c -> c.lightOverlay, c -> c.lightOverlay = !c.lightOverlay),
+				new Switch(Ui.unboundKey("key.nitrogenium.chunk_borders", category), "chunk_borders", false, c -> c.chunkBorders, c -> c.chunkBorders = !c.chunkBorders),
+				new Switch(Ui.unboundKey("key.nitrogenium.compass", category), "compass_bar", true, c -> c.compassBar, c -> c.compassBar = !c.compassBar),
+				new Switch(Ui.unboundKey("key.nitrogenium.auto_tool", category), "auto_tool", false, c -> c.autoTool, c -> c.autoTool = !c.autoTool),
+				new Switch(Ui.unboundKey("key.nitrogenium.theme", category), "theme", true, c -> c.theme, c -> c.theme = !c.theme)};
 	}
 
-	public static KeyMapping zoomKey() {
-		return zoomKey;
-	}
-
-	public static KeyMapping freelookKey() {
-		return freelookKey;
-	}
-
-	/** Client tick: toggles. */
 	public static void onTick(Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		while (zoomKey.consumeClick()) {
-			if (cfg.zoomToggle) zoomToggled = !zoomToggled;
+		for (Switch s : switches) {
+			while (s.key.consumeClick()) {
+				s.turn.accept(cfg);
+				NitrogeniumConfig.save();
+				if (!s.quiet) say(client, s.option, s.is.test(cfg));
+			}
 		}
-		while (freelookKey.consumeClick()) {
-			if (cfg.freelookToggle) freelookToggled = !freelookToggled;
-		}
-		while (fullbrightKey.consumeClick()) {
-			cfg.fullbright = !cfg.fullbright;
-			announce(client, "nitrogenium.option.fullbright", cfg.fullbright);
-			NitrogeniumConfig.save();
-		}
-		while (infoHudKey.consumeClick()) {
-			cfg.infoHud = !cfg.infoHud;
-			NitrogeniumConfig.save();
-		}
-		while (lightOverlayKey.consumeClick()) {
-			cfg.lightOverlay = !cfg.lightOverlay;
-			announce(client, "nitrogenium.option.light_overlay", cfg.lightOverlay);
-			NitrogeniumConfig.save();
-		}
-		while (chunkBordersKey.consumeClick()) {
-			cfg.chunkBorders = !cfg.chunkBorders;
-			announce(client, "nitrogenium.option.chunk_borders", cfg.chunkBorders);
-			NitrogeniumConfig.save();
-		}
-		while (compassKey.consumeClick()) {
-			cfg.compassBar = !cfg.compassBar;
-			NitrogeniumConfig.save();
-		}
-		while (autoToolKey.consumeClick()) {
-			cfg.autoTool = !cfg.autoTool;
-			announce(client, "nitrogenium.option.auto_tool", cfg.autoTool);
-			NitrogeniumConfig.save();
-		}
-		while (hideWeatherKey.consumeClick()) {
-			cfg.hideWeather = !cfg.hideWeather;
-			announce(client, "nitrogenium.option.hide_weather", cfg.hideWeather);
-			NitrogeniumConfig.save();
-		}
-		if (client.player == null) {
-			zoomToggled = false;
-			freelookToggled = false;
-		}
+		ViewKeys.onTick(client);
+		for (Tick t : TICKS) t.tick(client);
 	}
 
-	/** Start of every frame (render thread). */
+	private static void say(Minecraft client, String option, boolean on) {
+		Ui.overlay(client, Component.translatable("nitrogenium.toggle.message", Component.translatable("nitrogenium.option." + option),
+				Component.translatable(on ? "options.on" : "options.off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED)));
+	}
+
+	/** Beginning of every frame, render thread. */
 	public static void onFrame(Minecraft client) {
 		dev.nitrogenium.bench.Benchmark.onFrame(client);
-		if (zoomKey == null) return;
-		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		boolean inGame = client.player != null && client.screen == null;
-		if (!cfg.zoomToggle) zoomToggled = false;
-		if (!cfg.freelookToggle) freelookToggled = false;
-		boolean zoom = client.player != null && (cfg.zoomToggle ? zoomToggled : inGame && zoomKey.isDown());
-		boolean look = client.player != null && (cfg.freelookToggle ? freelookToggled : inGame && freelookKey.isDown());
-		Zoom.update(zoom);
-		FreeLook.update(client, look);
+		ViewKeys.onFrame(client);
 	}
 
-	private static void announce(Minecraft client, String key, boolean on) {
-		if (client.gui == null) return;
-		Component state = Component.translatable(on ? "options.on" : "options.off")
-				.withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED);
-		client.gui.setOverlayMessage(Component.translatable("nitrogenium.toggle.message", Component.translatable(key), state), false);
+	/** Leaving the world: nothing of it is kept. */
+	public static void leave(Minecraft client) {
+		HudPanels.reset();
+		Zoom.reset();
+		FreeLook.reset(client);
+		AutoTool.reset();
+		InventoryTweaks.reset();
+		ContainerTooltip.reset();
 	}
 }

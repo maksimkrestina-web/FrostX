@@ -2,8 +2,8 @@ package dev.nitrogenium.mixin.util;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.nitrogenium.util.FreeLook;
-import dev.nitrogenium.util.Zoom;
+import dev.nitrogenium.util.view.FreeLook;
+import dev.nitrogenium.util.view.Zoom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;

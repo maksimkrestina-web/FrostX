@@ -1,12 +1,15 @@
 package dev.nitrogenium.util.hud;
 
+import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.gui.hud.Card;
+import dev.nitrogenium.gui.hud.Glyph;
 import dev.nitrogenium.gui.hud.HudLayout;
 import dev.nitrogenium.util.Ui;
-import java.util.Locale;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,17 +17,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/**
- * Elytra panel, only while gliding: speed, height above the ground, dive angle, how long the wings
- * still last (they lose one point per second of flight; Unbreaking makes it last longer) and the
- * rockets left. Texts are made five times per second, not every frame.
- */
+import java.util.Locale;
+
+/** Only while gliding: speed, height above the ground, where the nose points, how long the wings last and how many rockets are left. */
 public final class FlightPanel {
-	private static final int LINES = 4, H = LINES * 10 + 6;
-	private static final Component[] TEXT = new Component[LINES];
-	private static final int[] COLOR = new int[LINES];
-	private static long built;
-	private static int width;
+	private static final int GREEN = 0xFF6EDC9A, RED = 0xFFFF6B78, WARM = 0xFFF7C35F;
+	private static final Card CARD = new Card(HudLayout.Panel.FLIGHT);
+	private static long looked;
+	private static double fast;
 
 	private FlightPanel() {
 	}
@@ -35,58 +35,44 @@ public final class FlightPanel {
 	}
 
 	public static void render(GuiGraphics c, Minecraft client) {
-		boolean flying = client.player.isFallFlying();
-		if (!flying && !HudLayout.editing) return;
+		boolean on = NitrogeniumConfig.get().flightHud && (client.player.isFallFlying() || HudLayout.editing);
 		long now = System.currentTimeMillis();
-		if (now - built >= 200 || TEXT[0] == null) {
-			built = now;
-			build(client);
+		if (on && now - looked >= 100) {
+			looked = now;
+			fill(client, client.player);
+			CARD.done(client.font);
 		}
-		Font font = client.font;
-		int defX = c.guiWidth() / 2 + 60, defY = c.guiHeight() / 2 - HudLayout.scaled(H) / 2;
-		HudLayout.begin(c, HudLayout.Panel.FLIGHT, defX, defY, width, H);
-		CryoTheme.glass(c, 0, 0, width, H, HudLayout.bg(0x8C0B1017), HudLayout.border(CryoTheme.BORDER));
-		for (int i = 0; i < LINES; i++) Ui.text(c, font, TEXT[i], 5, 4 + i * 10, COLOR[i], true);
-		HudLayout.end(c);
+		if (!CARD.step(on)) {
+			fast = 0;
+			return;
+		}
+		CARD.draw(c, client.font, c.guiWidth() / 2 + 60, (c.guiHeight() - HudLayout.scaled(CARD.height())) / 2);
 	}
 
-	private static void build(Minecraft client) {
-		var p = client.player;
-		double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
-		double speed = Math.sqrt(dx * dx + dy * dy + dz * dz) * 20;
-		line(0, 0xFFE0F2FE, "nitrogenium.flight.speed", String.format(Locale.ROOT, "%.0f", speed));
-		String fast = dev.nitrogenium.egg.Eggs.speed(speed);
-		if (fast != null) {
-			TEXT[0] = Component.literal(fast);
-			COLOR[0] = 0xFFFFA23A;
-		}
-		int ground = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ());
-		int above = (int) Math.floor(p.getY()) - ground;
-		// heading down with less than two seconds to the ground
+	private static void fill(Minecraft client, LocalPlayer p) {
+		double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo, speed = Math.sqrt(dx * dx + dy * dy + dz * dz) * 20;
+		fast = Math.max(fast * 0.999, Math.max(30, speed));
+		String egg = dev.nitrogenium.egg.Eggs.speed(speed);
+		CARD.clear().line(Glyph.SPEED, egg != null ? 0xFFFFA23A : CryoTheme.ICE, egg != null ? Component.literal(egg) : Component.translatable("nitrogenium.flight.speed", String.format(Locale.ROOT, "%.0f", speed)))
+				.bar((float) (speed / fast), egg != null ? 0xFFFFA23A : 0xFF000000 | CryoTheme.ICE);
+		int above = (int) Math.floor(p.getY()) - client.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ());
+		// on its way down, with less than two seconds to the ground
 		boolean low = dy < -0.2 && above >= 0 && above < -dy * 40;
-		line(1, low ? 0xFFFF5A5A : 0xFFE0F2FE, "nitrogenium.flight.height", Integer.toString(above));
-		line(2, 0xFFE0F2FE, "nitrogenium.flight.angle", String.format(Locale.ROOT, "%+.0f\u00b0", -p.getXRot()));
+		CARD.line(low ? Glyph.WARN : Glyph.PIN, low ? RED : CryoTheme.ICE, Component.translatable("nitrogenium.flight.height", above).withStyle(low ? ChatFormatting.RED : ChatFormatting.WHITE));
+		float nose = -p.getXRot();
+		CARD.line(nose >= 0 ? Glyph.UP : Glyph.DOWN, CryoTheme.ICE, Component.translatable("nitrogenium.flight.angle", String.format(Locale.ROOT, "%+.0f\u00b0", nose)));
 		ItemStack wings = p.getItemBySlot(EquipmentSlot.CHEST);
-		int left = wings.isDamageableItem() ? Math.max(0, wings.getMaxDamage() - wings.getDamageValue() - 1) : 0;
+		int most = Math.max(1, wings.getMaxDamage() - 1), left = wings.isDamageableItem() ? Math.max(0, most - wings.getDamageValue()) : 0, color = left < 30 ? RED : left < 90 ? WARM : GREEN;
+		// they lose a point each second, with Unbreaking they last longer
+		CARD.line(Glyph.WINGS, color, Component.literal(time(left))).bar((float) left / most, color);
 		Inventory inv = p.getInventory();
 		int rockets = 0;
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack s = inv.getItem(i);
-			if (s.is(Items.FIREWORK_ROCKET)) rockets += s.getCount();
-		}
-		TEXT[3] = Component.translatable("nitrogenium.flight.wings", time(left), rockets);
-		// grows with the longest line, never shrinks and jitters while numbers change
-		for (Component t : TEXT) width = Math.max(width, client.font.width(t) + 10);
-		COLOR[3] = left < 30 ? 0xFFFF5A5A : left < 90 ? 0xFFF2C14E : 0xFF7CE38B;
-	}
-
-	private static void line(int i, int color, String key, String value) {
-		TEXT[i] = Component.translatable(key, value);
-		COLOR[i] = color;
+		for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(Items.FIREWORK_ROCKET)) rockets += inv.getItem(i).getCount();
+		CARD.line(Glyph.ROCKET, rockets == 0 ? RED : WARM, Component.literal(rockets + ""));
 	}
 
 	public static void reset() {
-		TEXT[0] = null;
-		width = 0;
+		CARD.forget();
+		fast = 0;
 	}
 }

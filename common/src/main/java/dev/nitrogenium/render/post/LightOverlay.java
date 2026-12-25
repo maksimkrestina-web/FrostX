@@ -4,8 +4,7 @@ import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import dev.nitrogenium.gui.cryo.CryoTheme;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
@@ -14,394 +13,261 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
+import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Light overlay: a cross on every block top where hostile mobs can spawn (block light 0 since
- * 1.18). Red: dark at any time. Yellow: lit only by the sky, so mobs spawn there at night.
- * The scan runs on the client tick every half second; drawing is one small raw-GL pass into the
- * world framebuffer with depth test, right after the world (before the hand), state saved and
- * restored like the built-in shaders.
+ * Marks on the ground where monsters can appear (no lamp reaches there): red ones at any time, yellow ones only at night. And the
+ * edges of chunks as lines.
  * <p>
- * Spawn spots are cached per 16x16x16 section and per block layer of it. A section is scanned again
- * only when it was rebuilt (blocks or light changed there or next to it: {@link #markSectionDirty},
- * called from the chunk upload) or after {@link #REFRESH_TICKS} as a safety net (sections that hold
- * only air are never rebuilt, and the light of their neighbours can still change). Walking around
- * only scans the layers that come into range, so standing or walking in a lit base costs next to
- * nothing instead of ~16 000 block checks twice a second. At most {@link #CELL_BUDGET} cells are
- * scanned per scan tick, nearest sections first.
+ * Around the player there are some 850 columns of blocks. Every tick looks through {@link #SLICE} of them, the nearest first and then
+ * all over again, so the work is spread evenly and a new torch is seen within half a second. What was found is kept as bits, by
+ * height, and only if it has changed the marks are made anew. They are drawn right after the world, before the hand, into its picture.
  */
 public final class LightOverlay {
-	private static final int RADIUS = 16, UP = 6, DOWN = 12;
-	private static final float W = 0.045f, INSET = 0.18f, LIFT = 0.02f, LINE = 0.035f;
+	private static final int REACH = 16, UP = 6, DOWN = 12, HEIGHTS = UP + DOWN + 1, RING = 40, SLICE = 128;
+	/** x, y, z, place across and along the mark, whether it is a line, colour and strength. */
+	private static final int STRIDE = 10;
 
-	// geometry of the last scan; reused between scans (render thread: client ticks run on it too)
-	private static final FloatList RED = new FloatList(), YELLOW = new FloatList(), ICE = new FloatList(), VIOLET = new FloatList();
-	private static final Matrix4f VIEW_PROJ = new Matrix4f();
-	private static final float[] VIEW_PROJ_ARRAY = new float[16];
-	private static int redVerts, yellowVerts, iceVerts, violetVerts;
-	private static int originX, originY, originZ;
-	private static int ticks;
-	private static boolean dirty;
+	/** The columns by distance, x and z from the player. */
+	private static final byte[] WAY;
 
-	// ---------------------------------------------------------------- spawn spot cache
-	/** A cached section is checked again after this many ticks even without a rebuild (10 s). */
-	private static final int REFRESH_TICKS = 200;
-	/** Block cells checked per scan tick at most (one section layer is 256). */
-	private static final int CELL_BUDGET = 24_576;
-	/** Cached sections are dropped once they are this many sections outside the scan window. */
-	private static final int EVICT_MARGIN = 2;
-	private static final Long2ObjectOpenHashMap<SectionSpots> CACHE = new Long2ObjectOpenHashMap<>();
-	/** Sections rebuilt since their last scan (only keys present in {@link #CACHE}). */
-	private static final LongOpenHashSet DIRTY = new LongOpenHashSet();
-	private static int cacheWorld;
-	private static long tickClock;
-	// scan window of the last spot update and whether the drawn spots changed since
-	private static int lastOriginX = Integer.MIN_VALUE, lastOriginY, lastOriginZ;
-	private static boolean spotsChanged;
-	private static boolean lastSpawn, lastChunks;
-	// reused per scan: sections of the window, ordered nearest first
-	private static final long[] ORDER_KEYS = new long[64];
-	private static final int[] ORDER_DIST = new int[64];
-
-	/** Spawn spots of one section: packed local x | y << 4 | z << 8 | yellow << 12. */
-	private static final class SectionSpots {
-		int[] spots = new int[16];
-		int count;
-		/** Bit per local block layer (0..15) that has been scanned. */
-		int layers;
-		long scannedAt;
-
-		void add(int packed) {
-			if (count == spots.length) spots = java.util.Arrays.copyOf(spots, count * 2);
-			spots[count++] = packed;
-		}
-
-		/** Drops the spots of the given layers (bit mask), keeps the others. */
-		void removeLayers(int mask) {
-			int n = 0;
-			for (int i = 0; i < count; i++) {
-				int sp = spots[i];
-				if ((mask & (1 << ((sp >> 4) & 15))) == 0) spots[n++] = sp;
-			}
-			count = n;
+	static {
+		int n = 0;
+		int[] all = new int[(REACH * 2 + 1) * (REACH * 2 + 1)];
+		for (int x = -REACH; x <= REACH; x++) for (int z = -REACH; z <= REACH; z++) if (x * x + z * z <= REACH * REACH) all[n++] = x * x + z * z << 16 | x + REACH << 8 | z + REACH;
+		Arrays.sort(all, 0, n);
+		WAY = new byte[n * 2];
+		for (int i = 0; i < n; i++) {
+			WAY[i * 2] = (byte) ((all[i] >> 8 & 255) - REACH);
+			WAY[i * 2 + 1] = (byte) ((all[i] & 255) - REACH);
 		}
 	}
 
-	private static long key(int sx, int sy, int sz) {
-		return ((long) (sx & 0x3FFFFF) << 42) | ((long) (sz & 0x3FFFFF) << 20) | (sy & 0xFFFFF);
-	}
+	/** What is known, by place modulo {@link #RING}: which column, its lowest height, and a bit for each height: dark always, dark at night. */
+	private static final long[] COLUMN = new long[RING * RING];
+	private static final int[] LOW = new int[RING * RING], DARK = new int[RING * RING], NIGHT = new int[RING * RING];
 
-	/**
-	 * A chunk section was rebuilt (render thread, from the chunk upload): blocks or light changed in
-	 * it. It and its neighbours are scanned again: a torch lights the sections around it, and the
-	 * cell a mob would stand in can lie in the section above the ground it stands on.
-	 */
-	public static void markSectionDirty(long sectionPos) {
-		if (CACHE.isEmpty()) return;
-		int sx = SectionPos.x(sectionPos), sy = SectionPos.y(sectionPos), sz = SectionPos.z(sectionPos);
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dy = -1; dy <= 1; dy++) {
-				for (int dz = -1; dz <= 1; dz++) {
-					long k = key(sx + dx, sy + dy, sz + dz);
-					if (CACHE.containsKey(k)) DIRTY.add(k);
-				}
-			}
-		}
-	}
+	private static int next, waited;
+	private static ClientLevel world;
+	private static boolean stale, lastSpawn, lastChunks;
+	private static int madeX, madeY, madeZ;
 
-	private static void clearCache() {
-		CACHE.clear();
-		CACHE.trim();
-		DIRTY.clear();
-		DIRTY.trim();
-		lastOriginX = Integer.MIN_VALUE; // the next scan rebuilds the geometry
-	}
-
+	private static float[] data = new float[4096];
+	private static int size, vertices;
+	private static boolean send;
+	private static FloatBuffer staging;
 	private static GlProgram program;
 	private static int vao, vbo, fbo;
 	private static boolean broken;
-	private static FloatBuffer staging;
-	private static int stagingFloats;
+	private static final Matrix4f VIEW_PROJ = new Matrix4f();
+	private static final float[] MATRIX = new float[16];
 
 	private LightOverlay() {
 	}
 
-	// ---------------------------------------------------------------- scan (client tick)
+	// ---------------------------------------------------------------- looking for dark places
 
 	public static void onTick(Minecraft client) {
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		boolean spawn = cfg.lightOverlay, chunks = cfg.chunkBorders;
-		if ((!spawn && !chunks) || client.level == null || client.player == null) {
-			redVerts = yellowVerts = iceVerts = violetVerts = 0;
-			if (!CACHE.isEmpty()) clearCache();
-			lastOriginX = Integer.MIN_VALUE; // turned on again later: rebuild at once
+		if (!spawn && !chunks || client.level == null || client.player == null) {
+			if (world != null) reset();
 			return;
 		}
-		tickClock++;
-		if (++ticks % 10 != 0) return;
-		ClientLevel world = client.level;
-		int worldId = System.identityHashCode(world);
-		if (worldId != cacheWorld) {
-			clearCache();
-			cacheWorld = worldId;
+		if (world != client.level) {
+			reset();
+			world = client.level;
 		}
-		BlockPos center = client.player.blockPosition();
-		int ox = center.getX(), oy = center.getY(), oz = center.getZ();
-		boolean moved = ox != lastOriginX || oy != lastOriginY || oz != lastOriginZ;
-		originX = ox;
-		originY = oy;
-		originZ = oz;
-		boolean rebuild = moved || spawn != lastSpawn || chunks != lastChunks;
-		if (spawn) {
-			updateSpawnCache(world);
-			rebuild |= spotsChanged;
-		} else if (!CACHE.isEmpty()) {
-			clearCache();
-		}
-		// nothing new (same block, same spots, same settings): the uploaded buffer stays as it is
-		if (!rebuild) return;
+		BlockPos at = client.player.blockPosition();
+		int px = at.getX(), py = at.getY(), pz = at.getZ();
+		if (spawn) look(px, py, pz);
+		waited++;
+		boolean moved = px != madeX || py != madeY || pz != madeZ || spawn != lastSpawn || chunks != lastChunks;
+		// not at every step of somebody who runs
+		if (!moved && !stale || waited < 4) return;
+		waited = 0;
+		stale = false;
 		lastSpawn = spawn;
 		lastChunks = chunks;
-		lastOriginX = ox;
-		lastOriginY = oy;
-		lastOriginZ = oz;
-		spotsChanged = false;
-		RED.clear();
-		YELLOW.clear();
-		ICE.clear();
-		VIOLET.clear();
-		if (spawn) emitSpawns(RED, YELLOW);
-		if (chunks) chunkBorders(ICE, VIOLET);
-		redVerts = RED.n / 3;
-		yellowVerts = YELLOW.n / 3;
-		iceVerts = ICE.n / 3;
-		violetVerts = VIOLET.n / 3;
-		dirty = true;
+		madeX = px;
+		madeY = py;
+		madeZ = pz;
+		size = 0;
+		if (spawn) marks();
+		if (chunks) borders();
+		vertices = size / STRIDE;
+		send = true;
 	}
 
-	/** Leaving the world: give back the scan buffers (they grow with the busiest scan seen). */
-	public static void reset() {
-		redVerts = yellowVerts = iceVerts = violetVerts = 0;
-		clearCache();
-		cacheWorld = 0;
-		RED.shrink();
-		YELLOW.shrink();
-		ICE.shrink();
-		VIOLET.shrink();
-		dirty = true;
+	private static int ring(int x, int z) {
+		return Math.floorMod(x, RING) * RING + Math.floorMod(z, RING);
 	}
 
-	/**
-	 * Brings the cached spots of every section in the scan window up to date, nearest sections first,
-	 * within {@link #CELL_BUDGET}. Sets {@link #spotsChanged} when any section was (re)scanned.
-	 */
-	private static void updateSpawnCache(ClientLevel world) {
-		int minSx = (originX - RADIUS) >> 4, maxSx = (originX + RADIUS) >> 4;
-		int minSz = (originZ - RADIUS) >> 4, maxSz = (originZ + RADIUS) >> 4;
-		int minY = originY - DOWN, maxY = originY + UP;
-		int minSy = minY >> 4, maxSy = maxY >> 4;
-		int psx = originX >> 4, psy = originY >> 4, psz = originZ >> 4;
+	private static long column(int x, int z) {
+		return (long) x << 32 | z & 0xffffffffL;
+	}
 
-		// forget sections far outside the window (memory stays bounded however far the player walks)
-		if (CACHE.size() > 48) {
-			var it = CACHE.long2ObjectEntrySet().fastIterator();
-			while (it.hasNext()) {
-				long k = it.next().getLongKey();
-				int sx = (int) (k >> 42), sz = (int) (k << 22 >> 42), sy = (int) (k << 44 >> 44);
-				if (sx < minSx - EVICT_MARGIN || sx > maxSx + EVICT_MARGIN || sz < minSz - EVICT_MARGIN || sz > maxSz + EVICT_MARGIN
-						|| sy < minSy - EVICT_MARGIN || sy > maxSy + EVICT_MARGIN) {
-					it.remove();
-					DIRTY.remove(k);
-				}
-			}
-		}
-
-		// window sections, nearest to the player's section first (insertion sort, at most 4 x 4 x 3)
-		int n = 0;
-		for (int sx = minSx; sx <= maxSx; sx++) {
-			for (int sz = minSz; sz <= maxSz; sz++) {
-				// skip columns the scan circle does not reach
-				int nx = Math.max(sx * 16, Math.min(originX, sx * 16 + 15)) - originX;
-				int nz = Math.max(sz * 16, Math.min(originZ, sz * 16 + 15)) - originZ;
-				if (nx * nx + nz * nz > RADIUS * RADIUS) continue;
-				for (int sy = minSy; sy <= maxSy && n < ORDER_KEYS.length; sy++) {
-					int d = (sx - psx) * (sx - psx) + (sy - psy) * (sy - psy) + (sz - psz) * (sz - psz);
-					int i = n++;
-					while (i > 0 && ORDER_DIST[i - 1] > d) {
-						ORDER_DIST[i] = ORDER_DIST[i - 1];
-						ORDER_KEYS[i] = ORDER_KEYS[i - 1];
-						i--;
+	private static void look(int px, int py, int pz) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		int low = py - DOWN;
+		for (int n = 0; n < SLICE; n++) {
+			if (next >= WAY.length / 2) next = 0;
+			int x = px + WAY[next * 2], z = pz + WAY[next * 2 + 1];
+			next++;
+			int dark = 0, night = 0;
+			BlockState ground = world.getBlockState(pos.set(x, low - 1, z));
+			for (int h = 0; h < HEIGHTS; h++) {
+				pos.set(x, low + h, z);
+				BlockState here = world.getBlockState(pos);
+				if (!ground.isAir() && here.getFluidState().isEmpty() && (here.isAir() || here.getCollisionShape(world, pos).isEmpty()) && world.getBrightness(LightLayer.BLOCK, pos) == 0) {
+					pos.setY(low + h - 1);
+					if (ground.isFaceSturdy(world, pos, Direction.UP) && ground.isValidSpawn(world, pos, EntityType.ZOMBIE)) {
+						pos.setY(low + h);
+						if (world.getBrightness(LightLayer.SKY, pos) > 0) night |= 1 << h;
+						else dark |= 1 << h;
 					}
-					ORDER_DIST[i] = d;
-					ORDER_KEYS[i] = key(sx, sy, sz);
 				}
+				ground = here;
 			}
-		}
-
-		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(), below = new BlockPos.MutableBlockPos();
-		int budget = CELL_BUDGET;
-		for (int i = 0; i < n && budget > 0; i++) {
-			long k = ORDER_KEYS[i];
-			int sx = (int) (k >> 42), sz = (int) (k << 22 >> 42), sy = (int) (k << 44 >> 44);
-			int baseY = sy << 4;
-			// layers of this section inside the vertical window
-			int ly0 = Math.max(0, minY - baseY), ly1 = Math.min(15, maxY - baseY);
-			if (ly0 > ly1) continue;
-			int want = ((1 << (ly1 + 1)) - 1) & ~((1 << ly0) - 1);
-			SectionSpots sec = CACHE.get(k);
-			boolean stale = sec != null && (DIRTY.contains(k) || tickClock - sec.scannedAt > REFRESH_TICKS);
-			int todo;
-			if (sec == null) {
-				sec = new SectionSpots();
-				CACHE.put(k, sec);
-				todo = want;
-			} else if (stale) {
-				todo = want;
-			} else {
-				todo = want & ~sec.layers;
-			}
-			if (todo == 0) continue;
-			if (stale) {
-				// the whole section is redone: layers outside the window are forgotten, not kept stale
-				sec.removeLayers(0xFFFF);
-				sec.layers = 0;
-				DIRTY.remove(k);
-				sec.scannedAt = tickClock;
-			} else if (sec.layers == 0) {
-				sec.scannedAt = tickClock;
-			}
-			for (int ly = 0; ly < 16; ly++) {
-				if ((todo & (1 << ly)) == 0) continue;
-				scanLayer(world, sec, sx << 4, baseY + ly, sz << 4, ly, pos, below);
-				sec.layers |= 1 << ly;
-				budget -= 256;
-			}
-			spotsChanged = true;
+			int i = ring(x, z);
+			if (COLUMN[i] == column(x, z) && LOW[i] == low && DARK[i] == dark && NIGHT[i] == night) continue;
+			COLUMN[i] = column(x, z);
+			LOW[i] = low;
+			DARK[i] = dark;
+			NIGHT[i] = night;
+			stale = true;
 		}
 	}
 
-	/** One 16 x 16 block layer of a section: spots where a mob could spawn (cell empty, ground solid, dark). */
-	private static void scanLayer(ClientLevel world, SectionSpots sec, int x0, int y, int z0, int ly,
-			BlockPos.MutableBlockPos pos, BlockPos.MutableBlockPos below) {
-		for (int lx = 0; lx < 16; lx++) {
-			for (int lz = 0; lz < 16; lz++) {
-				pos.set(x0 + lx, y, z0 + lz);
-				BlockState at = world.getBlockState(pos);
-				if (!at.getCollisionShape(world, pos).isEmpty() || !at.getFluidState().isEmpty()) continue;
-				below.set(pos.getX(), y - 1, pos.getZ());
-				BlockState ground = world.getBlockState(below);
-				if (!ground.isFaceSturdy(world, below, Direction.UP)) continue;
-				if (!ground.isValidSpawn(world, below, EntityType.ZOMBIE)) continue;
-				if (world.getBrightness(LightLayer.BLOCK, pos) > 0) continue;
-				boolean yellow = world.getBrightness(LightLayer.SKY, pos) > 0;
-				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
-			}
-		}
+	/** Leaving the world, or switched off. */
+	public static void reset() {
+		world = null;
+		vertices = size = next = 0;
+		waited = 10;
+		madeY = Integer.MIN_VALUE;
+		Arrays.fill(LOW, Integer.MIN_VALUE);
+		Arrays.fill(DARK, 0);
+		Arrays.fill(NIGHT, 0);
+		if (data.length > 4096) data = new float[4096];
 	}
 
-	/** Crosses for the cached spots inside the scan circle and height window around the player. */
-	private static void emitSpawns(FloatList r, FloatList y) {
-		int minY = originY - DOWN, maxY = originY + UP;
-		var it = CACHE.long2ObjectEntrySet().fastIterator();
-		while (it.hasNext()) {
-			var e = it.next();
-			long k = e.getLongKey();
-			SectionSpots sec = e.getValue();
-			int x0 = (int) (k >> 42) << 4, z0 = (int) (k << 22 >> 42) << 4, y0 = (int) (k << 44 >> 44) << 4;
-			for (int i = 0; i < sec.count; i++) {
-				int sp = sec.spots[i];
-				int wy = y0 + ((sp >> 4) & 15);
-				if (wy < minY || wy > maxY) continue;
-				int dx = x0 + (sp & 15) - originX, dz = z0 + ((sp >> 8) & 15) - originZ;
-				if (dx * dx + dz * dz > RADIUS * RADIUS) continue;
-				cross((sp & (1 << 12)) != 0 ? y : r, dx, wy - originY, dz);
+	// ---------------------------------------------------------------- shapes
+
+	private static void vertex(float x, float y, float z, float u, float v, float line, int rgb, float a) {
+		if (size + STRIDE > data.length) data = Arrays.copyOf(data, data.length * 2);
+		float[] d = data;
+		int i = size;
+		d[i] = x;
+		d[i + 1] = y;
+		d[i + 2] = z;
+		d[i + 3] = u;
+		d[i + 4] = v;
+		d[i + 5] = line;
+		d[i + 6] = (rgb >> 16 & 255) / 255f;
+		d[i + 7] = (rgb >> 8 & 255) / 255f;
+		d[i + 8] = (rgb & 255) / 255f;
+		d[i + 9] = a;
+		size = i + STRIDE;
+	}
+
+	/** Paler towards the edge of what is looked at, so that it does not end all at once. */
+	private static float strength(int x, int z) {
+		double far = Math.sqrt(x * x + z * z) / REACH;
+		return (float) Math.max(0, Math.min(1, (1.03 - far) * 4));
+	}
+
+	private static void marks() {
+		for (int i = 0; i < WAY.length; i += 2) {
+			int dx = WAY[i], dz = WAY[i + 1], x = madeX + dx, z = madeZ + dz, at = ring(x, z);
+			if (COLUMN[at] != column(x, z) || (DARK[at] | NIGHT[at]) == 0) continue;
+			for (int h = 0; h < HEIGHTS; h++) {
+				boolean always = (DARK[at] >> h & 1) != 0;
+				if (!always && (NIGHT[at] >> h & 1) == 0) continue;
+				int y = LOW[at] + h - madeY;
+				if (y < -DOWN || y > UP) continue;
+				mark(dx, y + 0.02f, dz, always ? CryoTheme.ROSE : CryoTheme.AMBER, strength(dx, dz));
 			}
 		}
 	}
 
-	/**
-	 * Chunk borders: the current chunk's edges as ice lines every 4 blocks of height (±16 around the
-	 * player) plus its corner posts; the corners of the eight neighbours as violet posts.
-	 */
-	private static void chunkBorders(FloatList ice, FloatList violet) {
-		int cx0 = (originX >> 4) << 4, cz0 = (originZ >> 4) << 4;
-		float x0 = cx0 - originX, z0 = cz0 - originZ, x1 = x0 + 16, z1 = z0 + 16;
-		for (int dy = -16; dy <= 16; dy += 4) {
-			float yy = dy;
-			hLine(ice, x0, z0, x1, z0, yy);
-			hLine(ice, x0, z1, x1, z1, yy);
-			hLine(ice, x0, z0, x0, z1, yy);
-			hLine(ice, x1, z0, x1, z1, yy);
-		}
-		post(ice, x0, z0, -16, 17);
-		post(ice, x1, z0, -16, 17);
-		post(ice, x0, z1, -16, 17);
-		post(ice, x1, z1, -16, 17);
-		for (int i = -1; i <= 2; i++) {
-			for (int j = -1; j <= 2; j++) {
-				boolean own = (i == 0 || i == 1) && (j == 0 || j == 1);
-				if (!own) post(violet, x0 + i * 16, z0 + j * 16, -16, 17);
+	private static void mark(float x, float y, float z, int rgb, float a) {
+		vertex(x, y, z, -1, -1, 0, rgb, a);
+		vertex(x, y, z + 1, -1, 1, 0, rgb, a);
+		vertex(x + 1, y, z + 1, 1, 1, 0, rgb, a);
+		vertex(x, y, z, -1, -1, 0, rgb, a);
+		vertex(x + 1, y, z + 1, 1, 1, 0, rgb, a);
+		vertex(x + 1, y, z, 1, -1, 0, rgb, a);
+	}
+
+	/** The chunk one is in: its four walls as a grid that fades above and below; the corners of those around it as posts. */
+	private static void borders() {
+		int x0 = (madeX >> 4 << 4) - madeX, z0 = (madeZ >> 4 << 4) - madeZ, own = CryoTheme.ICE, other = CryoTheme.VIOLET;
+		// at whole heights: so one sees where a section of the world begins
+		int first = Math.floorDiv(madeY - 14, 4) * 4 - madeY;
+		for (int y = first; y <= 18; y += 4) {
+			float a = 1f - Math.abs(y - 1) / 20f;
+			boolean section = (y + madeY & 15) == 0;
+			if (a <= 0f) continue;
+			a *= section ? 1f : 0.45f;
+			for (int side = 0; side < 4; side++) {
+				float ax = x0 + (side == 1 ? 16 : 0), az = z0 + (side == 3 ? 16 : 0), bx = side < 2 ? ax : x0 + 16, bz = side < 2 ? z0 + 16 : az;
+				strip(ax, y, az, bx, y, bz, 0, 1, 0, section ? 0.07f : 0.045f, own, a, a);
 			}
 		}
+		for (int i = 0; i <= 16; i += 4) {
+			boolean corner = i == 0 || i == 16;
+			for (int side = 0; side < 4; side++) {
+				if (corner && side > 1) continue;
+				float x = side == 0 ? x0 : side == 1 ? x0 + 16 : x0 + i, z = side < 2 ? z0 + i : side == 2 ? z0 : z0 + 16;
+				post(x, z, corner ? 0.08f : 0.045f, own, corner ? 1f : 0.45f);
+			}
+		}
+		for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) if (i < 0 || i > 1 || j < 0 || j > 1) post(x0 + i * 16, z0 + j * 16, 0.08f, other, 0.8f);
 	}
 
-	/** Horizontal line in a vertical wall plane (thin strip, visible from both sides). */
-	private static void hLine(FloatList out, float x0, float z0, float x1, float z1, float y) {
-		float a = y - LINE, b = y + LINE;
-		out.tri(x0, a, z0, x1, a, z1, x1, b, z1);
-		out.tri(x0, a, z0, x1, b, z1, x0, b, z0);
+	private static void post(float x, float z, float wide, int rgb, float a) {
+		strip(x, 1, z, x, 20, z, 1, 0, 0, wide, rgb, a, 0f);
+		strip(x, 1, z, x, -18, z, 1, 0, 0, wide, rgb, a, 0f);
+		strip(x, 1, z, x, 20, z, 0, 0, 1, wide, rgb, a, 0f);
+		strip(x, 1, z, x, -18, z, 0, 0, 1, wide, rgb, a, 0f);
 	}
 
-	/** Vertical post: two crossing thin strips. */
-	private static void post(FloatList out, float x, float z, float y0, float y1) {
-		float w = LINE * 1.4f;
-		out.tri(x - w, y0, z, x + w, y0, z, x + w, y1, z);
-		out.tri(x - w, y0, z, x + w, y1, z, x - w, y1, z);
-		out.tri(x, y0, z - w, x, y0, z + w, x, y1, z + w);
-		out.tri(x, y0, z - w, x, y1, z + w, x, y1, z - w);
+	/** From one point to another, as wide as given in the direction of (wx, wy, wz) to both sides, its strength going from a to b. */
+	private static void strip(float x0, float y0, float z0, float x1, float y1, float z1, float wx, float wy, float wz, float wide, int rgb, float a, float b) {
+		wx *= wide;
+		wy *= wide;
+		wz *= wide;
+		vertex(x0 - wx, y0 - wy, z0 - wz, 0, -1, 1, rgb, a);
+		vertex(x0 + wx, y0 + wy, z0 + wz, 0, 1, 1, rgb, a);
+		vertex(x1 + wx, y1 + wy, z1 + wz, 0, 1, 1, rgb, b);
+		vertex(x0 - wx, y0 - wy, z0 - wz, 0, -1, 1, rgb, a);
+		vertex(x1 + wx, y1 + wy, z1 + wz, 0, 1, 1, rgb, b);
+		vertex(x1 - wx, y1 - wy, z1 - wz, 0, -1, 1, rgb, b);
 	}
 
-	/** Two thin diagonal quads (an X) on the top of the block below (dx, dy, dz). */
-	private static void cross(FloatList out, int dx, int dy, int dz) {
-		float y = dy + LIFT;
-		float a = INSET, b = 1f - INSET;
-		quad(out, dx + a, dz + a, dx + b, dz + b, y);
-		quad(out, dx + a, dz + b, dx + b, dz + a, y);
-	}
+	// ---------------------------------------------------------------- drawing
 
-	private static void quad(FloatList out, float x0, float z0, float x1, float z1, float y) {
-		// thin rectangle along (x0,z0)-(x1,z1), W wide
-		float lx = x1 - x0, lz = z1 - z0;
-		float len = (float) Math.sqrt(lx * lx + lz * lz);
-		float nx = -lz / len * W, nz = lx / len * W;
-		out.tri(x0 - nx, y, z0 - nz, x0 + nx, y, z0 + nz, x1 + nx, y, z1 + nz);
-		out.tri(x0 - nx, y, z0 - nz, x1 + nx, y, z1 + nz, x1 - nx, y, z1 - nz);
-	}
-
-	// ---------------------------------------------------------------- draw (render thread)
-
-	/** Right after the world is drawn. */
+	/** Render thread, right after the world. */
 	public static void render(Minecraft client, Matrix4f[] matrices) {
-		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
+		if (broken || vertices == 0) return;
 		RenderTarget fb = client.getMainRenderTarget();
 		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
-		Matrix4f proj = null, viewRot = null;
+		Matrix4f proj = null, view = null;
 		for (Matrix4f m : matrices) {
 			if (m == null) continue;
 			if (proj == null && Math.abs(m.m23() + 1f) < 1e-3f && Math.abs(m.m33()) < 1e-5f) proj = m;
-			else if (viewRot == null && Math.abs(m.m33() - 1f) < 1e-5f && Math.abs(m.m30()) + Math.abs(m.m31()) + Math.abs(m.m32()) < 1e-5f) viewRot = m;
+			else if (view == null && Math.abs(m.m33() - 1f) < 1e-5f && Math.abs(m.m30()) + Math.abs(m.m31()) + Math.abs(m.m32()) < 1e-5f) view = m;
 		}
 		if (proj == null) return;
-		Matrix4f vp = VIEW_PROJ.set(proj);
-		if (viewRot != null) vp.mul(viewRot);
+		VIEW_PROJ.set(proj);
+		if (view != null) VIEW_PROJ.mul(view);
 		var cam = client.gameRenderer.getMainCamera().position();
 		GlState.save(1);
 		try {
@@ -409,125 +275,103 @@ public final class LightOverlay {
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getColorTexture()).glId(), 0);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, ((GlTexture) fb.getDepthTexture()).glId(), 0);
-			if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				throw new IllegalStateException("light overlay framebuffer incomplete");
-			}
+			if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("no picture to draw the marks into");
 			GL11.glViewport(0, 0, fb.width, fb.height);
 			GlState.markCapsChanged();
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
+			GlState.over();
 			GL20.glUseProgram(program.id);
-			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
+			program.set("ViewProj", VIEW_PROJ.get(MATRIX));
 			program.set("Linear", dev.nitrogenium.render.light.Lighting.drawing() ? 1 : 0);
 			program.set("Table", dev.nitrogenium.render.light.LightPasses.TABLE);
-			program.set("Offset", (float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z));
+			program.set("Offset", (float) (madeX - cam.x), (float) (madeY - cam.y), (float) (madeZ - cam.z));
 			GL30.glBindVertexArray(vao);
 			GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
-			if (dirty) {
-				upload();
-				dirty = false;
+			if (send) {
+				if (staging == null || staging.capacity() < size) {
+					if (staging != null) MemoryUtil.memFree(staging);
+					staging = MemoryUtil.memAllocFloat(data.length);
+				}
+				staging.clear();
+				staging.put(data, 0, size).flip();
+				GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging, GL15.GL_DYNAMIC_DRAW);
+				send = false;
 			}
-			GL20.glEnableVertexAttribArray(0);
-			GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 12, 0L);
-			// the menu palette: rose = dangerous, amber = only at night, ice / violet = chunk lines
-			int first = 0;
-			first = drawSet(first, redVerts, 0xF43F5E);
-			first = drawSet(first, yellowVerts, 0xF59E0B);
-			first = drawSet(first, iceVerts, 0x7DD3FC);
-			drawSet(first, violetVerts, 0xA78BFA);
-			// detach: the textures belong to the game and may be recreated (resize)
+			for (int i = 0; i < 3; i++) GL20.glEnableVertexAttribArray(i);
+			GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, STRIDE * 4, 0L);
+			GL20.glVertexAttribPointer(1, 3, GL11.GL_FLOAT, false, STRIDE * 4, 12L);
+			GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, STRIDE * 4, 24L);
+			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, vertices);
+			// they belong to the game, which makes new ones when the window changes
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0);
 		} catch (Throwable t) {
 			broken = true;
-			Nitrogenium.LOGGER.error("[Nitrogenium] Light overlay disabled", t);
+			Nitrogenium.LOGGER.error("[Nitrogenium] The marks for dark places are off", t);
 			dev.nitrogenium.core.Faults.report("light_overlay");
 		} finally {
+			GlState.replace();
 			GlState.restore();
 		}
 	}
 
-	private static int drawSet(int first, int count, int rgb) {
-		if (count > 0) {
-			program.set("Color", ((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
-			GL11.glDrawArrays(GL11.GL_TRIANGLES, first, count);
-		}
-		return first + count;
-	}
-
-	private static void upload() {
-		int floats = RED.n + YELLOW.n + ICE.n + VIOLET.n;
-		if (staging == null || stagingFloats < floats) {
-			if (staging != null) MemoryUtil.memFree(staging);
-			stagingFloats = Math.max(floats, 4096);
-			staging = MemoryUtil.memAllocFloat(stagingFloats);
-		}
-		staging.clear();
-		staging.put(RED.a, 0, RED.n).put(YELLOW.a, 0, YELLOW.n).put(ICE.a, 0, ICE.n).put(VIOLET.a, 0, VIOLET.n).flip();
-		GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging, GL15.GL_DYNAMIC_DRAW);
-	}
-
 	private static void init() {
-		String vs = """
+		program = GlProgram.create("light_overlay", """
 				#version 330 core
 				layout(location = 0) in vec3 Position;
+				layout(location = 1) in vec3 Shape;
+				layout(location = 2) in vec4 Color;
 				uniform mat4 ViewProj;
 				uniform vec3 Offset;
+				out vec3 shape;
+				out vec4 color;
 				void main() {
+				    shape = Shape;
+				    color = Color;
 				    gl_Position = ViewProj * vec4(Position + Offset, 1.0);
 				}
-				""";
-		String fs = """
+				""", """
 				#version 330 core
-				uniform vec3 Color;
 				uniform int Linear;       // the shaders are on: the target holds light, not screen colours
 				uniform sampler2D Table;  // see asShown() in sky.glsl
+				in vec3 shape;
+				in vec4 color;
 				out vec4 fragColor;
+
+				// how far a point is from the way between two others
+				float way(vec2 p, vec2 a, vec2 b) {
+				    vec2 d = b - a;
+				    return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+				}
+
 				void main() {
-				    vec3 c = Color;
+				    float a;
+				    if (shape.z > 0.5) {
+				        float d = abs(shape.y);
+				        float s = max(fwidth(shape.y), 0.02);
+				        a = 1.0 - smoothstep(1.0 - min(s, 0.9), 1.0, d);
+				    } else {
+				        // a cross with round ends and a little light around it
+				        vec2 p = shape.xy;
+				        float d = min(way(p, vec2(-0.45), vec2(0.45)), way(p, vec2(-0.45, 0.45), vec2(0.45, -0.45)));
+				        float s = max(fwidth(d), 0.02);
+				        a = 1.0 - smoothstep(0.085 - s, 0.085 + s, d);
+				        a = max(a, 0.34 * exp(-d * 5.5) * (1.0 - smoothstep(0.7, 1.0, max(abs(p.x), abs(p.y)))));
+				    }
+				    a *= color.a;
+				    if (a < 0.004) discard;
+				    vec3 c = color.rgb;
 				    if (Linear == 1) {
 				        c = pow(c, vec3(2.2));
 				        c = c / (1.0 - 0.88 * c) / texelFetch(Table, ivec2(8, 0), 0).r;
 				    }
-				    fragColor = vec4(c, 1.0);
+				    fragColor = vec4(c, a);
 				}
-				""";
-		program = GlProgram.create("light_overlay", vs, fs);
+				""");
 		vao = GL30.glGenVertexArrays();
 		vbo = GL15.glGenBuffers();
 		fbo = GL30.glGenFramebuffers();
-		dirty = true;
-	}
-
-	/** Growable float array without boxing; one triangle per call, no varargs array. */
-	private static final class FloatList {
-		private static final int INITIAL = 1024;
-		private float[] a = new float[INITIAL];
-		private int n;
-
-		void clear() {
-			n = 0;
-		}
-
-		void shrink() {
-			n = 0;
-			if (a.length > INITIAL) a = new float[INITIAL];
-		}
-
-		void tri(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2) {
-			if (n + 9 > a.length) a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, n + 9));
-			float[] d = a;
-			int i = n;
-			d[i] = x0;
-			d[i + 1] = y0;
-			d[i + 2] = z0;
-			d[i + 3] = x1;
-			d[i + 4] = y1;
-			d[i + 5] = z1;
-			d[i + 6] = x2;
-			d[i + 7] = y2;
-			d[i + 8] = z2;
-			n = i + 9;
-		}
+		send = true;
 	}
 }

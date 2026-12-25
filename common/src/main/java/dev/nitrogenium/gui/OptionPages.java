@@ -35,7 +35,7 @@ import net.minecraft.network.chat.Component;
 public final class OptionPages {
 	public enum Tab {
 		/** The few settings most players need; the other pages hold everything. */
-		SIMPLE, GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, FAR, GPU, CULLING, GOVERNOR;
+		SIMPLE, GENERAL, UTILITIES, HUD, THEME, SHADERS, TERRAIN, FAR, GPU, CULLING, GOVERNOR;
 
 		public Component title() {
 			return Component.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
@@ -273,7 +273,7 @@ public final class OptionPages {
 	/** What the short page shows, in this order; "#" starts a section. */
 	private static final String[] SIMPLE_KEYS = {"perf_profile",
 			"#simple_speed", "view_distance", "far_distance", "max_fps", "render_scale", "benchmark", "report",
-			"#simple_look", "shader_quality", "shader_shadows", "brightness", "fullbright",
+			"#simple_look", "shader_quality", "shader_shadows", "theme", "theme_palette", "brightness", "fullbright",
 			"#simple_panels", "telemetry_hud", "info_hud", "minimap", "hud_editor"};
 
 	/** The same options as on the other pages, so a change here is a change there. */
@@ -355,6 +355,8 @@ public final class OptionPages {
 					new BooleanOption("zoom_reduce_sensitivity", () -> cfg().zoomReduceSensitivity,
 							v -> cfg().zoomReduceSensitivity = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("zoom_hide_hand", () -> cfg().zoomHideHand, v -> cfg().zoomHideHand = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_range", () -> cfg().zoomRange, v -> cfg().zoomRange = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("zoom_cinematic", () -> cfg().zoomCinematic, v -> cfg().zoomCinematic = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("camera"),
 					new BooleanOption("freelook_toggle", () -> cfg().freelookToggle, v -> cfg().freelookToggle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("fullbright", () -> cfg().fullbright, v -> cfg().fullbright = v, Impact.of(Level.NONE, Target.NONE, Level.NONE))
@@ -369,6 +371,10 @@ public final class OptionPages {
 					new SectionOption("inventory"),
 					new BooleanOption("drag_move", () -> cfg().dragMove, v -> cfg().dragMove = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("sort_button", () -> cfg().sortButton, v -> cfg().sortButton = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new CycleOption<>("sort_order", Arrays.asList(dev.nitrogenium.util.inv.InventoryTweaks.Order.values()), OptionPages::enumText, () -> cfg().sortOrder, v -> cfg().sortOrder = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("slot_locks", () -> cfg().slotLocks, v -> cfg().slotLocks = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("chest_search", () -> cfg().chestSearch, v -> cfg().chestSearch = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("item_info", () -> cfg().itemInfo, v -> cfg().itemInfo = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_refill", () -> cfg().autoRefill, v -> cfg().autoRefill = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_tool", () -> cfg().autoTool, v -> cfg().autoTool = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_tool_return", () -> cfg().autoToolReturn, v -> cfg().autoToolReturn = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
@@ -384,7 +390,10 @@ public final class OptionPages {
 					new BooleanOption("chat_copy", () -> cfg().chatCopy, v -> cfg().chatCopy = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("chat_timestamps", () -> cfg().chatTimestamps, v -> cfg().chatTimestamps = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("chat_mentions", () -> cfg().chatMentions, v -> cfg().chatMentions = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("chat_heads", () -> cfg().chatHeads, v -> cfg().chatHeads = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("chat_stack", () -> cfg().chatStack, v -> cfg().chatStack = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("auto_reconnect", () -> cfg().autoReconnect, v -> cfg().autoReconnect = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("shot_preview", () -> cfg().shotPreview, v -> cfg().shotPreview = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
@@ -448,8 +457,24 @@ public final class OptionPages {
 					new BooleanOption("flight_hud", () -> cfg().flightHud, v -> cfg().flightHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("look_at_hud", () -> cfg().lookAtHud, v -> cfg().lookAtHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("durability_hud", () -> cfg().durabilityHud, v -> cfg().durabilityHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("gear_percent", () -> cfg().gearPercent, v -> cfg().gearPercent = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("keys_hud", () -> cfg().keysHud, v -> cfg().keysHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("effects_hud", () -> cfg().effectsHud, v -> cfg().effectsHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new BooleanOption("food_info", () -> cfg().foodInfo, v -> cfg().foodInfo = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
+
+			case THEME -> List.of(
+					new BooleanOption("theme", () -> cfg().theme, v -> cfg().theme = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new ChoiceOption<>("theme_palette", Arrays.asList(dev.nitrogenium.gui.theme.Palette.values()), p -> Component.translatable("nitrogenium.palette." + p.name().toLowerCase(Locale.ROOT)),
+							() -> cfg().themePalette, v -> cfg().themePalette = v, Impact.of(Level.NONE, Target.NONE, Level.NONE), null),
+					new SliderOption("theme_clear", 0.0, 0.6, 0.05, OptionPages::percent, () -> cfg().themeClear, v -> cfg().themeClear = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SectionOption("theme_parts"),
+					new BooleanOption("theme_menus", () -> cfg().themeMenus, v -> cfg().themeMenus = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_windows", () -> cfg().themeWindows, v -> cfg().themeWindows = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_hud", () -> cfg().themeHud, v -> cfg().themeHud = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_hearts", () -> cfg().themeHearts, v -> cfg().themeHearts = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_chat", () -> cfg().themeChat, v -> cfg().themeChat = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_title", () -> cfg().themeTitle, v -> cfg().themeTitle = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new BooleanOption("theme_smooth", () -> cfg().themeSmooth, v -> cfg().themeSmooth = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)));
 
 			case TERRAIN -> List.of(
 					new SectionOption("renderer"),

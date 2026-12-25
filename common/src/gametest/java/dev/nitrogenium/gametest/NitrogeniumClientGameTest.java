@@ -2,9 +2,9 @@ package dev.nitrogenium.gametest;
 
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.governor.Frames;
-import dev.nitrogenium.util.FreeLook;
-import dev.nitrogenium.util.Utilities;
-import dev.nitrogenium.util.Zoom;
+import dev.nitrogenium.util.view.FreeLook;
+import dev.nitrogenium.util.view.ViewKeys;
+import dev.nitrogenium.util.view.Zoom;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.render.light.EntityCapture;
 import dev.nitrogenium.render.light.LightSettings;
@@ -247,21 +247,21 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 
 			}
 
-			context.getInput().holdKey(Utilities.zoomKey());
+			context.getInput().holdKey(ViewKeys.zoomKey());
 			context.waitTicks(20);
 			double zoomFactor = context.computeOnClient(client -> Zoom.factor());
 			context.takeScreenshot("nitrogenium-zoom-4x");
 			context.getInput().scroll(1);
 			context.waitTicks(20);
 			double zoomScrolled = context.computeOnClient(client -> Zoom.factor());
-			context.getInput().releaseKey(Utilities.zoomKey());
+			context.getInput().releaseKey(ViewKeys.zoomKey());
 			context.waitTicks(20);
 			double zoomOff = context.computeOnClient(client -> Zoom.factor());
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] zoom: held {}x, after scroll {}x, released {}x", zoomFactor, zoomScrolled, zoomOff);
 			if (zoomFactor < 3.5 || zoomScrolled <= zoomFactor || zoomOff > 1.01) throw new AssertionError("Zoom misbehaves");
 
 			float yawBefore = context.computeOnClient(client -> client.player.getYRot());
-			context.getInput().holdKey(Utilities.freelookKey());
+			context.getInput().holdKey(ViewKeys.freelookKey());
 			context.waitTicks(5);
 			context.getInput().moveCursor(400, 0);
 			context.waitTicks(5);
@@ -269,7 +269,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			float yawDuring = context.computeOnClient(client -> client.player.getYRot());
 			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
 			context.takeScreenshot("nitrogenium-freelook");
-			context.getInput().releaseKey(Utilities.freelookKey());
+			context.getInput().releaseKey(ViewKeys.freelookKey());
 			context.waitTicks(5);
 			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
@@ -304,7 +304,7 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			boolean sortButton = context.computeOnClient(client -> client.screen != null
 					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
-					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
+					.anyMatch(b -> b instanceof dev.nitrogenium.gui.cryo.CryoButton));
 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen));
 			context.waitTicks(5);
@@ -314,8 +314,8 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			boolean chatButton = context.computeOnClient(client -> client.screen != null
 					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(client.screen).stream()
-					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
-			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
+					.anyMatch(b -> b instanceof dev.nitrogenium.gui.cryo.CryoButton));
+			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatHistoryScreen(null));
 			context.waitTicks(5);
 			context.takeScreenshot("nitrogenium-util-chat-history");
 			context.setScreen(() -> null);
@@ -779,15 +779,15 @@ public class NitrogeniumClientGameTest implements FabricClientGameTest {
 		// danger alerts
 		server.runCommand("damage @p 15 generic");
 		context.waitTicks(15);
-		boolean danger = context.computeOnClient(client -> dev.nitrogenium.util.DangerAlerts.active());
+		boolean danger = context.computeOnClient(client -> dev.nitrogenium.util.hud.DangerGlow.active());
 		context.takeScreenshot("nitrogenium-util-danger");
 		server.runCommand("effect give @a instant_health 1 5");
 
 		// screenshot key: the gallery copy hears about it
-		int before = context.computeOnClient(client -> dev.nitrogenium.util.ScreenshotGallery.grabs());
+		int before = context.computeOnClient(client -> dev.nitrogenium.util.shots.Shots.taken());
 		context.getInput().pressKey(client -> client.keyScreenshot);
 		context.waitTicks(5);
-		int grabs = context.computeOnClient(client -> dev.nitrogenium.util.ScreenshotGallery.grabs()) - before;
+		int grabs = context.computeOnClient(client -> dev.nitrogenium.util.shots.Shots.taken()) - before;
 
 		// panel editor with samples of the new panels
 		context.setScreen(() -> new dev.nitrogenium.gui.hud.HudEditorScreen(null));

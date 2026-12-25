@@ -404,6 +404,16 @@ public final class FarWorld {
 
 	// ---------------------------------------------------------------- questions
 
+	/** Blocks from there to the far land in that direction, -1 if there is only sky. */
+	public static int range(Vec3 eye, Vec3 way) {
+		if (!on) return -1;
+		for (double d = 24; d < reach; d += Math.max(1, d * 0.006)) {
+			int ground = Nodes.ground(eye.x + way.x * d, eye.z + way.z * d, Integer.MIN_VALUE);
+			if (ground != Integer.MIN_VALUE && eye.y + way.y * d <= ground) return (int) Math.round(d);
+		}
+		return -1;
+	}
+
 	/** Everything in view is there as finely as it should be. */
 	public static boolean settled() {
 		return !on || Nodes.settled(Nodes.WORLD);

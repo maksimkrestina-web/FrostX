@@ -4,56 +4,67 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Takes the best tool from the hotbar when a block is dug, and goes back to the slot held before
- * once digging has stopped. Only the selected slot changes, exactly like pressing 1-9; items are
- * never moved.
+ * Takes the best tool of the hotbar when one begins to dig: the right one before the fast one, Fortune for ore, Silk Touch for glass
+ * and ice. When the digging is over the hand gets back what it held. Only the chosen slot changes, as with the keys 1 to 9.
  */
 public final class AutoTool {
-	private static final int RETURN_TICKS = 10;
+	private static final int PAUSE = 10;
 	private static final float[] SPEED = new float[9];
 	private static final boolean[] CORRECT = new boolean[9], USABLE = new boolean[9];
+	private static final int[] GAIN = new int[9];
 	private static int before = -1, chosen = -1, idle;
 
 	private AutoTool() {
 	}
 
-	/** Digging starts on a block: true when another slot was selected. */
+	/** A block is about to be dug; true if another slot has been taken. */
 	public static boolean onStartDigging(Minecraft client, BlockPos pos) {
 		idle = 0;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		if (!cfg.autoTool || client.player == null || client.level == null || client.player.getAbilities().instabuild) return false;
 		BlockState state = client.level.getBlockState(pos);
-		if (state.isAir() || state.getDestroySpeed(client.level, pos) <= 0f) return false; // breaks at once, or never
+		if (state.isAir() || state.getDestroySpeed(client.level, pos) <= 0f) return false; // falls at once, or never
 		Inventory inv = client.player.getInventory();
+		String block = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+		boolean ore = block.endsWith("_ore") || block.equals("glowstone") || block.equals("ancient_debris");
+		boolean whole = block.contains("glass") || block.contains("ice") && !block.contains("dice") || block.equals("sea_lantern") || block.equals("ender_chest") || block.endsWith("bookshelf") || block.contains("coral");
 		for (int i = 0; i < 9; i++) {
 			ItemStack s = inv.getItem(i);
 			SPEED[i] = s.isEmpty() ? 1f : speed(s, state);
 			CORRECT[i] = !s.isEmpty() && s.isCorrectToolForDrops(state);
 			USABLE[i] = !(cfg.toolGuard && ToolGuard.nearlyBroken(s));
+			GAIN[i] = s.isEmpty() || !ore && !whole ? 0 : ore ? level(s, Enchantments.FORTUNE) : Math.min(1, level(s, Enchantments.SILK_TOUCH));
 		}
-		int current = Ui.selected(inv);
-		int best = ToolPicker.pick(SPEED, CORRECT, USABLE, current, state.requiresCorrectToolForDrops());
-		if (best == current) return false;
-		if (before < 0 || chosen != current) before = current;
-		chosen = best;
-		Ui.select(inv, best);
+		int now = Ui.selected(inv), best = ToolPicker.pick(SPEED, CORRECT, USABLE, GAIN, now, state.requiresCorrectToolForDrops());
+		if (best == now) return false;
+		if (before < 0 || chosen != now) before = now;
+		Ui.select(inv, chosen = best);
 		return true;
 	}
 
-	/** Mining speed with Efficiency (level squared plus one, as in the game). */
-	private static float speed(ItemStack stack, BlockState state) {
-		float s = stack.getDestroySpeed(state);
-		if (s <= 1f) return s;
-		for (var e : stack.getEnchantments().entrySet()) {
-			if (e.getKey().is(Enchantments.EFFICIENCY)) return s + e.getIntValue() * e.getIntValue() + 1;
+	private static int level(ItemStack s, ResourceKey<Enchantment> which) {
+		for (var e : s.getEnchantments().entrySet()) {
+			Holder<Enchantment> h = e.getKey();
+			if (h.is(which)) return e.getIntValue();
 		}
-		return s;
+		return 0;
+	}
+
+	/** Efficiency adds the square of its level and one, as in the game. */
+	private static float speed(ItemStack s, BlockState state) {
+		float v = s.getDestroySpeed(state);
+		int e = v > 1f ? level(s, Enchantments.EFFICIENCY) : 0;
+		return e > 0 ? v + e * e + 1 : v;
 	}
 
 	public static void onTick(Minecraft client) {
@@ -63,12 +74,10 @@ public final class AutoTool {
 			return;
 		}
 		Inventory inv = client.player.getInventory();
-		if (Ui.selected(inv) != chosen || !NitrogeniumConfig.get().autoToolReturn) {
-			reset(); // the player took another slot: nothing to give back
-			return;
-		}
-		if (client.gameMode.isDestroying() || client.options.keyAttack.isDown()) idle = 0;
-		else if (++idle >= RETURN_TICKS) {
+		// the player has taken something else: nothing to give back
+		if (Ui.selected(inv) != chosen || !NitrogeniumConfig.get().autoToolReturn) reset();
+		else if (client.gameMode.isDestroying() || client.options.keyAttack.isDown()) idle = 0;
+		else if (++idle >= PAUSE) {
 			Ui.select(inv, before);
 			reset();
 		}

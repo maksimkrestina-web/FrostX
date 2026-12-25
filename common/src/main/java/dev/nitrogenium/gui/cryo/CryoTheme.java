@@ -14,21 +14,21 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class CryoTheme {
 	// ---- surfaces -----------------------------------------------------------------------------
-	public static final int OBSIDIAN = 0xD90B1017;
-	public static final int PANEL = 0xE6121923;
-	public static final int PANEL_RAISED = 0xF0182230;
-	public static final int PANEL_HOVER = 0xF01B2738;
-	public static final int FIELD = 0xFF0F1620;
-	public static final int BORDER = 0x6638BDF8;
-	public static final int BORDER_SOFT = 0x331E293B;
-	public static final int BORDER_HI = 0xFF7DD3FC;
-	public static final int SLATE = 0xFF334155;
-	public static final int SLATE_DARK = 0xFF1E293B;
+	public static int OBSIDIAN = 0xD90B1017;
+	public static int PANEL = 0xE6121923;
+	public static int PANEL_RAISED = 0xF0182230;
+	public static int PANEL_HOVER = 0xF01B2738;
+	public static int FIELD = 0xFF0F1620;
+	public static int BORDER = 0x6638BDF8;
+	public static int BORDER_SOFT = 0x331E293B;
+	public static int BORDER_HI = 0xFF7DD3FC;
+	public static int SLATE = 0xFF334155;
+	public static int SLATE_DARK = 0xFF1E293B;
 
 	// ---- accents ------------------------------------------------------------------------------
-	public static final int CYAN = 0xFF0EA5E9;
-	public static final int CYAN_DEEP = 0xFF0369A1;
-	public static final int ICE = 0xFF7DD3FC;
+	public static int CYAN = 0xFF0EA5E9;
+	public static int CYAN_DEEP = 0xFF0369A1;
+	public static int ICE = 0xFF7DD3FC;
 	public static final int EMERALD = 0xFF10B981;
 	public static final int LIME = 0xFF84CC16;
 	public static final int AMBER = 0xFFF59E0B;
@@ -54,6 +54,21 @@ public final class CryoTheme {
 	public static final float FAST = 18f, NORMAL = 12f, SLOW = 7f;
 
 	private CryoTheme() {
+	}
+
+	/** The menus and panels of the mod in other colours. */
+	public static void colours(dev.nitrogenium.gui.theme.Palette p) {
+		boolean ice = p == dev.nitrogenium.gui.theme.Palette.ICE;
+		int b = p.base, a = p.accent;
+		OBSIDIAN = 0xD9000000 | b;
+		PANEL = 0xE6000000 | (ice ? 0x121923 : lerpColor(b, 0x3a4657, 0.16f) & 0xffffff);
+		PANEL_RAISED = 0xF0000000 | (ice ? 0x182230 : lerpColor(b, 0x4a5a70, 0.22f) & 0xffffff);
+		PANEL_HOVER = 0xF0000000 | (ice ? 0x1B2738 : lerpColor(b, 0x54667f, 0.27f) & 0xffffff);
+		FIELD = 0xFF000000 | (ice ? 0x0F1620 : lerpColor(b, 0x3a4657, 0.09f) & 0xffffff);
+		BORDER = 0x66000000 | a;
+		BORDER_HI = ICE = 0xFF000000 | p.bright;
+		CYAN = ice ? 0xFF0EA5E9 : 0xFF000000 | a;
+		CYAN_DEEP = ice ? 0xFF0369A1 : lerpColor(0xFF000000 | a, 0xFF000000 | b, 0.42f);
 	}
 
 	// ---- math ---------------------------------------------------------------------------------

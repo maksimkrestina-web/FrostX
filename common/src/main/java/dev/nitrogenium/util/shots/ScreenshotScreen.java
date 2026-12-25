@@ -4,18 +4,19 @@ import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.gui.hud.Glyph;
 import dev.nitrogenium.util.IoExecutor;
-import dev.nitrogenium.util.ScreenshotGallery;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -27,142 +28,133 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Screenshot gallery: a grid of thumbnails (newest first), decoded in the background and kept in
- * {@link ThumbnailCache}. Tap one to select it; then copy it to the phone gallery (Android), open
- * the folder (PC) or delete it. Deleting asks once more: the button turns into a confirmation for
- * three seconds. The folder is listed off the game thread too.
+ * All screenshots, the newest first. A touch opens one as large as the window: there one goes to the next by the edges, by arrow
+ * keys or with a stroke, copies it to the gallery of the phone or deletes it (which asks once).
  */
 public final class ScreenshotScreen extends CryoScreen {
-	private static final long CONFIRM_MS = 3000;
-	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
 
-	private record Shot(Path path, long modified, long size) {
+	private record Shot(Path path, long time, long size) {
 	}
 
-	private volatile List<Shot> shots;
-	private Shot selected;
-	private double scroll;
-	private long confirmUntil;
-	private CryoButton copy, open, delete;
-	private final long[] lastNanos = new long[1];
+	private List<Shot> shots;
+	/** Number of the one that is open, -1 for none. */
+	private int open = -1;
+	private float opened, slide;
+	private double scroll, wanted, strokeX;
+	private boolean stroke;
+	private long asked;
+	private CryoButton save, delete, folder, back;
+	private final long[] clock = new long[1];
 
 	public ScreenshotScreen(Screen parent) {
 		super(Component.translatable("nitrogenium.shots.title"), parent);
 	}
 
-	private Path folder() {
+	private Path place() {
 		return new File(minecraft.gameDirectory, "screenshots").toPath();
+	}
+
+	private static boolean phone() {
+		return EnvironmentDetector.get().android();
 	}
 
 	@Override
 	protected void init() {
 		if (shots == null) list();
-		int bw = Math.max(60, Math.min(100, (width - 24) / 4));
-		int y = height - 26;
-		int x = width / 2 - (bw * 4 + 12) / 2;
-		boolean android = EnvironmentDetector.get().android();
-		copy = addRenderableWidget(new CryoButton(x, y, bw, 20, Component.translatable(android ? "nitrogenium.shots.to_gallery" : "nitrogenium.shots.open_folder"), b -> {
-			if (android) {
-				if (selected == null) return;
-				Path p = selected.path();
-				IoExecutor.submit(() -> {
-					boolean ok = ScreenshotGallery.copy(p);
-					minecraft.execute(() -> status(ok ? "nitrogenium.screenshot.gallery" : "nitrogenium.screenshot.no_access"));
-				});
-			} else {
-				Util.getPlatform().openPath(folder());
-			}
+		int y = height - 26, bw = Math.min(120, (width - 20) / 3);
+		folder = addRenderableWidget(new CryoButton(width / 2 - bw - 2, y, bw, 20, Component.translatable(phone() ? "nitrogenium.shots.refresh" : "nitrogenium.shots.open_folder"), b -> {
+			if (phone()) list();
+			else Util.getPlatform().openPath(place());
 		}));
-		open = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, 20, Component.translatable("nitrogenium.shots.refresh"), b -> list()));
-		delete = addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, bw, 20, Component.translatable("nitrogenium.waypoint.delete"), b -> deleteSelected()).danger());
-		addRenderableWidget(new CryoButton(x + 3 * (bw + 4), y, bw, 20, Component.translatable("gui.done"), b -> onClose()).primary());
-		updateButtons();
+		save = addRenderableWidget(new CryoButton(width / 2 - bw * 3 / 2 - 4, y, bw, 20, Component.translatable("nitrogenium.shots.to_gallery"), b -> {
+			Path p = shots.get(open).path;
+			IoExecutor.submit(() -> {
+				boolean ok = Shots.copy(p);
+				minecraft.execute(() -> b.setMessage(Component.translatable(ok ? "nitrogenium.shots.in_gallery" : "nitrogenium.screenshot.no_access")));
+			});
+		}));
+		delete = addRenderableWidget(new CryoButton(width / 2 - bw / 2, y, bw, 20, Component.translatable("nitrogenium.waypoint.delete"), b -> delete()).danger());
+		back = addRenderableWidget(new CryoButton(width / 2 + 2, y, bw, 20, Component.translatable("gui.done"), b -> {
+			if (open >= 0) open(-1);
+			else super.onClose();
+		}).primary());
+		open(open);
 	}
 
-	/** Lists the folder in the background, newest first. */
+	/** Which buttons there are. */
+	private void open(int i) {
+		if (i >= 0 && open >= 0) slide = i > open ? 1f : -1f;
+		open = shots == null || i >= shots.size() ? -1 : i;
+		asked = 0;
+		boolean one = open >= 0;
+		int bw = back.getWidth();
+		folder.visible = !one;
+		delete.visible = one;
+		save.visible = one && phone();
+		save.setMessage(Component.translatable("nitrogenium.shots.to_gallery"));
+		delete.setMessage(Component.translatable("nitrogenium.waypoint.delete"));
+		delete.setX(save.visible ? width / 2 - bw / 2 : width / 2 - bw - 2);
+		back.setX(save.visible ? width / 2 + bw / 2 + 4 : width / 2 + 2);
+		back.setMessage(Component.translatable(one ? "gui.back" : "gui.done"));
+	}
+
 	private void list() {
-		Path dir = folder();
+		Path from = place();
 		IoExecutor.submit(() -> {
 			List<Shot> found = new ArrayList<>();
-			File[] files = dir.toFile().listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".png"));
-			if (files != null) {
-				for (File f : files) found.add(new Shot(f.toPath(), f.lastModified(), f.length()));
-			}
-			found.sort(Comparator.comparingLong(Shot::modified).reversed());
+			File[] files = from.toFile().listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".png"));
+			if (files != null) for (File f : files) found.add(new Shot(f.toPath(), f.lastModified(), f.length()));
+			found.sort(Comparator.comparingLong(Shot::time).reversed());
 			minecraft.execute(() -> {
 				shots = found;
-				if (selected != null && !found.contains(selected)) selected = null;
-				updateButtons();
+				if (open >= found.size()) open(-1);
 			});
 		});
 	}
 
-	private void deleteSelected() {
-		if (selected == null) return;
+	private void delete() {
+		if (open < 0) return;
 		long now = System.currentTimeMillis();
-		if (now > confirmUntil) {
-			confirmUntil = now + CONFIRM_MS;
-			updateButtons();
+		if (now - asked > 3000) {
+			asked = now;
+			delete.setMessage(Component.translatable("nitrogenium.waypoint.delete_confirm"));
 			return;
 		}
-		Shot s = selected;
-		selected = null;
-		confirmUntil = 0;
-		ThumbnailCache.forget(minecraft, s.path(), s.modified());
-		List<Shot> current = shots;
-		if (current != null) {
-			List<Shot> next = new ArrayList<>(current);
-			next.remove(s);
-			shots = next;
-		}
+		Shot s = shots.get(open);
+		Thumbs.forget(minecraft, s.path, s.time);
+		shots = new ArrayList<>(shots);
+		shots.remove(open);
+		open(shots.isEmpty() ? -1 : Math.min(open, shots.size() - 1));
 		IoExecutor.submit(() -> {
 			try {
-				Files.deleteIfExists(s.path());
-			} catch (Exception e) {
-				minecraft.execute(() -> {
-					status("nitrogenium.shots.delete_failed");
-					list();
-				});
+				Files.deleteIfExists(s.path);
+			} catch (IOException e) {
+				minecraft.execute(this::list);
 			}
 		});
-		updateButtons();
-	}
-
-	private void status(String key) {
-		if (minecraft.gui != null) minecraft.gui.setOverlayMessage(Component.translatable(key), false);
-	}
-
-	private void updateButtons() {
-		if (copy == null) return;
-		boolean has = selected != null;
-		copy.active = has || !EnvironmentDetector.get().android();
-		delete.active = has;
-		boolean confirming = has && System.currentTimeMillis() <= confirmUntil;
-		delete.setMessage(Component.translatable(confirming ? "nitrogenium.waypoint.delete_confirm" : "nitrogenium.waypoint.delete"));
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
-		if (confirmUntil != 0 && System.currentTimeMillis() > confirmUntil) {
-			confirmUntil = 0;
-			updateButtons();
-		}
+		if (asked == 0 || System.currentTimeMillis() - asked < 3000) return;
+		asked = 0;
+		delete.setMessage(Component.translatable("nitrogenium.waypoint.delete"));
 	}
 
-	// ---------------------------------------------------------------- layout
-
-	private int cell() {
-		return Math.max(64, Math.min(120, (width - 24) / 4));
-	}
+	// ---------------------------------------------------------------- places
 
 	private int columns() {
-		return Math.max(1, (width - 16) / (cell() + 6));
+		return Math.max(2, (width - 16) / 130);
 	}
 
-	private int gridLeft() {
-		int cols = columns();
-		return (width - cols * (cell() + 6) + 6) / 2;
+	private int cell() {
+		return (width - 16 + 6) / columns() - 6;
+	}
+
+	private int row() {
+		return cell() * 9 / 16 + 6;
 	}
 
 	private int top() {
@@ -170,114 +162,161 @@ public final class ScreenshotScreen extends CryoScreen {
 	}
 
 	private int bottom() {
-		return height - 46;
+		return height - 32;
 	}
 
-	private int rowH() {
-		return cell() * 9 / 16 + 6;
+	private int most() {
+		int n = shots == null ? 0 : shots.size();
+		return Math.max(0, (n + columns() - 1) / columns() * row() - (bottom() - top()));
 	}
 
-	private int contentH() {
-		List<Shot> s = shots;
-		int n = s == null ? 0 : s.size();
-		return (n + columns() - 1) / columns() * rowH();
+	private int at(double x, double y) {
+		if (shots == null || y < top() || y >= bottom()) return -1;
+		int i = (int) Math.floor((x - 8) / (cell() + 6)), j = (int) Math.floor((y - top() + scroll) / row());
+		if (i < 0 || i >= columns() || x - 8 - i * (cell() + 6) >= cell() || y - top() + scroll - j * row() >= row() - 6) return -1;
+		int n = j * columns() + i;
+		return n >= 0 && n < shots.size() ? n : -1;
 	}
 
 	@Override
 	protected void drawContent(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		CryoTheme.frameDelta(lastNanos);
-		ThumbnailCache.pump(minecraft, 3);
-		List<Shot> list = shots;
-		int top = top(), bottom = bottom();
-		if (list == null || list.isEmpty()) {
-			panel(c, 12, top, width - 24, 30);
-			c.drawCenteredString(font, Component.translatable(list == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"),
-					width / 2, top + 11, CryoTheme.TEXT_DIM);
+		float dt = CryoTheme.frameDelta(clock);
+		scroll = CryoTheme.approach((float) scroll, (float) wanted, 20f, dt);
+		opened = CryoTheme.approach(opened, open >= 0 ? 1f : 0f, 16f, dt);
+		slide = CryoTheme.approach(slide, 0f, 14f, dt);
+		Thumbs.pump(minecraft, 3);
+		if (shots == null || shots.isEmpty()) {
+			panel(c, 12, top(), width - 24, 30);
+			c.drawCenteredString(font, Component.translatable(shots == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"), width / 2, top() + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
-		int cell = cell(), ch = cell * 9 / 16, cols = columns(), left = gridLeft(), rh = rowH();
-		c.enableScissor(0, top, width, bottom);
-		for (int i = 0; i < list.size(); i++) {
-			int x = left + (i % cols) * (cell + 6);
-			int y = top + (i / cols) * rh - (int) scroll;
-			if (y + ch < top || y > bottom) continue;
-			Shot s = list.get(i);
-			boolean sel = s.equals(selected);
-			boolean hover = mouseX >= x && mouseX < x + cell && mouseY >= y && mouseY < y + ch && mouseY >= top && mouseY < bottom;
-			CryoTheme.rounded(c, x, y, cell, ch, 0xFF0A0F16);
-			ThumbnailCache.Thumb t = ThumbnailCache.get(s.path(), s.modified());
-			if (t != null) {
-				// fit inside the cell, keeping the aspect ratio
-				float k = Math.min((cell - 2) / (float) t.width(), (ch - 2) / (float) t.height());
-				int dw = Math.max(1, Math.round(t.width() * k)), dh = Math.max(1, Math.round(t.height() * k));
-				c.blit(RenderPipelines.GUI_TEXTURED, t.id(), x + (cell - dw) / 2, y + (ch - dh) / 2, 0f, 0f, dw, dh,
-						t.width(), t.height(), t.width(), t.height());
-			} else if (ThumbnailCache.failed(s.path(), s.modified())) {
-				c.drawCenteredString(font, "?", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
-			} else {
-				c.drawCenteredString(font, "…", x + cell / 2, y + ch / 2 - 4, CryoTheme.TEXT_MUTED);
+		if (opened < 0.99f) grid(c, mouseX, mouseY);
+		if (open >= 0) one(c, mouseX, mouseY);
+	}
+
+	private void grid(GuiGraphics c, int mouseX, int mouseY) {
+		int cell = cell(), ch = cell * 9 / 16, over = open >= 0 ? -1 : at(mouseX, mouseY);
+		c.enableScissor(0, top(), width, bottom());
+		for (int i = 0; i < shots.size(); i++) {
+			int x = 8 + i % columns() * (cell + 6), y = top() + i / columns() * row() - (int) Math.round(scroll);
+			if (y + ch < top() || y > bottom()) continue;
+			picture(c, shots.get(i), Thumbs.SMALL, x, y, cell, ch, true);
+			if (i == over) {
+				c.fill(x + 1, y + ch - 13, x + cell - 1, y + ch - 1, 0xB0000000 | CryoTheme.OBSIDIAN & 0xffffff);
+				Ui.text(c, font, DATE.format(Instant.ofEpochMilli(shots.get(i).time)), x + 5, y + ch - 11, CryoTheme.TEXT, false);
 			}
-			CryoTheme.outline(c, x, y, cell, ch, sel ? CryoTheme.BORDER_HI : hover ? CryoTheme.alpha(CryoTheme.BORDER_HI, 0x90) : CryoTheme.BORDER);
+			CryoTheme.outline(c, x, y, cell, ch, i == over ? CryoTheme.BORDER_HI : CryoTheme.BORDER);
 		}
 		c.disableScissor();
-		if (selected != null) {
-			String info = selected.path().getFileName() + "  ·  " + DATE.format(Instant.ofEpochMilli(selected.modified()))
-					+ "  ·  " + String.format(Locale.ROOT, "%.1f MB", selected.size() / 1048576.0);
-			c.drawCenteredString(font, CryoTheme.fit(font, info, width - 16), width / 2, height - 40, CryoTheme.TEXT_DIM);
+	}
+
+	/** Fits it into a place; {@code fill} cuts off what is too much, else all of it is seen. */
+	private void picture(GuiGraphics c, Shot s, int size, int x, int y, int w, int h, boolean fill) {
+		if (fill) CryoTheme.rounded(c, x, y, w, h, 0xFF0A0F16);
+		Thumbs.Thumb t = Thumbs.get(s.path, s.time, size);
+		// the small one will do until the large one has come
+		if (t == null && size != Thumbs.SMALL) t = Thumbs.get(s.path, s.time, Thumbs.SMALL);
+		if (t == null) {
+			c.drawCenteredString(font, Thumbs.broken(s.path, s.time, size) ? "?" : "\u2026", x + w / 2, y + h / 2 - 4, CryoTheme.TEXT_MUTED);
+			return;
 		}
+		float k = Math.min((w - 2f) / t.width(), (h - 2f) / t.height());
+		int pw = Math.max(1, Math.round(t.width() * k)), ph = Math.max(1, Math.round(t.height() * k));
+		Ui.picture(c, t.id(), x + (w - pw) / 2, y + (h - ph) / 2, pw, ph, t.width(), t.height());
+	}
+
+	private void one(GuiGraphics c, int mouseX, int mouseY) {
+		Shot s = shots.get(open);
+		c.fill(0, HEADER, width, height, Math.round(235 * opened) << 24 | CryoTheme.OBSIDIAN & 0xffffff);
+		int x = 8 + Math.round(slide * width * 0.25f), y = HEADER + 4, h = bottom() - y - 14;
+		picture(c, s, Thumbs.LARGE, x, y, width - 16, h, false);
+		// what is there instead of words: the edges lead to the next
+		if (open > 0) edge(c, Glyph.DOWN, 8, y + h / 2, mouseX < 40 && mouseY > y && mouseY < y + h, 1.5708f);
+		if (open < shots.size() - 1) edge(c, Glyph.DOWN, width - 8 - 18, y + h / 2, mouseX > width - 40 && mouseY > y && mouseY < y + h, -1.5708f);
+		String text = open + 1 + " / " + shots.size() + "   \u00b7   " + DATE.format(Instant.ofEpochMilli(s.time)) + "   \u00b7   " + String.format(Locale.ROOT, "%.1f MB", s.size / 1048576.0);
+		c.drawCenteredString(font, CryoTheme.fit(font, text, width - 16), width / 2, bottom() - 10, CryoTheme.TEXT_DIM);
+	}
+
+	private static void edge(GuiGraphics c, Glyph g, int x, int y, boolean over, float turn) {
+		CryoTheme.glass(c, x, y - 14, 18, 28, over ? CryoTheme.PANEL_HOVER : CryoTheme.PANEL, over ? CryoTheme.BORDER_HI : CryoTheme.BORDER);
+		Ui.push(c);
+		Ui.move(c, x + 9f, y);
+		Ui.turn(c, turn);
+		g.draw(c, -4, -6, over ? 0xFFFFFFFF : CryoTheme.ICE);
+		Ui.pop(c);
+	}
+
+	// ---------------------------------------------------------------- hands
+
+	private void go(int by) {
+		if (open >= 0 && open + by >= 0 && open + by < shots.size()) open(open + by);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
-		List<Shot> list = shots;
-		if (list == null || click.y() < top() || click.y() >= bottom()) return false;
-		int cell = cell(), ch = cell * 9 / 16, cols = columns(), rh = rowH();
-		int col = (int) Math.floor((click.x() - gridLeft()) / (cell + 6));
-		int row = (int) Math.floor((click.y() - top() + scroll) / rh);
-		double inY = (click.y() - top() + scroll) - row * rh;
-		double inX = (click.x() - gridLeft()) - col * (cell + 6);
-		int i = row * cols + col;
-		if (col >= 0 && col < cols && inX < cell && inY < ch && i >= 0 && i < list.size()) {
-			Shot s = list.get(i);
-			if (!s.equals(selected)) confirmUntil = 0;
-			selected = s;
-			updateButtons();
-			return true;
-		}
-		return false;
+		stroke = true;
+		strokeX = click.x();
+		moved = 0;
+		return true;
 	}
 
+	private double moved;
+
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		scrollBy(-verticalAmount * rowH());
+	public boolean mouseDragged(MouseButtonEvent click, double dx, double dy) {
+		moved += Math.abs(dx) + Math.abs(dy);
+		if (open < 0) {
+			wanted = scroll = Math.max(0, Math.min(most(), wanted - dy));
+			return true;
+		}
+		if (stroke && Math.abs(click.x() - strokeX) > width * 0.12) {
+			stroke = false;
+			go(click.x() < strokeX ? 1 : -1);
+		}
 		return true;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-		if (super.mouseDragged(click, offsetX, offsetY)) return true;
-		scrollBy(-offsetY);
+	public boolean mouseReleased(MouseButtonEvent click) {
+		boolean was = stroke;
+		stroke = false;
+		if (was && moved < 5 && click.y() < bottom() && click.y() > HEADER) {
+			if (open < 0) {
+				int i = at(click.x(), click.y());
+				if (i >= 0) open(i);
+			} else if (click.x() < 40) go(-1);
+			else if (click.x() > width - 40) go(1);
+			else open(-1);
+		}
+		return super.mouseReleased(click);
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double sideways, double lines) {
+		if (open >= 0) go(lines < 0 ? 1 : -1);
+		else wanted = Math.max(0, Math.min(most(), wanted - lines * row()));
 		return true;
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent input) {
-		if (input.input() == GLFW.GLFW_KEY_DELETE) {
-			deleteSelected();
-			return true;
+	public boolean keyPressed(KeyEvent key) {
+		if (open >= 0) {
+			if (key.isLeft() || key.isRight()) {
+				go(key.isRight() ? 1 : -1);
+				return true;
+			}
+			if (key.key() == GLFW.GLFW_KEY_DELETE) {
+				delete();
+				return true;
+			}
 		}
-		return super.keyPressed(input);
-	}
-
-	private void scrollBy(double d) {
-		int max = Math.max(0, contentH() - (bottom() - top()));
-		scroll = Math.max(0, Math.min(max, scroll + d));
+		return super.keyPressed(key);
 	}
 
 	@Override
-	public void removed() {
-		super.removed();
-		// thumbnails stay cached (LRU) for the next opening; the GPU memory is bounded by ThumbnailCache.MAX
+	public void onClose() {
+		if (open >= 0) open(-1);
+		else super.onClose();
 	}
 }

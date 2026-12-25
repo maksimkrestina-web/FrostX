@@ -3,190 +3,194 @@ package dev.nitrogenium.gui.hud;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoTheme;
-import org.lwjgl.glfw.GLFW;
-
-import java.util.Locale;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
-import static dev.nitrogenium.gui.cryo.CryoTheme.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BiConsumer;
+import java.util.function.DoubleUnaryOperator;
+import java.util.function.Predicate;
 
 /**
- * Panel editor: the game keeps running behind it with the real HUD, and every Nitrogenium panel
- * can be dragged with a finger or the mouse.
- * <ul>
- *   <li>Panels snap to the screen edges and centre and to the other panels' edges and centres;
- *       dashed guide lines show what a panel snapped to. With the grid on, free positions move in
- *       8-pixel steps. Holding Alt places freely.</li>
- *   <li>A panel can never leave the window: positions are stored as a fraction of the free space,
- *       so they also stay inside after a resize or a GUI scale change.</li>
- *   <li>The dragged panel glides to the pointer with a time-based approach (same feel at any FPS).</li>
- *   <li>Keyboard: Tab picks a panel, arrows move it by 1 pixel (Shift: one grid step), Delete puts
- *       it back in its automatic place, G toggles the grid, Esc closes.</li>
- *   <li>A strip at the bottom shows live graphs of frame time, temperature and GC pauses, so the
- *       cost of the chosen layout can be watched while arranging.</li>
- * </ul>
- * A double tap puts a panel back in its automatic place.
+ * Where the panels are, how large and which of them there are at all. The world goes on behind it, with the panels as they will be.
+ * One takes a panel and puts it elsewhere; it holds on to the edges and the middle of the screen and to the other panels, and a
+ * line shows to what (Alt: to nothing). A second touch sends it back to its own place. The buttons below switch the panels on and
+ * off and are out of the way while one is being moved. Tab and the arrow keys do the same without a mouse.
  */
 public final class HudEditorScreen extends Screen {
-	private static boolean grid;
+	private record Kind(HudLayout.Panel panel, Glyph sign, Predicate<NitrogeniumConfig> is, BiConsumer<NitrogeniumConfig, Boolean> turn) {
+	}
 
+	private static final Kind[] KINDS = {
+			new Kind(HudLayout.Panel.TELEMETRY, Glyph.CHART, c -> c.telemetryHud, (c, on) -> c.telemetryHud = on),
+			new Kind(HudLayout.Panel.INFO, Glyph.PIN, c -> c.infoHud, (c, on) -> c.infoHud = on),
+			new Kind(HudLayout.Panel.LOOK_AT, Glyph.EYE, c -> c.lookAtHud, (c, on) -> c.lookAtHud = on),
+			new Kind(HudLayout.Panel.DURABILITY, Glyph.SHIELD, c -> c.durabilityHud, (c, on) -> c.durabilityHud = on),
+			new Kind(HudLayout.Panel.EFFECTS, Glyph.STAR, c -> c.effectsHud, (c, on) -> c.effectsHud = on),
+			new Kind(HudLayout.Panel.MINIMAP, Glyph.MAP, c -> c.minimap, (c, on) -> c.minimap = on),
+			new Kind(HudLayout.Panel.COMPASS, Glyph.COMPASS, c -> c.compassBar, (c, on) -> c.compassBar = on),
+			new Kind(HudLayout.Panel.PICKUPS, Glyph.BAG, c -> c.pickupLog, (c, on) -> c.pickupLog = on),
+			new Kind(HudLayout.Panel.FLIGHT, Glyph.WINGS, c -> c.flightHud, (c, on) -> c.flightHud = on),
+			new Kind(HudLayout.Panel.KEYS, Glyph.MOUSE, c -> c.keysHud, (c, on) -> c.keysHud = on)};
+
+	private static boolean grid;
 	private final Screen parent;
-	private HudLayout.Panel dragging;
-	private HudLayout.Panel selected;
+	private HudLayout.Panel held, chosen, tapped;
 	private double grabX, grabY;
-	private long lastTap;
-	private HudLayout.Panel lastTapPanel;
-	private final long[] lastNanos = new long[1];
-	private float dt;
-	/** Where the dragged panel should go (GUI pixels) and where it is drawn now. */
-	private float targetX, targetY, shownX, shownY;
-	private boolean glide;
+	private long tappedAt;
+	private float x, y, toX, toY, tray = 1f, line;
+	private boolean moving, free;
 	private int guideX = -1, guideY = -1;
-	private float guideAlpha;
 	private final HudSnap.Axis axis = new HudSnap.Axis();
 	private final int[] others = new int[HudLayout.Panel.values().length * 2];
-	private CryoButton gridButton;
-	private int stripY;
-	/** Alt held: place freely without snapping (tracked from key events, no window polling). */
-	private boolean altDown;
+	private final List<CryoButton> buttons = new ArrayList<>();
+	private int sizeX, clearX, rowY;
+	private final long[] clock = new long[1];
 
 	public HudEditorScreen(Screen parent) {
 		super(Component.translatable("nitrogenium.editor.title"));
 		this.parent = parent;
 	}
 
+	private static NitrogeniumConfig cfg() {
+		return NitrogeniumConfig.get();
+	}
+
+	private static Component name(HudLayout.Panel p) {
+		return Component.translatable("nitrogenium.editor.panel." + p.name().toLowerCase(Locale.ROOT));
+	}
+
+	// ---------------------------------------------------------------- buttons
+
+	private CryoButton button(CryoButton b) {
+		buttons.add(b);
+		return addRenderableWidget(b);
+	}
+
 	@Override
 	protected void init() {
 		HudLayout.editing = true;
-		int bh = 18;
-		stripY = height - bh - 8 - 30;
-		int y = height - bh - 4;
-		int bw = Math.max(60, Math.min(110, (width - 24) / 3));
-		int x = width / 2 - (bw * 3 + 8) / 2;
-		addRenderableWidget(new CryoButton(x, y, bw, bh, Component.translatable("nitrogenium.editor.reset"), b -> resetAll()).danger());
-		gridButton = addRenderableWidget(new CryoButton(x + bw + 4, y, bw, bh, gridLabel(), b -> {
-			grid = !grid;
-			b.setMessage(gridLabel());
-		}));
-		addRenderableWidget(new CryoButton(x + 2 * (bw + 4), y, bw, bh, Component.translatable("gui.done"), b -> onClose()).primary());
-	}
-
-	private static Component gridLabel() {
-		return Component.translatable(grid ? "nitrogenium.editor.grid_on" : "nitrogenium.editor.grid_off");
-	}
-
-	private static void resetAll() {
-		for (double[] pos : NitrogeniumConfig.get().hudPositions) {
-			pos[0] = -1;
-			pos[1] = -1;
+		buttons.clear();
+		int at = (width - KINDS.length * 23 + 3) / 2, top = height - 48;
+		for (Kind k : KINDS) {
+			button(new CryoButton(at, top, 20, 20, name(k.panel), b -> {
+				k.turn.accept(cfg(), !k.is.test(cfg()));
+				b.lit(k.is.test(cfg()));
+			}).sign(k.sign).lit(k.is.test(cfg())).tooltip(name(k.panel)));
+			at += 23;
 		}
+		rowY = height - 24;
+		int wide = Math.min(76, (width - 12 - 2 * 84 - 24 - 9) / 2);
+		at = (width - (2 * 84 + 24 + 3 * 3 + 2 * wide)) / 2;
+		sizeX = at;
+		stepper(at, "nitrogenium.option.hud_scale", v -> cfg().hudScale = Math.max(0.5, Math.min(1.5, Math.round((cfg().hudScale + v) * 20) / 20.0)));
+		at += 84;
+		clearX = at;
+		stepper(at, "nitrogenium.option.hud_opacity", v -> cfg().hudOpacity = Math.max(0, Math.min(1, Math.round((cfg().hudOpacity + v * 2) * 20) / 20.0)));
+		at += 84;
+		button(new CryoButton(at, rowY, 20, 20, Component.translatable("nitrogenium.editor.grid"), b -> {
+			grid = !grid;
+			b.lit(grid);
+		}).sign(Glyph.GRID).lit(grid).tooltip(Component.translatable("nitrogenium.editor.grid")));
+		at += 23;
+		button(new CryoButton(at, rowY, wide, 20, Component.translatable("nitrogenium.editor.reset"), b -> {
+			for (double[] p : cfg().hudPositions) p[0] = p[1] = -1;
+		}).danger());
+		button(new CryoButton(at + wide + 3, rowY, wide, 20, Component.translatable("gui.done"), b -> onClose()).primary());
 	}
 
-	private static void resetPanel(HudLayout.Panel p) {
-		double[] pos = NitrogeniumConfig.get().hudPositions[p.ordinal()];
-		pos[0] = -1;
-		pos[1] = -1;
+	/** Minus and plus with a number between them. */
+	private void stepper(int x, String text, DoubleUnaryOperator change) {
+		Component t = Component.translatable(text);
+		button(new CryoButton(x, rowY, 18, 20, t, b -> change.applyAsDouble(-0.05)).sign(Glyph.MINUS).tooltip(t));
+		button(new CryoButton(x + 62, rowY, 18, 20, t, b -> change.applyAsDouble(0.05)).sign(Glyph.PLUS).tooltip(t));
 	}
+
+	private void number(GuiGraphics c, int x, Glyph sign, double v) {
+		CryoTheme.glass(c, x + 19, rowY, 42, 20, CryoTheme.PANEL, CryoTheme.BORDER);
+		sign.draw(c, x + 23, rowY + 6, CryoTheme.ICE);
+		String s = Math.round(v * 100) + "%";
+		Ui.text(c, font, s, x + 58 - font.width(s), rowY + 6, CryoTheme.TEXT, false);
+	}
+
+	// ---------------------------------------------------------------- picture
 
 	@Override
-	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-		// no blur or darkening: the real HUD and world stay visible while arranging
+	public void renderBackground(GuiGraphics c, int mouseX, int mouseY, float delta) {
+		// nothing in front of the world: it is what the panels are arranged over
 	}
 
 	@Override
 	public void render(GuiGraphics c, int mouseX, int mouseY, float delta) {
-		dt = frameDelta(lastNanos);
-		if (dragging != null && glide) {
-			shownX = approach(shownX, targetX, 28f, dt);
-			shownY = approach(shownY, targetY, 28f, dt);
-			store(dragging, Math.round(shownX), Math.round(shownY));
+		float dt = CryoTheme.frameDelta(clock);
+		if (held != null && moving) {
+			x = CryoTheme.approach(x, toX, 28f, dt);
+			y = CryoTheme.approach(y, toY, 28f, dt);
+			put(held, Math.round(x), Math.round(y));
 		}
-		guideAlpha = approach(guideAlpha, dragging != null && (guideX >= 0 || guideY >= 0) ? 1f : 0f, FAST, dt);
-		if (guideAlpha > 0.02f) {
-			int col = withAlpha(ICE, 0.75f * guideAlpha);
-			if (guideX >= 0) dashedV(c, Math.min(width - 1, guideX), 0, height, col);
-			if (guideY >= 0) dashedH(c, 0, width, Math.min(height - 1, guideY), col);
+		tray = CryoTheme.approach(tray, held != null && moving ? 0f : 1f, 16f, dt);
+		line = CryoTheme.approach(line, held != null && (guideX >= 0 || guideY >= 0) ? 1f : 0f, 18f, dt);
+		if (grid) for (int gx = HudSnap.GRID; gx < width; gx += HudSnap.GRID) for (int gy = HudSnap.GRID; gy < height; gy += HudSnap.GRID) c.fill(gx, gy, gx + 1, gy + 1, 0x38E0F2FE);
+		if (line > 0.02f) {
+			int col = CryoTheme.withAlpha(CryoTheme.ICE, 0.8f * line);
+			if (guideX >= 0) CryoTheme.dashedV(c, Math.min(width - 1, guideX), 0, height, col);
+			if (guideY >= 0) CryoTheme.dashedH(c, 0, width, Math.min(height - 1, guideY), col);
 		}
-		if (grid) {
-			for (int gx = HudSnap.GRID; gx < width; gx += HudSnap.GRID) {
-				for (int gy = HudSnap.GRID; gy < stripY - 4; gy += HudSnap.GRID) c.fill(gx, gy, gx + 1, gy + 1, 0x40E0F2FE);
-			}
-		}
-
+		HudLayout.Panel over = held != null ? held : overTray(mouseY) ? null : at(mouseX, mouseY);
 		boolean any = false;
 		for (HudLayout.Panel p : HudLayout.Panel.values()) {
 			int[] r = HudLayout.rect(p);
 			if (r == null) continue;
 			any = true;
-			boolean active = p == dragging || p == selected;
-			boolean over = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
-			int col = active ? ICE : over ? 0xFFE0F2FE : 0x99E0F2FE;
-			outline(c, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, col);
-			if (over || active) {
-				String name = I18n.get("nitrogenium.editor.panel." + p.name().toLowerCase(Locale.ROOT));
-				if (HudLayout.isCustom(p)) name += "  " + r[0] + ", " + r[1];
-				int tw = font.width(name) + 6;
-				int ty = r[1] + r[3] + 3 + 11 < stripY ? r[1] + r[3] + 3 : r[1] - 13;
-				int tx = Math.max(1, Math.min(width - tw - 1, r[0]));
-				tag(c, tx, ty, tw, 11, 0xD80B1017, alpha(col, 0x99));
-				c.drawString(font, name, tx + 3, ty + 2, col, false);
-			}
+			frame(c, r, p == held || p == chosen ? CryoTheme.ICE : p == over ? 0xFFFFFFFF : 0x90E0F2FE, HudLayout.isCustom(p));
+			if (p != over && p != chosen) continue;
+			String text = name(p).getString() + (p == held ? "   " + r[0] + ", " + r[1] : "");
+			int w = font.width(text) + 8, tx = Math.max(1, Math.min(width - w - 1, r[0] - 2)), ty = r[1] > 16 ? r[1] - 15 : r[1] + r[3] + 4;
+			CryoTheme.glass(c, tx, ty, w, 12, CryoTheme.OBSIDIAN, CryoTheme.BORDER);
+			Ui.text(c, font, text, tx + 4, ty + 2, CryoTheme.TEXT, false);
 		}
-
-		drawStrip(c, any);
+		boolean there = tray > 0.5f;
+		for (CryoButton b : buttons) b.visible = there;
+		if (there) {
+			int dark = CryoTheme.OBSIDIAN & 0xffffff;
+			c.fillGradient(0, height - 84, width, height - 64, dark, 0xD8000000 | dark);
+			c.fill(0, height - 64, width, height, 0xD8000000 | dark);
+			c.drawCenteredString(font, Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none"), width / 2, height - 60, CryoTheme.TEXT_DIM);
+			number(c, sizeX, Glyph.SEARCH, cfg().hudScale);
+			number(c, clearX, Glyph.BULB, cfg().hudOpacity);
+		}
 		super.render(c, mouseX, mouseY, delta);
 	}
 
-	/** Hint and the three live graphs above the buttons. */
-	private void drawStrip(GuiGraphics c, boolean any) {
-		int x0 = 6, w = width - 12, h = 28;
-		glass(c, x0, stripY, w, h, 0xC80B1017, BORDER_SOFT);
-		Component hint = Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none");
-		c.drawString(font, fit(font, hint.getString(), w - 8), x0 + 4, stripY + 3, TEXT_DIM, false);
-		int gy = stripY + 14;
-		int gh = 11;
-		int gw = (w - 8 - 2 * 6) / 3;
-		int gx = x0 + 4;
-		float frame = HudHistory.latest(HudHistory.FRAME_MS);
-		float temp = HudHistory.latest(HudHistory.TEMP_C);
-		float gc = HudHistory.latest(HudHistory.GC_MS);
-		graph(c, gx, gy, gw, gh, HudHistory.FRAME_MS, 50f, EMERALD,
-				I18n.get("nitrogenium.editor.graph.frame", fmt(frame, "%.1f")));
-		graph(c, gx + gw + 6, gy, gw, gh, HudHistory.TEMP_C, 100f, AMBER,
-				Float.isNaN(temp) ? I18n.get("nitrogenium.editor.graph.temp_none") : I18n.get("nitrogenium.editor.graph.temp", fmt(temp, "%.0f")));
-		graph(c, gx + 2 * (gw + 6), gy, gw, gh, HudHistory.GC_MS, 100f, VIOLET,
-				I18n.get("nitrogenium.editor.graph.gc", fmt(gc, "%.0f")));
+	private boolean overTray(double y) {
+		return tray > 0.5f && y > height - 50;
 	}
 
-	private static String fmt(float v, String pattern) {
-		return Float.isNaN(v) ? "—" : String.format(Locale.ROOT, pattern, v);
-	}
-
-	/** Compact bar graph of a history series with its label and live value on the left. */
-	private void graph(GuiGraphics c, int x, int y, int w, int h, float[] series, float max, int color, String label) {
-		rounded(c, x, y, w, h, 0x60000000);
-		int labelW = Math.min(w / 2, font.width(label) + 4);
-		c.drawString(font, fit(font, label, labelW - 2), x + 2, y + (h - 8) / 2, TEXT, false);
-		int bx0 = x + labelW;
-		int bars = Math.min(HudHistory.count(), w - labelW - 2);
-		for (int i = 0; i < bars; i++) {
-			float v = series[HudHistory.index(HudHistory.count() - bars + i)];
-			if (Float.isNaN(v)) continue;
-			int bh = Math.max(1, Math.round(Math.min(1f, v / max) * (h - 2)));
-			c.fill(bx0 + i, y + h - 1 - bh, bx0 + i + 1, y + h - 1, alpha(color, 0xC0));
+	/** Corners, and lines between them if the panel has a place of its own. */
+	private static void frame(GuiGraphics c, int[] r, int color, boolean own) {
+		int x0 = r[0] - 2, y0 = r[1] - 2, x1 = r[0] + r[2] + 2, y1 = r[1] + r[3] + 2, l = Math.max(3, Math.min(7, Math.min(r[2], r[3]) / 3));
+		if (own) CryoTheme.outline(c, x0, y0, x1 - x0, y1 - y0, CryoTheme.alpha(color, 0x48));
+		for (int i = 0; i < 4; i++) {
+			boolean right = (i & 1) != 0, low = (i & 2) != 0;
+			c.fill(right ? x1 - l : x0, low ? y1 - 1 : y0, right ? x1 : x0 + l, low ? y1 : y0 + 1, color);
+			c.fill(right ? x1 - 1 : x0, low ? y1 - l : y0, right ? x1 : x0 + 1, low ? y1 : y0 + l, color);
 		}
 	}
 
-	private HudLayout.Panel panelAt(double x, double y) {
+	// ---------------------------------------------------------------- hands
+
+	private static HudLayout.Panel at(double x, double y) {
 		HudLayout.Panel found = null;
 		for (HudLayout.Panel p : HudLayout.Panel.values()) {
 			int[] r = HudLayout.rect(p);
-			if (r != null && x >= r[0] - 2 && x < r[0] + r[2] + 2 && y >= r[1] - 2 && y < r[1] + r[3] + 2) found = p;
+			if (r != null && x >= r[0] - 3 && x < r[0] + r[2] + 3 && y >= r[1] - 3 && y < r[1] + r[3] + 3) found = p;
 		}
 		return found;
 	}
@@ -194,154 +198,129 @@ public final class HudEditorScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
-		HudLayout.Panel p = panelAt(click.x(), click.y());
-		if (p == null) {
-			selected = null;
-			return false;
-		}
+		HudLayout.Panel p = overTray(click.y()) ? null : at(click.x(), click.y());
+		chosen = held = p;
+		moving = false;
+		if (p == null) return false;
 		long now = System.currentTimeMillis();
-		if (p == lastTapPanel && now - lastTap < 350) {
-			resetPanel(p);
-			lastTapPanel = null;
+		if (p == tapped && now - tappedAt < 350) {
+			back(p);
+			held = tapped = null;
 			return true;
 		}
-		lastTap = now;
-		lastTapPanel = p;
+		tapped = p;
+		tappedAt = now;
 		int[] r = HudLayout.rect(p);
-		dragging = p;
-		selected = p;
 		grabX = click.x() - r[0];
 		grabY = click.y() - r[1];
-		shownX = targetX = r[0];
-		shownY = targetY = r[1];
-		glide = false;
+		x = toX = r[0];
+		y = toY = r[1];
 		return true;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-		if (dragging == null) return super.mouseDragged(click, offsetX, offsetY);
-		int[] r = HudLayout.rect(dragging);
-		if (r == null) return true;
-		int[] snapped = snapTo(dragging, (int) Math.round(click.x() - grabX), (int) Math.round(click.y() - grabY), r[2], r[3], !altDown);
-		targetX = snapped[0];
-		targetY = snapped[1];
-		glide = true;
+	public boolean mouseDragged(MouseButtonEvent click, double dx, double dy) {
+		int[] r = held == null ? null : HudLayout.rect(held);
+		if (r == null) return super.mouseDragged(click, dx, dy);
+		double nx = click.x() - grabX, ny = click.y() - grabY;
+		// a finger is never quite still
+		if (!moving && Math.abs(nx - r[0]) + Math.abs(ny - r[1]) < 3) return true;
+		moving = true;
+		toX = hold((int) Math.round(nx), r[2], width, 0);
+		toY = hold((int) Math.round(ny), r[3], height, 1);
 		return true;
 	}
 
-	/** Snapped on-screen position for a panel of size w×h wanted at (x, y). */
-	private int[] snapTo(HudLayout.Panel panel, int x, int y, int w, int h, boolean snap) {
-		if (!snap) {
-			guideX = guideY = -1;
-			return new int[]{Math.max(0, Math.min(width - w, x)), Math.max(0, Math.min(height - h, y))};
+	/** Where it goes along one direction, and the line it holds on to. */
+	private int hold(int at, int size, int all, int side) {
+		int guide = -1;
+		if (free) at = Math.max(0, Math.min(all - size, at));
+		else {
+			int n = 0;
+			for (HudLayout.Panel p : HudLayout.Panel.values()) {
+				int[] r = HudLayout.rect(p);
+				if (p == held || r == null) continue;
+				others[n * 2] = r[side];
+				others[n * 2 + 1] = r[side + 2];
+				n++;
+			}
+			HudSnap.snap(axis, at, size, all, others, n, grid);
+			at = axis.pos;
+			guide = axis.guide;
 		}
-		int n = 0;
-		for (HudLayout.Panel p : HudLayout.Panel.values()) {
-			int[] r = HudLayout.rect(p);
-			if (p == panel || r == null) continue;
-			others[n * 2] = r[0];
-			others[n * 2 + 1] = r[2];
-			n++;
-		}
-		HudSnap.snap(axis, x, w, width, others, n, grid);
-		int sx = axis.pos;
-		guideX = axis.guide;
-		n = 0;
-		for (HudLayout.Panel p : HudLayout.Panel.values()) {
-			int[] r = HudLayout.rect(p);
-			if (p == panel || r == null) continue;
-			others[n * 2] = r[1];
-			others[n * 2 + 1] = r[3];
-			n++;
-		}
-		// the graph strip is not a snap target: panels may sit behind it (it goes away with the editor)
-		HudSnap.snap(axis, y, h, height, others, n, grid);
-		int sy = axis.pos;
-		guideY = axis.guide;
-		return new int[]{sx, sy};
+		if (side == 0) guideX = guide;
+		else guideY = guide;
+		return at;
 	}
 
-	/** Stores an on-screen position as fractions of the free space (always inside the window). */
-	private void store(HudLayout.Panel p, int x, int y) {
+	/** Kept as a part of the room that is left, so that it stays inside a smaller window too. */
+	private void put(HudLayout.Panel p, int x, int y) {
 		int[] r = HudLayout.rect(p);
 		if (r == null) return;
-		double freeW = Math.max(1, width - r[2]);
-		double freeH = Math.max(1, height - r[3]);
-		double[] pos = NitrogeniumConfig.get().hudPositions[p.ordinal()];
-		pos[0] = Math.max(0, Math.min(1, x / freeW));
-		pos[1] = Math.max(0, Math.min(1, y / freeH));
+		double[] at = cfg().hudPositions[p.ordinal()];
+		at[0] = Math.max(0, Math.min(1, x / (double) Math.max(1, width - r[2])));
+		at[1] = Math.max(0, Math.min(1, y / (double) Math.max(1, height - r[3])));
+	}
+
+	private static void back(HudLayout.Panel p) {
+		double[] at = cfg().hudPositions[p.ordinal()];
+		at[0] = at[1] = -1;
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent click) {
-		if (dragging != null && glide) store(dragging, Math.round(targetX), Math.round(targetY));
-		dragging = null;
-		glide = false;
+		if (held != null && moving) put(held, Math.round(toX), Math.round(toY));
+		held = null;
+		moving = false;
 		guideX = guideY = -1;
 		return super.mouseReleased(click);
 	}
 
 	@Override
-	public boolean keyReleased(KeyEvent input) {
-		int key = input.input();
-		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) altDown = false;
-		return super.keyReleased(input);
+	public boolean keyReleased(KeyEvent key) {
+		if (key.key() == GLFW.GLFW_KEY_LEFT_ALT || key.key() == GLFW.GLFW_KEY_RIGHT_ALT) free = false;
+		return super.keyReleased(key);
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent input) {
-		int key = input.input();
-		if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) {
-			altDown = true;
-			return true;
-		}
-		if (input.isCycleFocus()) {
+	public boolean keyPressed(KeyEvent key) {
+		int k = key.key();
+		if (k == GLFW.GLFW_KEY_LEFT_ALT || k == GLFW.GLFW_KEY_RIGHT_ALT) return free = true;
+		if (k == GLFW.GLFW_KEY_TAB) {
 			HudLayout.Panel[] all = HudLayout.Panel.values();
-			int start = selected == null ? (input.hasShiftDown() ? 0 : all.length - 1) : selected.ordinal();
+			int by = key.hasShiftDown() ? -1 : 1, from = chosen == null ? by > 0 ? -1 : 0 : chosen.ordinal();
 			for (int i = 1; i <= all.length; i++) {
-				HudLayout.Panel p = all[Math.floorMod(start + (input.hasShiftDown() ? -i : i), all.length)];
-				if (HudLayout.rect(p) != null) {
-					selected = p;
-					break;
-				}
+				HudLayout.Panel p = all[Math.floorMod(from + by * i, all.length)];
+				if (HudLayout.rect(p) == null) continue;
+				chosen = p;
+				break;
 			}
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_G) {
-			grid = !grid;
-			if (gridButton != null) gridButton.setMessage(gridLabel());
-			return true;
-		}
-		if (selected != null && HudLayout.rect(selected) != null) {
-			int[] r = HudLayout.rect(selected);
-			int step = input.hasShiftDown() ? HudSnap.GRID : 1;
-			int dx = input.isLeft() ? -step : input.isRight() ? step : 0;
-			int dy = input.isUp() ? -step : input.isDown() ? step : 0;
+		int[] r = chosen == null ? null : HudLayout.rect(chosen);
+		if (r != null) {
+			int by = key.hasShiftDown() ? HudSnap.GRID : 1, dx = key.isLeft() ? -by : key.isRight() ? by : 0, dy = key.isUp() ? -by : key.isDown() ? by : 0;
 			if (dx != 0 || dy != 0) {
-				int nx = Math.max(0, Math.min(width - r[2], r[0] + dx));
-				int ny = Math.max(0, Math.min(height - r[3], r[1] + dy));
-				store(selected, nx, ny);
+				put(chosen, r[0] + dx, r[1] + dy);
 				return true;
 			}
-			if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
-				resetPanel(selected);
+			if (k == GLFW.GLFW_KEY_DELETE || k == GLFW.GLFW_KEY_BACKSPACE) {
+				back(chosen);
 				return true;
 			}
 		}
-		return super.keyPressed(input);
+		return super.keyPressed(key);
 	}
 
 	@Override
 	public void onClose() {
-		HudLayout.editing = false;
-		NitrogeniumConfig.save();
 		if (minecraft != null) minecraft.setScreen(parent);
 	}
 
 	@Override
 	public void removed() {
 		HudLayout.editing = false;
+		NitrogeniumConfig.save();
 	}
 
 	@Override

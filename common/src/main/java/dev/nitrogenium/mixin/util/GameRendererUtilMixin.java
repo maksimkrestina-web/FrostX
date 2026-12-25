@@ -7,7 +7,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import org.joml.Vector4f;
 import dev.nitrogenium.render.scale.RenderScaler;
-import dev.nitrogenium.util.Zoom;
+import dev.nitrogenium.util.view.Zoom;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -83,7 +83,7 @@ public abstract class GameRendererUtilMixin {
 			original.call(renderer, allocator, counter, outline, camera, m1, m2, m3, fog, light ? NITROGENIUM$NOTHING : fogColor, thickFog);
 			dev.nitrogenium.render.light.Lighting.worldDone();
 			dev.nitrogenium.render.post.LightOverlay.render(minecraft, scratch);
-			dev.nitrogenium.util.map.Waypoints.capture(minecraft, scratch);
+			dev.nitrogenium.util.map.WaypointMarkers.capture(minecraft, scratch);
 		} finally {
 			scratch[0] = scratch[1] = scratch[2] = null; // no frame's matrices kept alive
 		}

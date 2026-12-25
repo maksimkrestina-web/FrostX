@@ -1,30 +1,28 @@
 package dev.nitrogenium.util.tool;
 
-/**
- * "Press again to drop": the first press is refused, a second one within the window goes through.
- * Holding the key down repeats presses, so the key has to be let go in between. No game classes.
- */
+/** One press asks, a second one soon after goes through. A key that is held repeats its press: it has to be let go in between. Nothing of the game. */
 public final class DropGate {
 	public static final long WINDOW_MS = 1500;
 	private long asked = Long.MIN_VALUE / 2;
 	private int slot = -1;
-	private boolean released;
+	private boolean free;
 
-	/** Every tick: whether the drop key is down. */
+	/** Every tick: whether the key is down. */
 	public void key(boolean down) {
-		if (!down) released = true;
+		free |= !down;
 	}
 
-	/** True when this press may drop the item in {@code slot}. */
+	/** True if this press may throw away what lies in that slot. */
 	public boolean press(int slot, long now) {
-		if (slot == this.slot && released && now - asked <= WINDOW_MS) {
+		boolean same = slot == this.slot, soon = now - asked <= WINDOW_MS;
+		if (same && soon && free) {
 			this.slot = -1;
 			return true;
 		}
-		// a held key must not push the end of the window further away on every repeat
-		if (slot != this.slot || released || now - asked > WINDOW_MS) asked = now;
+		// the repeated presses of a held key do not move the end of the time away
+		if (!same || !soon || free) asked = now;
 		this.slot = slot;
-		released = false;
+		free = false;
 		return false;
 	}
 }

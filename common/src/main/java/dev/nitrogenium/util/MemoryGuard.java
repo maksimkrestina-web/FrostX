@@ -5,29 +5,24 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 
 /**
- * Keeps the render distance within what the Java heap can hold on Android. With the integrated
- * server, 32 chunks generate and keep about 4000 chunk columns twice (server and client) plus their
- * meshes; on a 2 GB heap the collector then runs back to back and the launcher process is killed
- * without a crash report. The cap follows the heap the launcher gave the game.
+ * On a phone the launcher gives the game a fixed piece of memory, and a world with many chunks fills it until the system ends the
+ * game without a word. This keeps the distances within what that piece can hold.
  */
 public final class MemoryGuard {
 	private MemoryGuard() {
 	}
 
-	/** Largest render distance that stays safe for this heap. */
-	public static int safeViewDistance(long heapMb) {
-		if (heapMb < 1600) return 10;
-		if (heapMb < 2600) return 16;
-		if (heapMb < 3600) return 20;
-		return 24;
+	public static int safeViewDistance(long megabytes) {
+		return megabytes < 1600 ? 10 : megabytes < 2600 ? 16 : megabytes < 3600 ? 20 : 24;
 	}
 
-	/** Simulation distance cap: the integrated server's ticking area grows with its square. */
-	public static int safeSimulationDistance(long heapMb) {
-		return heapMb < 2600 ? 8 : 12;
+	/** What the server in the game keeps moving grows with the square of it. */
+	public static int safeSimulationDistance(long megabytes) {
+		return megabytes < 2600 ? 8 : 12;
 	}
 
 	public static boolean active() {
@@ -35,30 +30,20 @@ public final class MemoryGuard {
 		return env != null && env.android() && NitrogeniumConfig.get().memoryGuard;
 	}
 
+	private static boolean lower(OptionInstance<Integer> o, int most) {
+		if (o.get() <= most) return false;
+		o.set(most);
+		return true;
+	}
+
 	public static void onTick(Minecraft client) {
-		// not while a menu is open: the video settings slider would jump back under the finger
-		if (client.options == null || client.screen != null || !active()) return;
-		long heap = EnvironmentDetector.get().heapMaxMb();
-		int cap = safeViewDistance(heap);
-		var view = client.options.renderDistance();
-		boolean changed = false;
-		if (view.get() > cap) {
-			view.set(cap);
-			changed = true;
-		}
-		var sim = client.options.simulationDistance();
-		int simCap = safeSimulationDistance(heap);
-		if (sim.get() > simCap) {
-			sim.set(simCap);
-			changed = true;
-		}
-		if (changed) {
-			client.options.save();
-			Nitrogenium.LOGGER.info("[Nitrogenium] Memory guard: render distance capped at {} chunks, simulation at {} (heap {} MB)",
-					cap, simCap, heap);
-			if (client.gui != null) {
-				client.gui.setOverlayMessage(Component.translatable("nitrogenium.memory_guard.capped", cap, heap), false);
-			}
-		}
+		// not in a menu: the slider would jump back under the finger
+		if (client.options == null || !Ui.noScreen(client) || !active()) return;
+		long memory = EnvironmentDetector.get().heapMaxMb();
+		int view = safeViewDistance(memory), simulation = safeSimulationDistance(memory);
+		if (!(lower(client.options.renderDistance(), view) | lower(client.options.simulationDistance(), simulation))) return;
+		client.options.save();
+		Nitrogenium.LOGGER.info("[Nitrogenium] {} MB of memory: render distance at most {}, simulation {}", memory, view, simulation);
+		Ui.overlay(client, Component.translatable("nitrogenium.memory_guard.capped", view, memory));
 	}
 }

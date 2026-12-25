@@ -1,18 +1,27 @@
 package dev.nitrogenium.util;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.objects.PlayerSprite;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.level.Level;
 
 /**
  * The few game calls of the utilities that are named differently in every Minecraft version. The
@@ -61,8 +70,94 @@ public final class Ui {
 		c.renderItem(stack, x, y);
 	}
 
+	/** Number and bar of wear on an item. */
+	public static void itemMarks(GuiGraphics c, Font font, ItemStack stack, int x, int y) {
+		c.renderItemDecorations(font, stack, x, y);
+	}
+
+	/** A picture of the interface atlas in a colour. */
+	public static void sprite(GuiGraphics c, Identifier id, int x, int y, int w, int h, int color) {
+		c.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, color);
+	}
+
+	/** A whole texture of its own into a place. */
+	public static void picture(GuiGraphics c, Identifier id, int x, int y, int w, int h, int tw, int th) {
+		c.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, h, tw, th, tw, th);
+	}
+
+	public static Identifier id(String path) {
+		return Identifier.fromNamespaceAndPath("nitrogenium", path);
+	}
+
+	/** The picture of an effect, 18 by 18. */
+	public static Identifier effect(Holder<MobEffect> effect) {
+		return Gui.getMobEffectSprite(effect);
+	}
+
+	/** The head of a player as a letter, null if this version of the game has no such letters. */
+	public static Component head(GameProfile who) {
+		return Component.object(new PlayerSprite(ResolvableProfile.createResolved(who), true));
+	}
+
+	public static String name(GameProfile who) {
+		return who.name();
+	}
+
+	// ---- slots, as if clicked by hand
+
+	public static void click(Minecraft client, int menu, int slot) {
+		client.gameMode.handleInventoryMouseClick(menu, slot, 0, ClickType.PICKUP, client.player);
+	}
+
+	/** To the other side. */
+	public static void quickMove(Minecraft client, int menu, int slot) {
+		client.gameMode.handleInventoryMouseClick(menu, slot, 0, ClickType.QUICK_MOVE, client.player);
+	}
+
+	/** With a slot of the hotbar. */
+	public static void swap(Minecraft client, int menu, int slot, int hotbar) {
+		client.gameMode.handleInventoryMouseClick(menu, slot, hotbar, ClickType.SWAP, client.player);
+	}
+
+	// ---- moving and scaling what is drawn next
+
+	public static void push(GuiGraphics c) {
+		c.pose().pushMatrix();
+	}
+
+	public static void move(GuiGraphics c, float x, float y) {
+		c.pose().translate(x, y);
+	}
+
+	public static void grow(GuiGraphics c, float x, float y) {
+		c.pose().scale(x, y);
+	}
+
+	public static void turn(GuiGraphics c, float radians) {
+		c.pose().rotate(radians);
+	}
+
+	public static void pop(GuiGraphics c) {
+		c.pose().popMatrix();
+	}
+
+	/** Name of the dimension somebody is in, such as {@code minecraft:the_nether}. */
+	public static String dimension(Level level) {
+		return level.dimension().identifier().toString();
+	}
+
+	/** Time of day and number of days, in ticks. */
+	public static long dayTime(Level level) {
+		return level.getDayTime();
+	}
+
 	public static void sound(Minecraft client, Holder<SoundEvent> sound, float pitch) {
 		client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+	}
+
+	/** Registers a key. */
+	public static KeyMapping key(String id, int key, KeyMapping.Category category) {
+		return KeyBindingHelper.registerKeyBinding(new KeyMapping(id, InputConstants.Type.KEYSYM, key, category));
 	}
 
 	/** Registers a key without a default binding. */
