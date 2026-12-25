@@ -50,7 +50,7 @@ void main() {
             if (sum.a > 0.01) c = vec4(sum.rgb / sum.a, 1.0) * c.a;
         }
     }
-    if (Sun.z > 0.0 && !plant) c.rgb *= mix(1.0, farCorners(from, p), 0.7 * smoothstep(1.0, 0.5, p.z / SunLight.w));
+    if (Sun.z > 0.0 && !plant) c.rgb *= mix(1.0, farCorners(from, p), 0.7 * smoothstep(1.0, 0.5, p.z / SunLight.w) * smoothstep(0.75, 1.1, p.z / max(SkyLight.z, 1.0)));
 #endif
     // the last chunks of the game lie at the same place: a little nearer than they
     float z = p.z < SunLight.x * 1.6 + 48.0 ? p.z - (0.03 + p.z * p.z * 4.5e-6) : p.z;

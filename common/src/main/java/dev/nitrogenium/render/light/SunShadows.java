@@ -238,7 +238,7 @@ public final class SunShadows {
 		draws = 0;
 		blocks(layer, m, blocks, atlas);
 		if (layer > 0 && far != null && FarShadow.wanted()) {
-			draws += FarShadow.cast(far, M, m.x, m.y, m.z, m.half, m.light.x, m.light.y, m.light.z, SunShadows::bindQuadIndices);
+			draws += FarShadow.cast(far, atlas, M, m.x, m.y, m.z, m.half, m.light.x, m.light.y, m.light.z, SunShadows::bindQuadIndices);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
 			GL30.glBindVertexArray(vao);
 		}

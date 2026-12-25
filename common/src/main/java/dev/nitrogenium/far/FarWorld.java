@@ -11,6 +11,7 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -25,6 +26,7 @@ import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -47,7 +49,7 @@ public final class FarWorld {
 	private static final Nodes.Look LOOK = new Nodes.Look(Nodes.WORLD);
 	private static final Matrix4f CAMERA = new Matrix4f(), TURN = new Matrix4f(), PROJECTION = new Matrix4f();
 
-	private static RenderPipeline seed, ground, holes, thin, water, sea, compose, composeLit;
+	private static RenderPipeline seed, ground, holes, thin, leaves, model, water, sea, compose, composeLit;
 	private static GpuTexture color, depth;
 	private static GpuTextureView colorView, depthView;
 	private static int width, height;
@@ -105,7 +107,7 @@ public final class FarWorld {
 
 	/**
 	 * The game's fog of this frame: colour is left alone, the distances grow with the land. Order: start and end of the air,
-	 * start and end of the edge of the world.
+	 * start and end of the edge of the world, where the sky has become air.
 	 *
 	 * @param open the camera is in the air and sees normally
 	 */
@@ -133,6 +135,8 @@ public final class FarWorld {
 		}
 		f[2] = 1e8f;
 		f[3] = 2e8f;
+		// the sky as it looks to somebody who sees that far
+		if (f.length > 4) f[4] = Math.max(f[4], Math.min(512f, reach));
 	}
 
 	// ---------------------------------------------------------------- a frame
@@ -146,12 +150,16 @@ public final class FarWorld {
 
 	private static void pipelines() {
 		RenderPipeline.Snippet s = RenderPipeline.builder(Tiles.pipeline("far/world")).withFragmentShader(Tiles.id("far/field")).withUniform("Fog", UniformType.UNIFORM_BUFFER)
-				.withSampler("Pictures").withSampler("Light").buildSnippet();
+				.withSampler("Pictures").withSampler("Light").withShaderDefine("PAINTED").buildSnippet();
+		RenderPipeline.Snippet real = RenderPipeline.builder(Tiles.modelPipeline("far/model")).withFragmentShader(Tiles.id("far/field")).withUniform("Fog", UniformType.UNIFORM_BUFFER)
+				.withSampler("Atlas").withSampler("Light").withSampler("Near").withShaderDefine("PAINTED").withShaderDefine("HOLES").withShaderDefine("MODEL").buildSnippet();
 		ground = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_ground")).withoutBlend().build();
 		holes = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_holes")).withSampler("Near").withShaderDefine("HOLES").withoutBlend().build();
 		thin = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_thin")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("THIN").withCull(false).withoutBlend().build();
+		leaves = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_leaves")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("THIN").withoutBlend().build();
 		water = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_water")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("WATER").withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
 		sea = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_sea")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("SEA").withShaderDefine("WATER").withoutBlend().build();
+		model = RenderPipeline.builder(real).withLocation(Tiles.id("pipeline/field_model")).withoutBlend().build();
 		RenderPipeline.Snippet full = RenderPipeline.builder().withVertexShader(Tiles.id("far/finish")).withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
 				.withUniform("FarView", UniformType.UNIFORM_BUFFER).withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).withDepthWrite(true).withCull(false).buildSnippet();
 		seed = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_seed")).withFragmentShader(Tiles.id("far/seed")).withSampler("Depth").withSampler("Near").withoutBlend().build();
@@ -159,6 +167,18 @@ public final class FarWorld {
 				.withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
 		composeLit = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_compose_lit")).withFragmentShader(Tiles.id("far/compose")).withSampler("Color").withSampler("Depth")
 				.withShaderDefine("LIT").withoutBlend().build();
+	}
+
+	static final int[] KINDS = {Tiles.SOLID, Tiles.SOLID, Tiles.MODEL, Tiles.LEAVES, Tiles.THIN, Tiles.WATER};
+	/** How the game reads the textures of its blocks in this frame. */
+	private static GpuSampler sampler;
+
+	public static void sampler(GpuSampler s) {
+		sampler = s;
+	}
+
+	static GpuTextureView blocks(Minecraft client) {
+		return client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
 	}
 
 	private static void targets(int w, int h, boolean light) {
@@ -271,7 +291,13 @@ public final class FarWorld {
 		LOOK.around = true;
 		LOOK.smooth = cfg.farSmooth;
 		LOOK.budget = (long) budget() << 20;
-		LOOK.cone.set(CAMERA);
+		LOOK.aim(CAMERA);
+		LOOK.fine = client.options.getEffectiveRenderDistance() * 16f + 16 * switch (cfg.farDetail) {
+			case LOW -> 2;
+			case MEDIUM -> 5;
+			case HIGH -> 9;
+			case ULTRA -> 14;
+		};
 		int things = (cfg.farPlants != NitrogeniumConfig.FarPlants.OFF ? Shell.PLANTS : 0) | (cfg.farShapes ? Shell.SHAPES : 0);
 		float grass = switch (cfg.farPlants) {
 			case OFF, NEAR -> 12 * 16f;
@@ -294,7 +320,7 @@ public final class FarWorld {
 		});
 		u.putFloat(client.options.getEffectiveRenderDistance() * 16f).putFloat(0f).putFloat(grass).putFloat(reach);
 		double around = Cover.SIDE * 16;
-		u.putFloat((float) (at.x - Math.floor(at.x / around) * around)).putFloat((float) (at.z - Math.floor(at.z / around) * around)).putFloat(0f).putFloat(near);
+		u.putFloat((float) (at.x - Math.floor(at.x / around) * around)).putFloat((float) (at.z - Math.floor(at.z / around) * around)).putFloat(LOOK.fine).putFloat(near);
 		u.putFloat(0f).putFloat(0f).putFloat(0f).putFloat(far);
 		u.putFloat(1f / Math.abs(PROJECTION.m00())).putFloat(1f / Math.abs(PROJECTION.m11())).putFloat(main.width).putFloat(main.height);
 		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
@@ -305,7 +331,7 @@ public final class FarWorld {
 		CommandEncoder c = RenderSystem.getDevice().createCommandEncoder();
 		GpuTextureView atlas = Pictures.view(), mask = COVER.view(), lightmap = client.gameRenderer.lightTexture().getTextureView();
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true);
+		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true);
 		try (RenderPass pass = c.createRenderPass(() -> "nitrogenium far world", colorView, OptionalInt.of(0), depthView, OptionalDouble.of(1.0))) {
 			// where the near world is, nothing far can be seen: the depth there says so at once
 			pass.setPipeline(seed);
@@ -313,15 +339,17 @@ public final class FarWorld {
 			pass.bindTexture("Depth", main.getDepthTextureView(), nearest);
 			pass.bindTexture("Near", mask, nearest);
 			pass.draw(0, 3);
-			for (int i = 0; i < 4; i++) {
-				if (i == 2 && things == 0 || i == 3 && light) continue;
-				pass.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? thin : water);
+			// whole fields, those with parts missing, real models, leaves with holes, simple plants, water
+			for (int i = 0; i < 6; i++) {
+				if (i == 4 && things == 0 || i == 5 && light) continue;
+				pass.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? model : i == 3 ? leaves : i == 4 ? thin : water);
 				TILES.bind(pass);
 				pass.setUniform("Fog", RenderSystem.getShaderFog());
-				pass.bindTexture("Pictures", atlas, small);
+				if (i == 2) pass.bindTexture("Atlas", blocks(client), sampler != null ? sampler : small);
+				else pass.bindTexture("Pictures", atlas, small);
 				pass.bindTexture("Light", lightmap, nearest);
 				if (i > 0) pass.bindTexture("Near", mask, nearest);
-				TILES.draw(pass, i < 2 ? Tiles.SOLID : i == 2 ? Tiles.THIN : Tiles.WATER, i < 2 ? i : 2, i == 2 ? grass : 1e9f, true, at.x, at.y, at.z, things);
+				TILES.draw(pass, KINDS[i], i < 2 ? i : 2, i == 4 ? grass : 1e9f, true, at.x, at.y, at.z, things | (i == 2 || i == 3 ? Shell.SHAPES : 0));
 			}
 		}
 		try (RenderPass pass = c.createRenderPass(() -> "nitrogenium far world into the frame", main.getColorTextureView(), OptionalInt.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
@@ -353,7 +381,7 @@ public final class FarWorld {
 				pass.setPipeline(sea);
 				TILES.bind(pass);
 				pass.setUniform("Fog", RenderSystem.getShaderFog());
-				pass.bindTexture("Pictures", Pictures.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
+				pass.bindTexture("Pictures", Pictures.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true));
 				pass.bindTexture("Light", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView(), nearest);
 				pass.bindTexture("Near", COVER.view(), nearest);
 				TILES.draw(pass, Tiles.SEA, 2, 1e9f, true, at.x, at.y, at.z);

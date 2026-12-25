@@ -12,7 +12,7 @@
 #endif
 #include "water.glsl"
 
-vec3 farLight(vec3 own, vec3 n, float lamp, float sky, bool plant, bool glows) {
+vec3 farLight(vec3 own, vec3 n, float lamp, float sky, float open, bool plant, bool glows) {
     float noise = pixelNoise(gl_FragCoord.xy), direct;
     Surface s;
     s.color = toLinear(own);
@@ -20,7 +20,7 @@ vec3 farLight(vec3 own, vec3 n, float lamp, float sky, bool plant, bool glows) {
     s.rel = place;
     s.lamp = lamp;
     s.sky = sky;
-    s.open = 1.0;
+    s.open = open;
     s.lampColor = lampTint(0);
     s.leaf = plant ? 1.0 : 0.0;
     s.glow = glows ? 2.4 * nfLook.x : 0.0;

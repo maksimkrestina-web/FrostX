@@ -97,7 +97,7 @@ final class Coarser {
 			boolean wet = solid < 2 && water > 0 && water >= solid;
 			int n = wet ? water : solid;
 			int colour = wet ? number(wr / n) << 16 | number(wg / n) << 8 | number(wb / n) : number(r / n) << 16 | number(g / n) << 8 | number(b / n);
-			put(Field.run(colour, lamp, sky, wet ? Field.WATER : glow * 2 > solid ? Field.GLOW : Field.SOLID, bottom, top), thin);
+			put(Field.run(colour, (lamp + 2) / 3 * 3, sky > 13 ? 15 : sky & 14, wet ? Field.WATER : glow * 2 > solid ? Field.GLOW : Field.SOLID, bottom, top), thin);
 		}
 	}
 

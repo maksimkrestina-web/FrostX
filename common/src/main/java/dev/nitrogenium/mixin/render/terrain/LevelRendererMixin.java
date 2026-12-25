@@ -1,9 +1,14 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalLongRef;
 import dev.nitrogenium.cull.Hidden;
 import dev.nitrogenium.far.FarWorld;
+import dev.nitrogenium.governor.Budget;
 import dev.nitrogenium.render.still.StillModels;
 import dev.nitrogenium.terrain.Terrain;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -20,6 +25,7 @@ import net.minecraft.client.renderer.WorldBorderRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.chunk.RenderRegionCache;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -157,6 +163,23 @@ public abstract class LevelRendererMixin {
 		if (viewArea == null) ci.cancel();
 	}
 
+	/**
+	 * The game hands all sections of new chunks to the builders in one frame, with a copy of their blocks made on the spot: that
+	 * is the jerk one feels when land comes. Here only so many as fit into a part of the frame, the others wait for the next.
+	 */
+	@WrapWithCondition(method = "compileSections", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;rebuildSectionAsync(Lnet/minecraft/client/renderer/chunk/RenderRegionCache;)V"))
+	private boolean nitrogenium$some(SectionRenderDispatcher.RenderSection section, RenderRegionCache blocks, @Share("until") LocalLongRef until, @Share("later") LocalBooleanRef later) {
+		if (until.get() == 0L) until.set(Budget.sections());
+		else if (System.nanoTime() > until.get()) later.set(true);
+		return !later.get();
+	}
+
+	@WrapWithCondition(method = "compileSections", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;setNotDirty()V", ordinal = 1))
+	private boolean nitrogenium$later(SectionRenderDispatcher.RenderSection section, @Share("later") LocalBooleanRef later) {
+		return !later.get();
+	}
+
 	@Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$arrange(Matrix4fc modelView, double x, double y, double z, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
 		if (viewArea != null) return;
@@ -187,6 +210,17 @@ public abstract class LevelRendererMixin {
 	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
 	private void nitrogenium$still(PoseStack pose, LevelRenderState state, SubmitNodeStorage to, CallbackInfo ci) {
 		if (viewArea == null) StillModels.submit(to);
+	}
+
+	/** A chunk has come: it and all around it are marked, though nothing in them has changed. */
+	@Inject(method = "setSectionRangeDirty", at = @At("HEAD"))
+	private void nitrogenium$comes(CallbackInfo ci) {
+		dev.nitrogenium.far.Far.arriving(true);
+	}
+
+	@Inject(method = "setSectionRangeDirty", at = @At("RETURN"))
+	private void nitrogenium$came(CallbackInfo ci) {
+		dev.nitrogenium.far.Far.arriving(false);
 	}
 
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)

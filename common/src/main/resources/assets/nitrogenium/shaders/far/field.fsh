@@ -4,13 +4,21 @@
 #moj_import <nitrogenium:far.glsl>
 #moj_import <nitrogenium:far_tile.glsl>
 
+#ifdef MODEL
+uniform sampler2D Atlas;
+in vec2 uv;
+#moj_import <nitrogenium:far_texel.glsl>
+#else
 uniform sampler2D Pictures;
+#endif
 uniform sampler2D Light;
 
 in vec3 place;
 in vec3 block;
 in vec3 tint;
-flat in ivec4 what;
+in vec3 levels;
+in vec3 paint;
+flat in ivec2 what;
 
 out vec4 fragColor;
 
@@ -19,21 +27,28 @@ out vec4 fragColor;
 //#light
 
 void main() {
-    vec3 n = FAR_NORMAL[what.y];
+    int side = what.y & 7;
+    bool plant = what.y >= 16, glows = (what.y & 8) != 0;
+    vec3 n = FAR_NORMAL[side];
 #ifdef HOLES
     if (farHole(block, n)) discard;
 #endif
     float far = length(place.xz) / SunLight.w;
-#ifdef THIN
+#if defined(THIN) || defined(MODEL)
     // plants get fewer with the distance and do not end at a line
-    if (what.w >= 16 && SunLight.z > 0.0) {
+    if (plant && SunLight.z > 0.0) {
         vec2 cell = floor(Grid.xy + block.xz * Corner.w);
         if (fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547) < smoothstep(0.4, 0.98, length(place.xz) / SunLight.z)) discard;
     }
 #endif
     vec3 own = tint;
+#ifdef MODEL
+    vec4 p = farTexel(Atlas, uv, dFdx(uv), dFdy(uv));
+    if (p.a < 0.5) discard;
+    own *= p.rgb;
+#else
     if (what.x > 0) {
-        vec4 p = farPicture(what.x, what.y, block);
+        vec4 p = farPicture(what.x, side, block);
 #ifdef THIN
         if (p.a < 0.5) discard;
         own *= p.rgb;
@@ -41,12 +56,10 @@ void main() {
         own = p.rgb * mix(vec3(1.0), own, p.a);
 #endif
     }
-    bool plant = what.w >= 16, glows = (what.w & 8) != 0;
-    // levels as the game counts them: 0 to 15
-    int lamp = glows ? 15 : max(what.z * 3 - (what.z < 5 ? 1 : 0), 0), sky = (what.w & 7) == 7 ? 15 : (what.w & 7) * 2;
+#endif
     float a = 1.0 - smoothstep(0.86, 1.0, far);
 #ifdef NITRO_LIGHT
-#ifdef THIN
+#if defined(THIN) || defined(MODEL)
     if (plant) n = vec3(0.0, 1.0, 0.0);
     else if (dot(n, place) > 0.0) n = -n;
 #endif
@@ -55,18 +68,17 @@ void main() {
     fragColor = vec4(farSea(n, toLinear(tint)), 1.0);
     return;
 #endif
-    vec3 light = farLight(own, n, float(lamp) / 15.0, float(sky) / 15.0, plant, glows);
+    vec3 light = farLight(own, n, levels.x / 15.0, levels.y / 15.0, levels.z, plant, glows);
     if (nfState.x < -5.0) light += texelFetch(Light, ivec2(0), 0).rgb + FogColor.rgb;
     fragColor = vec4(light * a, a);
 #else
-    float shade = plant ? 1.0 : what.y == 1 ? 1.0 : what.y == 0 ? 0.5 : what.y < 4 || what.y == 6 ? 0.8 : 0.6;
-    vec3 c = own * shade * texelFetch(Light, ivec2(lamp, sky), 0).rgb;
+    vec3 c = own * paint;
 #ifdef WATER
     a *= 0.72;
 #endif
     float d = length(place);
     c = apply_fog(vec4(c, 1.0), d, length(place.xz), FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor).rgb;
-#ifdef THIN
+#if defined(THIN) || defined(MODEL)
     if (plant) a *= 0.984; // a mark for compose.fsh
 #endif
     fragColor = vec4(c * a, a);

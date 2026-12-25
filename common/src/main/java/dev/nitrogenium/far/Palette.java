@@ -2,6 +2,7 @@ package dev.nitrogenium.far;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.mesh.Models;
 import dev.nitrogenium.mesh.Swatch;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,8 +29,8 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 	private volatile BlockState[] states = new BlockState[256];
 	private volatile int[] tints = new int[256];
 	private volatile Swatch[] swatches = new Swatch[256];
-	/** 1: seen past; 2: and a plant. */
-	private volatile byte[] thin = new byte[256];
+	/** What is known about the form of each: {@link Shell#THIN} and those after it. */
+	private volatile byte[] form = new byte[256];
 	private volatile int count;
 	private int written;
 	private int generation;
@@ -71,15 +72,23 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 		if (n == states.length) {
 			tints = Arrays.copyOf(tints, n * 2);
 			swatches = Arrays.copyOf(swatches, n * 2);
-			thin = Arrays.copyOf(thin, n * 2);
+			form = Arrays.copyOf(form, n * 2);
 			states = Arrays.copyOf(states, n * 2);
 		}
 		states[n] = s;
 		tints[n] = tint;
-		thin[n] = (byte) (!Kinds.thin(s) ? 0 : isPlant(s) ? 3 : 1);
+		form[n] = (byte) form(s);
 		numbers.computeIfAbsent(s, k -> new HashMap<>(4)).putIfAbsent(tint, n);
 		count = n + 1;
 		return n;
+	}
+
+	private static int form(BlockState s) {
+		if (Kinds.thin(s)) return isPlant(s) ? Shell.THIN | Shell.PLANT : Shell.THIN;
+		int f = Kinds.dims(s) ? Shell.DIMS : 0;
+		if (s.getBlock() instanceof LeavesBlock) return f | Shell.LEAF;
+		if (Kinds.shaped(s)) return f | Shell.SHAPED;
+		return f;
 	}
 
 	/** Has to be on the disk before any field that uses it. Writing thread. */
@@ -113,7 +122,7 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 			int m = Field.matter(r);
 			if (m == before || m >= count) continue;
 			before = m;
-			if (w[m] == null) all &= (w[m] = Swatch.of(states[m], thin[m] != 0)) != null;
+			if (w[m] == null) all &= (w[m] = Swatch.of(states[m], (form[m] & Shell.THIN) != 0)) != null;
 		}
 		return all;
 	}
@@ -127,6 +136,14 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 	public long skin(int matter, int side) {
 		Swatch w = matter < count ? swatches[matter] : null;
 		if (w == null) return 0x808080L;
+		if (w.holes) {
+			if ((side & Shell.HOLED) != 0) {
+				int h = 1 + w.number * Swatch.VIEWS + 1;
+				return (long) (h >= Pictures.PLACES ? 0 : h) << 32 | (w.tinted ? tints[matter] : 0xffffff);
+			}
+			if (side == Shell.DOWN) side = Shell.UP;
+		}
+		side &= ~Shell.HOLED;
 		int n = 1 + w.number * Swatch.VIEWS + view(side);
 		if (side >= Shell.ACROSS_Z) return (long) (n >= Pictures.PLACES ? 0 : n) << 32 | (w.tinted ? tints[matter] : 0xffffff);
 		return plain || n >= Pictures.PLACES ? w.colour(view(side), tints[matter]) : (long) n << 32 | tints[matter];
@@ -134,6 +151,8 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 
 	/** Blocks are one colour each, without their pictures. */
 	volatile boolean plain;
+	/** The game also draws the sides where two blocks of leaves touch. */
+	volatile boolean between;
 
 	private static boolean isPlant(BlockState s) {
 		try {
@@ -145,13 +164,32 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 
 	@Override
 	public boolean plant(int matter) {
-		return matter < count && thin[matter] == 3;
+		return matter < count && (form[matter] & Shell.PLANT) != 0;
+	}
+
+	@Override
+	public int form(int matter) {
+		if (matter >= count) return 0;
+		int f = form[matter];
+		if ((f & Shell.LEAF) == 0 || plain) return f;
+		Swatch w = swatches[matter];
+		return w != null && w.holes && w.number * Swatch.VIEWS + 2 < Pictures.PLACES ? f | Shell.HOLES | (between ? Shell.INNER : 0) : f;
+	}
+
+	@Override
+	public boolean model(int matter, int x, int y, int z, Models.To to) {
+		return matter < count && Models.draw(states[matter], x, y, z, to);
+	}
+
+	@Override
+	public int tint(int matter) {
+		return matter < count ? tints[matter] : 0xffffff;
 	}
 
 	@Override
 	public int hides(int matter) {
 		Swatch w = matter < count ? swatches[matter] : null;
-		return w == null || thin[matter] != 3 ? 0 : w.hides;
+		return w == null || (form[matter] & Shell.PLANT) == 0 ? 0 : w.hides;
 	}
 
 	@Override

@@ -40,7 +40,7 @@ final class FarView {
 
 	private static Boolean phone;
 
-	private static RenderPipeline ground, holes, thin, water, shade, finish, round;
+	private static RenderPipeline ground, holes, model, leaves, thin, water, shade, finish, round;
 	/** What has been compiled ahead of time. */
 	private static int compiled;
 
@@ -91,6 +91,9 @@ final class FarView {
 		ground = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_ground")).withoutBlend().build();
 		holes = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_holes")).withShaderDefine("HOLES").withoutBlend().build();
 		thin = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_thin")).withShaderDefine("HOLES").withShaderDefine("THIN").withCull(false).withoutBlend().build();
+		leaves = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_leaves")).withShaderDefine("HOLES").withShaderDefine("THIN").withoutBlend().build();
+		model = RenderPipeline.builder(Tiles.modelPipeline("far/model")).withFragmentShader(Tiles.id("far/world")).withSampler("Atlas").withSampler("Shadows").withSampler("Near").withLocation(Tiles.id("pipeline/far_model"))
+				.withShaderDefine("HOLES").withShaderDefine("MODEL").withoutBlend().build();
 		water = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_water")).withShaderDefine("HOLES").withShaderDefine("WATER").withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
 		shade = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/far_shade")).withFragmentShader(Tiles.id("far/shade")).withShaderDefine("SHADE").withoutBlend().withColorWrite(false).build();
 		finish = RenderPipeline.builder().withLocation(Tiles.id("pipeline/far_finish")).withVertexShader(Tiles.id("far/finish")).withFragmentShader(Tiles.id("far/finish"))
@@ -208,7 +211,7 @@ final class FarView {
 		look.far = e.far;
 		look.smooth = !disc && NitrogeniumConfig.get().farSmooth;
 		look.budget = phone() ? 96L << 20 : 384L << 20;
-		look.cone.set(all);
+		look.aim(all);
 		Nodes.choose(w, look);
 
 		if (quiet) return true;
@@ -249,16 +252,17 @@ final class FarView {
 			}
 		}
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true);
+		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true);
 		try (RenderPass p = c.createRenderPass(() -> "nitrogenium far", colorView, OptionalInt.of(0), depthView, OptionalDouble.of(1.0))) {
-			for (int i = 0; i < 4; i++) {
-				if (i == 2 && look.things == 0) continue;
-				p.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? thin : water);
+			for (int i = 0; i < 6; i++) {
+				if (i == 4 && look.things == 0) continue;
+				p.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? model : i == 3 ? leaves : i == 4 ? thin : water);
 				tiles.bind(p);
-				p.bindTexture("Pictures", atlas, small);
+				if (i == 2) p.bindTexture("Atlas", FarWorld.blocks(net.minecraft.client.Minecraft.getInstance()), small);
+				else p.bindTexture("Pictures", atlas, small);
 				p.bindTexture("Shadows", shadowDepthView != null ? shadowDepthView : atlas, nearest);
 				p.bindTexture("Near", atlas, small);
-				tiles.draw(p, i < 2 ? Tiles.SOLID : i == 2 ? Tiles.THIN : Tiles.WATER, i < 2 ? i : 2, i == 2 ? look.thin : 1e9f, true, e.x, e.y, e.z);
+				tiles.draw(p, FarWorld.KINDS[i], i < 2 ? i : 2, i == 4 ? look.thin : 1e9f, true, e.x, e.y, e.z, i == 2 || i == 3 ? look.things | Shell.SHAPES : look.things);
 			}
 		}
 		try (RenderPass p = c.createRenderPass(() -> "nitrogenium far finish", doneView, OptionalInt.empty())) {

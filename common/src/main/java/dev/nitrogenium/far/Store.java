@@ -33,8 +33,15 @@ final class Store implements AutoCloseable {
 	private final Set<Long> unsaved = new HashSet<>();
 	private final Map<Long, Integer> news = new HashMap<>();
 	private final Coarser coarser = new Coarser();
+	/** In {@link News#mask}: nothing was known there before. */
+	static final int FRESH = 1 << 16;
+
+	/** A field has changed; at level 0 which of its chunks, a bit for each. */
+	record News(long key, int mask) {
+	}
+
 	/** Everything that has changed, for those who draw it. */
-	final ConcurrentLinkedQueue<Long> changed = new ConcurrentLinkedQueue<>();
+	final ConcurrentLinkedQueue<News> changed = new ConcurrentLinkedQueue<>();
 	private boolean broken, closed;
 
 	/** @param folder where it is kept, null: only in memory; @param kept fields in memory */
@@ -143,17 +150,17 @@ final class Store implements AutoCloseable {
 	/** New columns of a field of level 0. Writing thread. */
 	void put(int x, int z, int x0, int z0, Field.Columns c) {
 		Field old = get(0, x, z), f = old.with(x0, z0, c);
-		if (f != old) set(0, x, z, f, 1 << (z0 >> 5) * 2 + (x0 >> 5));
+		if (f != old) set(0, x, z, f, 1 << (z0 >> 5) * 2 + (x0 >> 5), 1 << (z0 >> 4) * 4 + (x0 >> 4) | (old.isEmpty() ? FRESH : 0));
 	}
 
-	private void set(int level, int x, int z, Field f, int quarters) {
+	private void set(int level, int x, int z, Field f, int quarters, int mask) {
 		long key = key(level, x, z);
 		synchronized (this) {
 			fields.put(key, f);
 			unsaved.add(key);
 			if (level < LEVELS - 1) news.merge(key, quarters, (a, b) -> a | b);
 		}
-		changed.add(key);
+		changed.add(new News(key, mask));
 	}
 
 	/** Tells the levels above what has changed. Writing thread. False if colours are missing: once more later. */
@@ -180,7 +187,7 @@ final class Store implements AutoCloseable {
 					parent = parent.with(qx << 5, qz << 5, coarser.quarter(f, level, colours));
 					quarters |= 1 << qz * 2 + qx;
 				}
-				if (parent != was) set(level + 1, px, pz, parent, quarters);
+				if (parent != was) set(level + 1, px, pz, parent, quarters, was.isEmpty() ? FRESH : 0);
 			}
 		}
 		return all;

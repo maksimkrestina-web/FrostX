@@ -12,6 +12,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Far {
 	/** From a change until the chunk is taken: light and neighbours need a moment, and changes come in crowds. */
-	private static final long DELAY = 2_000L, SOON = 400L, LONGEST = 12_000L, SPREAD = 1_000L, SAVE = 5_000L;
+	private static final long DELAY = 2_000L, SOON = 1_500L, LONGEST = 12_000L, SPREAD = 1_000L, SAVE = 5_000L;
 	private static final int WAITING = 6, ERRORS = 40;
 
 	/** One dimension of one world. */
@@ -49,8 +50,10 @@ public final class Far {
 
 	/** Chunks to be taken: when, and when that was first wanted. */
 	private static final LinkedHashMap<Long, long[]> DUE = new LinkedHashMap<>();
-	/** Chunks that have just come: land nobody knows yet is taken at once, or it would stay a hole when the player flies on. */
+	/** Chunks that have just come, and when they are taken at the latest: as soon as all eight around them are there. */
 	private static final LinkedHashMap<Long, Long> FRESH = new LinkedHashMap<>();
+	/** Chunks that were taken while something was missing around them. */
+	private static final HashSet<Long> OPEN = new HashSet<>();
 	private static final java.util.ArrayList<Long> DARK = new java.util.ArrayList<>();
 	private static ExecutorService thread;
 	private static Taker taker;
@@ -84,18 +87,25 @@ public final class Far {
 
 	public static void chunkLoaded(int x, int z) {
 		if (world == null) return;
-		due(x, z);
-		FRESH.put((long) x << 32 | z & 0xffffffffL, System.currentTimeMillis() + SOON);
-		// they had an open side until now
-		due(x - 1, z);
-		due(x + 1, z);
-		due(x, z - 1);
-		due(x, z + 1);
+		FRESH.put(key(x, z), System.currentTimeMillis() + SOON);
+		// those around it had an open side until now
+		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if ((i != 0 || j != 0) && OPEN.contains(key(x + i, z + j))) due(x + i, z + j);
+	}
+
+	private static long key(int x, int z) {
+		return (long) x << 32 | z & 0xffffffffL;
 	}
 
 	/** Something in a chunk has changed. Client thread. */
 	public static void dirty(int x, int z) {
-		if (world != null) due(x, z);
+		if (world != null && !arriving && !FRESH.containsKey(key(x, z))) due(x, z);
+	}
+
+	private static boolean arriving;
+
+	/** While the game marks everything around a chunk that has come. */
+	public static void arriving(boolean on) {
+		arriving = on;
 	}
 
 	private static void due(int x, int z) {
@@ -123,12 +133,17 @@ public final class Far {
 		long now = System.currentTimeMillis();
 		for (var i = FRESH.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
 			var e = i.next();
-			if (e.getValue() > now) break;
 			int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey();
 			LevelChunk c = chunk(level, x, z);
-			if (c != null && !level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(x, z))) continue;
+			if (c == null) {
+				i.remove();
+				continue;
+			}
+			if (!level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(x, z))) continue; // its light is still on the way
+			if (e.getValue() > now && !whole(level, x, z)) continue;
 			i.remove();
-			if (c != null) take(w, level, c, x, z, true);
+			DUE.remove(e.getKey());
+			take(w, level, c, x, z);
 		}
 		for (var i = DUE.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
 			var e = i.next();
@@ -141,8 +156,8 @@ public final class Far {
 				DARK.add(e.getKey());
 				continue;
 			}
-			FRESH.remove(e.getKey());
-			take(w, level, c, x, z, false);
+			if (FRESH.containsKey(e.getKey())) continue;
+			take(w, level, c, x, z);
 		}
 		for (long k : DARK) due((int) (k >> 32), (int) k);
 		DARK.clear();
@@ -166,15 +181,19 @@ public final class Far {
 		}
 	}
 
-	/** @param unknown only if nothing is known there yet */
-	private static void take(World w, ClientLevel level, LevelChunk c, int x, int z, boolean unknown) {
+	/** Whether all chunks around are there. */
+	private static boolean whole(ClientLevel level, int x, int z) {
+		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (!level.getChunkSource().hasChunk(x + i, z + j)) return false;
+		return true;
+	}
+
+	private static void take(World w, ClientLevel level, LevelChunk c, int x, int z) {
+		if (whole(level, x, z)) OPEN.remove(key(x, z));
+		else if (OPEN.size() < 20_000) OPEN.add(key(x, z));
 		LevelChunk[] around = {chunk(level, x, z - 1), chunk(level, x, z + 1), chunk(level, x - 1, z), chunk(level, x + 1, z)};
 		boolean[] corners = {chunk(level, x - 1, z - 1) != null, chunk(level, x + 1, z - 1) != null, chunk(level, x - 1, z + 1) != null, chunk(level, x + 1, z + 1) != null};
 		WAIT.incrementAndGet();
-		run(() -> {
-			if (unknown && knows(x, z)) WAIT.decrementAndGet();
-			else take(w, c, around, corners, x, z);
-		});
+		run(() -> take(w, c, around, corners, x, z));
 	}
 
 	private static LevelChunk chunk(ClientLevel level, int x, int z) {
@@ -240,6 +259,7 @@ public final class Far {
 		world = null;
 		DUE.clear();
 		FRESH.clear();
+		OPEN.clear();
 		Nodes.forget();
 		if (w == null) return;
 		run(() -> {
@@ -264,7 +284,7 @@ public final class Far {
 
 	/** Chunks that will be taken next (tests); -1 if nothing is being remembered. */
 	public static int pending() {
-		return world == null || !world.ready() ? -1 : DUE.size() + WAIT.get();
+		return world == null || !world.ready() ? -1 : DUE.size() + FRESH.size() + WAIT.get();
 	}
 
 	/** Whether a chunk has ever been remembered (tests). */

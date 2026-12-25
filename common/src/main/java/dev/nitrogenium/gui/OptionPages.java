@@ -468,6 +468,7 @@ public final class OptionPages {
 									: Component.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
 							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
+					new BooleanOption("picture_first", () -> cfg().pictureFirst, v -> cfg().pictureFirst = v, Impact.of(Level.HIGH, Target.CPU, Level.NONE)),
 					new BooleanOption("smart_threads", () -> cfg().smartThreads, v -> cfg().smartThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)).withStatus(OptionPages::threads),
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)));

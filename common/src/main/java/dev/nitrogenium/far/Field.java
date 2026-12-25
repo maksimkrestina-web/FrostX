@@ -7,8 +7,8 @@ import java.util.Arrays;
  * at level 0 and for twice as many each way at every further level; heights are in blocks at all of them. Never changes once
  * made, so any thread may read it.
  * <p>A run: what it is made of (24 bits: at level 0 a number of {@link Palette}, else a colour), light of lamps and of the
- * sky (3 bits each), kind (2 bits), where it begins and ends (12 bits each), and whether it is half a block lower at its
- * top or higher at its bottom (slabs).
+ * sky (0 to 15 as the game counts it; the last bit of each lies at the other end), kind (2 bits), where it begins and ends (12
+ * bits each), and whether it is half a block lower at its top or higher at its bottom (slabs).
  */
 public final class Field {
 	public static final int BITS = 6, N = 1 << BITS;
@@ -33,7 +33,8 @@ public final class Field {
 	static final Field EMPTY = new Field(NONE, new long[0]);
 
 	static long run(int matter, int lamp, int sky, int kind, int bottom, int top) {
-		return matter & 0xffffffL | (long) lamp << 24 | (long) sky << 27 | (long) kind << 30 | (long) (bottom + UP) << 32 | (long) (top + UP) << 44;
+		return matter & 0xffffffL | (long) (lamp >> 1) << 24 | (long) (sky >> 1) << 27 | (long) kind << 30 | (long) (bottom + UP) << 32 | (long) (top + UP) << 44
+				| (long) (lamp & 1) << 58 | (long) (sky & 1) << 59;
 	}
 
 	static int matter(long r) {
@@ -41,11 +42,11 @@ public final class Field {
 	}
 
 	static int lamp(long r) {
-		return (int) (r >>> 24) & 7;
+		return (int) (r >>> 23) & 14 | (int) (r >>> 58) & 1;
 	}
 
 	static int sky(long r) {
-		return (int) (r >>> 27) & 7;
+		return (int) (r >>> 26) & 14 | (int) (r >>> 59) & 1;
 	}
 
 	static int kind(long r) {
@@ -72,8 +73,13 @@ public final class Field {
 	}
 
 	/** All but where it is. */
-	static int look(long r) {
-		return (int) r;
+	static long look(long r) {
+		return r & (0xffffffffL | 3L << 58);
+	}
+
+	/** The same with another kind. */
+	static long kind(long r, int kind) {
+		return r & ~(3L << 30) | (long) kind << 30;
 	}
 
 	boolean isEmpty() {

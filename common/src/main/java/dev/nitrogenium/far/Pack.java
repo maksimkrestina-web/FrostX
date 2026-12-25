@@ -10,7 +10,7 @@ import static dev.nitrogenium.far.Field.N;
 
 /** Fields as bytes for the disk: neighbouring columns are much alike, so each run is written as the difference to the one before, then squeezed. */
 final class Pack {
-	private static final byte VERSION = 2;
+	private static final byte VERSION = 3;
 
 	private Pack() {
 	}
@@ -25,11 +25,11 @@ final class Pack {
 			n = write(raw, n, b - a);
 			for (int k = a; k < b; k++) {
 				long r = f.runs[k];
-				int m = Field.matter(r), l = Field.look(r) >>> 24, top = Field.top(r);
+				int m = Field.matter(r), l = (int) (r >>> 24) & 255, top = Field.top(r);
 				n = write(raw, n, zig(m - matter));
 				raw[n++] = (byte) (l ^ look);
 				n = write(raw, n, zig(top - y));
-				n = write(raw, n, top - Field.bottom(r) << 2 | (int) (r >>> 56) & 3);
+				n = write(raw, n, top - Field.bottom(r) << 4 | (int) (r >>> 56) & 15);
 				matter = m;
 				look = l;
 				y = k + 1 < b ? Field.bottom(r) : Field.top(f.runs[a]);
@@ -72,9 +72,12 @@ final class Pack {
 				for (int c = 0; c < count; c++) {
 					matter += zag(read(raw, p));
 					look ^= raw[p[0]++] & 255;
-					int top = y + zag(read(raw, p)), tall = read(raw, p), half = version == 1 ? 0 : tall & 3, bottom = top - (version == 1 ? tall : tall >>> 2);
+					int top = y + zag(read(raw, p)), tall = read(raw, p), half = version == 1 ? 0 : version == 2 ? tall & 3 : tall & 15, bottom = top - (version == 1 ? tall : version == 2 ? tall >>> 2 : tall >>> 4);
 					if (k == runs.length) runs = Arrays.copyOf(runs, k * 2);
-					runs[k++] = Field.run(matter, look & 7, look >> 3 & 7, look >> 6, bottom, top) | (long) half << 56;
+					// up to version 2 light was kept in a few steps
+					int lamp = look & 7, sky = look >> 3 & 7;
+					if (version < 3) runs[k++] = Field.run(matter, lamp == 0 ? 0 : Math.min(15, lamp * 3 - (lamp < 5 ? 1 : 0)), sky == 7 ? 15 : sky * 2, look >> 6, bottom, top) | (long) half << 56;
+					else runs[k++] = Field.run(matter, lamp << 1, sky << 1, look >> 6, bottom, top) | (long) half << 56;
 					y = bottom;
 				}
 				if (count > 0) y = Field.top(runs[first]);

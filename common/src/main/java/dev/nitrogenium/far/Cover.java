@@ -20,7 +20,7 @@ public final class Cover {
 	/** 1 where a chunk is drawn; place: (z &amp; 127) * 128 + (x &amp; 127). */
 	private final byte[] now = new byte[SIDE * SIDE], sent = new byte[SIDE * SIDE];
 	/** 1 where a chunk is drawn and all around it are too: here nothing of the far world is seen, in the others both mix. */
-	private final byte[] inner = new byte[SIDE * SIDE], before = new byte[SIDE * SIDE];
+	private final byte[] inner = new byte[SIDE * SIDE], before = new byte[SIDE * SIDE], last = new byte[SIDE * SIDE];
 	private int centerX, centerZ, distance;
 	private GpuTexture texture;
 	private GpuTextureView view;
@@ -42,6 +42,7 @@ public final class Cover {
 	void end() {
 		if (Arrays.equals(now, before)) return;
 		System.arraycopy(now, 0, before, 0, now.length);
+		System.arraycopy(inner, 0, last, 0, inner.length);
 		Arrays.fill(inner, (byte) 0);
 		for (int z = centerZ - distance; z <= centerZ + distance; z++) {
 			for (int x = centerX - distance; x <= centerX + distance; x++) {
@@ -50,6 +51,31 @@ public final class Cover {
 				if (all == 9) inner[(z & SIDE - 1) * SIDE + (x & SIDE - 1)] = 1;
 			}
 		}
+		revision++;
+		for (int i = 0; i < inner.length && !lost; i++) lost = last[i] != 0 && inner[i] == 0;
+	}
+
+	private int revision;
+	private boolean lost;
+
+	/** Counts up with every change. */
+	int revision() {
+		return revision;
+	}
+
+	/** Whether a chunk that was hidden has come to light since {@link #seen}. */
+	boolean lost() {
+		return lost;
+	}
+
+	void seen() {
+		lost = false;
+	}
+
+	/** Whether any of these chunks of a field of level 0 (a bit for each) can be seen as a part of the far world. */
+	boolean shows(int x, int z, int mask) {
+		for (int i = 0; i < 16; i++) if ((mask >> i & 1) != 0 && !inner((x << 2) + (i & 3), (z << 2) + (i >> 2))) return true;
+		return false;
 	}
 
 	private boolean inner(int x, int z) {

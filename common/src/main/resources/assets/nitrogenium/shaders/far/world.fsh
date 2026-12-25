@@ -3,13 +3,20 @@
 #moj_import <nitrogenium:far.glsl>
 #moj_import <nitrogenium:far_tile.glsl>
 
+#ifdef MODEL
+uniform sampler2D Atlas;
+in vec2 uv;
+#moj_import <nitrogenium:far_texel.glsl>
+#else
 uniform sampler2D Pictures;
+#endif
 uniform sampler2D Shadows;
 
 in vec3 place;
 in vec3 block;
 in vec3 tint;
-flat in ivec4 what;
+in vec3 levels;
+flat in ivec2 what;
 
 out vec4 color;
 
@@ -34,32 +41,40 @@ float lit(vec3 n) {
 }
 
 void main() {
-    vec3 n = FAR_NORMAL[what.y];
+    int side = what.y & 7;
+    bool plant = what.y >= 16;
+    vec3 n = FAR_NORMAL[side];
 #ifdef HOLES
     if (farHole(block, n)) discard;
 #endif
     vec3 own = tint * tint;
+#ifdef MODEL
+    vec4 p = farTexel(Atlas, uv, dFdx(uv), dFdy(uv));
+    if (p.a < 0.5) discard;
+    own *= p.rgb * p.rgb * (plant ? 1.45 : 1.0);
+#else
     if (what.x > 0) {
-        vec4 p = farPicture(what.x, what.y, block);
+        vec4 p = farPicture(what.x, side, block);
 #ifdef THIN
         if (p.a < 0.5) discard;
-        own *= p.rgb * p.rgb * (what.w >= 16 ? 1.45 : 1.0);
+        own *= p.rgb * p.rgb * (plant ? 1.45 : 1.0);
 #else
         own = p.rgb * p.rgb * mix(vec3(1.0), own, p.a);
 #endif
     }
-#ifdef THIN
-    if (what.w >= 16) n = vec3(0.0, 1.0, 0.0); // a plant is lit like the ground it stands on
+#endif
+#if defined(THIN) || defined(MODEL)
+    if (plant) n = vec3(0.0, 1.0, 0.0); // a plant is lit like the ground it stands on
     else if (dot(n, place) > 0.0) n = -n;
 #endif
-    float open = float(what.w & 7) / 7.0, lamp = float(what.z) / 5.0;
+    float open = levels.y / 15.0, lamp = levels.x / 15.0;
     open *= open;
     float hemisphere = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.42 : n.x != 0.0 ? 0.72 : 0.62;
     float sun = max(dot(n, Sun.xyz), 0.0);
     if (sun > 0.0) sun *= lit(n) * smoothstep(0.1, 0.8, open);
     vec3 light = SkyLight.rgb * hemisphere * (0.2 + 0.8 * open) + SunLight.rgb * sun + LampLight.rgb * lamp * lamp;
     vec3 c = own * light;
-    if ((what.w & 8) != 0) c = own * (light * 0.4 + 1.5);
+    if ((what.y & 8) != 0) c = own * (light * 0.4 + 1.5);
     float a = 1.0;
 #ifdef WATER
     vec3 v = normalize(place);

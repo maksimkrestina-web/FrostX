@@ -248,6 +248,14 @@ public final class Looks {
 		}
 	}
 
+	/** The parts of a model that looks different at every place. Any thread. */
+	Part[] parts(Look k, long seed) {
+		List<BlockModelPart> list = k.model.collectParts(RandomSource.create(seed));
+		Part[] out = new Part[list.size()];
+		for (int i = 0; i < out.length; i++) out[i] = part(list.get(i));
+		return out;
+	}
+
 	/** A part of a model as the mesher wants it. Any thread. */
 	synchronized Part part(BlockModelPart from) {
 		Part p = parts.get(from);

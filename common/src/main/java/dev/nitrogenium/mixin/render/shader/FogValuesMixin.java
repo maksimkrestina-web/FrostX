@@ -21,12 +21,13 @@ public abstract class FogValuesMixin {
 		boolean open = client.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
 				&& !(client.getCameraEntity() instanceof net.minecraft.world.entity.LivingEntity e
 				&& (e.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || e.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)));
-		float[] f = {start, end, farStart, farEnd};
+		float[] f = {start, end, farStart, farEnd, sky};
 		dev.nitrogenium.far.FarWorld.fog(f, open);
 		start = f[0];
 		end = f[1];
 		farStart = f[2];
 		farEnd = f[3];
+		sky = f[4];
 		Terrain.fog(FogRenderer.fogEnabled ? end : 1e6f, FogRenderer.fogEnabled ? farEnd : 1e6f);
 		if (Lighting.running()) {
 			Lighting.fog(start, end);

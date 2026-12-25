@@ -30,12 +30,16 @@ import java.util.IdentityHashMap;
 
 /** What becomes of a block when the world is made of plain cubes. Belongs to one thread. */
 final class Kinds {
-	/** Nothing (air, rails, vines); a cube; a layer that colours the block below; water; lava. */
+	/** Nothing; a cube; a layer that colours the block below; water; lava. */
 	static final byte VOID = 0, CUBE = 1, LAYER = 2, WET = 3, HOT = 4;
 	/** Something one can see past: grass, flowers, fences, panes, torches. */
 	static final byte THIN = 5;
+	/** Lies flat on something: vines, ladders, rails, torches on walls. Shown only from near by. */
+	static final byte FLAT = 6;
 	/** Added to a cube: only its lower half, only its upper half. */
 	static final byte LOWER = 16, UPPER = 32;
+	/** Added to water: something grows in it. */
+	static final byte WEED = 8;
 
 	private final IdentityHashMap<BlockState, Byte> known = new IdentityHashMap<>();
 
@@ -46,8 +50,19 @@ final class Kinds {
 		return k;
 	}
 
+	/** Seagrass, kelp, corals. */
+	static boolean weed(BlockState s) {
+		try {
+			return s.getRenderShape() == RenderShape.MODEL && s.getFluidState().getType().isSame(Fluids.WATER) && !s.getFluidState().isEmpty()
+					&& s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
 	/** Whether it stands upright and has a form of its own. */
 	static boolean thin(BlockState s) {
+		if (weed(s)) return true;
 		Block b = s.getBlock();
 		if (s.getRenderShape() != RenderShape.MODEL || !s.getFluidState().isEmpty()) return false;
 		if (b instanceof LeavesBlock || b instanceof VineBlock || b instanceof MultifaceBlock || b instanceof LadderBlock || b instanceof BaseFireBlock || b instanceof ButtonBlock
@@ -64,11 +79,35 @@ final class Kinds {
 		}
 	}
 
+	/** A cube for the far world that does not fill its block: stairs, farmland, anvils. Slabs are drawn as they are. */
+	static boolean shaped(BlockState s) {
+		if (s.getRenderShape() != RenderShape.MODEL || s.getBlock() instanceof LeavesBlock || s.getBlock() instanceof net.minecraft.world.level.block.SlabBlock || !s.getFluidState().isEmpty()) return false;
+		try {
+			return !s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !thin(s);
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	/** Light does not get past it into a corner. */
+	static boolean dims(BlockState s) {
+		try {
+			return s.getShadeBrightness(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0.9f;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
 	private static byte find(BlockState s) {
+		byte k = kind(s);
+		return k == VOID && s.getRenderShape() == RenderShape.MODEL && s.getFluidState().isEmpty() ? FLAT : k;
+	}
+
+	private static byte kind(BlockState s) {
 		FluidState f = s.getFluidState();
 		boolean wet = !f.isEmpty() && f.getType().isSame(Fluids.WATER);
 		if (!f.isEmpty() && !wet) return HOT;
-		byte dry = wet ? WET : thin(s) ? THIN : VOID;
+		byte dry = wet ? weed(s) ? WET | WEED : WET : thin(s) ? THIN : VOID;
 		if (s.getRenderShape() == RenderShape.INVISIBLE) return dry;
 		if (s.getBlock() instanceof LeavesBlock) return CUBE;
 		if (s.getBlock() instanceof CarpetBlock || s.getBlock() instanceof SnowLayerBlock && s.getValue(SnowLayerBlock.LAYERS) < 5) return wet ? WET : LAYER;

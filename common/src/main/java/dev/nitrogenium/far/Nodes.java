@@ -5,15 +5,15 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.mesh.Swatch;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.joml.FrustumIntersection;
+import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,6 +23,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The shapes of the remembered world on the GPU, and which of them make up a picture. The world is a tree: a field that would
  * look too coarse is replaced by its four finer ones as soon as all of them are there, so there is never a hole. Shared by the
  * 3D map and the far world. Render thread.
+ * <p>
+ * Which fields these are is decided for a place and a direction with something to spare, and holds while the camera moves a little;
+ * a frame only leaves out what it does not see. A field that has changed is made anew when somebody sees the change, or when it has
+ * been quiet for a while: during a flight new land changes with every chunk that comes, right where the game draws it itself.
  */
 final class Nodes {
 	static final int MOST = 1500;
@@ -35,29 +39,35 @@ final class Nodes {
 	static final class Seat {
 		float distance;
 		boolean seen, partly;
-		/** Picture it was last part of; since when it appears or goes, 0 if it does not. */
+		/** Choice it was last part of; since when it appears or goes, 0 if it does not. */
 		long drawn;
 		long comes, goes;
 	}
 
 	static final class Node {
 		final int level, x, z;
-		GpuBuffer solid, water, thin;
-		int solidCount, waterCount, thinCount, bytes;
-		/** Quads of {@link #thin} that are plants, they come first; what has been asked for ({@link Shell#PLANTS}, {@link Shell#SHAPES}). */
-		int plantCount, made;
+		GpuBuffer solid, water, thin, model;
+		int solidCount, waterCount, thinCount, modelCount, bytes;
+		/** Quads of {@link #thin} and of {@link #model} that are plants, they come first; what it was made with ({@link Shell#PLANTS}...). */
+		int plantCount, modelPlants, made;
 		int[] ends;
 		int low, high;
 		/** Null until it is there for the first time. */
 		short[] heights;
 		boolean stale = true, waiting;
+		/** When something in it changed last, and first since it was made; at level 0 which of its 16 chunks. */
+		long changed, since;
+		int mask;
 		long used, again;
+		private Node[] kids;
+		private final Node parent;
 		private final Seat[] seats = new Seat[VIEWS];
 
-		Node(int level, int x, int z) {
+		Node(int level, int x, int z, Node parent) {
 			this.level = level;
 			this.x = x;
 			this.z = z;
+			this.parent = parent;
 		}
 
 		/** In the picture that is being made. */
@@ -71,13 +81,13 @@ final class Nodes {
 		}
 
 		boolean empty() {
-			return solidCount + waterCount + thinCount == 0;
+			return solidCount + waterCount + thinCount + modelCount == 0;
 		}
 
 		void free() {
-			for (GpuBuffer b : new GpuBuffer[]{solid, water, thin}) if (b != null) b.close();
-			solid = water = thin = null;
-			solidCount = waterCount = thinCount = plantCount = 0;
+			for (GpuBuffer b : new GpuBuffer[]{solid, water, thin, model}) if (b != null) b.close();
+			solid = water = thin = model = null;
+			solidCount = waterCount = thinCount = modelCount = plantCount = modelPlants = 0;
 		}
 	}
 
@@ -86,6 +96,8 @@ final class Nodes {
 		/** {@link #WORLD}, {@link #MAP} or {@link #SMALL}. */
 		final int view;
 		double x, y, z;
+		/** Turns places around the camera into clip space; the same as planes. */
+		final Matrix4f matrix = new Matrix4f();
 		final FrustumIntersection cone = new FrustumIntersection();
 		/** Points of the screen a thing of size 1 covers at distance 1; points a column may cover. */
 		float focal, coarse;
@@ -98,40 +110,90 @@ final class Nodes {
 		boolean smooth;
 		/** Bytes of shapes. */
 		long budget;
-		/** Plants and fences it shows, and up to which distance. */
+		/** Plants and fences it shows, and up to which distance; up to where everything looks as the game draws it. */
 		int things;
-		float thin;
+		float thin, fine;
 
 		Look(int view) {
 			this.view = view;
+		}
+
+		void aim(Matrix4f m) {
+			matrix.set(m);
+			cone.set(m);
 		}
 	}
 
 	private record Made(Node node, Shell.Mesh mesh, int session, int things) {
 	}
 
-	/** The lists of one picture, and the numbers of its last two frames. */
+	/** The lists of one picture, and what they were made for. */
 	private static final class Scene {
-		final List<Node> wanted = new ArrayList<>(), drawn = new ArrayList<>(), going = new ArrayList<>(), before = new ArrayList<>();
+		final List<Node> wanted = new ArrayList<>(), chosen = new ArrayList<>(), going = new ArrayList<>(), before = new ArrayList<>();
+		/** Of these what this frame sees. */
+		final List<Node> drawn = new ArrayList<>(), leaving = new ArrayList<>();
+		/** Numbers of the last two choices. */
 		long now, last;
+		/** Something has changed: the next frame chooses again. */
+		boolean dirty = true;
+		long time;
+		private double x, y, z;
+		private float far, coarse, focal, fine, thin;
+		private int things, cover;
+		private final float[] turn = new float[6];
+		/** What is seen from there, with some room to turn. */
+		final FrustumIntersection wide = new FrustumIntersection();
+		private final Matrix4f m = new Matrix4f();
+
+		/** Whether the choice no longer fits what is asked for. */
+		boolean outdated(Look v, long time) {
+			if (dirty || time - this.time > 200) return true;
+			double dx = v.x - x, dy = v.y - y, dz = v.z - z;
+			if (dx * dx + dy * dy + dz * dz > (v.view == SMALL ? 1 : 9)) return true;
+			if (v.far != far || v.coarse != coarse || v.things != things || v.fine != fine || v.thin != thin || Math.abs(v.focal / focal - 1) > 0.03f) return true;
+			if (v.cover != null && (v.cover.lost() || v.cover.revision() != cover && time - this.time > 60)) return true;
+			// turned by more than about four degrees
+			float a = v.matrix.m03() * turn[0] + v.matrix.m13() * turn[1] + v.matrix.m23() * turn[2];
+			return a < 0.9976f;
+		}
+
+		void takes(Look v, long time) {
+			dirty = false;
+			this.time = time;
+			x = v.x;
+			y = v.y;
+			z = v.z;
+			far = v.far;
+			coarse = v.coarse;
+			focal = v.focal;
+			fine = v.fine;
+			thin = v.thin;
+			things = v.things;
+			cover = v.cover == null ? 0 : v.cover.revision();
+			if (v.cover != null) v.cover.seen();
+			float l = (float) Math.sqrt(v.matrix.m03() * v.matrix.m03() + v.matrix.m13() * v.matrix.m13() + v.matrix.m23() * v.matrix.m23());
+			turn[0] = v.matrix.m03() / l;
+			turn[1] = v.matrix.m13() / l;
+			turn[2] = v.matrix.m23() / l;
+			wide.set(m.scaling(0.8f, 0.8f, 1f).mul(v.matrix));
+		}
 	}
 
 	private static final Scene[] SCENES = {new Scene(), new Scene(), new Scene()};
 	private static int view;
 
-	private static final Map<Long, Node> ALL = new HashMap<>();
+	private static final Long2ObjectOpenHashMap<Node> ALL = new Long2ObjectOpenHashMap<>();
 	private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
 	private static final AtomicInteger MAKING = new AtomicInteger();
-	private static List<Node> WANTED = SCENES[0].wanted;
 	/** The picture, near before far; what it has just replaced. */
-	static List<Node> DRAWN = SCENES[0].drawn, GOING = SCENES[0].going;
-	private static List<Node> BEFORE = SCENES[0].before;
+	static List<Node> DRAWN = SCENES[0].drawn, GOING = SCENES[0].leaving;
 	private static final ThreadLocal<Shell> SHELL = ThreadLocal.withInitial(Shell::new);
 	private static ExecutorService makers;
 	private static int session, pictures, cut = 9999;
-	private static boolean plain;
-	private static long frame = 1, held;
+	private static boolean plain, between;
+	private static long frame = 1, held, made;
 	private static Look look;
+	private static Scene scene;
 
 	private Nodes() {
 	}
@@ -143,9 +205,12 @@ final class Nodes {
 		ALL.clear();
 		for (Scene s : SCENES) {
 			s.drawn.clear();
+			s.leaving.clear();
+			s.chosen.clear();
 			s.going.clear();
 			s.before.clear();
 			s.wanted.clear();
+			s.dirty = true;
 		}
 		held = 0;
 	}
@@ -154,20 +219,49 @@ final class Nodes {
 	static void cut(int y) {
 		if (cut == y) return;
 		cut = y;
-		for (Node n : ALL.values()) n.stale = true;
+		for (Node n : ALL.values()) {
+			n.stale = true;
+			n.changed = 0;
+		}
+		for (Scene s : SCENES) s.dirty = true;
 	}
 
-	private static Node node(int level, int x, int z, boolean seen, float distance) {
-		long k = Store.key(level, x, z);
-		Node n = ALL.get(k);
-		if (n == null) ALL.put(k, n = new Node(level, x, z));
+	private static Node node(int level, int x, int z, Node parent, boolean seen, float distance) {
+		int k = parent == null ? 0 : (z & 1) << 1 | x & 1;
+		Node n = parent == null ? ALL.get(Store.key(level, x, z)) : parent.kids == null ? null : parent.kids[k];
+		if (n == null) {
+			ALL.put(Store.key(level, x, z), n = new Node(level, x, z, parent));
+			if (parent != null) {
+				if (parent.kids == null) parent.kids = new Node[4];
+				parent.kids[k] = n;
+			}
+		}
 		n.used = frame;
 		Seat in = n.in();
 		in.seen = seen;
 		in.distance = distance;
-		if (level == 0 && (look.things & ~n.made) != 0 && n.ready() && distance < look.thin) n.stale = true;
-		if (n.stale) WANTED.add(n);
+		if (!n.waiting && (n.stale || lacks(n, distance) != 0)) scene.wanted.add(n);
 		return n;
+	}
+
+	/** What a field of the finest level should have from here and does not. */
+	private static int lacks(Node n, float distance) {
+		if (n.level > 0) return 0;
+		int want = distance < look.thin ? look.things : 0;
+		if (distance < look.fine) want |= Shell.FINE | Shell.SHAPES;
+		return want & ~n.made;
+	}
+
+	/** Whether a field that has changed is made anew now. What nobody sees waits until nothing changes there any more. */
+	private static boolean due(Node n, long now) {
+		if (!n.ready() || lacks(n, n.in().distance) != 0) return true;
+		long quiet = now - n.changed, since = now - n.since;
+		if (n.level > 0) return n.in().drawn == scene.now ? quiet > 400 || since > 2500 : quiet > 8000;
+		Cover c = look.cover;
+		if (c == null) return quiet > 700 || since > 3000;
+		if (!c.touches(0, n.x, n.z)) return quiet > 400 || since > 3000;
+		// the game draws what is new here, or will in a moment
+		return quiet > 2500 && (quiet > 6000 || c.shows(n.x, n.z, n.mask));
 	}
 
 	private static double beyond(double a, double size) {
@@ -184,12 +278,14 @@ final class Nodes {
 		return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
-	private static boolean seen(int level, int x, int z, Node n) {
+	private static boolean seen(FrustumIntersection cone, int level, int x, int z, Node n) {
 		Look v = look;
 		double s = Field.N << level, x0 = x * s - v.x, z0 = z * s - v.z;
 		boolean known = n != null && n.ready() && !n.empty();
-		return v.cone.testAab((float) x0, (float) ((known ? n.low : -64) - v.y), (float) z0, (float) (x0 + s), (float) ((known ? n.high + 1 : 320) - v.y), (float) (z0 + s));
+		return cone.testAab((float) x0, (float) ((known ? n.low : -64) - v.y), (float) z0, (float) (x0 + s), (float) ((known ? n.high + 1 : 320) - v.y), (float) (z0 + s));
 	}
+
+	private static final Node[][] FINER = new Node[Store.LEVELS][4];
 
 	private static void visit(Node n) {
 		Look v = look;
@@ -197,108 +293,127 @@ final class Nodes {
 		Seat in = n.in();
 		in.partly = edge;
 		if (n.level > 0 && (edge || (1 << n.level) * v.focal > v.coarse * Math.max(in.distance, 1f))) {
-			Node[] finer = new Node[4];
+			Node[] finer = FINER[n.level];
 			boolean all = true;
 			for (int i = 0; i < 4; i++) {
+				finer[i] = null;
 				int l = n.level - 1, x = n.x * 2 + (i & 1), z = n.z * 2 + (i >> 1);
 				if (l == 0 && edge && v.cover.touches(0, x, z) && v.cover.state(x, z) == 2) {
 					// the game draws it; it is made all the same if it may soon be needed
-					if (v.cover.depth(x, z) < 6 && held < v.budget / 10 * 9) node(0, x, z, false, 1e5f);
+					if (v.cover.depth(x, z) < 6 && held < v.budget / 10 * 9) node(0, x, z, n, false, 1e5f);
 					continue;
 				}
-				Node known = ALL.get(Store.key(l, x, z));
+				Node known = n.kids == null ? null : n.kids[i];
 				float d = distance(l, x, z, known);
 				if (d > v.far) continue;
-				boolean seen = in.seen && seen(l, x, z, known);
+				boolean seen = in.seen && seen(scene.wide, l, x, z, known);
 				if (!seen && (!v.around || held > v.budget / 4 * 3)) continue;
-				finer[i] = node(l, x, z, seen, d);
+				finer[i] = node(l, x, z, n, seen, d);
 				all &= finer[i].ready() || !seen;
 			}
 			if (all) {
-				for (Node f : finer) if (f != null) visit(f);
+				for (int i = 0; i < 4; i++) if (finer[i] != null) visit(finer[i]);
 				return;
 			}
 		}
-		if (in.seen && n.ready() && !n.empty() && DRAWN.size() < MOST) DRAWN.add(n);
+		if (in.seen && n.ready() && !n.empty()) scene.chosen.add(n);
 	}
 
 	/** Chooses {@link #DRAWN} and sees to it that what is missing gets made. */
 	static void choose(Far.World w, Look v) {
 		look = v;
 		view = v.view;
-		Scene scene = SCENES[view];
-		WANTED = scene.wanted;
+		scene = SCENES[view];
 		DRAWN = scene.drawn;
-		GOING = scene.going;
-		BEFORE = scene.before;
-		frame++;
-		scene.last = scene.now;
-		scene.now = frame;
+		GOING = scene.leaving;
 		if (pictures != Swatch.generation()) {
 			pictures = Swatch.generation();
 			forget();
 		}
+		long now = System.currentTimeMillis();
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		if (plain != !cfg.farTextures) {
+		if (plain != !cfg.farTextures || between == cfg.leavesCulling) {
 			plain = !cfg.farTextures;
-			for (Node n : ALL.values()) if (n.level == 0) n.stale = true;
+			between = !cfg.leavesCulling;
+			for (Node n : ALL.values()) {
+				if (n.level != 0) continue;
+				n.stale = true;
+				n.changed = 0;
+			}
+			for (Scene s : SCENES) s.dirty = true;
 		}
 		w.palette.plain = plain;
-		news(w.store);
-		take(Far.android() ? 2_000_000L : 4_000_000L);
-		BEFORE.clear();
-		BEFORE.addAll(DRAWN);
-		BEFORE.addAll(GOING);
-		DRAWN.clear();
-		GOING.clear();
-		WANTED.clear();
+		w.palette.between = between;
+		news(w.store, now);
+		if (take(Far.android() ? 1_500_000L : 4_000_000L)) for (Scene s : SCENES) s.dirty = true;
+		if (scene.outdated(v, now)) select(w, v, now);
+		// what this frame sees of it
+		scene.drawn.clear();
+		scene.leaving.clear();
+		for (Node n : scene.chosen) {
+			if (scene.drawn.size() >= MOST) break;
+			Seat in = n.in();
+			if (in.comes != 0 && now - in.comes >= TURNING) in.comes = 0;
+			if (!n.empty() && seen(v.cone, n.level, n.x, n.z, n)) scene.drawn.add(n);
+		}
+		for (Node n : scene.going) {
+			if (now - n.in().goes < TURNING && !n.empty() && seen(v.cone, n.level, n.x, n.z, n)) scene.leaving.add(n);
+		}
+	}
+
+	private static void select(Far.World w, Look v, long now) {
+		frame++;
+		scene.last = scene.now;
+		scene.now = frame;
+		scene.takes(v, now);
+		scene.before.clear();
+		scene.before.addAll(scene.chosen);
+		scene.before.addAll(scene.going);
+		scene.chosen.clear();
+		scene.going.clear();
+		scene.wanted.clear();
 		int top = Store.LEVELS - 1, s = Field.N << top;
 		for (int z = (int) Math.floor((v.z - v.far) / s); z <= (int) Math.floor((v.z + v.far) / s); z++) {
 			for (int x = (int) Math.floor((v.x - v.far) / s); x <= (int) Math.floor((v.x + v.far) / s); x++) {
 				Node known = ALL.get(Store.key(top, x, z));
 				float d = distance(top, x, z, known);
-				boolean seen = seen(top, x, z, known);
+				boolean seen = seen(scene.wide, top, x, z, known);
 				if (d > v.far || !seen && !v.around) continue;
-				visit(node(top, x, z, seen, d));
+				visit(node(top, x, z, null, seen, d));
 			}
 		}
-		DRAWN.sort((a, b) -> Float.compare(a.in().distance, b.in().distance));
-		turn(v.smooth, scene.last);
-		make(w);
+		scene.chosen.sort((a, b) -> Float.compare(a.in().distance, b.in().distance));
+		turn(v.smooth, scene.last, now);
+		make(w, now);
 		thin(v.budget);
 	}
 
 	/** One level of detail takes the place of another: for a moment both are drawn, each a part of the points. */
-	private static void turn(boolean smooth, long last) {
-		long now = System.currentTimeMillis();
-		for (Node n : DRAWN) {
+	private static void turn(boolean smooth, long last, long now) {
+		for (Node n : scene.chosen) {
 			Seat in = n.in();
 			if (in.drawn != last) in.comes = smooth && replaces(n, last) ? now : 0;
 			in.goes = 0;
 		}
-		for (Node n : DRAWN) n.in().drawn = frame;
-		for (Node n : DRAWN) if (now - n.in().comes >= TURNING) n.in().comes = 0;
+		for (Node n : scene.chosen) n.in().drawn = frame;
 		if (!smooth) return;
-		for (Node n : BEFORE) {
+		for (Node n : scene.before) {
 			Seat in = n.in();
 			if (in.drawn == frame || n.solid == null && n.water == null) continue;
 			if (in.goes == 0 && in.drawn == last && replaces(n, frame)) in.goes = now;
-			if (in.goes != 0 && now - in.goes < TURNING && !GOING.contains(n)) {
+			if (in.goes != 0 && now - in.goes < TURNING && !scene.going.contains(n)) {
 				n.used = frame;
-				GOING.add(n);
+				scene.going.add(n);
 			}
 		}
 	}
 
-	/** Whether a coarser or a finer one of the same place was part of that picture. */
-	private static boolean replaces(Node n, long picture) {
-		Node p = n.level < Store.LEVELS - 1 ? ALL.get(Store.key(n.level + 1, n.x >> 1, n.z >> 1)) : null;
-		if (p != null && p.in().drawn == picture) return true;
-		if (n.level == 0) return false;
-		for (int i = 0; i < 4; i++) {
-			Node c = ALL.get(Store.key(n.level - 1, n.x * 2 + (i & 1), n.z * 2 + (i >> 1)));
-			if (c != null && c.in().drawn == picture) return true;
-		}
+	/** Whether a coarser or a finer one of the same place was part of that choice. */
+	private static boolean replaces(Node n, long choice) {
+		Node p = n.parent;
+		if (p != null && p.in().drawn == choice) return true;
+		if (n.kids == null) return false;
+		for (Node c : n.kids) if (c != null && c.in().drawn == choice) return true;
 		return false;
 	}
 
@@ -311,7 +426,7 @@ final class Nodes {
 
 	// ---------------------------------------------------------------- making
 
-	private static void make(Far.World w) {
+	private static void make(Far.World w, long now) {
 		int threads = Far.android() ? 1 : 2;
 		if (makers == null) {
 			makers = Executors.newFixedThreadPool(threads, r -> {
@@ -321,16 +436,26 @@ final class Nodes {
 				return t;
 			});
 		}
+		List<Node> wanted = scene.wanted;
+		wanted.removeIf(n -> !due(n, now));
+		if (MAKING.get() >= threads * 4 || wanted.isEmpty()) return;
 		// what can be seen first, what is missing before what has changed, coarse before fine, near before far
-		WANTED.sort((a, b) -> a.in().seen != b.in().seen ? a.in().seen ? -1 : 1 : a.ready() != b.ready() ? a.ready() ? 1 : -1 : a.level != b.level ? b.level - a.level : Float.compare(a.in().distance, b.in().distance));
-		long now = System.currentTimeMillis();
-		for (Node n : WANTED) {
+		wanted.sort((a, b) -> a.in().seen != b.in().seen ? a.in().seen ? -1 : 1 : a.ready() != b.ready() ? a.ready() ? 1 : -1 : a.level != b.level ? b.level - a.level : Float.compare(a.in().distance, b.in().distance));
+		for (Node n : wanted) {
 			if (MAKING.get() >= threads * 4) break;
-			if (n.waiting || !n.stale || now < n.again) continue;
+			if (n.waiting || now < n.again) continue;
 			n.waiting = true;
 			n.stale = false;
+			n.mask = 0;
+			n.since = 0;
 			MAKING.incrementAndGet();
-			int session = Nodes.session, cut = Nodes.cut, what = n.level == 0 ? look.things | n.made : 0;
+			float d = n.in().distance;
+			int session = Nodes.session, cut = Nodes.cut, what = 0;
+			if (n.level == 0) {
+				boolean fine = d < look.fine * 1.1f || (n.made & Shell.FINE) != 0 && (d < look.fine * 1.7f || look.view != WORLD);
+				what = look.things | n.made & (Shell.PLANTS | Shell.SHAPES) | (fine ? Shell.FINE | Shell.SHAPES : 0);
+			}
+			int things = what;
 			Store store = w.store;
 			Palette palette = w.palette;
 			makers.execute(() -> {
@@ -338,48 +463,62 @@ final class Nodes {
 				try {
 					Field f = store.get(n.level, n.x, n.z);
 					if (n.level > 0 || palette.known(f)) {
-						Field[] around = {store.get(n.level, n.x, n.z - 1), store.get(n.level, n.x, n.z + 1), store.get(n.level, n.x - 1, n.z), store.get(n.level, n.x + 1, n.z)};
-						for (int i = 0; i < 4; i++) if (around[i].isEmpty()) around[i] = null;
-						m = SHELL.get().make(f, around, n.level, n.level == 0 ? palette : null, w.floor, cut, what);
+						Field[] around = new Field[(things & Shell.FINE) != 0 ? 8 : 4];
+						for (int i = 0; i < around.length; i++) {
+							int dx = i < 4 ? i == 2 ? -1 : i == 3 ? 1 : 0 : (i & 1) * 2 - 1, dz = i < 4 ? i == 0 ? -1 : i == 1 ? 1 : 0 : (i >> 1 & 1) * 2 - 1;
+							around[i] = store.get(n.level, n.x + dx, n.z + dz);
+							if (around[i].isEmpty()) around[i] = null;
+						}
+						m = SHELL.get().make(f, around, n.level, n.level == 0 ? palette : null, w.floor, cut, things, n.x, n.z);
 					}
 				} catch (RuntimeException e) {
 					Nitrogenium.LOGGER.warn("[Nitrogenium] A piece of the far world is missing", e);
 				} finally {
 					MAKING.decrementAndGet();
-					MADE.add(new Made(n, m, session, what));
+					MADE.add(new Made(n, m, session, things));
 				}
 			});
 		}
 	}
 
-	private static void take(long nanos) {
+	/** Brings finished shapes to the GPU, for about that long. Whether there were any. */
+	private static boolean take(long nanos) {
+		if (MADE.isEmpty()) return false;
 		long end = System.nanoTime() + nanos;
+		boolean any = false;
 		for (Made m; System.nanoTime() < end && (m = MADE.poll()) != null; ) {
 			if (m.session != session) continue;
+			any = true;
 			Node n = m.node;
 			n.waiting = false;
 			if (m.mesh == null) { // the colours of some block are not known yet
 				n.stale = true;
+				n.changed = 0;
 				n.again = System.currentTimeMillis() + 150;
 				continue;
 			}
+			made++;
 			n.free();
 			held -= n.bytes;
 			n.solid = buffer(m.mesh.solid);
 			n.water = buffer(m.mesh.water);
 			n.thin = buffer(m.mesh.thin);
+			n.model = buffer(m.mesh.model);
 			n.solidCount = m.mesh.solid.length / Shell.INTS;
 			n.waterCount = m.mesh.water.length / Shell.INTS;
 			n.thinCount = m.mesh.thin.length / Shell.INTS;
+			n.modelCount = m.mesh.model.length / Shell.MODEL_INTS;
 			n.plantCount = m.mesh.plants;
+			n.modelPlants = m.mesh.modelPlants;
 			n.made = m.things;
 			n.ends = m.mesh.ends;
-			n.bytes = m.mesh.quads() * Shell.INTS * 4;
+			n.bytes = m.mesh.bytes();
 			n.low = m.mesh.low;
 			n.high = m.mesh.high;
 			n.heights = m.mesh.heights;
 			held += n.bytes;
 		}
+		return any;
 	}
 
 	private static GpuBuffer buffer(int[] data) {
@@ -397,31 +536,45 @@ final class Nodes {
 	static void thin(long most) {
 		if (held <= most && ALL.size() < 6000) return;
 		List<Node> old = new ArrayList<>();
-		for (Node n : ALL.values()) if (n.used < frame && !n.waiting) old.add(n);
+		for (Node n : ALL.values()) if (n.used < frame && !n.waiting && n.kids == null) old.add(n);
 		old.sort((a, b) -> Long.compare(a.used, b.used));
 		for (Node n : old) {
 			if (held <= most / 8 * 7 && ALL.size() < 5000) break;
 			n.free();
 			held -= n.bytes;
 			ALL.remove(Store.key(n.level, n.x, n.z));
+			Node p = n.parent;
+			if (p == null) continue;
+			boolean any = false;
+			for (int i = 0; i < 4; i++) {
+				if (p.kids[i] == n) p.kids[i] = null;
+				any |= p.kids[i] != null;
+			}
+			if (!any) p.kids = null;
 		}
 	}
 
-	private static void news(Store store) {
-		for (Long k; (k = store.changed.poll()) != null; ) {
-			int l = Store.level(k), x = Store.x(k), z = Store.z(k);
-			stale(l, x, z);
+	private static void news(Store store, long now) {
+		for (Store.News k; (k = store.changed.poll()) != null; ) {
+			int l = Store.level(k.key()), x = Store.x(k.key()), z = Store.z(k.key()), m = k.mask();
+			stale(l, x, z, m & 0xffff, now);
 			// where it was empty until now its neighbours showed their sides
-			stale(l, x - 1, z);
-			stale(l, x + 1, z);
-			stale(l, x, z - 1);
-			stale(l, x, z + 1);
+			boolean fresh = (m & Store.FRESH) != 0;
+			if (l > 0 && !fresh) continue;
+			if (fresh || (m & 0x1111) != 0) stale(l, x - 1, z, (m & 0x1111) << 3, now);
+			if (fresh || (m & 0x8888) != 0) stale(l, x + 1, z, (m & 0x8888) >> 3, now);
+			if (fresh || (m & 0x000f) != 0) stale(l, x, z - 1, (m & 0x000f) << 12, now);
+			if (fresh || (m & 0xf000) != 0) stale(l, x, z + 1, (m & 0xf000) >> 12, now);
 		}
 	}
 
-	private static void stale(int level, int x, int z) {
+	private static void stale(int level, int x, int z, int mask, long now) {
 		Node n = ALL.get(Store.key(level, x, z));
-		if (n != null) n.stale = true;
+		if (n == null) return;
+		if (!n.stale || n.since == 0) n.since = now;
+		n.stale = true;
+		n.changed = now;
+		n.mask |= mask;
 	}
 
 	// ---------------------------------------------------------------- questions
@@ -493,22 +646,32 @@ final class Nodes {
 		return held;
 	}
 
+	/** Shapes made since the game was started (tests). */
+	static long made() {
+		return made;
+	}
+
 	static String state(int view) {
 		int[] levels = new int[Store.LEVELS];
-		List<Node> DRAWN = SCENES[view].drawn, WANTED = SCENES[view].wanted;
-		long quads = 0, thin = 0;
-		for (Node n : DRAWN) {
+		Scene s = SCENES[view];
+		long quads = 0, thin = 0, model = 0;
+		int fine = 0;
+		for (Node n : s.drawn) {
 			levels[n.level]++;
 			quads += n.solidCount + n.waterCount;
 			thin += n.thinCount;
+			model += n.modelCount;
+			if ((n.made & Shell.FINE) != 0) fine++;
 		}
-		return DRAWN.size() + " drawn " + Arrays.toString(levels) + ", " + quads / 1000 + "k quads, " + thin / 1000 + "k thin, " + ALL.size() + " known, " + (held >> 20) + " MB, " + WANTED.size() + " wanted";
+		return s.drawn.size() + " drawn " + Arrays.toString(levels) + ", " + quads / 1000 + "k quads, " + thin / 1000 + "k thin, " + fine + " fine with " + model / 1000 + "k, " + ALL.size() + " known, "
+				+ (held >> 20) + " MB, " + s.wanted.size() + " wanted, " + made + " made";
 	}
 
 	/** Everything that could be seen better is there. */
 	static boolean settled(int view) {
-		if (!MADE.isEmpty()) return false;
-		for (Node n : SCENES[view].wanted) if (n.seats[view] != null && n.seats[view].seen && (!n.ready() || n.waiting && n.level == 0)) return false;
+		if (!MADE.isEmpty() || MAKING.get() > 0) return false;
+		for (Node n : SCENES[view].wanted) if (n.seats[view] != null && n.seats[view].seen) return false;
+		for (Node n : SCENES[view].chosen) if (n.stale || n.waiting) return false;
 		return true;
 	}
 }

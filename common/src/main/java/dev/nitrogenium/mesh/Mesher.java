@@ -422,7 +422,7 @@ public final class Mesher implements AutoCloseable {
 		Part[] parts;
 		int n;
 		if (k.parts != null) {
-			parts = k.parts[k.upTo == null ? 0 : pick(k)];
+			parts = k.parts[k.upTo == null ? 0 : pick(k, pos)];
 			n = parts.length;
 		} else if (k.model != null) {
 			n = ask(k);
@@ -468,7 +468,7 @@ public final class Mesher implements AutoCloseable {
 	}
 
 	/** The variant of a model that belongs to this place. */
-	private int pick(Look k) {
+	static int pick(Look k, BlockPos pos) {
 		int total = k.upTo[k.upTo.length - 1];
 		long seed = (k.state.getSeed(pos) ^ 0x5DEECE66DL) & (1L << 48) - 1;
 		int n;
