@@ -1,15 +1,7 @@
 #version 330
 
-layout(std140) uniform FarView {
-    mat4 Camera;      // from places around the camera to the screen
-    mat4 SunCamera;   // the same for the sun
-    vec4 Sun;         // where it is; whether there are shadows
-    vec4 SunLight;    // colour; how far one sees
-    vec4 SkyLight;    // colour; nearest depth
-    vec4 LampLight;   // colour; farthest depth
-    vec4 Lens;        // width and height at distance 1; size in points
-    vec4 More;        // time; size of the scene; size of a shadow point; points for one
-};
+#moj_import <nitrogenium:far.glsl>
+#moj_import <nitrogenium:far_tile.glsl>
 
 uniform sampler2D Pictures;
 uniform sampler2D Shadows;
@@ -21,12 +13,7 @@ flat in ivec4 what;
 
 out vec4 color;
 
-const vec3 NORMAL[6] = vec3[6](vec3(0, -1, 0), vec3(0, 1, 0), vec3(0, 0, -1), vec3(0, 0, 1), vec3(-1, 0, 0), vec3(1, 0, 0));
-
-vec4 picture(ivec2 corner, vec2 at, int mip) {
-    int size = 16 >> mip;
-    return texelFetch(Pictures, (corner >> mip) + clamp(ivec2(at * float(size)), ivec2(0), ivec2(size - 1)), mip);
-}
+#moj_import <nitrogenium:far_pixel.glsl>
 
 float lit(vec3 n) {
     if (Sun.w < 0.5) return 1.0;
@@ -47,17 +34,24 @@ float lit(vec3 n) {
 }
 
 void main() {
-    vec3 n = NORMAL[what.y];
+    vec3 n = FAR_NORMAL[what.y];
+#ifdef HOLES
+    if (farHole(block, n)) discard;
+#endif
     vec3 own = tint * tint;
     if (what.x > 0) {
-        vec2 uv = what.y < 2 ? block.xz : what.y < 4 ? vec2(block.x, -block.y) : vec2(block.z, -block.y);
-        vec2 dx = dFdx(uv), dy = dFdy(uv);
-        float mip = clamp(0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-8)) + 4.0, 0.0, 4.0);
-        ivec2 corner = ivec2(what.x & 127, what.x >> 7) * 16;
-        vec2 at = fract(uv);
-        vec4 p = mix(picture(corner, at, int(mip)), picture(corner, at, min(int(mip) + 1, 4)), fract(mip));
+        vec4 p = farPicture(what.x, what.y, block);
+#ifdef THIN
+        if (p.a < 0.5) discard;
+        own *= p.rgb * p.rgb;
+#else
         own = p.rgb * p.rgb * mix(vec3(1.0), own, p.a);
+#endif
     }
+#ifdef THIN
+    if (what.w >= 16) n = vec3(0.0, 1.0, 0.0); // a plant is lit like the ground it stands on
+    else if (dot(n, place) > 0.0) n = -n;
+#endif
     float open = float(what.w & 7) / 7.0, lamp = float(what.z) / 5.0;
     open *= open;
     float hemisphere = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.42 : n.x != 0.0 ? 0.72 : 0.62;
@@ -65,7 +59,7 @@ void main() {
     if (sun > 0.0) sun *= lit(n) * smoothstep(0.1, 0.8, open);
     vec3 light = SkyLight.rgb * hemisphere * (0.2 + 0.8 * open) + SunLight.rgb * sun + LampLight.rgb * lamp * lamp;
     vec3 c = own * light;
-    if (what.w >= 8) c = own * (light * 0.4 + 1.5);
+    if ((what.w & 8) != 0) c = own * (light * 0.4 + 1.5);
     float a = 1.0;
 #ifdef WATER
     vec3 v = normalize(place);

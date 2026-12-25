@@ -13,6 +13,7 @@ import dev.nitrogenium.core.detect.EnvironmentInfo;
 import dev.nitrogenium.cpu.threading.ThreadBudget;
 import dev.nitrogenium.engine.Engine;
 import dev.nitrogenium.engine.Format;
+import dev.nitrogenium.far.FarWorld;
 import dev.nitrogenium.governor.Phases;
 import dev.nitrogenium.mixin.render.terrain.FrustumAccessor;
 import dev.nitrogenium.render.light.Lighting;
@@ -79,7 +80,8 @@ public final class Terrain {
 	}
 
 	private static int fade(Minecraft client) {
-		return (int) (client.options.chunkSectionFadeInTime().get() * 1000.0);
+		// with land behind it a new chunk needs no time to appear
+		return FarWorld.wanted() ? 0 : (int) (client.options.chunkSectionFadeInTime().get() * 1000.0);
 	}
 
 	/** Before the world is looked at: whether all of it has to be built again, because of a setting or after a failure. */

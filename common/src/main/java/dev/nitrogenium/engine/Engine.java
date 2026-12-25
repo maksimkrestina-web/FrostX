@@ -607,6 +607,31 @@ public final class Engine implements AutoCloseable {
 	}
 
 	/** Every section in the picture that has block entities. */
+	public interface Columns {
+		void set(int x, int z, boolean drawn);
+	}
+
+	/** For every column in reach whose neighbours are there: whether everything of it that can be seen has been made. */
+	public void columns(Columns to) {
+		Grid g = grid;
+		int plane = g.across * g.across;
+		for (int c = 0; c < plane; c++) {
+			long ready = 0, missing = 0;
+			for (int l = 0; l < g.layers; l++) {
+				int w = (c + l * plane) * Grid.WORDS;
+				for (int y = 0; y < Grid.WORDS; y++) {
+					long r = g.ready[w + y];
+					ready |= r;
+					missing |= r & ~g.built[w + y] & (current == null ? -1L : current.reach[w + y]);
+				}
+			}
+			for (long m = ready; m != 0; m &= m - 1) {
+				int b = Long.numberOfTrailingZeros(m), x = (g.regionX[c] << 3) + (b & 7), z = (g.regionZ[c] << 3) + (b >> 3);
+				if (g.holds(x, z)) to.set(x, z, (missing >>> b & 1) == 0);
+			}
+		}
+	}
+
 	public interface Visitor {
 		void visit(int slot);
 	}

@@ -10,7 +10,7 @@ import static dev.nitrogenium.far.Field.N;
 
 /** Fields as bytes for the disk: neighbouring columns are much alike, so each run is written as the difference to the one before, then squeezed. */
 final class Pack {
-	private static final byte VERSION = 1;
+	private static final byte VERSION = 2;
 
 	private Pack() {
 	}
@@ -29,7 +29,7 @@ final class Pack {
 				n = write(raw, n, zig(m - matter));
 				raw[n++] = (byte) (l ^ look);
 				n = write(raw, n, zig(top - y));
-				n = write(raw, n, top - Field.bottom(r));
+				n = write(raw, n, top - Field.bottom(r) << 2 | (int) (r >>> 56) & 3);
 				matter = m;
 				look = l;
 				y = k + 1 < b ? Field.bottom(r) : Field.top(f.runs[a]);
@@ -61,7 +61,8 @@ final class Pack {
 				if (got == 0 && (inflater.needsInput() || inflater.needsDictionary())) return null;
 				n += got;
 			}
-			if (raw[0] != VERSION) return null;
+			int version = raw[0];
+			if (version < 1 || version > VERSION) return null;
 			int[] start = new int[N * N + 1], p = {1};
 			long[] runs = new long[N * N * 4];
 			int matter = 0, look = 0, y = 0, k = 0;
@@ -71,9 +72,9 @@ final class Pack {
 				for (int c = 0; c < count; c++) {
 					matter += zag(read(raw, p));
 					look ^= raw[p[0]++] & 255;
-					int top = y + zag(read(raw, p)), bottom = top - read(raw, p);
+					int top = y + zag(read(raw, p)), tall = read(raw, p), half = version == 1 ? 0 : tall & 3, bottom = top - (version == 1 ? tall : tall >>> 2);
 					if (k == runs.length) runs = Arrays.copyOf(runs, k * 2);
-					runs[k++] = Field.run(matter, look & 7, look >> 3 & 7, look >> 6, bottom, top);
+					runs[k++] = Field.run(matter, look & 7, look >> 3 & 7, look >> 6, bottom, top) | (long) half << 56;
 					y = bottom;
 				}
 				if (count > 0) y = Field.top(runs[first]);

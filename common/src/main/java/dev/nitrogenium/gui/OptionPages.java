@@ -1,6 +1,8 @@
 package dev.nitrogenium.gui;
 
+import dev.nitrogenium.config.FarProfile;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.far.FarWorld;
 import dev.nitrogenium.render.light.LightSettings;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.config.NitrogeniumConfig.DrawBackend;
@@ -33,7 +35,7 @@ import net.minecraft.network.chat.Component;
 public final class OptionPages {
 	public enum Tab {
 		/** The few settings most players need; the other pages hold everything. */
-		SIMPLE, GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, GPU, CULLING, GOVERNOR;
+		SIMPLE, GENERAL, UTILITIES, HUD, SHADERS, TERRAIN, FAR, GPU, CULLING, GOVERNOR;
 
 		public Component title() {
 			return Component.translatable("nitrogenium.tab." + name().toLowerCase(Locale.ROOT));
@@ -68,6 +70,20 @@ public final class OptionPages {
 
 	private static Component enumText(Enum<?> e) {
 		return Component.translatable("nitrogenium.value." + e.name().toLowerCase(Locale.ROOT));
+	}
+
+	private static Component farText(Enum<?> e) {
+		return Component.translatable("nitrogenium.far." + e.getDeclaringClass().getSimpleName().substring(3).toLowerCase(Locale.ROOT) + "." + e.name().toLowerCase(Locale.ROOT));
+	}
+
+	private static Component farDistance(int v) {
+		if (v == 0 || v < 0 && FarWorld.distance() == 0) return Component.translatable(v == 0 ? "nitrogenium.far.off" : "nitrogenium.far.auto_off");
+		return v < 0 ? Component.translatable("nitrogenium.far.auto", 64) : Component.translatable("nitrogenium.far.chunks", v);
+	}
+
+	private static Component farStatus() {
+		String why = FarWorld.obstacle();
+		return why == null ? Component.empty() : Component.translatable(why).withStyle(net.minecraft.ChatFormatting.GOLD);
 	}
 
 	public static List<OptionControl> entries(Tab tab) {
@@ -250,7 +266,7 @@ public final class OptionPages {
 
 	/** What the short page shows, in this order; "#" starts a section. */
 	private static final String[] SIMPLE_KEYS = {"perf_profile",
-			"#simple_speed", "view_distance", "max_fps", "render_scale", "benchmark", "report",
+			"#simple_speed", "view_distance", "far_distance", "max_fps", "render_scale", "benchmark", "report",
 			"#simple_look", "shader_quality", "shader_shadows", "brightness", "fullbright",
 			"#simple_panels", "telemetry_hud", "info_hud", "minimap", "hud_editor"};
 
@@ -366,7 +382,6 @@ public final class OptionPages {
 					new BooleanOption("screenshots_to_gallery", () -> cfg().screenshotsToGallery, v -> cfg().screenshotsToGallery = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new ActionOption("screenshot_gallery", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new dev.nitrogenium.util.shots.ScreenshotScreen(mc.screen)); }, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new SectionOption("map"),
-					new BooleanOption("remember_world", () -> cfg().rememberWorld, v -> cfg().rememberWorld = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap", () -> cfg().minimap, v -> cfg().minimap = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)),
 					new BooleanOption("minimap_rotate", () -> cfg().minimapRotate, v -> cfg().minimapRotate = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
 					new CycleOption<>("minimap_zoom", Arrays.asList(1, 2, 4), v -> Component.literal(v + "\u00d7"),
@@ -444,6 +459,28 @@ public final class OptionPages {
 							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)));
+
+			case FAR -> List.of(
+					new ChoiceOption<>("far_profile", Arrays.asList(FarProfile.values()), p -> Component.translatable("nitrogenium.far.profile." + p.name().toLowerCase(Locale.ROOT)),
+							() -> FarProfile.of(cfg()), p -> p.apply(cfg()), Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM), () -> Component.translatable("nitrogenium.value.custom_profile")),
+					new CycleOption<>("far_distance", Arrays.asList(-1, 0, 32, 64, 96, 128, 192, 256), OptionPages::farDistance,
+							() -> cfg().farDistance, v -> cfg().farDistance = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)).withStatus(OptionPages::farStatus),
+					new ActionOption("far_benchmark", () -> dev.nitrogenium.bench.Benchmark.startFar(net.minecraft.client.Minecraft.getInstance()), Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new SectionOption("far_shapes"),
+					new CycleOption<>("far_detail", Arrays.asList(NitrogeniumConfig.FarDetail.values()), OptionPages::farText, () -> cfg().farDetail, v -> cfg().farDetail = v, Impact.of(Level.HIGH, Target.GPU, Level.MEDIUM)),
+					new BooleanOption("far_textures", () -> cfg().farTextures, v -> cfg().farTextures = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new CycleOption<>("far_plants", Arrays.asList(NitrogeniumConfig.FarPlants.values()), OptionPages::farText, () -> cfg().farPlants, v -> cfg().farPlants = v, Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)),
+					new BooleanOption("far_forms", () -> cfg().farShapes, v -> cfg().farShapes = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("far_smooth", () -> cfg().farSmooth, v -> cfg().farSmooth = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new SectionOption("far_look"),
+					new BooleanOption("far_water", () -> cfg().farWater, v -> cfg().farWater = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("far_corners", () -> cfg().farCorners, v -> cfg().farCorners = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new CycleOption<>("far_haze", Arrays.asList(NitrogeniumConfig.FarHaze.values()), OptionPages::farText, () -> cfg().farHaze, v -> cfg().farHaze = v, Impact.of(Level.NONE, Target.NONE, Level.NONE)),
+					new CycleOption<>("far_blur", Arrays.asList(NitrogeniumConfig.FarBlur.values()), OptionPages::farText, () -> cfg().farBlur, v -> cfg().farBlur = v, Impact.of(Level.MEDIUM, Target.GPU, Level.MEDIUM)),
+					new SectionOption("far_memory"),
+					new CycleOption<>("far_memory", Arrays.asList(0, 64, 128, 256, 512, 1024, 2048),
+							v -> v == 0 ? Component.translatable("nitrogenium.far.memory_auto", FarWorld.budget()) : Component.literal(v + " MB"), () -> cfg().farMemory, v -> cfg().farMemory = v, Impact.of(Level.MEDIUM, Target.MEMORY, Level.NONE)),
+					new BooleanOption("remember_world", () -> cfg().rememberWorld, v -> cfg().rememberWorld = v, Impact.of(Level.LOW, Target.CPU, Level.LOW)));
 
 			case GPU -> List.of(
 					new BooleanOption("auto_driver_workarounds", () -> cfg().autoDriverWorkarounds,

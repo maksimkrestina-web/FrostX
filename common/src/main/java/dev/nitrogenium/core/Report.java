@@ -5,11 +5,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.bench.BenchResult;
+import dev.nitrogenium.bench.Benchmark;
 import dev.nitrogenium.bench.BenchmarkScreen;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
 import dev.nitrogenium.core.jvm.JvmTuner;
+import dev.nitrogenium.far.Far;
+import dev.nitrogenium.far.FarWorld;
 import dev.nitrogenium.terrain.DrawChoice;
 import dev.nitrogenium.terrain.Terrain;
 import net.fabricmc.loader.api.FabricLoader;
@@ -65,6 +68,8 @@ public final class Report {
 		s.append("Java ").append(System.getProperty("java.version")).append(", tuning ").append(JvmTuner.status()).append('\n');
 		s.append("World: ").append(DrawChoice.way()).append(DrawChoice.measured() ? " (measured)" : "").append(", ").append(Terrain.active() ? "engine " + Terrain.statistics() : "game")
 				.append(", distance ").append(client.options.getEffectiveRenderDistance()).append('\n');
+		s.append("Far world: ").append(FarWorld.distance()).append(" chunks, ").append(FarWorld.state()).append("; remembered: ").append(Far.state()).append('\n');
+		if (Benchmark.farResult() != null) s.append(Benchmark.farResult());
 		String[] faults = Faults.ids();
 		s.append("Switched off after errors: ").append(faults.length == 0 ? "nothing" : String.join(", ", faults)).append('\n');
 		s.append("Changed settings: ").append(changes()).append('\n');

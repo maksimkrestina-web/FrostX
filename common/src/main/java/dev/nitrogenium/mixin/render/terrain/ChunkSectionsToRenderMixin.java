@@ -1,9 +1,11 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.textures.GpuSampler;
+import dev.nitrogenium.far.FarWorld;
 import dev.nitrogenium.render.light.EntityCapture;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.terrain.Terrain;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,7 +27,16 @@ public abstract class ChunkSectionsToRenderMixin {
 		}
 		if ((Object) this != Terrain.SECTIONS) return;
 		Terrain.draw(group, sampler);
-		if (group == ChunkSectionLayerGroup.OPAQUE) EntityCapture.begin();
+		if (group == ChunkSectionLayerGroup.OPAQUE) {
+			FarWorld.draw(null);
+			EntityCapture.begin();
+		}
 		ci.cancel();
+	}
+
+	/** The game has drawn its own solid blocks. */
+	@Inject(method = "renderGroup", at = @At("RETURN"))
+	private void nitrogenium$far(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+		if (group == ChunkSectionLayerGroup.OPAQUE && (Object) this != Terrain.SECTIONS) FarWorld.draw(Minecraft.getInstance().levelRenderer.getVisibleSections());
 	}
 }

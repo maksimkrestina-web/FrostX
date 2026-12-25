@@ -127,6 +127,7 @@ public final class WorldShaders {
 	 */
 	public static Pair patch(String namespace, String path, String vertex, String fragment, String defines) throws IOException {
 		if (vertex == null || fragment == null) return null;
+		if (path.equals("far/field")) return new Pair(vertex, ShaderFiles.withDefines(fragment, defines + "#define NITRO_LIGHT\n").replace("//#light", ShaderFiles.source("frame.glsl") + ShaderFiles.source("far.glsl")));
 		Kind kind = kind(namespace, path, vertex);
 		if (kind == Kind.NONE) return null;
 		if (kind == Kind.TERRAIN) return terrain(vertex, fragment, defines);

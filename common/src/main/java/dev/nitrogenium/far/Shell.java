@@ -7,27 +7,38 @@ import static dev.nitrogenium.far.Field.N;
 /**
  * The visible surface of a field as quads. Sides that look the same and lie next to each other become one quad: first along
  * a row, for the tops then row by row. One of these belongs to one thread.
- * <p>A vertex is three numbers: place (x 7 bits, z 7 bits, height 16 bits), texture (16 bits) with side, light and kind, and
- * colour.
+ * <p>A vertex is three numbers: place (x and z 7 bits each, half a block more for each, height in half blocks 16 bits),
+ * texture (16 bits) with side, light, kind and whether it is a plant, and colour.
  */
 final class Shell {
 	static final int DOWN = 0, UP = 1, NORTH = 2, SOUTH = 3, WEST = 4, EAST = 5;
+	/** Upright pictures through the middle of a block, seen along z and along x. */
+	static final int ACROSS_Z = 6, ACROSS_X = 7;
+	/** What goes into a mesh: plants, fences and the like. */
+	static final int PLANTS = 1, SHAPES = 2;
+	/** The order of the sides in a mesh: from anywhere a few neighbouring parts are enough. */
+	static final int[] ORDER = {NORTH, WEST, UP, SOUTH, EAST, DOWN};
 	static final int INTS = 12;
 
 	/** Textures and colours of what a palette number stands for. */
 	interface Skin {
 		/** Texture (from bit 32) and tint. */
 		long skin(int matter, int side);
+
+		/** A plant, not a fence or a torch. */
+		boolean plant(int matter);
 	}
 
-	/** Quads of what is solid, then of the water. */
+	/** Quads of what is solid, of the water, and of what is thin. */
 	static final class Mesh {
-		int[] solid, water;
+		int[] solid, water, thin;
+		/** Where each part of {@link #ORDER} ends in {@link #solid}, in quads. */
+		final int[] ends = new int[6];
 		int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
 		short[] heights;
 
 		int quads() {
-			return (solid.length + water.length) / INTS;
+			return (solid.length + water.length + thin.length) / INTS;
 		}
 	}
 
@@ -52,9 +63,10 @@ final class Shell {
 	 * @param around the fields to the north, south, west and east, null where nothing is known
 	 * @param skin   null if the field carries colours
 	 * @param floor  what lies on this height is not looked at from below
+	 * @param what   {@link #PLANTS}, {@link #SHAPES}
 	 * @param cut    everything above is taken off, to look under a roof
 	 */
-	Mesh make(Field f, Field[] around, int level, Skin skin, int floor, int cut) {
+	Mesh make(Field f, Field[] around, int level, Skin skin, int floor, int cut, int what) {
 		if (cut < Field.UP - 1) {
 			f = cut(f, cut);
 			around = around.clone();
@@ -64,20 +76,31 @@ final class Shell {
 		low = Integer.MAX_VALUE;
 		high = Integer.MIN_VALUE;
 		Mesh m = new Mesh();
-		int skirt = 1 << level;
+		int skirt = 2 << level;
 		for (int wet = 0; wet < 2; wet++) {
 			count = 0;
-			for (int side = NORTH; side <= EAST; side++) sides(f, around[side - NORTH], side, wet == 1, skirt);
-			flat(f, wet == 1, true, floor);
-			if (wet == 0) flat(f, false, false, floor);
+			for (int i = 0; i < 6; i++) {
+				int side = ORDER[i];
+				if (side >= NORTH) sides(f, around[side - NORTH], side, wet == 1, skirt);
+				else if (side == UP || wet == 0) flat(f, wet == 1, side == UP, floor * 2);
+				if (wet == 0) m.ends[i] = count / INTS;
+			}
 			int[] made = Arrays.copyOf(out, count);
 			if (wet == 0) m.solid = made;
 			else m.water = made;
 		}
+		count = 0;
+		if (level == 0 && what != 0) {
+			thin(f, true, what);
+			thin(f, false, what);
+		}
+		m.thin = Arrays.copyOf(out, count);
+		low >>= 1;
+		high = high + 1 >> 1;
 		m.low = low;
 		m.high = high;
 		m.heights = new short[N * N];
-		for (int i = 0; i < N * N; i++) m.heights[i] = f.start[i] == f.start[i + 1] ? Short.MIN_VALUE : (short) Field.top(f.runs[f.start[i]]);
+		for (int i = 0; i < N * N; i++) m.heights[i] = (short) f.height(i % N, i / N, Short.MIN_VALUE);
 		return m;
 	}
 
@@ -90,7 +113,7 @@ final class Shell {
 			for (int k = f.start[i]; k < f.start[i + 1]; k++) {
 				long r = f.runs[k];
 				if (Field.bottom(r) >= cut) continue;
-				if (Field.top(r) > cut) r = r & ~(4095L << 44) | (long) (cut + Field.UP) << 44;
+				if (Field.top(r) > cut) r = r & ~(4095L << 44 | Field.LOWER) | (long) (cut + Field.UP) << 44;
 				runs[n++] = r;
 			}
 		}
@@ -100,6 +123,29 @@ final class Shell {
 
 	private static boolean water(long run) {
 		return Field.kind(run) == Field.WATER;
+	}
+
+	private static boolean thin(long run) {
+		return Field.kind(run) == Field.THIN;
+	}
+
+	// ---------------------------------------------------------------- plants and fences
+
+	private void thin(Field f, boolean alongX, int what) {
+		for (int line = 0; line < N; line++) {
+			open = 0;
+			for (int along = 0; along < N; along++) {
+				int i = alongX ? line * N + along : along * N + line;
+				fresh = 0;
+				for (int k = f.start[i]; k < f.start[i + 1]; k++) {
+					long run = f.runs[k];
+					if (thin(run) && (what & (skin.plant(Field.matter(run)) ? PLANTS : SHAPES)) != 0) fresh(along, Field.bottom2(run), Field.top2(run), Field.look(run));
+				}
+				grow(along, line, alongX ? ACROSS_Z : ACROSS_X);
+			}
+			fresh = 0;
+			grow(N, line, alongX ? ACROSS_Z : ACROSS_X);
+		}
 	}
 
 	// ---------------------------------------------------------------- upright
@@ -118,7 +164,7 @@ final class Shell {
 					Field o = border ? beside : f;
 					int j = border ? i - step * (N - 1) : i + step;
 					if (o == null) for (int k = a; k < b; k++) {
-						if (water(f.runs[k]) == wet) fresh(along, Field.bottom(f.runs[k]), Field.top(f.runs[k]), Field.look(f.runs[k]));
+						if (!thin(f.runs[k]) && water(f.runs[k]) == wet) fresh(along, Field.bottom2(f.runs[k]), Field.top2(f.runs[k]), Field.look(f.runs[k]));
 					}
 					else shown(f, a, b, o, o.start[j], o.start[j + 1], along, wet, border ? skirt : 0);
 				}
@@ -133,13 +179,13 @@ final class Shell {
 	private void shown(Field f, int a, int b, Field o, int c, int d, int along, boolean wet, int skirt) {
 		for (int k = a; k < b; k++) {
 			long run = f.runs[k];
-			if (water(run) != wet) continue;
-			int top = Field.top(run), bottom = Field.bottom(run), look = Field.look(run);
-			while (c < d && Field.bottom(o.runs[c]) >= top) c++;
+			if (thin(run) || water(run) != wet) continue;
+			int top = Field.top2(run), bottom = Field.bottom2(run), look = Field.look(run);
+			while (c < d && Field.bottom2(o.runs[c]) >= top) c++;
 			for (int e = c; e < d && top > bottom; e++) {
 				long other = o.runs[e];
-				if (!wet && water(other)) continue;
-				int t = Field.top(other), u = Field.bottom(other);
+				if (thin(other) || !wet && water(other)) continue;
+				int t = Field.top2(other), u = Field.bottom2(other);
 				if (t <= bottom) break;
 				t = Math.max(u, t - skirt);
 				if (t < top) fresh(along, Math.max(t, bottom), top, look);
@@ -201,6 +247,16 @@ final class Shell {
 		switch (side) {
 			case SOUTH -> quad(a, top, line + 1, a, bottom, line + 1, b, bottom, line + 1, b, top, line + 1);
 			case NORTH -> quad(b, top, line, b, bottom, line, a, bottom, line, a, top, line);
+			case ACROSS_Z -> {
+				half = 0x8000;
+				quad(a, top, line, a, bottom, line, b, bottom, line, b, top, line);
+				half = 0;
+			}
+			case ACROSS_X -> {
+				half = 0x4000;
+				quad(line, top, b, line, bottom, b, line, bottom, a, line, top, a);
+				half = 0;
+			}
 			case EAST -> quad(line + 1, top, b, line + 1, bottom, b, line + 1, bottom, a, line + 1, top, a);
 			default -> quad(line, top, a, line, bottom, a, line, bottom, b, line, top, b);
 		}
@@ -249,14 +305,14 @@ final class Shell {
 				int a = f.start[z * N + x], b = f.start[z * N + x + 1];
 				for (int k = a; k < b; k++) {
 					long run = f.runs[k];
-					if (water(run) != wet) continue;
+					if (thin(run) || water(run) != wet) continue;
 					int y;
 					if (up) {
-						y = Field.top(run);
-						if (k > a && Field.bottom(f.runs[k - 1]) == y && (wet || !water(f.runs[k - 1]))) continue;
+						y = Field.top2(run);
+						if (k > a && Field.bottom2(f.runs[k - 1]) == y && !thin(f.runs[k - 1]) && (wet || !water(f.runs[k - 1]))) continue;
 					} else {
-						y = Field.bottom(run);
-						if (y <= floor || k + 1 < b && Field.top(f.runs[k + 1]) == y && !water(f.runs[k + 1])) continue;
+						y = Field.bottom2(run);
+						if (y <= floor || k + 1 < b && Field.top2(f.runs[k + 1]) == y && !water(f.runs[k + 1]) && !thin(f.runs[k + 1])) continue;
 					}
 					fresh(x, y, y + 1, Field.look(run));
 				}
@@ -317,16 +373,16 @@ final class Shell {
 
 	// ---------------------------------------------------------------- vertices
 
-	private int second, colour;
+	private int second, colour, half;
 
 	private void skin(int look, int side) {
-		int rgb = look & 0xffffff, texture = 0;
+		int rgb = look & 0xffffff, texture = 0, plant = side >= ACROSS_Z && skin.plant(rgb) ? 1 << 11 : 0;
 		if (skin != null) {
 			long s = skin.skin(rgb, side);
 			texture = (int) (s >>> 32) & 0xffff;
 			rgb = (int) s & 0xffffff;
 		}
-		second = texture | (side | (look >>> 24) << 3) << 16;
+		second = texture | (side | (look >>> 24) << 3 | plant) << 16;
 		colour = 0xff000000 | (rgb & 255) << 16 | rgb & 0xff00 | rgb >> 16;
 	}
 
@@ -339,7 +395,7 @@ final class Shell {
 	}
 
 	private void vertex(int x, int y, int z) {
-		out[count++] = x | z << 7 | y << 16;
+		out[count++] = x | z << 7 | half | y << 16;
 		out[count++] = second;
 		out[count++] = colour;
 	}

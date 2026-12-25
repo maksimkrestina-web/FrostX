@@ -264,12 +264,16 @@ public final class Lighting {
 
 	/** Gives a target a colour texture that holds light: numbers far above 1, and fine steps in the dark. */
 	public static void makeBright(RenderTarget target) {
-		int id = ((GlTexture) target.getColorTexture()).glId();
+		makeBright(target.getColorTexture(), target.width, target.height);
+		fresh = true;
+	}
+
+	public static void makeBright(com.mojang.blaze3d.textures.GpuTexture texture, int width, int height) {
+		int id = ((GlTexture) texture).glId();
 		int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
-		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, target.width, target.height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
+		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
-		fresh = true;
 	}
 
 	/** Shift of the picture by a part of a pixel, for the world's projection. */
@@ -396,7 +400,7 @@ public final class Lighting {
 		FrameBlock.put(wrap(x), (float) y, wrap(z), k.seconds);
 		FrameBlock.put(width, height, 1f / width, 1f / height);
 		FrameBlock.putState(k.dimension, rain, k.moonPhase);
-		float far = Math.max(32f, client.options.getEffectiveRenderDistance() * 16f);
+		float far = dev.nitrogenium.far.FarWorld.reach(Math.max(32f, client.options.getEffectiveRenderDistance() * 16f));
 		// haze is thicker at a low sun and in rain; a wide view gets less of it, or it would hide what it shows
 		float haze = 0.0011f * (float) s.haze * (1f + 0.9f * (1f - SkyState.smooth(0f, 0.45f, Math.abs(k.sun.y)))) * (1f + 3f * rain)
 				* Math.max(0.5f, Math.min(1.2f, 224f / far));

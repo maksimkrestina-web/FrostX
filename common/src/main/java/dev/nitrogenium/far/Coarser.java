@@ -12,10 +12,15 @@ final class Coarser {
 	interface Colours {
 		/** 0xRRGGBB; {@code side}: as seen from the side. */
 		int colour(int matter, boolean side);
+
+		/** Of 256: how much of the ground a plant hides from above. */
+		int hides(int matter);
 	}
 
 	private final Field.Columns out = new Field.Columns(N / 2);
 	private final int[] at = new int[4], end = new int[4], edges = new int[512];
+	/** The plant that stands on the next run of each column. */
+	private final long[] plant = new long[4];
 
 	/**
 	 * A quarter of the level above.
@@ -51,6 +56,7 @@ final class Coarser {
 			}
 		}
 		java.util.Arrays.sort(edges, 0, edge);
+		java.util.Arrays.fill(plant, 0L);
 		for (int e = 0; e + 1 < edge; e++) {
 			int top = -edges[e], bottom = -edges[e + 1];
 			if (top == bottom) continue;
@@ -62,7 +68,15 @@ final class Coarser {
 				long run = runs[at[c]];
 				if (Field.top(run) < top) continue;
 				int m = Field.matter(run), kind = Field.kind(run);
-				if (colours != null) m = colours.colour(m, covered(run));
+				if (kind == Field.THIN) {
+					plant[c] = run;
+					continue;
+				}
+				if (colours != null) {
+					m = colours.colour(m, covered(run));
+					long p = plant[c];
+					if (p != 0L && Field.bottom(p) == Field.top(run)) m = mix(m, colours.colour(Field.matter(p), true), colours.hides(Field.matter(p)));
+				}
 				float cr = light(m >> 16 & 255), cg = light(m >> 8 & 255), cb = light(m & 255);
 				lamp = Math.max(lamp, Field.lamp(run));
 				sky = Math.max(sky, Field.sky(run));
@@ -85,6 +99,12 @@ final class Coarser {
 			int colour = wet ? number(wr / n) << 16 | number(wg / n) << 8 | number(wb / n) : number(r / n) << 16 | number(g / n) << 8 | number(b / n);
 			put(Field.run(colour, lamp, sky, wet ? Field.WATER : glow * 2 > solid ? Field.GLOW : Field.SOLID, bottom, top), thin);
 		}
+	}
+
+	private static int mix(int a, int b, int part) {
+		int out = 0;
+		for (int s = 16; s >= 0; s -= 8) out = out << 8 | (a >> s & 255) + ((b >> s & 255) - (a >> s & 255)) * part / 256;
+		return out;
 	}
 
 	/** Something lies on it, only its sides can be seen. */

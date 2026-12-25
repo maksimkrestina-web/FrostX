@@ -28,6 +28,8 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 	private volatile BlockState[] states = new BlockState[256];
 	private volatile int[] tints = new int[256];
 	private volatile Swatch[] swatches = new Swatch[256];
+	/** 1: seen past; 2: and a plant. */
+	private volatile byte[] thin = new byte[256];
 	private volatile int count;
 	private int written;
 	private int generation;
@@ -69,10 +71,12 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 		if (n == states.length) {
 			tints = Arrays.copyOf(tints, n * 2);
 			swatches = Arrays.copyOf(swatches, n * 2);
+			thin = Arrays.copyOf(thin, n * 2);
 			states = Arrays.copyOf(states, n * 2);
 		}
 		states[n] = s;
 		tints[n] = tint;
+		thin[n] = (byte) (!Kinds.thin(s) ? 0 : isPlant(s) ? 3 : 1);
 		numbers.computeIfAbsent(s, k -> new HashMap<>(4)).putIfAbsent(tint, n);
 		count = n + 1;
 		return n;
@@ -109,14 +113,14 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 			int m = Field.matter(r);
 			if (m == before || m >= count) continue;
 			before = m;
-			if (w[m] == null) all &= (w[m] = Swatch.of(states[m])) != null;
+			if (w[m] == null) all &= (w[m] = Swatch.of(states[m], thin[m] != 0)) != null;
 		}
 		return all;
 	}
 
 	/** Which of its pictures a side shows. */
 	private static int view(int side) {
-		return side == Shell.UP ? 0 : side == Shell.DOWN ? 1 : side >= Shell.WEST ? 2 : 3;
+		return side == Shell.UP ? 0 : side == Shell.DOWN ? 1 : side == Shell.WEST || side == Shell.EAST || side == Shell.ACROSS_X ? 2 : 3;
 	}
 
 	@Override
@@ -124,7 +128,30 @@ final class Palette implements Shell.Skin, Coarser.Colours {
 		Swatch w = matter < count ? swatches[matter] : null;
 		if (w == null) return 0x808080L;
 		int n = 1 + w.number * Swatch.VIEWS + view(side);
-		return n >= Pictures.PLACES ? w.colour(view(side), tints[matter]) : (long) n << 32 | tints[matter];
+		if (side >= Shell.ACROSS_Z) return (long) (n >= Pictures.PLACES ? 0 : n) << 32 | (w.tinted ? tints[matter] : 0xffffff);
+		return plain || n >= Pictures.PLACES ? w.colour(view(side), tints[matter]) : (long) n << 32 | tints[matter];
+	}
+
+	/** Blocks are one colour each, without their pictures. */
+	volatile boolean plain;
+
+	private static boolean isPlant(BlockState s) {
+		try {
+			return s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty() && s.getLightEmission() < 7;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	@Override
+	public boolean plant(int matter) {
+		return matter < count && thin[matter] == 3;
+	}
+
+	@Override
+	public int hides(int matter) {
+		Swatch w = matter < count ? swatches[matter] : null;
+		return w == null || thin[matter] != 3 ? 0 : w.hides;
 	}
 
 	@Override

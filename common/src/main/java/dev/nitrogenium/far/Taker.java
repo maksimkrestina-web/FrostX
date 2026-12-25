@@ -60,6 +60,14 @@ final class Taker {
 					if (open && kind != Kinds.WET) {
 						if (any) out.add(run);
 						any = false;
+						if (kind == Kinds.THIN) {
+							BlockState s = chunk.getBlockState(pos.set(bx + x, y, bz + z));
+							int tint = colors.getColor(s, level, pos, 0);
+							run = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), (lampLight.getLightValue(pos) + 2) / 3, sky(daylight ? skyLight.getLightValue(pos) : 15), Field.THIN, y, y + 1);
+							long last = out.last();
+							if (last != 0L && Field.bottom(last) == y + 1 && Field.look(last) == Field.look(run)) out.change(Coarser.longer(last, y));
+							else out.add(run);
+						}
 						continue;
 					}
 					long now;
@@ -90,18 +98,20 @@ final class Taker {
 							lamp = Math.max(lamp, lampLight.getLightValue(pos));
 							sky = Math.max(sky, daylight ? skyLight.getLightValue(pos) : 15);
 						}
-						if (lamp < 0 && any && Field.kind(run) != Field.WATER) { // hidden: the one above goes on
+						if (lamp < 0 && any && Field.kind(run) != Field.WATER && (run & Field.RAISED) == 0) { // hidden: the one above goes on
 							run = Coarser.longer(run, y);
 							continue;
 						}
 						BlockState s = chunk.getBlockState(pos.set(bx + x, y, bz + z));
-						if (kind != Kinds.CUBE && kind != Kinds.HOT) s = Blocks.STONE.defaultBlockState();
+						if ((kind != Kinds.CUBE && kind != Kinds.HOT)) s = Blocks.STONE.defaultBlockState();
 						boolean glows = kind == Kinds.HOT || s.getLightEmission() >= 10;
 						if (i + 1 < height && (cells[c + i + 1] & 7) == Kinds.LAYER) s = chunk.getBlockState(pos.set(bx + x, y + 1, bz + z));
 						int tint = colors.getColor(s, level, pos.set(bx + x, y, bz + z), 0);
-						now = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), Math.max(0, lamp + 2) / 3, sky > 11 ? 7 : sky > 7 ? 5 : sky > 3 ? 3 : 1, glows ? Field.GLOW : Field.SOLID, y, y + 1);
+						now = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), Math.max(0, lamp + 2) / 3, sky(sky), glows ? Field.GLOW : Field.SOLID, y, y + 1);
+						if ((cell & Kinds.LOWER) != 0) now |= Field.LOWER;
+						if ((cell & Kinds.UPPER) != 0) now |= Field.RAISED;
 					}
-					if (any && Field.look(run) == Field.look(now)) {
+					if (any && Field.look(run) == Field.look(now) && ((now & Field.LOWER | run & Field.RAISED | now & Field.RAISED) == 0)) {
 						run = Coarser.longer(run, y);
 					} else {
 						if (any) out.add(run);
@@ -114,6 +124,10 @@ final class Taker {
 			}
 		}
 		return out;
+	}
+
+	private static int sky(int level) {
+		return level > 11 ? 7 : level > 7 ? 5 : level > 3 ? 3 : 1;
 	}
 
 	/** Four neighbouring shades of a colour are one: otherwise every biome border would fill the palette. */
@@ -135,14 +149,14 @@ final class Taker {
 		int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) - low;
 		for (int i = height - 1; i >= 0; i--) {
 			byte kind = i > top ? Kinds.VOID : kinds.of(chunk.getBlockState(pos.set(bx + x, low + i, bz + z)));
-			if (sky && kind == Kinds.VOID) { // nothing has been above it yet
-				cells[c + i] = OPEN;
+			if (sky && (kind == Kinds.VOID || kind == Kinds.THIN)) { // nothing has been above it yet
+				cells[c + i] = (byte) (kind | OPEN);
 				continue;
 			}
 			sky = false;
 			boolean open = false;
 			if (kind == Kinds.WET) open = above || !daylight || skyLight.getLightValue(pos) > 0;
-			else if (kind == Kinds.VOID || kind == Kinds.LAYER) open = !daylight || skyLight.getLightValue(pos) > 0;
+			else if (kind == Kinds.VOID || kind == Kinds.LAYER || kind == Kinds.THIN) open = !daylight || skyLight.getLightValue(pos) > 0;
 			cells[c + i] = (byte) (kind | (open ? OPEN : 0));
 			above = open;
 		}

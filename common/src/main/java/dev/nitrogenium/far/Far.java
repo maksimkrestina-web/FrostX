@@ -62,12 +62,17 @@ public final class Far {
 	private Far() {
 	}
 
-	static boolean android() {
-		try {
-			return EnvironmentDetector.get().android();
-		} catch (Throwable t) {
-			return false;
+	private static Boolean android;
+
+	public static boolean android() {
+		if (android == null) {
+			try {
+				android = EnvironmentDetector.get().android();
+			} catch (Throwable t) {
+				return false;
+			}
 		}
+		return android;
 	}
 
 	/** What is being remembered now, null outside a world or if it is switched off. */
@@ -211,7 +216,7 @@ public final class Far {
 		World w = world;
 		world = null;
 		DUE.clear();
-		FarView.forget();
+		Nodes.forget();
 		if (w == null) return;
 		run(() -> {
 			if (w.store == null) return;

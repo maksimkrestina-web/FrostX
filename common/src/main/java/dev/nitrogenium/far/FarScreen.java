@@ -71,7 +71,7 @@ public final class FarScreen extends Screen {
 			toPitch = pitch = keptPitch;
 			toDistance = distance = keptDistance;
 			Far.World w = Far.world();
-			FarView.cut(w != null && w.roof ? (minecraft.player.getBlockY() + 8 + 7) / 8 * 8 : 9999);
+			Nodes.cut(w != null && w.roof ? (minecraft.player.getBlockY() + 8 + 7) / 8 * 8 : 9999);
 		}
 		int right = width - 4;
 		right -= 70;
@@ -115,7 +115,7 @@ public final class FarScreen extends Screen {
 
 	private void move(float dt, float partial) {
 		var player = minecraft.player;
-		if (!started && (FarView.settled() && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 2_500_000_000L)) started = true;
+		if (!started && (Nodes.settled() && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 2_500_000_000L)) started = true;
 		if (leaving) flight = Math.max(0f, flight - dt / BACK);
 		else if (started) flight = Math.min(1f, flight + dt / FLIGHT);
 		float k = 1f - (float) Math.exp(-9f * dt);
@@ -138,7 +138,7 @@ public final class FarScreen extends Screen {
 		yaw += (toYaw - yaw) * (turning ? quick : k);
 		pitch += (toPitch - pitch) * (turning ? quick : k);
 		distance *= (float) Math.exp(Math.log(toDistance / distance) * k);
-		int ground = FarView.ground(x, z, Integer.MIN_VALUE);
+		int ground = Nodes.ground(x, z, Integer.MIN_VALUE);
 		if (ground != Integer.MIN_VALUE) y += (ground - y) * (1f - (float) Math.exp(-3f * dt));
 
 		float e = smooth(flight);
@@ -152,7 +152,7 @@ public final class FarScreen extends Screen {
 		eye.x = tx + Math.sin(yr) * Math.cos(pr) * away;
 		eye.y = ty + Math.sin(pr) * away;
 		eye.z = tz - Math.cos(yr) * Math.cos(pr) * away;
-		int below = FarView.ground(eye.x, eye.z, Integer.MIN_VALUE);
+		int below = Nodes.ground(eye.x, eye.z, Integer.MIN_VALUE);
 		if (below != Integer.MIN_VALUE && eye.y < below + 2) eye.y += (below + 2 - eye.y) * e;
 		eye.far = (float) Math.max(1600, distance * 7);
 	}
@@ -290,7 +290,7 @@ public final class FarScreen extends Screen {
 		double t = 0;
 		for (int i = 0; i < 700 && t < eye.far; i++) {
 			double px = eye.x + d.x * t, py = eye.y + d.y * t, pz = eye.z + d.z * t;
-			int g = FarView.ground(px, pz, Integer.MIN_VALUE);
+			int g = Nodes.ground(px, pz, Integer.MIN_VALUE);
 			if (g != Integer.MIN_VALUE && py <= g) {
 				hit[0] = px;
 				hit[1] = g - 1;
@@ -429,10 +429,10 @@ public final class FarScreen extends Screen {
 	}
 
 	public static String state() {
-		return FarView.state();
+		return Nodes.state();
 	}
 
 	public static boolean settled() {
-		return FarView.settled();
+		return Nodes.settled();
 	}
 }

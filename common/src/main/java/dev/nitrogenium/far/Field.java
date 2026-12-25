@@ -7,11 +7,16 @@ import java.util.Arrays;
  * at level 0 and for twice as many each way at every further level; heights are in blocks at all of them. Never changes once
  * made, so any thread may read it.
  * <p>A run: what it is made of (24 bits: at level 0 a number of {@link Palette}, else a colour), light of lamps and of the
- * sky (3 bits each), kind (2 bits), where it begins and ends (12 bits each).
+ * sky (3 bits each), kind (2 bits), where it begins and ends (12 bits each), and whether it is half a block lower at its
+ * top or higher at its bottom (slabs).
  */
 public final class Field {
 	public static final int BITS = 6, N = 1 << BITS;
 	public static final int SOLID = 0, WATER = 1, GLOW = 2;
+	/** Plants, fences, torches: seen through, drawn as two upright pictures. Only at level 0. */
+	public static final int THIN = 3;
+	/** Flags: the top is half a block lower, the bottom half a block higher. */
+	static final long LOWER = 1L << 56, RAISED = 1L << 57;
 	/** Added to heights. */
 	static final int UP = 2048;
 	private static final int[] NONE = new int[N * N + 1];
@@ -57,6 +62,15 @@ public final class Field {
 		return ((int) (r >>> 44) & 4095) - UP;
 	}
 
+	/** Where it ends and begins in half blocks. */
+	static int top2(long r) {
+		return top(r) * 2 - ((int) (r >>> 56) & 1);
+	}
+
+	static int bottom2(long r) {
+		return bottom(r) * 2 + ((int) (r >>> 57) & 1);
+	}
+
 	/** All but where it is. */
 	static int look(long r) {
 		return (int) r;
@@ -66,10 +80,11 @@ public final class Field {
 		return runs.length == 0;
 	}
 
-	/** Where a column ends, {@code none} if there is nothing. */
+	/** Where the ground of a column ends, plants left out; {@code none} if there is nothing. */
 	int height(int x, int z, int none) {
 		int i = z * N + x;
-		return start[i] == start[i + 1] ? none : top(runs[start[i]]);
+		for (int k = start[i]; k < start[i + 1]; k++) if (kind(runs[k]) != THIN) return top(runs[k]);
+		return none;
 	}
 
 	/** The same with some of its columns, a square, taken from somewhere else. This one if nothing changes. */

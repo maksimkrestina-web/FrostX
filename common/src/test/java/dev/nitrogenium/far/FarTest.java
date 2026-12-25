@@ -10,7 +10,33 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FarTest {
-	private static final int GRASS = 1, STONE = 2, WATER = 3;
+	private static final int GRASS = 1, STONE = 2, WATER = 3, PLANT = 4, FENCE = 5;
+
+	private static Coarser.Colours one(int colour) {
+		return new Coarser.Colours() {
+			@Override
+			public int colour(int matter, boolean side) {
+				return matter == PLANT ? 0xff0000 : colour;
+			}
+
+			@Override
+			public int hides(int matter) {
+				return 64;
+			}
+		};
+	}
+
+	private static final Shell.Skin SKIN = new Shell.Skin() {
+		@Override
+		public long skin(int matter, int side) {
+			return matter;
+		}
+
+		@Override
+		public boolean plant(int matter) {
+			return matter == PLANT;
+		}
+	};
 
 	private static Field.Columns hills(int seed) {
 		Field.Columns c = new Field.Columns(16);
@@ -85,7 +111,7 @@ class FarTest {
 		Store s = new Store(dir, 8);
 		for (int i = 0; i < 40; i++) s.put(i - 20, i / 3, 0, 0, hills(i));
 		for (int i = 0; i < 40; i++) s.put(i - 20, i / 3, 16, 0, hills(i + 99));
-		assertTrue(s.spread((m, side) -> 0x336699, f -> true));
+		assertTrue(s.spread(one(0x336699), f -> true));
 		s.close();
 		Store t = new Store(dir, 8);
 		for (int i = 0; i < 40; i++) assertArrayEquals(Field.EMPTY.with(0, 0, hills(i)).with(16, 0, hills(i + 99)).runs, t.get(0, i - 20, i / 3).runs);
@@ -97,11 +123,11 @@ class FarTest {
 	void whatTheCoarserLevelsMissedIsMadeUpFor(@TempDir Path dir) {
 		Store s = new Store(dir, 8);
 		s.put(0, 0, 0, 0, flat(70));
-		assertFalse(s.spread((m, side) -> 0, f -> false));
+		assertFalse(s.spread(one(0), f -> false));
 		s.close();
 		Store t = new Store(dir, 8);
 		assertTrue(t.get(1, 0, 0).isEmpty());
-		assertTrue(t.spread((m, side) -> 0x808080, f -> true));
+		assertTrue(t.spread(one(0x808080), f -> true));
 		assertFalse(t.get(1, 0, 0).isEmpty());
 		t.close();
 	}
@@ -130,13 +156,13 @@ class FarTest {
 	@Test
 	void flatGroundStaysFlatAndSmall() {
 		Field f = full(70);
-		Shell.Mesh m = new Shell().make(f, new Field[]{f, f, f, f}, 0, null, 0, 9999);
+		Shell.Mesh m = new Shell().make(f, new Field[]{f, f, f, f}, 0, null, 0, 9999, 0);
 		// one top; at the borders a strip of one block against gaps to other levels
 		assertEquals(5, m.quads());
-		assertEquals(5, new Shell().make(f, new Field[4], 0, null, 0, 9999).quads());
+		assertEquals(5, new Shell().make(f, new Field[4], 0, null, 0, 9999, 0).quads());
 		Field up = Field.EMPTY;
 		Coarser c = new Coarser();
-		for (int q = 0; q < 4; q++) up = up.with((q & 1) << 5, (q >> 1) << 5, c.quarter(f, 0, (k, side) -> 0x55aa33));
+		for (int q = 0; q < 4; q++) up = up.with((q & 1) << 5, (q >> 1) << 5, c.quarter(f, 0, one(0x55aa33)));
 		assertEquals(Field.N * Field.N, up.runs.length);
 		assertEquals(0x55aa33, Field.matter(up.runs[0]));
 		assertEquals(70, up.height(5, 5, 0));
@@ -150,9 +176,54 @@ class FarTest {
 			if (i == 85) c.add(Field.run(GRASS, 0, 7, Field.SOLID, 10, 11));
 			c.next();
 		}
-		Shell.Mesh m = new Shell().make(Field.EMPTY.with(16, 16, c), new Field[4], 0, null, 0, 9999);
+		Shell.Mesh m = new Shell().make(Field.EMPTY.with(16, 16, c), new Field[4], 0, null, 0, 9999, 0);
 		assertEquals(6, m.quads());
 		assertEquals(10, m.low);
 		assertEquals(11, m.high);
+	}
+
+	private static Field on(long... runs) {
+		Field.Columns c = new Field.Columns(16);
+		for (int i = 0; i < 256; i++) {
+			for (long r : runs) c.add(r);
+			c.next();
+		}
+		Field f = Field.EMPTY;
+		for (int i = 0; i < 16; i++) f = f.with((i & 3) << 4, (i >> 2) << 4, c);
+		return f;
+	}
+
+	@Test
+	void plantsHideNothingAndColourTheGroundFarAway() {
+		Field f = on(Field.run(PLANT, 0, 7, Field.THIN, 70, 71), Field.run(GRASS, 0, 7, Field.SOLID, 0, 70));
+		Shell.Mesh m = new Shell().make(f, new Field[4], 0, SKIN, 0, 9999, Shell.PLANTS);
+		assertEquals(5, m.solid.length / Shell.INTS);
+		assertEquals(2 * Field.N, m.thin.length / Shell.INTS);
+		assertEquals(0, new Shell().make(f, new Field[4], 0, SKIN, 0, 9999, Shell.SHAPES).thin.length);
+		assertEquals(70, f.height(3, 3, 0));
+		Field.Columns q = new Coarser().quarter(f, 0, one(0x000000));
+		assertEquals(1, q.start[1]);
+		assertEquals(0x3f0000, Field.matter(q.runs[0]));
+	}
+
+	@Test
+	void halfBlocksKeepTheirHeight() {
+		long slab = Field.run(STONE, 0, 7, Field.SOLID, 70, 71) | Field.LOWER, beam = Field.run(STONE, 0, 7, Field.SOLID, 80, 81) | Field.RAISED;
+		assertEquals(141, Field.top2(slab));
+		assertEquals(161, Field.bottom2(beam));
+		Field f = on(beam, slab, Field.run(GRASS, 0, 7, Field.SOLID, 0, 70)), g = Pack.unpack(Pack.pack(f));
+		assertArrayEquals(f.runs, g.runs);
+		Shell.Mesh m = new Shell().make(f, new Field[4], 0, null, 0, 9999, 0);
+		int top = Integer.MIN_VALUE;
+		for (int i = 0; i < m.solid.length; i += 3) top = Math.max(top, m.solid[i] >> 16);
+		assertEquals(162, top);
+	}
+
+	@Test
+	void partsOfTheMeshFaceTheirWay() {
+		Shell.Mesh m = new Shell().make(Field.EMPTY.with(16, 16, hills(3)), new Field[4], 0, null, -64, 9999, 0);
+		int q = 0;
+		for (int i = 0; i < 6; i++) for (; q < m.ends[i]; q++) assertEquals(Shell.ORDER[i], m.solid[q * Shell.INTS + 1] >> 16 & 7);
+		assertEquals(m.solid.length / Shell.INTS, q);
 	}
 }

@@ -148,6 +148,71 @@ public final class Benchmark {
 		start(client, s, plan);
 	}
 
+	/** Chunks of the game and of the far world, in the order of the runs; null for the other benchmarks. */
+	private static int[][] reaches;
+	private static int userDistance;
+	private static String farResult;
+
+	/** About two and a half minutes: what the far world costs, against more chunks of the game; there and back. */
+	public static void startFar(Minecraft client) {
+		if (running || client.player == null) return;
+		String why = dev.nitrogenium.far.FarWorld.obstacle();
+		if (why != null) {
+			Ui.chat(client, Component.translatable(why));
+			return;
+		}
+		int near = EnvironmentDetector.get().android() ? 8 : 12;
+		int[] a = {near, 0}, b = {near, 32}, c = {near, 64}, d = {near * 2, 0};
+		int[][] plan = {a, b, c, d, d, c, b, a};
+		List<Step> s = new ArrayList<>();
+		Step last = null;
+		for (int i = 0; i < plan.length; i++) {
+			int[] p = plan[i];
+			if (i == 0 || plan[i - 1] != p) last = new Step(farName(p), false, x -> {
+				x.farDistance = p[1];
+				client.options.renderDistance().set(p[0]);
+			});
+			s.add(last);
+		}
+		start(client, s, null);
+		if (running) {
+			reaches = plan;
+			turn = TURN * 2 / 3;
+		}
+	}
+
+	private static String farName(int[] p) {
+		return p[1] == 0 ? Integer.toString(p[0]) : p[0] + "+" + p[1];
+	}
+
+	/** The last result of {@link #startFar}, or null. */
+	public static String farResult() {
+		return farResult;
+	}
+
+	private static void finishFar(Minecraft client) {
+		int[][] plan = reaches;
+		StringBuilder line = new StringBuilder(), text = new StringBuilder("Nitrogenium ").append(version(Nitrogenium.MOD_ID)).append(", far world\n");
+		var env = EnvironmentDetector.get();
+		text.append(env.gpuLabel()).append(", ").append(env.launcher().displayName()).append(", ").append(env.backend().displayName()).append(", Minecraft ").append(version("minecraft")).append(", ")
+				.append(client.getWindow().getWidth()).append('x').append(client.getWindow().getHeight()).append(" \u00d7").append(Math.round(userConfig.renderScale * 100)).append("%, ")
+				.append(userConfig.farDetail).append(", plants ").append(userConfig.farPlants).append(", drawn by ").append(DrawChoice.way()).append('\n');
+		text.append(String.format(java.util.Locale.ROOT, "land known within 32 chunks %.0f %%, within 64 %.0f %%\n", dev.nitrogenium.far.FarWorld.known(32) * 100, dev.nitrogenium.far.FarWorld.known(64) * 100));
+		for (int i = 0; i < plan.length / 2; i++) {
+			int j = plan.length - 1 - i;
+			double x = BenchStats.fps(ms(i), count[i]), y = BenchStats.fps(ms(j), count[j]), low = (BenchStats.low1(ms(i), count[i]) + BenchStats.low1(ms(j), count[j])) / 2;
+			line.append(i == 0 ? "" : ", ").append(farName(plan[i])).append(": ").append(Math.round((x + y) / 2));
+			text.append(String.format(java.util.Locale.ROOT, "%s chunks: %.1f fps (%.1f, %.1f), 1%% low %.1f, %s\n", farName(plan[i]), (x + y) / 2, x, y, low, FAR_STATES[i] == null ? "" : FAR_STATES[i]));
+		}
+		farResult = text.toString();
+		for (String l : farResult.split("\n")) Nitrogenium.LOGGER.info("[Nitrogenium] {}", l);
+		restore(client);
+		client.keyboardHandler.setClipboard(farResult);
+		Ui.chat(client, Component.translatable("nitrogenium.far.result", line.toString()));
+	}
+
+	private static final String[] FAR_STATES = new String[8];
+
 	private static void start(Minecraft client, List<Step> plan) {
 		start(client, plan, null);
 	}
@@ -155,6 +220,8 @@ public final class Benchmark {
 	private static void start(Minecraft client, List<Step> plan, List<DrawWay> choice) {
 		if (running || client.player == null || client.level == null) return;
 		ways = choice;
+		reaches = null;
+		userDistance = client.options.renderDistance().get();
 		turn = choice == null ? TURN : TURN * 0.6;
 		steps = plan;
 		table = new float[plan.size()][BenchStats.COLUMNS][CAPACITY];
@@ -194,6 +261,7 @@ public final class Benchmark {
 		c.governorEnabled = false;
 		c.dynamicResolution = false;
 		c.backgroundFpsLimit = 0;
+		c.farDistance = 0; // more to see, not a faster game: it is measured by itself
 		step.change().accept(c);
 		NitrogeniumConfig.set(c);
 		dev.nitrogenium.terrain.Terrain.requestReload();
@@ -250,16 +318,19 @@ public final class Benchmark {
 			}
 			if (t >= turns() * turn) {
 				if (run + 1 == steps.size()) {
-					if (ways != null) choose(client);
+					if (reaches != null) finishFar(client);
+					else if (ways != null) choose(client);
 					else finish(client);
 					return;
 				}
 				beginRun(client, run + 1);
+				if (reaches != null) quietSince = now;
 				t = 0;
 			}
-		} else if (t >= turn && t % turn < 0.25 * turn && (run == 0 ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
+		} else if (t >= turn && t % turn < 0.25 * turn && (run == 0 || reaches != null ? settled(client, now, t) : ready(client) || t >= MAX_WAIT)) {
 			// whole turns only, so every run is measured over the same views
 			measuring = true;
+			if (reaches != null) FAR_STATES[run] = dev.nitrogenium.far.FarWorld.state();
 			phaseStart = now;
 			t = 0;
 		}
@@ -315,7 +386,7 @@ public final class Benchmark {
 
 	/** All chunk sections in view are built. */
 	private static boolean ready(Minecraft client) {
-		return dev.nitrogenium.compat.Compat.SODIUM || client.levelRenderer.hasRenderedAllSections();
+		return (dev.nitrogenium.compat.Compat.SODIUM || client.levelRenderer.hasRenderedAllSections()) && (reaches == null || dev.nitrogenium.far.FarWorld.settled());
 	}
 
 	private static int turns() {
@@ -448,6 +519,7 @@ public final class Benchmark {
 		NitrogeniumConfig.holdSaving(false);
 		client.options.framerateLimit().set(userLimit);
 		client.options.enableVsync().set(userVsync);
+		if (reaches != null) client.options.renderDistance().set(userDistance);
 		if (client.player != null) {
 			client.player.setYRot(yaw0);
 			client.player.setXRot(0);

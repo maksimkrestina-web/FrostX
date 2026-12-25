@@ -87,6 +87,24 @@ public final class NitrogeniumConfig {
 	public boolean minimap = false;
 	/** Keeps the world one has seen on the disk, for the 3D map; which map opens. */
 	public boolean rememberWorld = true, map3d = true;
+
+	/** The far world: chunks one can see (0: off, -1: 64 on a computer, off on a phone). */
+	public int farDistance = -1;
+	public FarDetail farDetail = FarDetail.MEDIUM;
+	public boolean farTextures = true, farShapes = true, farWater = true, farCorners = true, farSmooth = true;
+	public FarPlants farPlants = FarPlants.NEAR;
+	public FarHaze farHaze = FarHaze.NORMAL;
+	public FarBlur farBlur = FarBlur.OFF;
+	/** Megabytes of video memory for its shapes, 0: by itself. */
+	public int farMemory = 0;
+
+	public enum FarDetail { LOW, MEDIUM, HIGH, ULTRA }
+
+	public enum FarPlants { OFF, NEAR, FAR }
+
+	public enum FarHaze { OFF, LIGHT, NORMAL, THICK }
+
+	public enum FarBlur { OFF, LIGHT, STRONG }
 	public int minimapSize = 96;
 	/** Minimap turns with the player (heading up) instead of north up. */
 	public boolean minimapRotate = false;

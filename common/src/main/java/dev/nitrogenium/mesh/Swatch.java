@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -22,19 +21,45 @@ public final class Swatch {
 	public static final int VIEWS = 4;
 
 	private static final Map<BlockState, Swatch> KNOWN = new ConcurrentHashMap<>();
-	private static final Set<BlockState> WANTED = ConcurrentHashMap.newKeySet();
+	/** What is asked for; true for things one can see past. */
+	private static final Map<BlockState, Boolean> WANTED = new ConcurrentHashMap<>();
 	private static int count, generation = -1;
 
 	/** Number among all of now. */
 	public final int number;
-	/** For each view 16 by 16 of 0xAARRGGBB; the first part says how much of it takes the colour of the biome. Null once it has been taken. */
+	/**
+	 * For each view 16 by 16 of 0xAARRGGBB; the first part says how much of it takes the colour of the biome, for thin
+	 * things whether there is anything. Null once it has been taken.
+	 */
 	public int[][] pictures;
 	/** Average light of a view: its own colour, then what takes the biome's. */
 	private final float[][] light = new float[VIEWS][6];
 
-	private Swatch(int number, int[][] pictures) {
+	/** Of thin things: takes the biome's colour as a whole; how much of the ground it covers, of 256. */
+	public final boolean tinted;
+	public final int hides;
+
+	private Swatch(int number, int[][] pictures, boolean thin, boolean tinted) {
 		this.number = number;
 		this.pictures = pictures;
+		this.tinted = tinted;
+		if (thin) {
+			int full = 0;
+			for (int v = 0; v < VIEWS; v++) {
+				float[] l = new float[3];
+				int n = 0;
+				for (int p : pictures[v]) {
+					if (p >>> 24 < 128) continue;
+					n++;
+					for (int c = 0; c < 3; c++) l[c] += TopView.light(p >> 16 - c * 8 & 255);
+				}
+				for (int c = 0; c < 3; c++) light[v][tinted ? c + 3 : c] = l[c] / Math.max(1, n);
+				if (v >= 2) full = Math.max(full, n);
+			}
+			hides = full * 110 / (SIZE * SIZE);
+			return;
+		}
+		hides = 0;
 		for (int v = 0; v < VIEWS; v++) {
 			for (int p : pictures[v]) {
 				float t = (p >>> 24) / 255f;
@@ -56,9 +81,9 @@ public final class Swatch {
 	}
 
 	/** Any thread. Null if the main thread has to look at it first; it will. */
-	public static Swatch of(BlockState s) {
+	public static Swatch of(BlockState s, boolean thin) {
 		Swatch w = KNOWN.get(s);
-		if (w == null) WANTED.add(s);
+		if (w == null) WANTED.put(s, thin);
 		return w;
 	}
 
@@ -77,15 +102,18 @@ public final class Swatch {
 		}
 		if (WANTED.isEmpty()) return;
 		long end = System.nanoTime() + nanos;
-		for (var i = WANTED.iterator(); i.hasNext() && System.nanoTime() < end; ) {
-			BlockState s = i.next();
+		for (var i = WANTED.entrySet().iterator(); i.hasNext() && System.nanoTime() < end; ) {
+			var e0 = i.next();
+			BlockState s = e0.getKey();
+			boolean thin = e0.getValue();
 			int[][] p;
+			TINTED[0] = false;
 			try {
-				p = make(TopView.looks(), s);
+				p = make(TopView.looks(), s, thin);
 			} catch (RuntimeException e) {
 				p = null;
 			}
-			Swatch w = new Swatch(count++, p == null ? plain(level, s) : p);
+			Swatch w = new Swatch(count++, p == null ? thin ? new int[VIEWS][SIZE * SIZE] : plain(level, s) : p, thin, TINTED[0]);
 			to.accept(w);
 			KNOWN.put(s, w);
 			i.remove();
@@ -105,7 +133,9 @@ public final class Swatch {
 		return out;
 	}
 
-	private static int[][] make(Looks looks, BlockState s) {
+	private static final boolean[] TINTED = new boolean[1];
+
+	private static int[][] make(Looks looks, BlockState s, boolean thin) {
 		Look l = looks.fresh(s);
 		int[][] out = new int[VIEWS][];
 		if (l.liquid != 0 && (l.parts == null || l.parts.length == 0 || l.parts[0].length == 0)) {
@@ -125,14 +155,15 @@ public final class Swatch {
 		count = 0;
 		for (Part p : l.parts[0]) for (Side[] side : p.sides) for (Side q : side) all[count++] = q;
 		boolean any = false;
-		for (int v = 0; v < VIEWS; v++) any |= (out[v] = view(all, v)) != null;
+		if (thin) for (Side q : all) TINTED[0] |= q.tint >= 0;
+		for (int v = 0; v < VIEWS; v++) any |= (out[v] = view(all, v, thin)) != null;
 		if (!any) return null;
 		for (int v = 0; v < VIEWS; v++) if (out[v] == null) out[v] = out[v == 0 ? out[2] != null ? 2 : 3 : out[0] != null ? 0 : v ^ 1];
 		return out;
 	}
 
 	/** Null if nothing can be seen from there. */
-	private static int[] view(Side[] all, int view) {
+	private static int[] view(Side[] all, int view, boolean thin) {
 		int[] out = new int[SIZE * SIZE], order = new int[all.length];
 		float[] depth = new float[all.length], at = new float[3], uv = new float[all.length * 2], sum = new float[6];
 		boolean[] hole = new boolean[SIZE * SIZE];
@@ -144,7 +175,7 @@ public final class Swatch {
 				for (int q = 0; q < all.length; q++) {
 					Side s = all[q];
 					float n0 = view == 0 ? s.ny : view == 1 ? -s.ny : view == 2 ? s.nx : s.nz;
-					if (n0 < 0.01f || !hit(s, view, (i + 0.5f) / SIZE, (j + 0.5f) / SIZE, at)) continue;
+					if ((thin ? Math.abs(n0) : n0) < 0.01f || !hit(s, view, (i + 0.5f) / SIZE, (j + 0.5f) / SIZE, at)) continue;
 					int k = n++;
 					while (k > 0 && depth[order[k - 1]] <= at[0]) order[k] = order[--k];
 					order[k] = q;
@@ -182,10 +213,11 @@ public final class Swatch {
 		if (holes == SIZE * SIZE) return null;
 		if (holes > 0) {
 			// what one would see through: more of the same, in the shade
-			float n = SIZE * SIZE - holes, dark = 0.42f;
+			float n = SIZE * SIZE - holes, dark = thin ? 1f : 0.42f;
 			int fill = colour(sum[0] / n * dark, sum[1] / n * dark, sum[2] / n * dark, sum[3] / n);
 			for (int i = 0; i < hole.length; i++) if (hole[i]) out[i] = fill;
 		}
+		if (thin) for (int i = 0; i < hole.length; i++) out[i] = out[i] & 0xffffff | (hole[i] ? 0 : 0xff000000);
 		return out;
 	}
 
