@@ -126,8 +126,9 @@ public final class WorldShaders {
 	 * stages pass values to each other (a resource pack may replace only one of them).
 	 */
 	public static Pair patch(String namespace, String path, String vertex, String fragment, String defines) throws IOException {
+		// the mod's own far world: its fragment shader goes with a vertex shader of another name
+		if (path.equals("far/field") && fragment != null) return new Pair(vertex, ShaderFiles.withDefines(fragment, defines + "#define NITRO_LIGHT\n").replace("//#light", ShaderFiles.source("frame.glsl") + ShaderFiles.source("far.glsl")));
 		if (vertex == null || fragment == null) return null;
-		if (path.equals("far/field")) return new Pair(vertex, ShaderFiles.withDefines(fragment, defines + "#define NITRO_LIGHT\n").replace("//#light", ShaderFiles.source("frame.glsl") + ShaderFiles.source("far.glsl")));
 		Kind kind = kind(namespace, path, vertex);
 		if (kind == Kind.NONE) return null;
 		if (kind == Kind.TERRAIN) return terrain(vertex, fragment, defines);

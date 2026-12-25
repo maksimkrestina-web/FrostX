@@ -43,7 +43,7 @@ void main() {
         vec4 p = farPicture(what.x, what.y, block);
 #ifdef THIN
         if (p.a < 0.5) discard;
-        own *= p.rgb * p.rgb;
+        own *= p.rgb * p.rgb * (what.w >= 16 ? 1.45 : 1.0);
 #else
         own = p.rgb * p.rgb * mix(vec3(1.0), own, p.a);
 #endif

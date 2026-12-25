@@ -166,7 +166,7 @@ final class Shell {
 					if (o == null) for (int k = a; k < b; k++) {
 						if (!thin(f.runs[k]) && water(f.runs[k]) == wet) fresh(along, Field.bottom2(f.runs[k]), Field.top2(f.runs[k]), Field.look(f.runs[k]));
 					}
-					else shown(f, a, b, o, o.start[j], o.start[j + 1], along, wet, border ? skirt : 0);
+					else shown(f, a, b, o, o.start[j], o.start[j + 1], along, wet, border && !wet ? skirt : 0);
 				}
 				grow(along, line, side);
 			}

@@ -24,7 +24,6 @@ void main() {
     if (farHole(block, n)) discard;
 #endif
     float far = length(place.xz) / SunLight.w;
-    if (far >= 1.0) discard;
     vec3 own = tint;
     if (what.x > 0) {
         vec4 p = farPicture(what.x, what.y, block);

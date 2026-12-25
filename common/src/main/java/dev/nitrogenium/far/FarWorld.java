@@ -272,8 +272,8 @@ public final class FarWorld {
 		u.position(128);
 		u.putFloat(0.05f).putFloat(gameFar).putFloat(cfg.farCorners && !light ? 1f : 0f).putFloat(switch (cfg.farBlur) {
 			case OFF -> 0f;
-			case LIGHT -> main.height / 1080f * 3.5f;
-			case STRONG -> main.height / 1080f * 8f;
+			case LIGHT -> main.height / 1080f * 5f;
+			case STRONG -> main.height / 1080f * 13f;
 		});
 		u.putFloat(client.options.getEffectiveRenderDistance() * 16f).putFloat(cfg.farWater ? 0f : 1f).putFloat(0f).putFloat(reach);
 		u.putFloat(0f).putFloat(0f).putFloat(0f).putFloat(near);

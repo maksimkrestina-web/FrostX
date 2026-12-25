@@ -62,8 +62,8 @@ public final class NitrogeniumOptionsScreen extends Screen {
 	private static Tab lastTab = Tab.SIMPLE;
 	/** Folded state of section titles, by key; kept while the game runs. */
 	private static final java.util.Map<String, Boolean> FOLDED = new java.util.HashMap<>();
-	private static final int[] TAB_COLORS = {0xFF38BDF8, ICE, LIME, AMBER, VIOLET, EMERALD, CYAN, ROSE, YELLOW};
-	private static final Icons[] TAB_ICONS = {Icons.SNOWFLAKE, Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CHIP, Icons.EYE, Icons.GAUGE};
+	private static final int[] TAB_COLORS = {0xFF38BDF8, ICE, LIME, AMBER, VIOLET, EMERALD, 0xFF60A5FA, CYAN, ROSE, YELLOW};
+	private static final Icons[] TAB_ICONS = {Icons.SNOWFLAKE, Icons.SUN, Icons.LENS, Icons.LAYERS, Icons.PALETTE, Icons.MOUNTAIN, Icons.CUBE, Icons.CHIP, Icons.EYE, Icons.GAUGE};
 	private static final float TOOLTIP_DELAY = 0.45f;
 
 	private final Screen parent;

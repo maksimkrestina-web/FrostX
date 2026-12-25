@@ -23,7 +23,7 @@ void main() {
 #else
     if (Sun.w > 0.0) {
         // out of focus the farther, the more; nothing from the near world gets in
-        float size = Sun.w * smoothstep(SunLight.x, SunLight.w * 0.75, p.z);
+        float size = Sun.w * smoothstep(SunLight.x * 0.8, mix(SunLight.x, SunLight.w, 0.4), p.z);
         if (size > 0.5) {
             vec4 sum = c;
             float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
