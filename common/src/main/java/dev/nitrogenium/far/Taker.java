@@ -28,8 +28,34 @@ final class Taker {
 	private boolean daylight;
 	private LayerLightEventListener lampLight, skyLight;
 
-	/** @param around the chunks to the north, south, west and east, null if they are not there */
-	Field.Columns take(ClientLevel level, LevelChunk chunk, LevelChunk[] around, Palette palette) {
+	/** Which of the eight chunks around are there; how far the game mixes the colours of biomes. */
+	private final boolean[] there = new boolean[9];
+	private int blend;
+
+	/**
+	 * A place whose colour is mixed only from chunks that are there: at the edge of the known world the game would mix in the
+	 * colour of plains, and a green seam would stay for ever.
+	 */
+	private BlockPos known(int bx, int bz, int x, int y, int z) {
+		if (blend == 0) return pos.set(bx + x, y, bz + z);
+		int w = x < blend ? 0 : 1, e = x > 15 - blend ? 2 : 1, n = z < blend ? 0 : 1, s = z > 15 - blend ? 2 : 1;
+		if (w == 0 && !there[3]) x = blend;
+		if (e == 2 && !there[5]) x = 15 - blend;
+		if (n == 0 && !there[1]) z = blend;
+		if (s == 2 && !there[7]) z = 15 - blend;
+		// a corner: the chunk across it
+		if (w == 0 && n == 0 && !there[0] || w == 0 && s == 2 && !there[6]) x = Math.max(x, blend);
+		if (e == 2 && n == 0 && !there[2] || e == 2 && s == 2 && !there[8]) x = Math.min(x, 15 - blend);
+		return pos.set(bx + x, y, bz + z);
+	}
+
+	/** @param around the chunks to the north, south, west and east, null if they are not there; {@code corners} the four others, north before south, west before east */
+	Field.Columns take(ClientLevel level, LevelChunk chunk, LevelChunk[] around, boolean[] corners, Palette palette) {
+		for (int i = 0; i < 4; i++) {
+			there[new int[]{1, 7, 3, 5}[i]] = around[i] != null;
+			there[new int[]{0, 2, 6, 8}[i]] = corners[i];
+		}
+		blend = Minecraft.getInstance().options.biomeBlendRadius().get();
 		int low = level.getMinY(), high = low;
 		for (int i = 0; i < 256; i++) high = Math.max(high, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i & 15, i >> 4) + 1);
 		height = Math.max(1, high - low + 1);
@@ -62,7 +88,8 @@ final class Taker {
 						any = false;
 						if (kind == Kinds.THIN) {
 							BlockState s = chunk.getBlockState(pos.set(bx + x, y, bz + z));
-							int tint = colors.getColor(s, level, pos, 0);
+							int tint = colors.getColor(s, level, known(bx, bz, x, y, z), 0);
+							pos.set(bx + x, y, bz + z);
 							run = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), (lampLight.getLightValue(pos) + 2) / 3, sky(daylight ? skyLight.getLightValue(pos) : 15), Field.THIN, y, y + 1);
 							long last = out.last();
 							if (last != 0L && Field.bottom(last) == y + 1 && Field.look(last) == Field.look(run)) out.change(Coarser.longer(last, y));
@@ -72,7 +99,7 @@ final class Taker {
 					}
 					long now;
 					if (open) {
-						int tint = level.getBlockTint(pos.set(bx + x, y, bz + z), BiomeColors.WATER_COLOR_RESOLVER);
+						int tint = level.getBlockTint(known(bx, bz, x, y, z), BiomeColors.WATER_COLOR_RESOLVER);
 						if (any && Field.kind(run) == Field.WATER) {
 							run = Coarser.longer(run, y);
 							continue;
@@ -106,7 +133,7 @@ final class Taker {
 						if ((kind != Kinds.CUBE && kind != Kinds.HOT)) s = Blocks.STONE.defaultBlockState();
 						boolean glows = kind == Kinds.HOT || s.getLightEmission() >= 10;
 						if (i + 1 < height && (cells[c + i + 1] & 7) == Kinds.LAYER) s = chunk.getBlockState(pos.set(bx + x, y + 1, bz + z));
-						int tint = colors.getColor(s, level, pos.set(bx + x, y, bz + z), 0);
+						int tint = colors.getColor(s, level, known(bx, bz, x, y, z), 0);
 						now = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), Math.max(0, lamp + 2) / 3, sky(sky), glows ? Field.GLOW : Field.SOLID, y, y + 1);
 						if ((cell & Kinds.LOWER) != 0) now |= Field.LOWER;
 						if ((cell & Kinds.UPPER) != 0) now |= Field.RAISED;

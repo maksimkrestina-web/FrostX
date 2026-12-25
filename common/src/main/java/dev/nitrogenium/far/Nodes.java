@@ -28,28 +28,42 @@ final class Nodes {
 	static final int MOST = 1500;
 	/** How long one level of detail turns into another, in milliseconds. */
 	private static final long TURNING = 300;
+	/** Pictures that are made side by side, each with a choice of its own. */
+	static final int WORLD = 0, MAP = 1, SMALL = 2, VIEWS = 3;
+
+	/** What a node is in one of the pictures: how far, whether it can be seen, whether a part of it is drawn by the game already. */
+	static final class Seat {
+		float distance;
+		boolean seen, partly;
+		/** Picture it was last part of; since when it appears or goes, 0 if it does not. */
+		long drawn;
+		long comes, goes;
+	}
 
 	static final class Node {
 		final int level, x, z;
 		GpuBuffer solid, water, thin;
 		int solidCount, waterCount, thinCount, bytes;
+		/** Quads of {@link #thin} that are plants, they come first; what has been asked for ({@link Shell#PLANTS}, {@link Shell#SHAPES}). */
+		int plantCount, made;
 		int[] ends;
 		int low, high;
 		/** Null until it is there for the first time. */
 		short[] heights;
 		boolean stale = true, waiting;
 		long used, again;
-		/** Of this picture: how far, whether it can be seen, whether a part of it is drawn by the game already. */
-		float distance;
-		boolean seen, partly;
-		/** Picture it was last part of; since when it appears or goes, 0 if it does not. */
-		long drawn;
-		long comes, goes;
+		private final Seat[] seats = new Seat[VIEWS];
 
 		Node(int level, int x, int z) {
 			this.level = level;
 			this.x = x;
 			this.z = z;
+		}
+
+		/** In the picture that is being made. */
+		Seat in() {
+			Seat s = seats[view];
+			return s != null ? s : (seats[view] = new Seat());
 		}
 
 		boolean ready() {
@@ -63,12 +77,14 @@ final class Nodes {
 		void free() {
 			for (GpuBuffer b : new GpuBuffer[]{solid, water, thin}) if (b != null) b.close();
 			solid = water = thin = null;
-			solidCount = waterCount = thinCount = 0;
+			solidCount = waterCount = thinCount = plantCount = 0;
 		}
 	}
 
 	/** What a picture is made for. */
 	static final class Look {
+		/** {@link #WORLD}, {@link #MAP} or {@link #SMALL}. */
+		final int view;
 		double x, y, z;
 		final FrustumIntersection cone = new FrustumIntersection();
 		/** Points of the screen a thing of size 1 covers at distance 1; points a column may cover. */
@@ -82,21 +98,37 @@ final class Nodes {
 		boolean smooth;
 		/** Bytes of shapes. */
 		long budget;
+		/** Plants and fences it shows, and up to which distance. */
+		int things;
+		float thin;
+
+		Look(int view) {
+			this.view = view;
+		}
 	}
 
-	private record Made(Node node, Shell.Mesh mesh, int session) {
+	private record Made(Node node, Shell.Mesh mesh, int session, int things) {
 	}
+
+	/** The lists of one picture, and the numbers of its last two frames. */
+	private static final class Scene {
+		final List<Node> wanted = new ArrayList<>(), drawn = new ArrayList<>(), going = new ArrayList<>(), before = new ArrayList<>();
+		long now, last;
+	}
+
+	private static final Scene[] SCENES = {new Scene(), new Scene(), new Scene()};
+	private static int view;
 
 	private static final Map<Long, Node> ALL = new HashMap<>();
 	private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
 	private static final AtomicInteger MAKING = new AtomicInteger();
-	private static final List<Node> WANTED = new ArrayList<>();
+	private static List<Node> WANTED = SCENES[0].wanted;
 	/** The picture, near before far; what it has just replaced. */
-	static final List<Node> DRAWN = new ArrayList<>(), GOING = new ArrayList<>();
-	private static final List<Node> BEFORE = new ArrayList<>();
+	static List<Node> DRAWN = SCENES[0].drawn, GOING = SCENES[0].going;
+	private static List<Node> BEFORE = SCENES[0].before;
 	private static final ThreadLocal<Shell> SHELL = ThreadLocal.withInitial(Shell::new);
 	private static ExecutorService makers;
-	private static int session, pictures, cut = 9999, what = -1;
+	private static int session, pictures, cut = 9999;
 	private static boolean plain;
 	private static long frame = 1, held;
 	private static Look look;
@@ -109,10 +141,12 @@ final class Nodes {
 		session++;
 		for (Node n : ALL.values()) n.free();
 		ALL.clear();
-		DRAWN.clear();
-		GOING.clear();
-		BEFORE.clear();
-		WANTED.clear();
+		for (Scene s : SCENES) {
+			s.drawn.clear();
+			s.going.clear();
+			s.before.clear();
+			s.wanted.clear();
+		}
 		held = 0;
 	}
 
@@ -128,8 +162,10 @@ final class Nodes {
 		Node n = ALL.get(k);
 		if (n == null) ALL.put(k, n = new Node(level, x, z));
 		n.used = frame;
-		n.seen = seen;
-		n.distance = distance;
+		Seat in = n.in();
+		in.seen = seen;
+		in.distance = distance;
+		if (level == 0 && (look.things & ~n.made) != 0 && n.ready() && distance < look.thin) n.stale = true;
 		if (n.stale) WANTED.add(n);
 		return n;
 	}
@@ -158,8 +194,9 @@ final class Nodes {
 	private static void visit(Node n) {
 		Look v = look;
 		boolean edge = v.cover != null && v.cover.touches(n.level, n.x, n.z);
-		n.partly = edge;
-		if (n.level > 0 && (edge || (1 << n.level) * v.focal > v.coarse * Math.max(n.distance, 1f))) {
+		Seat in = n.in();
+		in.partly = edge;
+		if (n.level > 0 && (edge || (1 << n.level) * v.focal > v.coarse * Math.max(in.distance, 1f))) {
 			Node[] finer = new Node[4];
 			boolean all = true;
 			for (int i = 0; i < 4; i++) {
@@ -172,7 +209,7 @@ final class Nodes {
 				Node known = ALL.get(Store.key(l, x, z));
 				float d = distance(l, x, z, known);
 				if (d > v.far) continue;
-				boolean seen = n.seen && seen(l, x, z, known);
+				boolean seen = in.seen && seen(l, x, z, known);
 				if (!seen && (!v.around || held > v.budget / 4 * 3)) continue;
 				finer[i] = node(l, x, z, seen, d);
 				all &= finer[i].ready() || !seen;
@@ -182,21 +219,27 @@ final class Nodes {
 				return;
 			}
 		}
-		if (n.seen && n.ready() && !n.empty() && DRAWN.size() < MOST) DRAWN.add(n);
+		if (in.seen && n.ready() && !n.empty() && DRAWN.size() < MOST) DRAWN.add(n);
 	}
 
 	/** Chooses {@link #DRAWN} and sees to it that what is missing gets made. */
 	static void choose(Far.World w, Look v) {
 		look = v;
+		view = v.view;
+		Scene scene = SCENES[view];
+		WANTED = scene.wanted;
+		DRAWN = scene.drawn;
+		GOING = scene.going;
+		BEFORE = scene.before;
 		frame++;
+		scene.last = scene.now;
+		scene.now = frame;
 		if (pictures != Swatch.generation()) {
 			pictures = Swatch.generation();
 			forget();
 		}
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
-		int things = (cfg.farPlants != NitrogeniumConfig.FarPlants.OFF ? Shell.PLANTS : 0) | (cfg.farShapes ? Shell.SHAPES : 0);
-		if (things != what || plain != !cfg.farTextures) {
-			what = things;
+		if (plain != !cfg.farTextures) {
 			plain = !cfg.farTextures;
 			for (Node n : ALL.values()) if (n.level == 0) n.stale = true;
 		}
@@ -219,26 +262,28 @@ final class Nodes {
 				visit(node(top, x, z, seen, d));
 			}
 		}
-		DRAWN.sort((a, b) -> Float.compare(a.distance, b.distance));
-		turn(v.smooth);
+		DRAWN.sort((a, b) -> Float.compare(a.in().distance, b.in().distance));
+		turn(v.smooth, scene.last);
 		make(w);
 		thin(v.budget);
 	}
 
 	/** One level of detail takes the place of another: for a moment both are drawn, each a part of the points. */
-	private static void turn(boolean smooth) {
+	private static void turn(boolean smooth, long last) {
 		long now = System.currentTimeMillis();
 		for (Node n : DRAWN) {
-			if (n.drawn != frame - 1) n.comes = smooth && replaces(n, frame - 1) ? now : 0;
-			n.goes = 0;
+			Seat in = n.in();
+			if (in.drawn != last) in.comes = smooth && replaces(n, last) ? now : 0;
+			in.goes = 0;
 		}
-		for (Node n : DRAWN) n.drawn = frame;
-		for (Node n : DRAWN) if (now - n.comes >= TURNING) n.comes = 0;
+		for (Node n : DRAWN) n.in().drawn = frame;
+		for (Node n : DRAWN) if (now - n.in().comes >= TURNING) n.in().comes = 0;
 		if (!smooth) return;
 		for (Node n : BEFORE) {
-			if (n.drawn == frame || n.solid == null && n.water == null) continue;
-			if (n.goes == 0 && n.drawn == frame - 1 && replaces(n, frame)) n.goes = now;
-			if (n.goes != 0 && now - n.goes < TURNING && !GOING.contains(n)) {
+			Seat in = n.in();
+			if (in.drawn == frame || n.solid == null && n.water == null) continue;
+			if (in.goes == 0 && in.drawn == last && replaces(n, frame)) in.goes = now;
+			if (in.goes != 0 && now - in.goes < TURNING && !GOING.contains(n)) {
 				n.used = frame;
 				GOING.add(n);
 			}
@@ -248,19 +293,20 @@ final class Nodes {
 	/** Whether a coarser or a finer one of the same place was part of that picture. */
 	private static boolean replaces(Node n, long picture) {
 		Node p = n.level < Store.LEVELS - 1 ? ALL.get(Store.key(n.level + 1, n.x >> 1, n.z >> 1)) : null;
-		if (p != null && p.drawn == picture) return true;
+		if (p != null && p.in().drawn == picture) return true;
 		if (n.level == 0) return false;
 		for (int i = 0; i < 4; i++) {
 			Node c = ALL.get(Store.key(n.level - 1, n.x * 2 + (i & 1), n.z * 2 + (i >> 1)));
-			if (c != null && c.drawn == picture) return true;
+			if (c != null && c.in().drawn == picture) return true;
 		}
 		return false;
 	}
 
 	/** Above 0: the part of its points that is there already; below 0: the part that has gone; 0: whole. */
 	static float fade(Node n) {
-		if (n.goes != 0) return -Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - n.goes) / (float) TURNING));
-		return n.comes == 0 ? 0f : Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - n.comes) / (float) TURNING));
+		Seat in = n.in();
+		if (in.goes != 0) return -Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - in.goes) / (float) TURNING));
+		return in.comes == 0 ? 0f : Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - in.comes) / (float) TURNING));
 	}
 
 	// ---------------------------------------------------------------- making
@@ -276,7 +322,7 @@ final class Nodes {
 			});
 		}
 		// what can be seen first, what is missing before what has changed, coarse before fine, near before far
-		WANTED.sort((a, b) -> a.seen != b.seen ? a.seen ? -1 : 1 : a.ready() != b.ready() ? a.ready() ? 1 : -1 : a.level != b.level ? b.level - a.level : Float.compare(a.distance, b.distance));
+		WANTED.sort((a, b) -> a.in().seen != b.in().seen ? a.in().seen ? -1 : 1 : a.ready() != b.ready() ? a.ready() ? 1 : -1 : a.level != b.level ? b.level - a.level : Float.compare(a.in().distance, b.in().distance));
 		long now = System.currentTimeMillis();
 		for (Node n : WANTED) {
 			if (MAKING.get() >= threads * 4) break;
@@ -284,7 +330,7 @@ final class Nodes {
 			n.waiting = true;
 			n.stale = false;
 			MAKING.incrementAndGet();
-			int session = Nodes.session, cut = Nodes.cut, what = Nodes.what;
+			int session = Nodes.session, cut = Nodes.cut, what = n.level == 0 ? look.things | n.made : 0;
 			Store store = w.store;
 			Palette palette = w.palette;
 			makers.execute(() -> {
@@ -300,7 +346,7 @@ final class Nodes {
 					Nitrogenium.LOGGER.warn("[Nitrogenium] A piece of the far world is missing", e);
 				} finally {
 					MAKING.decrementAndGet();
-					MADE.add(new Made(n, m, session));
+					MADE.add(new Made(n, m, session, what));
 				}
 			});
 		}
@@ -325,6 +371,8 @@ final class Nodes {
 			n.solidCount = m.mesh.solid.length / Shell.INTS;
 			n.waterCount = m.mesh.water.length / Shell.INTS;
 			n.thinCount = m.mesh.thin.length / Shell.INTS;
+			n.plantCount = m.mesh.plants;
+			n.made = m.things;
 			n.ends = m.mesh.ends;
 			n.bytes = m.mesh.quads() * Shell.INTS * 4;
 			n.low = m.mesh.low;
@@ -422,8 +470,9 @@ final class Nodes {
 		return held;
 	}
 
-	static String state() {
+	static String state(int view) {
 		int[] levels = new int[Store.LEVELS];
+		List<Node> DRAWN = SCENES[view].drawn, WANTED = SCENES[view].wanted;
 		long quads = 0, thin = 0;
 		for (Node n : DRAWN) {
 			levels[n.level]++;
@@ -434,9 +483,9 @@ final class Nodes {
 	}
 
 	/** Everything that could be seen better is there. */
-	static boolean settled() {
+	static boolean settled(int view) {
 		if (!MADE.isEmpty()) return false;
-		for (Node n : WANTED) if (n.seen && (!n.ready() || n.waiting && n.level == 0)) return false;
+		for (Node n : SCENES[view].wanted) if (n.seats[view] != null && n.seats[view].seen && (!n.ready() || n.waiting && n.level == 0)) return false;
 		return true;
 	}
 }

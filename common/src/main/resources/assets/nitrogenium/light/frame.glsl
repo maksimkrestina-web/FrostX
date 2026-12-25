@@ -8,7 +8,7 @@ layout(std140) uniform NitroFrame {
     mat4 nfInvViewProj;
     mat4 nfPrevViewProj;  // the same for the last frame without jitter; takes positions relative to THIS camera
     mat4 nfShadow[3];     // position relative to the camera -> shadow map (0..1 on every axis)
-    vec4 nfCascade[3];    // x: size of a texel in blocks, y: depth range in blocks, z: half width in blocks
+    vec4 nfCascade[3];    // x: size of a texel in blocks, y: depth range in blocks, z: half width in blocks, w of the three: colour of the moon - 1
     vec4 nfSun;           // direction to the sun, w: 1 if the shadow light is the sun, 0 if it is the moon
     vec4 nfLight;         // direction to the light that casts shadows, w: its fade near the horizon
     vec4 nfAxis;          // axis the sky turns around, w: its angle

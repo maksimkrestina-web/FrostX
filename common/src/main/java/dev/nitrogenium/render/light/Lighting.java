@@ -71,7 +71,9 @@ public final class Lighting {
 	private static final Matrix4f VIEW_PROJ = new Matrix4f(), INVERSE = new Matrix4f(), STEADY = new Matrix4f(),
 			LAST = new Matrix4f(), LAST_FROM_HERE = new Matrix4f();
 	private static double lastX, lastY, lastZ;
-	private static final float[] SUN = new float[3], MOON = new float[3];
+	private static final float[] SUN = new float[3], MOON = new float[3], SHINE = new float[3], GLEAM = new float[3];
+	private static Mood.Now mood = new Mood.Now();
+	private static LightSettings.Look skyMood;
 	private static final float[] GRADE = new float[4], LENS = new float[4], TONES = new float[4], LIGHTS = new float[4];
 
 	private Lighting() {
@@ -307,6 +309,7 @@ public final class Lighting {
 		var camera = client.gameRenderer.getMainCamera();
 		var at = camera.position();
 		SKY.update(client, s, camera.getPartialTickTime(), dt);
+		mood = Mood.at(s.mood, SKY.sun.y, SKY.rain, (float) at.y, SKY.eyeSky, SKY.dimension);
 		color = ((GlTexture) target.getColorTexture()).glId();
 		depth = ((GlTexture) target.getDepthTexture()).glId();
 		width = target.width;
@@ -356,14 +359,18 @@ public final class Lighting {
 			for (int i = 0; i < 3; i++) {
 				SUN[i] = SUN_POWER[i] * sun;
 				MOON[i] = MOON_POWER[i] * moon;
+				// what falls on the world is tinted; the sky is painted after its own light
+				SHINE[i] = SUN[i] * mood.sun[i];
+				GLEAM[i] = MOON[i] * mood.moon[i];
 			}
-			if (fresh || Math.abs(SKY.angle - skyAngle) > 2e-4f || Math.abs(SKY.rain - skyRain) > 2e-3f || skyMoon != moon + SKY.thunder) {
-				PASSES.sky(SUN, MOON, SKY.rain);
+			if (fresh || Math.abs(SKY.angle - skyAngle) > 2e-4f || Math.abs(SKY.rain - skyRain) > 2e-3f || skyMoon != moon + SKY.thunder || skyMood != s.mood) {
+				PASSES.sky(SUN, MOON, SKY.rain, mood.top, mood.low);
+				skyMood = s.mood;
 				skyAngle = SKY.angle;
 				skyRain = SKY.rain;
 				skyMoon = moon + SKY.thunder;
 			}
-			PASSES.light(SUN, MOON, SKY.rain);
+			PASSES.light(SHINE, GLEAM, SKY.rain, mood.shade);
 			if (s.clouds && SKY.dimension == 0) PASSES.cloudShadow();
 			LAST.set(STEADY);
 			lastX = at.x;
@@ -391,8 +398,8 @@ public final class Lighting {
 		FrameBlock.put(LAST_FROM_HERE);
 		for (int i = 0; i < 3; i++) FrameBlock.put(i < maps ? SunShadows.matrix(i) : IDENTITY);
 		for (int i = 0; i < 3; i++) {
-			if (i < maps) FrameBlock.put(SunShadows.texel(i), SunShadows.depth(i), SunShadows.half(i), 0);
-			else FrameBlock.put(1, 1, 0, 0);
+			if (i < maps) FrameBlock.put(SunShadows.texel(i), SunShadows.depth(i), SunShadows.half(i), mood.moon[i] - 1f);
+			else FrameBlock.put(1, 1, 0, mood.moon[i] - 1f);
 		}
 		FrameBlock.put(k.sun.x, k.sun.y, k.sun.z, k.day ? 1 : 0);
 		FrameBlock.put(k.light.x, k.light.y, k.light.z, k.fade);
@@ -402,20 +409,20 @@ public final class Lighting {
 		FrameBlock.putState(k.dimension, rain, k.moonPhase);
 		float far = dev.nitrogenium.far.FarWorld.reach(Math.max(32f, client.options.getEffectiveRenderDistance() * 16f));
 		// haze is thicker at a low sun and in rain; a wide view gets less of it, or it would hide what it shows
-		float haze = 0.0011f * (float) s.haze * (1f + 0.9f * (1f - SkyState.smooth(0f, 0.45f, Math.abs(k.sun.y)))) * (1f + 3f * rain)
+		float haze = 0.0011f * (float) s.haze * mood.haze * (1f + 0.9f * (1f - SkyState.smooth(0f, 0.45f, Math.abs(k.sun.y)))) * (1f + 3f * rain)
 				* Math.max(0.5f, Math.min(1.2f, 224f / far));
 		FrameBlock.put(far, maps > 0 ? SunShadows.half(maps - 1) * 0.97f : 1f, haze, 1f);
 		FrameBlock.put(k.medium, fogStart, fogEnd, k.eyeSky);
 		FrameBlock.put(linear(fog == null ? 0.7f : fog.x), linear(fog == null ? 0.8f : fog.y), linear(fog == null ? 1f : fog.z), k.nightVision);
 		FrameBlock.put(k.heldColor[0], k.heldColor[1], k.heldColor[2], k.held);
 		float gamma = client.options.gamma().get().floatValue();
-		FrameBlock.put(1.25f * (float) s.lampLight, 0.012f * (float) s.caveLight * (0.4f + 1.2f * gamma), 0.8f, reduced() ? 0f : (float) s.corners);
+		FrameBlock.put(1.25f * (float) s.lampLight * mood.lamps, 0.012f * (float) s.caveLight * (0.4f + 1.2f * gamma), 0.8f, reduced() ? 0f : (float) s.corners);
 		FrameBlock.put((float) s.sunLight, (float) s.skyLight, (float) s.shadowSoftness, s.clouds ? 0.55f : 0f);
 		FrameBlock.put((float) s.waves, (float) s.clarity, 1f, 1f);
-		float wetNow = s.wetGround && rain > 0f && rainsHere(client) ? rain : 0f;
+		float wetNow = !s.wetGround ? 0f : Math.max(mood.wet, rain > 0f && rainsHere(client) ? rain : 0f);
 		wet += (wetNow - wet) * (fresh ? 1f : 1f - (float) Math.exp(-dt * 0.4f));
 		FrameBlock.put((float) s.windLeaves, (float) s.windPlants, 1f, wet < 0.004f ? 0f : wet);
-		FrameBlock.put((float) s.cloudCover + rain * 0.5f, (float) s.cloudHeight, 110f, s.clouds ? 1f : 0f);
+		FrameBlock.put((float) s.cloudCover + mood.cover + rain * 0.5f, (float) s.cloudHeight, 110f, s.clouds ? 1f : 0f);
 		FrameBlock.put(smooth ? jitterX / width : 0f, smooth ? jitterY / height : 0f, frame, smooth ? 1f : 0f);
 	}
 
@@ -496,12 +503,12 @@ public final class Lighting {
 				averaged = 0;
 			}
 			int glow = PASSES.glow(light, fresh ? 1f : 1f - (float) Math.exp(-dt * 1.7f), (float) s.adaptation * (SKY.dimension == 0 ? 1f : 0.45f));
-			set(GRADE, (float) Math.pow(2, s.exposure), (float) s.contrast, (float) s.saturation, (float) s.warmth);
-			set(LENS, (float) s.glow, (float) s.vignette, (float) s.sharpness, (float) s.grain);
+			set(GRADE, (float) Math.pow(2, s.exposure) * mood.exposure, (float) s.contrast, (float) s.saturation, (float) s.warmth);
+			set(LENS, (float) s.glow * mood.glow, (float) s.vignette, (float) s.sharpness, (float) s.grain);
 			tint(TONES, s.shadowHue, s.shadowTone);
 			tint(LIGHTS, s.highlightHue, s.highlightTone);
 			if (!same) picture = PASSES.small();
-			PASSES.picture(light, glow, picture, GRADE, LENS, TONES, LIGHTS);
+			PASSES.picture(light, glow, picture, GRADE, LENS, TONES, LIGHTS, mood.mono, mood.scan);
 			PASSES.letGo();
 			fresh = false;
 			ok = true;
@@ -513,6 +520,11 @@ public final class Lighting {
 		}
 		finished = ok;
 		return ok && (same || Upscaler.upscale(picture, width, height, window, out.width, out.height));
+	}
+
+	/** The style on the screen, or null without the shaders. */
+	public static LightSettings.Look shown() {
+		return finished ? settings().mood : null;
 	}
 
 	/** Whether the last frame was drawn with light from start to end (diagnostics). */

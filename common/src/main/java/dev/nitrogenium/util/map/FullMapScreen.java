@@ -303,7 +303,7 @@ public final class FullMapScreen extends CryoScreen {
 			m.translate(toScreenX(player.getX()), toScreenY(player.getZ()));
 			m.scale(1.3f, 1.3f);
 			m.rotate((float) Math.toRadians(player.getYRot() + 180f));
-			MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
+			MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, dev.nitrogenium.egg.Eggs.arrow(0xFFFFFFFF));
 			m.popMatrix();
 		}
 		c.disableScissor();

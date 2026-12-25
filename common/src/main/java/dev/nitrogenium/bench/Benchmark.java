@@ -209,6 +209,8 @@ public final class Benchmark {
 		restore(client);
 		client.keyboardHandler.setClipboard(farResult);
 		Ui.chat(client, Component.translatable("nitrogenium.far.result", line.toString()));
+		Component egg = dev.nitrogenium.egg.Eggs.bench(BenchStats.fps(ms(0), count[0]));
+		if (egg != null) Ui.chat(client, egg);
 	}
 
 	private static final String[] FAR_STATES = new String[8];

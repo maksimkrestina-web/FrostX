@@ -40,6 +40,13 @@ public final class FarScreen extends Screen {
 	private boolean dragging, turning, home;
 	private long dragged;
 
+	/** Where the flight begins: at the eyes, or above what is over the player's head; how much higher than its curve the camera is. */
+	private double base;
+	private boolean covered;
+	private float lift;
+	private int waited;
+	private final double[] at = new double[3];
+
 	private final FarView.Eye eye = new FarView.Eye();
 	private final Matrix4f see = new Matrix4f();
 	private double mouseX = -1, mouseY = -1;
@@ -115,9 +122,11 @@ public final class FarScreen extends Screen {
 
 	private void move(float dt, float partial) {
 		var player = minecraft.player;
-		if (!started && (Nodes.settled() && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 2_500_000_000L)) started = true;
-		if (leaving) flight = Math.max(0f, flight - dt / BACK);
-		else if (started) flight = Math.min(1f, flight + dt / FLIGHT);
+		if (!started && (Nodes.settled(Nodes.MAP) && System.nanoTime() - opened > 250_000_000L || System.nanoTime() - opened > 2_500_000_000L)) started = true;
+		// a frame that took long must not make the camera jump
+		float even = Math.min(dt, 1 / 30f);
+		if (leaving) flight = Math.max(0f, flight - even / BACK);
+		else if (started) flight = Math.min(1f, flight + even / FLIGHT);
 		float k = 1f - (float) Math.exp(-9f * dt);
 		if (home) {
 			toX = player.getX();
@@ -142,63 +151,60 @@ public final class FarScreen extends Screen {
 		if (ground != Integer.MIN_VALUE) y += (ground - y) * (1f - (float) Math.exp(-3f * dt));
 
 		float e = smooth(flight);
-		double px = player.getX(partial), py = player.getEyeY(), pz = player.getZ(partial);
+		double px = player.getX(partial), pz = player.getZ(partial), head = player.getEyeY();
+		if (flight < 0.02f || flight >= 1f) {
+			// under a tree or in a cave there is no way up from the eyes: the flight begins above
+			int over = highest(px, pz, 0.6);
+			covered = over != Integer.MIN_VALUE && over > head;
+			base = covered ? over + 2.5 : head;
+		} else if (!covered) base = head;
 		eye.fov = minecraft.options.fov().get() * (1f - e) + 50f * e;
 		eye.yaw = player.getYRot() + wrap(yaw - player.getYRot()) * e;
 		eye.pitch = player.getXRot() * (1f - e) + pitch * e;
-		double away = e <= 0f ? 0 : Math.exp(Math.log(0.3) * (1 - e) + Math.log(distance) * e) - 0.3 * (1 - e);
-		double tx = px + (x - px) * e, ty = py + (y - py) * e, tz = pz + (z - pz) * e;
-		double yr = Math.toRadians(eye.yaw), pr = Math.toRadians(eye.pitch);
-		eye.x = tx + Math.sin(yr) * Math.cos(pr) * away;
-		eye.y = ty + Math.sin(pr) * away;
-		eye.z = tz - Math.cos(yr) * Math.cos(pr) * away;
-		int below = Nodes.ground(eye.x, eye.z, Integer.MIN_VALUE);
-		if (below != Integer.MIN_VALUE && eye.y < below + 2) eye.y += (below + 2 - eye.y) * e;
+		// what is on the way has to be flown over: the camera rises before it gets there
+		double higher = 0;
+		for (int i = flight >= 1f ? 0 : 5; i >= 0; i--) {
+			place(leaving ? Math.max(0f, flight - i * 0.05f) : Math.min(1f, flight + i * 0.04f), px, pz, player.getYRot(), player.getXRot());
+			double around = Math.max(1.2, Math.min(24, distance * smooth(flight) * 0.05));
+			int land = highest(at[0], at[2], around);
+			if (land != Integer.MIN_VALUE) higher = Math.max(higher, land + 1.7 + Math.min(4, around * 0.3) - at[1]);
+		}
+		higher *= Math.min(1f, flight / 0.08f);
+		lift += (float) ((higher - lift) * (1 - Math.exp(-(higher > lift ? 14 : 5) * dt)));
+		eye.x = at[0];
+		eye.y = at[1] + lift;
+		eye.z = at[2];
+		int here = Nodes.ground(eye.x, eye.z, Integer.MIN_VALUE);
+		if (here != Integer.MIN_VALUE && flight > 0.03f && eye.y < here + 1) eye.y = here + 1;
+		int land = highest(eye.x, eye.z, 5);
+		eye.near = land == Integer.MIN_VALUE ? 0.5f : (float) Math.max(0.05, Math.min(20, (eye.y - land) * 0.3));
 		eye.far = (float) Math.max(1600, distance * 7);
+	}
+
+	/** Where the camera would be at a moment of the flight if the land were flat: into {@link #at}. */
+	private void place(float flight, double px, double pz, float headYaw, float headPitch) {
+		float e = smooth(flight);
+		double yr = Math.toRadians(headYaw + wrap(yaw - headYaw) * e), pr = Math.toRadians(headPitch * (1f - e) + pitch * e);
+		double away = e <= 0f ? 0 : Math.exp(Math.log(0.3) * (1 - e) + Math.log(distance) * e) - 0.3 * (1 - e);
+		at[0] = px + (x - px) * e + Math.sin(yr) * Math.cos(pr) * away;
+		at[1] = base + (y - base) * e + Math.abs(Math.sin(pr)) * away;
+		at[2] = pz + (z - pz) * e - Math.cos(yr) * Math.cos(pr) * away;
+	}
+
+	/** The highest ground within that many blocks. */
+	private static int highest(double x, double z, double around) {
+		int most = Nodes.ground(x, z, Integer.MIN_VALUE);
+		for (int i = 0; i < 8; i++) {
+			double a = i * Math.PI / 4;
+			most = Math.max(most, Nodes.ground(x + Math.cos(a) * around, z + Math.sin(a) * around, Integer.MIN_VALUE));
+			if (around > 3) most = Math.max(most, Nodes.ground(x + Math.cos(a + 0.4) * around * 0.5, z + Math.sin(a + 0.4) * around * 0.5, Integer.MIN_VALUE));
+		}
+		return most;
 	}
 
 	private static float wrap(float degrees) {
 		degrees %= 360f;
 		return degrees > 180f ? degrees - 360f : degrees < -180f ? degrees + 360f : degrees;
-	}
-
-	/** Light of the hour: where from, and sun, sky, lamps. */
-	private void light(Vector3f sun, float[] l, int[] sky) {
-		var level = minecraft.level;
-		if (!level.dimensionType().hasSkyLight()) {
-			sun.set(0.45f, 0.8f, -0.4f).normalize();
-			boolean end = level.dimension() == net.minecraft.world.level.Level.END;
-			set(l, end ? new float[]{0.75f, 0.65f, 0.95f, 0.5f, 0.42f, 0.68f, 1.6f, 1.2f, 0.9f} : new float[]{0.95f, 0.6f, 0.42f, 0.72f, 0.5f, 0.42f, 1.8f, 1.1f, 0.5f});
-			sky[0] = end ? 0xFF0B0713 : 0xFF1A0605;
-			sky[1] = end ? 0xFF1C1430 : 0xFF3A110C;
-			return;
-		}
-		// the sun is up from 23215 to 12786
-		double t = (level.getDayTime() + 785) % 24000L, a = t < 13571 ? t / 13571 * Math.PI : Math.PI + (t - 13571) / 10429 * Math.PI;
-		float up = (float) Math.sin(a), day = step(-0.08f, 0.28f, up);
-		boolean moon = up < -0.04f;
-		sun.set((float) Math.cos(a) * (moon ? -1 : 1) + 0.25f, Math.max(0.12f, Math.abs(up)), -0.55f).normalize();
-		float warm = 1f - step(0.05f, 0.5f, up), rain = 1f - level.getRainLevel(1f) * 0.6f;
-		float s = moon ? 0.3f * step(0.04f, 0.3f, -up) : 1.75f * step(-0.04f, 0.2f, up) * rain;
-		set(l, new float[]{s * (moon ? 0.62f : 1.08f), s * (moon ? 0.78f : 1f - warm * 0.32f), s * (moon ? 1.2f : 0.88f - warm * 0.5f),
-				0.085f + 0.465f * day, 0.115f + 0.53f * day, 0.2f + 0.6f * day, 2.4f, 1.5f, 0.72f});
-		sky[0] = blend(0xFF04060D, 0xFF3F7CC6, day * rain);
-		sky[1] = blend(0xFF121A2E, warm > 0f && day > 0f ? blend(0xFFC4DFF3, 0xFFF0A878, warm) : 0xFFC4DFF3, day * rain);
-	}
-
-	private static void set(float[] to, float[] from) {
-		System.arraycopy(from, 0, to, 0, 9);
-	}
-
-	private static float step(float a, float b, float v) {
-		float t = Math.max(0f, Math.min(1f, (v - a) / (b - a)));
-		return t * t * (3 - 2 * t);
-	}
-
-	private static int blend(int a, int b, float t) {
-		int out = 0xFF;
-		for (int s = 16; s >= 0; s -= 8) out = out << 8 | Math.round((a >> s & 255) + ((b >> s & 255) - (a >> s & 255)) * t);
-		return out;
 	}
 
 	// ---------------------------------------------------------------- drawing
@@ -219,17 +225,17 @@ public final class FarScreen extends Screen {
 			minecraft.setScreen(parent);
 			return;
 		}
-		light(sun, light, sky);
+		FarView.light(minecraft.level, sun, light, sky);
 		var window = minecraft.getWindow();
 		float reach = Math.max(60f, distance * smooth(flight));
-		boolean drawn = FarView.draw(w, eye, window.getWidth(), window.getHeight(), sun, light, x, y, z, reach);
+		boolean drawn = FarView.MAP.draw(w, eye, window.getWidth(), window.getHeight(), sun, light, x, y, z, reach, !started && ++waited > 2);
 		see.setPerspective((float) Math.toRadians(eye.fov), (float) window.getWidth() / window.getHeight(), 0.05f, eye.far * 2f).mul(FarView.turn(new Matrix4f(), eye));
-		int alpha = Math.round(255 * step(0f, 0.12f, flight));
+		int alpha = Math.round(255 * FarView.step(0f, 0.12f, flight));
 		if (alpha > 0) {
 			c.fillGradient(0, 0, width, height, sky[0] & 0xFFFFFF | alpha << 24, sky[1] & 0xFFFFFF | alpha << 24);
-			if (drawn) c.blit(FarView.ID, 0, 0, width, height, 0f, 1f, 1f, 0f);
+			if (drawn) c.blit(FarView.MAP.id, 0, 0, width, height, 0f, 1f, 1f, 0f);
 		}
-		float over = step(0.75f, 1f, flight);
+		float over = FarView.step(0.75f, 1f, flight);
 		for (var w0 : children()) if (w0 instanceof net.minecraft.client.gui.components.AbstractWidget b) b.visible = over > 0.3f;
 		if (over > 0.05f) marks(c, over);
 		String text;
@@ -404,7 +410,7 @@ public final class FarScreen extends Screen {
 		super.removed();
 		keptPitch = toPitch;
 		keptDistance = toDistance;
-		FarView.close();
+		FarView.MAP.close();
 	}
 
 	@Override
@@ -414,7 +420,7 @@ public final class FarScreen extends Screen {
 
 	/** Whether nothing of the real world can be seen behind the map: then it need not be drawn. */
 	public static boolean covers(Minecraft client) {
-		return client.screen instanceof FarScreen f && f.flight >= 1f;
+		return client.screen instanceof FarScreen f && (f.flight > 0.14f);
 	}
 
 	/** For tests: puts the camera somewhere at once. */
@@ -429,10 +435,20 @@ public final class FarScreen extends Screen {
 	}
 
 	public static String state() {
-		return Nodes.state();
+		return Nodes.state(Nodes.MAP);
 	}
 
 	public static boolean settled() {
-		return Nodes.settled();
+		return Nodes.settled(Nodes.MAP);
+	}
+
+	/** For tests: how far the flight has come, and where the camera is above the ground. */
+	public static float flight() {
+		return Minecraft.getInstance().screen instanceof FarScreen f ? f.flight : 0f;
+	}
+
+	public static String where() {
+		if (!(Minecraft.getInstance().screen instanceof FarScreen f)) return "closed";
+		return String.format(java.util.Locale.ROOT, "%.2f: %.1f %.1f %.1f, ground %d, near %.2f, lift %.1f, %s", f.flight, f.eye.x, f.eye.y, f.eye.z, Nodes.ground(f.eye.x, f.eye.z, -999), f.eye.near, f.lift, f.covered ? "from above" : "from the eyes");
 	}
 }

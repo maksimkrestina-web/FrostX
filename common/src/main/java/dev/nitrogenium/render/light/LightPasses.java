@@ -298,25 +298,28 @@ public final class LightPasses {
 	// ---------------------------------------------------------------- before the world
 
 	/** The sky in every direction. {@code sun}, {@code moon}: their light above the air. */
-	void sky(float[] sun, float[] moon, float overcast) {
+	void sky(float[] sun, float[] moon, float overcast, float[] top, float[] low) {
 		GlProgram p = use("sky_view");
 		input(p, "Transmittance", 0, transmittance.id);
 		input(p, "Multi", 1, multi.id);
 		p.set("SunPower", sun[0], sun[1], sun[2]);
 		p.set("MoonPower", moon[0], moon[1], moon[2]);
 		p.set("Overcast", overcast);
+		p.set("PaintTop", top[0], top[1], top[2], top[3]);
+		p.set("PaintLow", low[0], low[1], low[2], low[3]);
 		sky.output();
 		GlState.draw();
 	}
 
 	/** What the sky and the sun give a face, for each direction. */
-	void light(float[] sun, float[] moon, float overcast) {
+	void light(float[] sun, float[] moon, float overcast, float[] shade) {
 		GlProgram p = use("light_table");
 		input(p, "Transmittance", 0, transmittance.id);
 		input(p, "Exposure", 1, exposure[exposureAt].id);
 		p.set("SunPower", sun[0], sun[1], sun[2]);
 		p.set("MoonPower", moon[0], moon[1], moon[2]);
 		p.set("Overcast", overcast);
+		p.set("Shade", shade[0], shade[1], shade[2]);
 		table.output();
 		GlState.draw();
 	}
@@ -476,7 +479,7 @@ public final class LightPasses {
 	}
 
 	/** Light becomes a picture: exposure, colours, sharpening, written into {@code out} (same size). */
-	void picture(int picture, int glow, int out, float[] grade, float[] lens, float[] shadows, float[] highlights) {
+	void picture(int picture, int glow, int out, float[] grade, float[] lens, float[] shadows, float[] highlights, float[] mono, float scan) {
 		GlProgram p = use("final");
 		input(p, "Picture", 0, picture);
 		input(p, "Glow", 1, glow);
@@ -485,6 +488,8 @@ public final class LightPasses {
 		p.set("Lens", lens[0], lens[1], lens[2], lens[3]);
 		p.set("Tones", shadows[0], shadows[1], shadows[2], shadows[3]);
 		p.set("Lights", highlights[0], highlights[1], highlights[2], highlights[3]);
+		p.set("Mono", mono[0], mono[1], mono[2], mono[3]);
+		p.set("Scan", scan);
 		target(GL30.GL_FRAMEBUFFER, out);
 		GL11.glViewport(0, 0, width, height);
 		GlState.draw();

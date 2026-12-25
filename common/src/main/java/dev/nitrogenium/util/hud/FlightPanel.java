@@ -55,6 +55,11 @@ public final class FlightPanel {
 		double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
 		double speed = Math.sqrt(dx * dx + dy * dy + dz * dz) * 20;
 		line(0, 0xFFE0F2FE, "nitrogenium.flight.speed", String.format(Locale.ROOT, "%.0f", speed));
+		String fast = dev.nitrogenium.egg.Eggs.speed(speed);
+		if (fast != null) {
+			TEXT[0] = Component.literal(fast);
+			COLOR[0] = 0xFFFFA23A;
+		}
 		int ground = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ());
 		int above = (int) Math.floor(p.getY()) - ground;
 		// heading down with less than two seconds to the ground

@@ -79,7 +79,10 @@ public final class Waypoints {
 	}
 
 	public static void register() {
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> load(client));
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			load(client);
+			dev.nitrogenium.egg.Eggs.joined();
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
 			LIST.clear();
 			worldKey = null;
@@ -228,7 +231,7 @@ public final class Waypoints {
 		if (client.player == null) return null;
 		if (worldKey == null) worldKey = key(client);
 		var p = client.player.blockPosition();
-		Waypoint w = new Waypoint(name, p.getX(), p.getY(), p.getZ(), dimension(client), COLORS[LIST.size() % COLORS.length]);
+		Waypoint w = new Waypoint(special(name, p.getX(), p.getY(), p.getZ()), p.getX(), p.getY(), p.getZ(), dimension(client), COLORS[LIST.size() % COLORS.length]);
 		LIST.add(w);
 		save();
 		return w;
@@ -238,10 +241,16 @@ public final class Waypoints {
 	public static Waypoint addAt(Minecraft client, String name, int x, int y, int z) {
 		if (client.level == null) return null;
 		if (worldKey == null) worldKey = key(client);
-		Waypoint w = new Waypoint(name, x, y, z, dimension(client), COLORS[LIST.size() % COLORS.length]);
+		Waypoint w = new Waypoint(special(name, x, y, z), x, y, z, dimension(client), COLORS[LIST.size() % COLORS.length]);
 		LIST.add(w);
 		save();
 		return w;
+	}
+
+	/** A few places have a name of their own, if the player gave none. */
+	private static String special(String name, int x, int y, int z) {
+		String own = name.equals(nextName()) ? dev.nitrogenium.egg.Eggs.place(x, y, z) : null;
+		return own == null ? name : own;
 	}
 
 	public static String nextName() {

@@ -70,7 +70,7 @@ final class Tiles {
 			double s = Field.N << n.level;
 			bytes.position(head + one * i);
 			bytes.putFloat((float) (n.x * s - x)).putFloat((float) -y).putFloat((float) (n.z * s - z)).putFloat(1 << n.level);
-			bytes.putFloat((float) ((long) n.x * (long) s & Cover.SIDE * 16 - 1)).putFloat((float) ((long) n.z * (long) s & Cover.SIDE * 16 - 1)).putFloat(n.partly ? 1f : 0f).putFloat(Nodes.fade(n));
+			bytes.putFloat((float) ((long) n.x * (long) s & Cover.SIDE * 16 - 1)).putFloat((float) ((long) n.z * (long) s & Cover.SIDE * 16 - 1)).putFloat(n.in().partly ? 1f : 0f).putFloat(Nodes.fade(n));
 			most = Math.max(most, Math.max(n.solidCount, Math.max(n.waterCount, n.thinCount)));
 		}
 		bytes.position(0).limit(head + one * Math.max(1, drawn + going));
@@ -103,17 +103,28 @@ final class Tiles {
 	 * @param reach fields farther away are left out
 	 */
 	void draw(RenderPass p, int kind, int holes, float reach, boolean cull, double x, double y, double z) {
+		draw(p, kind, holes, reach, cull, x, y, z, Shell.PLANTS | Shell.SHAPES);
+	}
+
+	/** @param things which of the thin things: {@link Shell#PLANTS}, {@link Shell#SHAPES} */
+	void draw(RenderPass p, int kind, int holes, float reach, boolean cull, double x, double y, double z, int things) {
 		int count = drawn + going;
 		for (int k = 0; k < count; k++) {
 			int i = kind == WATER ? count - 1 - k : k; // water far before near, the rest near before far
 			Nodes.Node n = node(i);
 			int quads = kind == SOLID ? n.solidCount : kind == WATER ? n.waterCount : n.thinCount;
-			if (quads == 0 || n.distance > reach) continue;
-			boolean missing = n.partly || n.comes != 0 || n.goes != 0;
+			Nodes.Seat in = n.in();
+			if (quads == 0 || in.distance > reach) continue;
+			boolean missing = in.partly || in.comes != 0 || in.goes != 0;
 			if (holes != 2 && missing != (holes == 1)) continue;
 			int ranges = 2;
 			parts[0] = 0;
 			parts[1] = quads;
+			if (kind == THIN) {
+				if ((things & Shell.PLANTS) == 0) parts[0] = n.plantCount;
+				if ((things & Shell.SHAPES) == 0) parts[1] = n.plantCount;
+				if (parts[0] == parts[1]) continue;
+			}
 			if (kind == SOLID && cull) ranges = Nodes.facing(n, x, y, z, parts);
 			if (ranges == 0) continue;
 			p.setUniform("FarTile", buffers[step].slice(head + (long) one * i, TILE));

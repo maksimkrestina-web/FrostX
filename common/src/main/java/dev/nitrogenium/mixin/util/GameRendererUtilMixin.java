@@ -64,6 +64,7 @@ public abstract class GameRendererUtilMixin {
 	@Inject(method = "renderLevel", at = @At("RETURN"))
 	private void nitrogenium$endScaledWorld(DeltaTracker tickCounter, CallbackInfo ci) {
 		RenderScaler.endWorld(minecraft);
+		dev.nitrogenium.egg.Effect.draw(minecraft);
 	}
 
 	/** Built-in shaders: sky and shadows right before the world, beams of light right after it, before the hand. */

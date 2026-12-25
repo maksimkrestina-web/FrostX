@@ -7,6 +7,8 @@ uniform sampler2D Multi;
 uniform vec3 SunPower;   // light of the sun and the moon above the air
 uniform vec3 MoonPower;
 uniform float Overcast;
+uniform vec4 PaintTop;   // colour of a painted sky above and at the horizon, w: how much of it
+uniform vec4 PaintLow;
 in vec2 uv;
 out vec4 result;
 
@@ -51,5 +53,8 @@ void main() {
     light = mix(light, vec3(0.92, 0.98, 1.08) * grey * (0.8 + 0.35 * max(dir.y, 0.0)), Overcast);
     // a shade deeper and cleaner than theory: the world in front of it is drawn, not photographed
     light = max(mix(vec3(luma(light)), light, 1.14), 0.0) * 0.86;
+    // a style may paint the sky: its brightness stays that of the hour and the weather
+    vec4 paint = mix(PaintLow, PaintTop, smoothstep(0.0, 0.6, dir.y));
+    light = mix(light, paint.rgb * luma(light), paint.a);
     result = vec4(light, 1.0);
 }

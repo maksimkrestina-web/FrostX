@@ -115,6 +115,7 @@ public final class Far {
 		if (world == null || world.level != level) enter(client, level);
 		World w = world;
 		if (!w.ready()) return;
+		FarView.prepare();
 		Swatch.work(level, 1_000_000L, Pictures::add);
 		long now = System.currentTimeMillis();
 		for (var i = DUE.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
@@ -129,8 +130,9 @@ public final class Far {
 				continue;
 			}
 			LevelChunk[] around = {chunk(level, x, z - 1), chunk(level, x, z + 1), chunk(level, x - 1, z), chunk(level, x + 1, z)};
+			boolean[] corners = {chunk(level, x - 1, z - 1) != null, chunk(level, x + 1, z - 1) != null, chunk(level, x - 1, z + 1) != null, chunk(level, x + 1, z + 1) != null};
 			WAIT.incrementAndGet();
-			run(() -> take(w, c, around, x, z));
+			run(() -> take(w, c, around, corners, x, z));
 		}
 		for (long k : DARK) due((int) (k >> 32), (int) k);
 		DARK.clear();
@@ -158,11 +160,11 @@ public final class Far {
 		return level.getChunkSource().hasChunk(x, z) ? level.getChunk(x, z) : null;
 	}
 
-	private static void take(World w, LevelChunk c, LevelChunk[] around, int x, int z) {
+	private static void take(World w, LevelChunk c, LevelChunk[] around, boolean[] corners, int x, int z) {
 		long t = System.nanoTime();
 		try {
 			if (taker == null) taker = new Taker();
-			w.store.put(x >> 2, z >> 2, (x & 3) << 4, (z & 3) << 4, taker.take(w.level, c, around, w.palette));
+			w.store.put(x >> 2, z >> 2, (x & 3) << 4, (z & 3) << 4, taker.take(w.level, c, around, corners, w.palette));
 			errors = 0;
 		} catch (RuntimeException e) { // it changed under its hands: again
 			if (++errors == ERRORS) {
@@ -241,6 +243,11 @@ public final class Far {
 	/** Chunks that will be taken next (tests); -1 if nothing is being remembered. */
 	public static int pending() {
 		return world == null || !world.ready() ? -1 : DUE.size() + WAIT.get();
+	}
+
+	/** Chunks that have been remembered since the game was started. */
+	public static long taken() {
+		return taken;
 	}
 
 	/** For tests and the report. */

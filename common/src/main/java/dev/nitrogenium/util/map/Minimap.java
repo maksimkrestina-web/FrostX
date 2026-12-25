@@ -3,6 +3,7 @@ package dev.nitrogenium.util.map;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.far.FarDisc;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
 import dev.nitrogenium.util.hud.CompassBar;
@@ -46,6 +47,7 @@ public final class Minimap {
 	private static TileStore composedStore;
 	private static int composedZoom;
 	private static final double[] AT = new double[3];
+	private static final float[] SPOT = new float[2];
 
 	static {
 		float half = SIZE / 2f, r2 = (half + 1.5f) * (half + 1.5f);
@@ -164,14 +166,30 @@ public final class Minimap {
 		double px = now.x, pz = now.z, py = now.y;
 		float gx = Math.clamp((float) (shownX - px) * scale, -1.5f, 1.5f), gz = Math.clamp((float) (shownZ - pz) * scale, -1.5f, 1.5f);
 
+		// the same land as a model, if that is wanted
+		Identifier model = null;
+		if (cfg.minimap3d && FarDisc.possible()) {
+			int points = Math.clamp(Math.round(size * (float) HudLayout.scale() * client.getWindow().getGuiScale()), 96, 512);
+			model = FarDisc.draw(now, points, BLOCKS / 2f / composedZoom, rotate ? yaw : 180f);
+		} else FarDisc.close();
+		boolean solid = model != null;
+		if (solid && rotate) {
+			ang = (float) Math.toRadians(-(FarDisc.yaw() + 180f));
+			cos = (float) Math.cos(ang);
+			sin = (float) Math.sin(ang);
+		}
+
 		MapArt.drawFrame(c, false);
 		var m = c.pose();
-		m.pushMatrix();
-		m.translate(cx, cy);
-		if (rotate) m.rotate(ang);
-		m.translate(gx - cx, gz - cy);
-		c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
-		m.popMatrix();
+		if (solid) c.blit(model, PAD, PAD, PAD + size, PAD + size, 0f, 1f, 1f, 0f);
+		else {
+			m.pushMatrix();
+			m.translate(cx, cy);
+			if (rotate) m.rotate(ang);
+			m.translate(gx - cx, gz - cy);
+			c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
+			m.popMatrix();
+		}
 
 		// the block under the middle of the map
 		double ox = shownX - gx / scale, oz = shownZ - gz / scale;
@@ -190,6 +208,11 @@ public final class Minimap {
 			float k = Math.abs(e.getY() - py) > 8 ? 0.5f : 1f;
 			float sx = (float) dx * scale, sz = (float) dz * scale;
 			int ex = Math.round(cx + sx * cos - sz * sin), ez = Math.round(cy + sx * sin + sz * cos);
+			if (solid) {
+				if (!FarDisc.project(e.getX(), e.getY() + e.getBbHeight() / 2, e.getZ(), SPOT) || SPOT[0] * SPOT[0] + SPOT[1] * SPOT[1] > 0.93f) continue;
+				ex = Math.round(cx + SPOT[0] * radius);
+				ez = Math.round(cy + SPOT[1] * radius);
+			}
 			MapArt.spriteCentered(c, MapArt.DOT_SHADOW, ex, ez, CryoTheme.withAlpha(0xFFFFFFFF, k));
 			MapArt.spriteCentered(c, MapArt.DOT, ex, ez, CryoTheme.withAlpha(col, k));
 		}
@@ -201,9 +224,14 @@ public final class Minimap {
 				if (!w.visible || !Waypoints.place(w, dim, AT)) continue;
 				float dx = (float) ((AT[0] + 0.5 - ox) * scale), dz = (float) ((AT[2] + 0.5 - oz) * scale);
 				float d = (float) Math.sqrt(dx * dx + dz * dz), max = radius - 4;
-				if (d > max) {
-					dx *= max / d;
-					dz *= max / d;
+				if (solid && FarDisc.project(AT[0] + 0.5, AT[1] + 0.5, AT[2] + 0.5, SPOT) && SPOT[0] * SPOT[0] + SPOT[1] * SPOT[1] < 0.85f) {
+					// its place in the picture, turned back as below it is turned with the map
+					float rx = SPOT[0] * radius, rz = SPOT[1] * radius;
+					dx = rx * cos + rz * sin;
+					dz = rz * cos - rx * sin;
+				} else if (d > max || solid) {
+					dx *= max / Math.max(d, 0.01f);
+					dz *= max / Math.max(d, 0.01f);
 				}
 				int wx = Math.round(cx + dx * cos - dz * sin), wz = Math.round(cy + dx * sin + dz * cos);
 				MapArt.spriteCentered(c, MapArt.PIN_SHADOW, wx, wz, 0xFFFFFFFF);
@@ -222,10 +250,14 @@ public final class Minimap {
 		// player arrow: in the middle, except at high speed
 		float ax = (float) ((px - ox) * scale), az = (float) ((pz - oz) * scale);
 		float sx = cx + ax * cos - az * sin, sz = cy + ax * sin + az * cos;
+		if (solid && FarDisc.project(px, py + 1, pz, SPOT)) {
+			sx = cx + SPOT[0] * radius;
+			sz = cy + SPOT[1] * radius;
+		}
 		m.pushMatrix();
 		m.translate(sx, sz);
 		if (!rotate) m.rotate((float) Math.toRadians(yaw + 180f));
-		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, 0xFFFFFFFF);
+		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, dev.nitrogenium.egg.Eggs.arrow(0xFFFFFFFF));
 		m.popMatrix();
 
 		// coordinates under the map
@@ -256,6 +288,7 @@ public final class Minimap {
 
 	/** Leaving the world: the next one is composed from scratch (the tile cache is cleared too). */
 	public static void reset() {
+		FarDisc.close();
 		composedRevision = -1;
 		composedStore = null;
 		shownX = shownZ = Double.NaN;

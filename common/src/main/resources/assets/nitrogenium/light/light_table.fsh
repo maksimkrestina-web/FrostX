@@ -7,6 +7,7 @@ uniform sampler2D Transmittance;
 uniform vec3 SunPower;
 uniform vec3 MoonPower;
 uniform float Overcast;
+uniform vec3 Shade; // tint of what lies in the shade
 uniform sampler2D Exposure; // of the last frame
 in vec2 uv;
 out vec4 result;
@@ -59,5 +60,5 @@ void main() {
     // the eye adapts to the colour of shade: take part of the blue out, keep the brightness. Real shade is
     // eight times darker than sunlight; a screen shows far less range than the eye, so it gets a share more
     light = mix(light, vec3(luma(light)), 0.45);
-    result = vec4(light * nfSunLook.y * 1.9, 1.0);
+    result = vec4(light * Shade * nfSunLook.y * 1.9, 1.0);
 }

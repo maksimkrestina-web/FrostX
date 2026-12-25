@@ -50,7 +50,7 @@ public final class Report {
 	/** Render thread. */
 	public static void copy() {
 		Minecraft client = Minecraft.getInstance();
-		client.keyboardHandler.setClipboard(text(client));
+		client.keyboardHandler.setClipboard(dev.nitrogenium.egg.Eggs.report(text(client)));
 		copiedAt = System.currentTimeMillis();
 	}
 
@@ -114,7 +114,7 @@ public final class Report {
 		for (var e : is.entrySet()) {
 			String k = e.getKey();
 			JsonElement v = e.getValue(), w = was.get(k);
-			if (k.startsWith("lastDeath") || k.startsWith("autoWay") || v.equals(w)) continue;
+			if (k.startsWith("lastDeath") || k.startsWith("autoWay") || k.equals("lastSeen") || k.equals("lastJerk") || v.equals(w)) continue;
 			if (v.isJsonObject() && w != null && w.isJsonObject()) differ(path + k + ".", v.getAsJsonObject(), w.getAsJsonObject(), out);
 			else if (!v.isJsonArray() || v.toString().length() < 80) out.add(path + k + "=" + v);
 		}

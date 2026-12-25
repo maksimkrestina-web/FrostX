@@ -35,6 +35,7 @@ public final class HudExtras {
 		Minecraft client = Minecraft.getInstance();
 		if (client.options.hideGui || client.level == null || client.player == null) return;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
+		dev.nitrogenium.egg.Eggs.render(c, client);
 		DangerAlerts.render(c);
 		if (cfg.compassBar) dev.nitrogenium.util.hud.CompassBar.render(c, client);
 		String zoom = Zoom.levelText();

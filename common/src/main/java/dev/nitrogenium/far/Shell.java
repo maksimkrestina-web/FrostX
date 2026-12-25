@@ -32,6 +32,8 @@ final class Shell {
 	/** Quads of what is solid, of the water, and of what is thin. */
 	static final class Mesh {
 		int[] solid, water, thin;
+		/** Quads of {@link #thin} that are plants; they come first. */
+		int plants;
 		/** Where each part of {@link #ORDER} ends in {@link #solid}, in quads. */
 		final int[] ends = new int[6];
 		int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
@@ -91,8 +93,13 @@ final class Shell {
 		}
 		count = 0;
 		if (level == 0 && what != 0) {
-			thin(f, true, what);
-			thin(f, false, what);
+			for (int things = PLANTS; things <= SHAPES; things <<= 1) {
+				if ((what & things) != 0) {
+					thin(f, true, things);
+					thin(f, false, things);
+				}
+				if (things == PLANTS) m.plants = count / INTS;
+			}
 		}
 		m.thin = Arrays.copyOf(out, count);
 		low >>= 1;

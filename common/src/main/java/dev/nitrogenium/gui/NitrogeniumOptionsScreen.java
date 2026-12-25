@@ -148,8 +148,12 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		return new NitrogeniumOptionsScreen(parent);
 	}
 
+	private int taps;
+	private long tapped;
+
 	public NitrogeniumOptionsScreen(Screen parent) {
 		super(Component.translatable("nitrogenium.options.title"));
+		dev.nitrogenium.egg.Eggs.settingsOpened();
 		this.parent = parent;
 		Minecraft mc = Minecraft.getInstance();
 
@@ -624,6 +628,18 @@ public final class NitrogeniumOptionsScreen extends Screen {
 		double mx = click.x();
 		double my = click.y();
 		keyboardMode = false;
+		// seven taps on the snowflake
+		if (my < headerH && mx >= sideX - 4 && mx < sideX + 80 && dev.nitrogenium.egg.Eggs.on()) {
+			long now = System.currentTimeMillis();
+			taps = now - tapped < 900 ? taps + 1 : 1;
+			tapped = now;
+			if (taps >= 7) {
+				taps = 0;
+				click();
+				minecraft.setScreen(new dev.nitrogenium.egg.ChoiceScreen(this));
+				return true;
+			}
+		}
 		if (confirmReset) {
 			for (Btn b : confirmButtons) {
 				if (b.contains(mx, my)) {
@@ -1145,8 +1161,9 @@ public final class NitrogeniumOptionsScreen extends Screen {
 				c.drawString(font, title, bodyX + 13, y, col);
 				int dx = bodyX + 13 + font.width(title) + S4;
 				if (titleLimit - dx > 30) {
-					String desc = fit(font, Component.translatable("nitrogenium.tab." + tab.name().toLowerCase(Locale.ROOT) + ".desc").getString(), titleLimit - dx);
-					c.drawString(font, desc, dx, y, TEXT_DIM, false);
+					String egg = dev.nitrogenium.egg.Eggs.phrase();
+					String desc = fit(font, egg != null ? egg : Component.translatable("nitrogenium.tab." + tab.name().toLowerCase(Locale.ROOT) + ".desc").getString(), titleLimit - dx);
+					c.drawString(font, desc, dx, y, egg != null ? AMBER : TEXT_DIM, false);
 				}
 			} else {
 				int found = 0;

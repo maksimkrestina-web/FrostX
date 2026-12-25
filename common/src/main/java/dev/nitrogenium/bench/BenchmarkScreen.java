@@ -77,6 +77,9 @@ public final class BenchmarkScreen extends CryoScreen {
 		return l;
 	}
 
+	private BenchResult judged;
+	private Component egg;
+
 	/** How many hitches there were with and without the mod, and what caused them; null in old results. */
 	private static Component hitches(BenchResult r) {
 		if (r.hitches == null) return null;
@@ -158,6 +161,14 @@ public final class BenchmarkScreen extends CryoScreen {
 				Ui.text(c, font, line, x + 4, y, CryoTheme.ICE, false);
 				y += 10;
 			}
+		}
+		if (r != judged) {
+			judged = r;
+			egg = dev.nitrogenium.egg.Eggs.bench(r.fpsOn);
+		}
+		if (egg != null) {
+			Ui.text(c, font, CryoTheme.fit(font, egg.getString(), w - 8), x + 4, y, CryoTheme.AMBER, false);
+			y += 10;
 		}
 		y += 3;
 		Ui.text(c, font, CryoTheme.fit(font, place(r), w - 8), x + 4, y, CryoTheme.TEXT_DIM, false);

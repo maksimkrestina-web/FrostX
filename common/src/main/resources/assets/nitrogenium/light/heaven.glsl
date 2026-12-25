@@ -41,7 +41,7 @@ vec3 moon(vec3 dir) {
     float lit = nfState.w < 0.5 ? 1.0 : (nfState.w == 4.0 ? 0.0 : step(-turn * sqrt(max(0.0, 1.0 - q.y * q.y * 0.6)), side));
     float n = noiseSlope(cell * 0.36 + 3.7).x;
     float seas = mix(1.0, 0.62, smoothstep(0.45, 0.62, n)) * (0.92 + 0.08 * hash13(ivec3(cell, 5)));
-    return vec3(1.0, 0.98, 0.92) * seas * (0.02 + lit) * 1.1;
+    return vec3(1.0, 0.98, 0.92) * (1.0 + vec3(nfCascade[0].w, nfCascade[1].w, nfCascade[2].w)) * seas * (0.02 + lit) * 1.1;
 }
 
 /** Everything behind the clouds. */

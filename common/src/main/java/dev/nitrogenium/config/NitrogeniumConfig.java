@@ -93,6 +93,8 @@ public final class NitrogeniumConfig {
 	public FarDetail farDetail = FarDetail.MEDIUM;
 	public boolean farTextures = true, farShapes = true, farWater = true, farCorners = true, farSmooth = true;
 	public FarPlants farPlants = FarPlants.NEAR;
+	/** Grass, flowers and fences on the 3D map, apart from those in the world. */
+	public FarPlants mapPlants = FarPlants.NEAR;
 	public FarHaze farHaze = FarHaze.NORMAL;
 	public FarBlur farBlur = FarBlur.OFF;
 	/** Megabytes of video memory for its shapes, 0: by itself. */
@@ -108,6 +110,13 @@ public final class NitrogeniumConfig {
 	public int minimapSize = 96;
 	/** Minimap turns with the player (heading up) instead of north up. */
 	public boolean minimapRotate = false;
+	/** Small surprises, all of them; and the one that can be in the way: a dizzy moment after a quick way up from the deep. */
+	public boolean easterEggs = true, ascentCurse = false;
+	/** Day of the last visit and of the last jerk at three, as numbers of days. */
+	public long lastSeen, lastJerk;
+	/** The minimap as a model seen from above at a slant, and how steeply, in degrees. */
+	public boolean minimap3d = false;
+	public int minimapTilt = 52;
 	/** Waypoint markers in the world and on the minimap. */
 	public boolean waypoints = true;
 	/** Adds a waypoint where the player dies. */
@@ -347,6 +356,7 @@ public final class NitrogeniumConfig {
 		toolGuardUses = clamp(toolGuardUses, 1, 50);
 		if (minimapZoom != 1 && minimapZoom != 2 && minimapZoom != 4) minimapZoom = 1;
 		minimapSize = (int) clamp(minimapSize, 64, 160);
+		minimapTilt = (int) clamp(minimapTilt, 30, 80);
 		hudScale = clamp(hudScale, 0.5, 1.5);
 		int panels = HUD_PANELS;
 		if (hudPositions == null) hudPositions = new double[0][];

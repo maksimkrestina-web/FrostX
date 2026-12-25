@@ -44,7 +44,7 @@ import java.util.OptionalInt;
 public final class FarWorld {
 	private static final Cover COVER = new Cover();
 	private static final Tiles TILES = new Tiles();
-	private static final Nodes.Look LOOK = new Nodes.Look();
+	private static final Nodes.Look LOOK = new Nodes.Look(Nodes.WORLD);
 	private static final Matrix4f CAMERA = new Matrix4f(), TURN = new Matrix4f(), PROJECTION = new Matrix4f();
 
 	private static RenderPipeline seed, ground, holes, thin, water, compose, composeLit;
@@ -262,6 +262,13 @@ public final class FarWorld {
 		LOOK.smooth = cfg.farSmooth;
 		LOOK.budget = (long) budget() << 20;
 		LOOK.cone.set(CAMERA);
+		int things = (cfg.farPlants != NitrogeniumConfig.FarPlants.OFF ? Shell.PLANTS : 0) | (cfg.farShapes ? Shell.SHAPES : 0);
+		float grass = switch (cfg.farPlants) {
+			case OFF, NEAR -> 12 * 16f;
+			case FAR -> 24 * 16f;
+		} + client.options.getEffectiveRenderDistance() * 16f;
+		LOOK.things = things;
+		LOOK.thin = grass;
 		Nodes.choose(w, LOOK);
 		if (Nodes.DRAWN.isEmpty()) return;
 
@@ -286,11 +293,6 @@ public final class FarWorld {
 		GpuTextureView atlas = Pictures.view(), mask = COVER.view(), lightmap = client.gameRenderer.lightTexture().getTextureView();
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true);
-		float grass = switch (cfg.farPlants) {
-			case OFF -> 0f;
-			case NEAR -> 12 * 16f;
-			case FAR -> 24 * 16f;
-		} + client.options.getEffectiveRenderDistance() * 16f;
 		try (RenderPass pass = c.createRenderPass(() -> "nitrogenium far world", colorView, OptionalInt.of(0), depthView, OptionalDouble.of(1.0))) {
 			// where the near world is, nothing far can be seen: the depth there says so at once
 			pass.setPipeline(seed);
@@ -298,14 +300,14 @@ public final class FarWorld {
 			pass.bindTexture("Depth", main.getDepthTextureView(), nearest);
 			pass.draw(0, 3);
 			for (int i = 0; i < 4; i++) {
-				if (i == 2 && cfg.farPlants == NitrogeniumConfig.FarPlants.OFF && !cfg.farShapes) continue;
+				if (i == 2 && things == 0) continue;
 				pass.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? thin : water);
 				TILES.bind(pass);
 				pass.setUniform("Fog", RenderSystem.getShaderFog());
 				pass.bindTexture("Pictures", atlas, small);
 				pass.bindTexture("Light", lightmap, nearest);
 				if (i > 0) pass.bindTexture("Near", mask, nearest);
-				TILES.draw(pass, i < 2 ? Tiles.SOLID : i == 2 ? Tiles.THIN : Tiles.WATER, i < 2 ? i : 2, i == 2 ? grass : 1e9f, true, at.x, at.y, at.z);
+				TILES.draw(pass, i < 2 ? Tiles.SOLID : i == 2 ? Tiles.THIN : Tiles.WATER, i < 2 ? i : 2, i == 2 ? grass : 1e9f, true, at.x, at.y, at.z, things);
 			}
 		}
 		try (RenderPass pass = c.createRenderPass(() -> "nitrogenium far world into the frame", main.getColorTextureView(), OptionalInt.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
@@ -327,11 +329,11 @@ public final class FarWorld {
 
 	/** Everything in view is there as finely as it should be. */
 	public static boolean settled() {
-		return !on || Nodes.settled();
+		return !on || Nodes.settled(Nodes.WORLD);
 	}
 
 	public static String state() {
-		return on ? Nodes.state() + ", " + TILES.calls + " calls, " + COVER.count() + " near chunks" : "off" + (failed ? " (failed)" : "");
+		return on ? Nodes.state(Nodes.WORLD) + ", " + TILES.calls + " calls, " + COVER.count() + " near chunks" : "off" + (failed ? " (failed)" : "");
 	}
 
 	/** How much of the land within that many chunks is known, 0 to 1. */

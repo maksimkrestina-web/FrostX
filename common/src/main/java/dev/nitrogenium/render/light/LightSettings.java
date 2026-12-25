@@ -11,7 +11,7 @@ public final class LightSettings {
 	public enum Preset { OFF, LOW, MEDIUM, HIGH, ULTRA, CUSTOM }
 
 	/** Colours, independent of quality. */
-	public enum Look { NEUTRAL, WARM, COLD, CINEMATIC, VIVID, NOIR, CUSTOM }
+	public enum Look { NEUTRAL, WARM, COLD, CINEMATIC, VIVID, NOIR, NOON, SUMMER, NEON, CODE, DUNE, BLOOD, DEEP, STONE, OTHER, FILM, NIGHTCAM, CUSTOM }
 
 	/** Size of a shadow map, how many of them, and how often they are read for one pixel. */
 	public enum Shadows {
@@ -48,6 +48,8 @@ public final class LightSettings {
 	public boolean enabled = false;
 	public Preset preset = Preset.HIGH;
 	public Look look = Look.NEUTRAL;
+	/** The style whose sky and mood are shown; stays when single colours are changed after choosing it. */
+	public Look mood = Look.NEUTRAL;
 	/** Beams and corner shading pause while the frame rate is too low (see Pace). */
 	public boolean autoReduce = true;
 
@@ -101,6 +103,7 @@ public final class LightSettings {
 	public void sanitize() {
 		if (preset == null || preset == Preset.OFF) preset = Preset.HIGH;
 		if (look == null) look = Look.NEUTRAL;
+		if (mood == null) mood = Look.NEUTRAL;
 		if (shadows == null) shadows = Shadows.HIGH;
 		if (detail == null) detail = Detail.HIGH;
 		if (version < VERSION) {
@@ -174,6 +177,7 @@ public final class LightSettings {
 	public void applyLook(Look l) {
 		look = l;
 		if (l == Look.CUSTOM) return;
+		mood = l;
 		exposure = 0;
 		contrast = 1.0;
 		saturation = 1.04;
@@ -212,6 +216,83 @@ public final class LightSettings {
 				saturation = 0;
 				vignette = 0.4;
 				grain = 0.25;
+			}
+			case NOON -> {
+				contrast = 1.05;
+				saturation = 1.14;
+				shadowHue = 278;
+				shadowTone = 0.24;
+				vignette = 0.06;
+			}
+			case SUMMER -> {
+				contrast = 1.06;
+				saturation = 1.26;
+				highlightHue = 48;
+				highlightTone = 0.08;
+				vignette = 0;
+			}
+			case NEON -> {
+				contrast = 1.1;
+				saturation = 1.2;
+				shadowHue = 232;
+				shadowTone = 0.34;
+				highlightHue = 318;
+				highlightTone = 0.2;
+				vignette = 0.28;
+			}
+			case CODE -> {
+				contrast = 1.12;
+				saturation = 0.84;
+				shadowHue = 135;
+				shadowTone = 0.3;
+				vignette = 0.3;
+			}
+			case DUNE -> {
+				contrast = 1.04;
+				saturation = 0.9;
+				highlightHue = 34;
+				highlightTone = 0.16;
+				vignette = 0.16;
+			}
+			case BLOOD -> {
+				contrast = 1.14;
+				saturation = 1.06;
+				vignette = 0.32;
+			}
+			case DEEP -> {
+				contrast = 1.06;
+				saturation = 1.1;
+				vignette = 0.24;
+			}
+			case STONE -> {
+				contrast = 1.04;
+				saturation = 1.2;
+				warmth = 0.12;
+				highlightHue = 68;
+				highlightTone = 0.12;
+			}
+			case OTHER -> {
+				contrast = 0.95;
+				saturation = 1.08;
+				warmth = 0.14;
+				shadowHue = 252;
+				shadowTone = 0.18;
+				highlightHue = 42;
+				highlightTone = 0.14;
+				vignette = 0.05;
+			}
+			case FILM -> {
+				contrast = 0.94;
+				saturation = 0.78;
+				shadowHue = 195;
+				shadowTone = 0.12;
+				vignette = 0.5;
+				grain = 0.5;
+			}
+			case NIGHTCAM -> {
+				contrast = 1.08;
+				vignette = 0.55;
+				grain = 0.8;
 			}
 			default -> {
 			}

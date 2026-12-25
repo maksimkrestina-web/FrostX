@@ -8,6 +8,8 @@ uniform vec4 Grade;   // exposure, contrast, saturation, warmth
 uniform vec4 Lens;    // glow, vignette, sharpness, grain
 uniform vec4 Tones;   // tint of the shadows rgb, its strength
 uniform vec4 Lights;  // tint of the highlights rgb, its strength
+uniform vec4 Mono;    // everything in one colour rgb, how much of it
+uniform float Scan;   // lines of an old screen
 in vec2 uv;
 out vec4 result;
 
@@ -58,7 +60,9 @@ void main() {
     c = max(mix(vec3(l), c, Grade.z), 0.0);
     c = mix(c, c * Tones.rgb * 2.0, Tones.w * (1.0 - smoothstep(0.0, 0.35, l)));
     c = mix(c, c * Lights.rgb * 2.0, Lights.w * smoothstep(0.15, 0.8, l));
+    c = mix(c, luma(c) * Mono.rgb, Mono.w);
     c = toDisplay(sat(c));
+    if (Scan > 0.0) c *= 1.0 - Scan * (0.5 - 0.5 * cos(6.2831853 * float(px.y) / max(3.0, floor(nfScreen.y / 270.0 + 0.5))));
     c = sat((c - 0.42) * Grade.y + 0.42);
     float grain = hash13(ivec3(px, int(nfJitter.z)));
     c += (grain - 0.5) * Lens.w * 0.10 * (1.0 - l);

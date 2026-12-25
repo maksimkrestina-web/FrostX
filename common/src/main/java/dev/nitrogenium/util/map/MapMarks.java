@@ -25,7 +25,7 @@ public final class MapMarks {
 		m.translate(x, y);
 		m.scale(1.3f, 1.3f);
 		m.rotate(turn);
-		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, color);
+		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, dev.nitrogenium.egg.Eggs.arrow(color));
 		m.popMatrix();
 	}
 }
