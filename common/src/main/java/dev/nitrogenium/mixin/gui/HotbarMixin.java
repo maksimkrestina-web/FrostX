@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.theme.Theme;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
@@ -32,9 +33,9 @@ public abstract class HotbarMixin {
 		float dt = Math.min(0.1f, (now - nitrogenium$last) / 1e9f), from = x - g.guiWidth() / 2;
 		nitrogenium$last = now;
 		nitrogenium$at = Float.isNaN(nitrogenium$at) ? from : CryoTheme.approach(nitrogenium$at, from, 26f, dt);
-		g.pose().pushMatrix();
-		g.pose().translate(nitrogenium$at - from, 0f);
+		Ui.push(g);
+		Ui.move(g, nitrogenium$at - from, 0f);
 		original.call(g, pipeline, sprite, x, y, w, h);
-		g.pose().popMatrix();
+		Ui.pop(g);
 	}
 }

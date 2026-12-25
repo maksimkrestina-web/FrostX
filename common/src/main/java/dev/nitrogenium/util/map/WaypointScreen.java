@@ -144,7 +144,7 @@ public final class WaypointScreen extends CryoScreen {
 		int l = left(), r = right(), top = top(), bottom = bottom();
 		if (shown.isEmpty()) {
 			panel(c, l, top, r - l, 30);
-			c.drawCenteredString(font, Component.translatable(Waypoints.all().isEmpty() ? "nitrogenium.waypoint.empty" : "nitrogenium.waypoint.none_found"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			Ui.centered(c, font, Component.translatable(Waypoints.all().isEmpty() ? "nitrogenium.waypoint.empty" : "nitrogenium.waypoint.none_found"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		if (asked != null && System.currentTimeMillis() - askedAt > 3000) asked = null;

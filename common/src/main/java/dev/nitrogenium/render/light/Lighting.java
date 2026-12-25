@@ -266,12 +266,12 @@ public final class Lighting {
 
 	/** Gives a target a colour texture that holds light: numbers far above 1, and fine steps in the dark. */
 	public static void makeBright(RenderTarget target) {
-		makeBright(target.getColorTexture(), target.width, target.height);
+		makeBright(((GlTexture) target.getColorTexture()).glId(), target.width, target.height);
 		fresh = true;
 	}
 
-	public static void makeBright(com.mojang.blaze3d.textures.GpuTexture texture, int width, int height) {
-		int id = ((GlTexture) texture).glId();
+	/** @param id number of the picture for OpenGL */
+	public static void makeBright(int id, int width, int height) {
 		int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);

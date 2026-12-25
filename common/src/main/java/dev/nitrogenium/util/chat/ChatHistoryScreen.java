@@ -130,7 +130,7 @@ public final class ChatHistoryScreen extends CryoScreen {
 		int l = left(), r = right() - 6, top = top(), bottom = bottom();
 		if (rows.isEmpty()) {
 			panel(c, l, top, right() - l, 30);
-			c.drawCenteredString(font, Component.translatable(all.isEmpty() ? "nitrogenium.chat.copy_empty" : "nitrogenium.chat.search_none"), width / 2, top + 11, CryoTheme.TEXT_DIM);
+			Ui.centered(c, font, Component.translatable(all.isEmpty() ? "nitrogenium.chat.copy_empty" : "nitrogenium.chat.search_none"), width / 2, top + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		boolean inside = mouseY >= top && mouseY < bottom && mouseX >= l && mouseX < r;

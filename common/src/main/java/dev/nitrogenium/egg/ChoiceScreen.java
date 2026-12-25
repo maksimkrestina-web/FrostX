@@ -5,6 +5,7 @@ import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoScreen;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.render.light.LightSettings;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -35,12 +36,12 @@ public final class ChoiceScreen extends CryoScreen {
 		c.fill(width / 2 + 5, y, width / 2 + 5 + w, y + 2, 0xFF3A8BFF);
 		int ty = height / 2 - 40;
 		for (var line : font.split(Component.translatable("nitrogenium.egg.choice.text"), Math.min(280, width - 30))) {
-			c.drawString(font, line, (width - font.width(line)) / 2, ty, CryoTheme.TEXT, false);
+			Ui.text(c, font, line, (width - font.width(line)) / 2, ty, CryoTheme.TEXT, false);
 			ty += 11;
 		}
 		if (!NitrogeniumConfig.get().shaders.enabled) {
 			Component hint = Component.translatable("nitrogenium.egg.choice.off");
-			c.drawString(font, hint, (width - font.width(hint)) / 2, height / 2 + 44, CryoTheme.TEXT_DIM, false);
+			Ui.text(c, font, hint, (width - font.width(hint)) / 2, height / 2 + 44, CryoTheme.TEXT_DIM, false);
 		}
 	}
 }

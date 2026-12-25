@@ -187,7 +187,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		Thumbs.pump(minecraft, 3);
 		if (shots == null || shots.isEmpty()) {
 			panel(c, 12, top(), width - 24, 30);
-			c.drawCenteredString(font, Component.translatable(shots == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"), width / 2, top() + 11, CryoTheme.TEXT_DIM);
+			Ui.centered(c, font, Component.translatable(shots == null ? "nitrogenium.shots.loading" : "nitrogenium.shots.empty"), width / 2, top() + 11, CryoTheme.TEXT_DIM);
 			return;
 		}
 		if (opened < 0.99f) grid(c, mouseX, mouseY);
@@ -217,7 +217,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		// the small one will do until the large one has come
 		if (t == null && size != Thumbs.SMALL) t = Thumbs.get(s.path, s.time, Thumbs.SMALL);
 		if (t == null) {
-			c.drawCenteredString(font, Thumbs.broken(s.path, s.time, size) ? "?" : "\u2026", x + w / 2, y + h / 2 - 4, CryoTheme.TEXT_MUTED);
+			Ui.centered(c, font, Thumbs.broken(s.path, s.time, size) ? "?" : "\u2026", x + w / 2, y + h / 2 - 4, CryoTheme.TEXT_MUTED);
 			return;
 		}
 		float k = Math.min((w - 2f) / t.width(), (h - 2f) / t.height());
@@ -234,7 +234,7 @@ public final class ScreenshotScreen extends CryoScreen {
 		if (open > 0) edge(c, Glyph.DOWN, 8, y + h / 2, mouseX < 40 && mouseY > y && mouseY < y + h, 1.5708f);
 		if (open < shots.size() - 1) edge(c, Glyph.DOWN, width - 8 - 18, y + h / 2, mouseX > width - 40 && mouseY > y && mouseY < y + h, -1.5708f);
 		String text = open + 1 + " / " + shots.size() + "   \u00b7   " + DATE.format(Instant.ofEpochMilli(s.time)) + "   \u00b7   " + String.format(Locale.ROOT, "%.1f MB", s.size / 1048576.0);
-		c.drawCenteredString(font, CryoTheme.fit(font, text, width - 16), width / 2, bottom() - 10, CryoTheme.TEXT_DIM);
+		Ui.centered(c, font, CryoTheme.fit(font, text, width - 16), width / 2, bottom() - 10, CryoTheme.TEXT_DIM);
 	}
 
 	private static void edge(GuiGraphics c, Glyph g, int x, int y, boolean over, float turn) {

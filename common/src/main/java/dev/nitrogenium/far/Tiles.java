@@ -1,18 +1,9 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
-import dev.nitrogenium.Nitrogenium;
-import net.minecraft.resources.Identifier;
+import dev.nitrogenium.gfx.Buf;
+import dev.nitrogenium.gfx.Gfx;
+import dev.nitrogenium.gfx.Paint;
+import dev.nitrogenium.gfx.Pass;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -26,33 +17,20 @@ final class Tiles {
 	/** {@link #LEAVES}: the thin part of fields that look as the game draws them. */
 	static final int SOLID = 0, WATER = 1, THIN = 2, SEA = 3, MODEL = 4, LEAVES = 5; // SEA: water that nothing shines through, near before far
 
-	private final GpuBuffer[] buffers = new GpuBuffer[3];
+	private final Buf[] buffers = new Buf[3];
 	private ByteBuffer bytes;
 	private int step, head, one;
-	private GpuBuffer indices;
-	private VertexFormat.IndexType type;
 	private int drawn, going;
 	private final int[] parts = new int[12];
 	int calls;
 
-	static Identifier id(String name) {
-		return Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, name);
+	/** What all shaders of the far world have in common; the second is for the quads of real models. */
+	static Paint.Maker fields(String name, String fragment) {
+		return Paint.of(name, Paint.Form.FIELD, "far/world", fragment).numbers("FarView", "FarTile");
 	}
 
-	/** What all shaders of the far world have in common. */
-	static RenderPipeline.Snippet pipeline(String vertex) {
-		VertexFormat f = VertexFormat.builder().add("UV1", VertexFormatElement.UV1).add("UV2", VertexFormatElement.UV2).add("Color", VertexFormatElement.COLOR).build();
-		return RenderPipeline.builder().withVertexShader(id(vertex)).withVertexFormat(f, VertexFormat.Mode.QUADS)
-				.withUniform("FarView", UniformType.UNIFORM_BUFFER).withUniform("FarTile", UniformType.UNIFORM_BUFFER)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).buildSnippet();
-	}
-
-	/** The same for the quads of real models. */
-	static RenderPipeline.Snippet modelPipeline(String vertex) {
-		VertexFormat f = VertexFormat.builder().add("UV0", VertexFormatElement.UV0).add("UV1", VertexFormatElement.UV1).add("UV2", VertexFormatElement.UV2).add("Color", VertexFormatElement.COLOR).build();
-		return RenderPipeline.builder().withVertexShader(id(vertex)).withVertexFormat(f, VertexFormat.Mode.QUADS)
-				.withUniform("FarView", UniformType.UNIFORM_BUFFER).withUniform("FarTile", UniformType.UNIFORM_BUFFER).withCull(false)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).buildSnippet();
+	static Paint.Maker models(String name, String fragment) {
+		return Paint.of(name, Paint.Form.MODEL, "far/model", fragment).numbers("FarView", "FarTile").bothSides();
 	}
 
 	private static int up(int v, int to) {
@@ -61,7 +39,7 @@ final class Tiles {
 
 	/** Room for the numbers of the picture: {@link #VIEW} bytes. */
 	ByteBuffer begin() {
-		int align = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
+		int align = Gfx.align();
 		head = up(VIEW, align);
 		one = up(TILE, align);
 		if (bytes == null) bytes = MemoryUtil.memAlloc(head + one * MOST);
@@ -70,7 +48,6 @@ final class Tiles {
 
 	/** Everything on its way to the GPU. */
 	void end(double x, double y, double z) {
-		GpuDevice device = RenderSystem.getDevice();
 		drawn = Nodes.DRAWN.size();
 		going = Math.min(Nodes.GOING.size(), MOST - drawn);
 		int most = 1;
@@ -84,12 +61,9 @@ final class Tiles {
 		}
 		bytes.position(0).limit(head + one * Math.max(1, drawn + going));
 		step = (step + 1) % buffers.length;
-		if (buffers[step] == null) buffers[step] = device.createBuffer(() -> "nitrogenium far uniforms", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, head + one * MOST);
-		CommandEncoder c = device.createCommandEncoder();
-		c.writeToBuffer(buffers[step].slice(0, bytes.remaining()), bytes);
-		var sequence = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-		indices = sequence.getBuffer(most * 6);
-		type = sequence.type();
+		if (buffers[step] == null) buffers[step] = Buf.numbers("far uniforms", head + one * MOST);
+		buffers[step].write(bytes);
+		Pass.quads(most);
 		calls = 0;
 	}
 
@@ -97,26 +71,21 @@ final class Tiles {
 		return i < drawn ? Nodes.DRAWN.get(i) : Nodes.GOING.get(i - drawn);
 	}
 
-	GpuBufferSlice view() {
-		return buffers[step].slice(0, VIEW);
-	}
-
-	/** A pipeline has been set. */
-	void bind(RenderPass p) {
-		p.setUniform("FarView", view());
-		p.setIndexBuffer(indices, type);
+	/** The numbers of the picture. */
+	void view(Pass p) {
+		p.numbers("FarView", buffers[step], 0, VIEW);
 	}
 
 	/**
 	 * @param holes 0: only fields that are drawn whole, 1: only those a part of which may be missing, 2: all
 	 * @param reach fields farther away are left out
 	 */
-	void draw(RenderPass p, int kind, int holes, float reach, boolean cull, double x, double y, double z) {
+	void draw(Pass p, int kind, int holes, float reach, boolean cull, double x, double y, double z) {
 		draw(p, kind, holes, reach, cull, x, y, z, Shell.PLANTS | Shell.SHAPES);
 	}
 
 	/** @param things which of the thin things: {@link Shell#PLANTS}, {@link Shell#SHAPES} */
-	void draw(RenderPass p, int kind, int holes, float reach, boolean cull, double x, double y, double z, int things) {
+	void draw(Pass p, int kind, int holes, float reach, boolean cull, double x, double y, double z, int things) {
 		int count = drawn + going;
 		boolean back = kind == WATER;
 		if (kind == SEA) kind = WATER;
@@ -139,10 +108,10 @@ final class Tiles {
 			}
 			if (kind == SOLID && cull) ranges = Nodes.facing(n, x, y, z, parts);
 			if (ranges == 0) continue;
-			p.setUniform("FarTile", buffers[step].slice(head + (long) one * i, TILE));
-			p.setVertexBuffer(0, kind == SOLID ? n.solid : kind == WATER ? n.water : kind == MODEL ? n.model : n.thin);
+			p.numbers("FarTile", buffers[step], head + one * i, TILE);
+			p.shapes(kind == SOLID ? n.solid : kind == WATER ? n.water : kind == MODEL ? n.model : n.thin);
 			for (int r = 0; r < ranges; r += 2) {
-				p.drawIndexed(0, parts[r] * 6, (parts[r + 1] - parts[r]) * 6, 1);
+				p.draw(parts[r], parts[r + 1] - parts[r]);
 				calls++;
 			}
 		}

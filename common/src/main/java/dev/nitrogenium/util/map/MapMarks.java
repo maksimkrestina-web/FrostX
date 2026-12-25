@@ -1,5 +1,6 @@
 package dev.nitrogenium.util.map;
 
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -20,12 +21,11 @@ public final class MapMarks {
 
 	/** @param turn 0: up */
 	public static void arrow(GuiGraphics c, float x, float y, float turn, int color) {
-		var m = c.pose();
-		m.pushMatrix();
-		m.translate(x, y);
-		m.scale(1.3f, 1.3f);
-		m.rotate(turn);
+		Ui.push(c);
+		Ui.move(c, x, y);
+		Ui.grow(c, 1.3f, 1.3f);
+		Ui.turn(c, turn);
 		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, dev.nitrogenium.egg.Eggs.arrow(color));
-		m.popMatrix();
+		Ui.pop(c);
 	}
 }

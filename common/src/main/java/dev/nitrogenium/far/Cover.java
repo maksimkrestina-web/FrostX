@@ -1,10 +1,6 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import dev.nitrogenium.gfx.Pic;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -22,8 +18,7 @@ public final class Cover {
 	/** 1 where a chunk is drawn and all around it are too: here nothing of the far world is seen, in the others both mix. */
 	private final byte[] inner = new byte[SIDE * SIDE], before = new byte[SIDE * SIDE], last = new byte[SIDE * SIDE];
 	private int centerX, centerZ, distance;
-	private GpuTexture texture;
-	private GpuTextureView view;
+	private Pic picture;
 	private boolean known;
 
 	/** Starts anew: nothing is drawn. */
@@ -122,10 +117,9 @@ public final class Cover {
 	}
 
 	/** Render thread, outside a pass. */
-	GpuTextureView view() {
-		if (texture == null) {
-			texture = RenderSystem.getDevice().createTexture(() -> "nitrogenium far cover", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, SIDE, SIDE, 1, 1);
-			view = RenderSystem.getDevice().createTextureView(texture);
+	Pic view() {
+		if (picture == null) {
+			picture = Pic.color("far cover", SIDE, SIDE, 1);
 			known = false;
 		}
 		if (!known || !Arrays.equals(now, sent)) {
@@ -133,11 +127,11 @@ public final class Cover {
 			// red: 1 inside, a half at the edge, 0 outside; between the middles of the chunks this makes a slope
 			for (int i = 0; i < now.length; i++) b.putInt(inner[i] != 0 ? -1 : now[i] != 0 ? 0xffffff80 : 0);
 			b.flip();
-			RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, b, NativeImage.Format.RGBA, 0, 0, 0, 0, SIDE, SIDE);
+			picture.write(b, 0, 0, 0, SIDE, SIDE);
 			MemoryUtil.memFree(b);
 			System.arraycopy(now, 0, sent, 0, now.length);
 			known = true;
 		}
-		return view;
+		return picture;
 	}
 }

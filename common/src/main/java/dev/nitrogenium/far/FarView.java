@@ -1,29 +1,15 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import dev.nitrogenium.gfx.Paint;
+import dev.nitrogenium.gfx.Pass;
+import dev.nitrogenium.gfx.Pic;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.nio.ByteBuffer;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 
 /** Draws the remembered world from any place into a picture of its own: the 3D map, and a small round one for the corner of the screen. Render thread. */
 final class FarView {
@@ -40,14 +26,13 @@ final class FarView {
 
 	private static Boolean phone;
 
-	private static RenderPipeline ground, holes, model, leaves, thin, water, shade, finish, round;
+	private static Paint ground, holes, model, leaves, thin, water, shade, finish, round;
 	/** What has been compiled ahead of time. */
 	private static int compiled;
 
 	static final FarView MAP = new FarView("far", Nodes.MAP), SMALL = new FarView("far_small", Nodes.SMALL);
 
-	private GpuTexture color, depth, done, shadowColor, shadowDepth;
-	private GpuTextureView colorView, depthView, doneView, shadowColorView, shadowDepthView;
+	private Pic color, depth, done, shadowColor, shadowDepth;
 	private int width, height;
 	private final Tiles tiles = new Tiles();
 	private final Nodes.Look look;
@@ -58,22 +43,6 @@ final class FarView {
 	final Matrix4f all = new Matrix4f();
 	/** The finished picture under a name the interface can draw. */
 	final Identifier id;
-
-	private static final class Picture extends AbstractTexture {
-		void set(GpuTexture t, GpuTextureView v) {
-			texture = t;
-			textureView = v;
-			sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-		}
-
-		@Override
-		public void close() { // they belong to this class
-			texture = null;
-			textureView = null;
-		}
-	}
-
-	private Picture picture;
 
 	private FarView(String name, int view) {
 		id = Identifier.fromNamespaceAndPath(Nitrogenium.MOD_ID, name);
@@ -86,29 +55,27 @@ final class FarView {
 		return phone;
 	}
 
-	private static void pipelines() {
-		RenderPipeline.Snippet s = Tiles.pipeline("far/world"), lit = RenderPipeline.builder(s).withFragmentShader(Tiles.id("far/world")).withSampler("Pictures").withSampler("Shadows").withSampler("Near").buildSnippet();
-		ground = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_ground")).withoutBlend().build();
-		holes = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_holes")).withShaderDefine("HOLES").withoutBlend().build();
-		thin = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_thin")).withShaderDefine("HOLES").withShaderDefine("THIN").withCull(false).withoutBlend().build();
-		leaves = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_leaves")).withShaderDefine("HOLES").withShaderDefine("THIN").withoutBlend().build();
-		model = RenderPipeline.builder(Tiles.modelPipeline("far/model")).withFragmentShader(Tiles.id("far/world")).withSampler("Atlas").withSampler("Shadows").withSampler("Near").withLocation(Tiles.id("pipeline/far_model"))
-				.withShaderDefine("HOLES").withShaderDefine("MODEL").withoutBlend().build();
-		water = RenderPipeline.builder(lit).withLocation(Tiles.id("pipeline/far_water")).withShaderDefine("HOLES").withShaderDefine("WATER").withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
-		shade = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/far_shade")).withFragmentShader(Tiles.id("far/shade")).withShaderDefine("SHADE").withoutBlend().withColorWrite(false).build();
-		finish = RenderPipeline.builder().withLocation(Tiles.id("pipeline/far_finish")).withVertexShader(Tiles.id("far/finish")).withFragmentShader(Tiles.id("far/finish"))
-				.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).withUniform("FarView", UniformType.UNIFORM_BUFFER).withSampler("Color").withSampler("Depth")
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withoutBlend().build();
-		round = RenderPipeline.builder().withLocation(Tiles.id("pipeline/far_round")).withVertexShader(Tiles.id("far/finish")).withFragmentShader(Tiles.id("far/finish")).withShaderDefine("ROUND")
-				.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).withUniform("FarView", UniformType.UNIFORM_BUFFER).withSampler("Color").withSampler("Depth")
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withoutBlend().build();
+	private static Paint.Maker lit(String name, String... with) {
+		return Tiles.fields(name, "far/world").pictures("Pictures", "Shadows", "Near").with(with);
+	}
+
+	private static void paints() {
+		ground = lit("far_ground").make();
+		holes = lit("far_holes", "HOLES").make();
+		thin = lit("far_thin", "HOLES", "THIN").bothSides().make();
+		leaves = lit("far_leaves", "HOLES", "THIN").make();
+		water = lit("far_water", "HOLES", "WATER").over().make();
+		model = Tiles.models("far_model", "far/world").pictures("Atlas", "Shadows", "Near").with("HOLES", "MODEL").make();
+		shade = Tiles.fields("far_shade", "far/shade").with("SHADE").noColor().make();
+		finish = Paint.of("far_finish", Paint.Form.ALL, "far/finish", "far/finish").numbers("FarView").pictures("Color", "Depth").flat().make();
+		round = Paint.of("far_round", Paint.Form.ALL, "far/finish", "far/finish").numbers("FarView").pictures("Color", "Depth").with("ROUND").flat().make();
 	}
 
 	/** Compiles one shader after the other while the world is being loaded, so that the map does not stop the game when it opens. */
 	static void prepare() {
 		if (compiled >= 7) return;
-		if (ground == null) pipelines();
-		RenderPipeline p = switch (compiled++) {
+		if (ground == null) paints();
+		Paint p = switch (compiled++) {
 			case 0 -> ground;
 			case 1 -> holes;
 			case 2 -> thin;
@@ -117,7 +84,7 @@ final class FarView {
 			case 5 -> finish;
 			default -> round;
 		};
-		RenderSystem.getDevice().precompilePipeline(p);
+		p.prepare();
 	}
 
 	private void targets(int w, int h) {
@@ -125,27 +92,15 @@ final class FarView {
 		freeTargets();
 		width = w;
 		height = h;
-		GpuDevice d = RenderSystem.getDevice();
-		int use = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC;
 		int k = scale(w, h);
-		color = d.createTexture(() -> "nitrogenium far color", use, TextureFormat.RGBA8, w * k, h * k, 1, 1);
-		colorView = d.createTextureView(color);
-		depth = d.createTexture(() -> "nitrogenium far depth", use, TextureFormat.DEPTH32, w * k, h * k, 1, 1);
-		depthView = d.createTextureView(depth);
-		done = d.createTexture(() -> "nitrogenium far picture", use, TextureFormat.RGBA8, w, h, 1, 1);
-		doneView = d.createTextureView(done);
+		color = Pic.color("far color", w * k, h * k, 1);
+		depth = Pic.depth("far depth", w * k, h * k);
+		done = Pic.color("far picture", w, h, 1);
+		done.show(id);
 		if (shadowDepth == null && !phone() && !disc) {
-			shadowColor = d.createTexture(() -> "nitrogenium far shadow color", use, TextureFormat.RGBA8, SHADOW, SHADOW, 1, 1);
-			shadowColorView = d.createTextureView(shadowColor);
-			shadowDepth = d.createTexture(() -> "nitrogenium far shadow depth", use, TextureFormat.DEPTH32, SHADOW, SHADOW, 1, 1);
-			shadowDepthView = d.createTextureView(shadowDepth);
+			shadowColor = Pic.color("far shadow color", SHADOW, SHADOW, 1);
+			shadowDepth = Pic.depth("far shadow depth", SHADOW, SHADOW);
 		}
-		if (picture == null) {
-			picture = new Picture();
-			picture.set(done, doneView);
-			net.minecraft.client.Minecraft.getInstance().getTextureManager().register(id, picture);
-		}
-		picture.set(done, doneView);
 	}
 
 	/** Four points for one where there is power for it: the edges of far blocks would crawl otherwise. */
@@ -154,24 +109,16 @@ final class FarView {
 	}
 
 	private void freeTargets() {
-		for (GpuTextureView v : new GpuTextureView[]{colorView, depthView, doneView}) if (v != null) v.close();
-		for (GpuTexture t : new GpuTexture[]{color, depth, done}) if (t != null) t.close();
+		for (Pic p : new Pic[]{color, depth, done}) if (p != null) p.close();
 		color = depth = done = null;
-		colorView = depthView = doneView = null;
 		width = height = 0;
 	}
 
 	/** The map has been closed: what it drew with is given back, a part of the meshes too. */
 	void close() {
 		freeTargets();
-		for (GpuTextureView v : new GpuTextureView[]{shadowColorView, shadowDepthView}) if (v != null) v.close();
-		for (GpuTexture t : new GpuTexture[]{shadowColor, shadowDepth}) if (t != null) t.close();
+		for (Pic p : new Pic[]{shadowColor, shadowDepth}) if (p != null) p.close();
 		shadowColor = shadowDepth = null;
-		shadowColorView = shadowDepthView = null;
-		if (picture != null) {
-			net.minecraft.client.Minecraft.getInstance().getTextureManager().release(id);
-			picture = null;
-		}
 		if (!disc && !FarWorld.wanted()) Nodes.thin(phone() ? 16L << 20 : 64L << 20);
 	}
 
@@ -195,7 +142,7 @@ final class FarView {
 	/** @param quiet only gets things ready: what is missing is made, nothing is drawn */
 	boolean draw(Far.World w, Eye e, int w0, int h0, Vector3f sun, float[] light, double tx, double ty, double tz, float reach, boolean quiet) {
 		if (!w.ready()) return false;
-		if (ground == null) pipelines();
+		if (ground == null) paints();
 		targets(w0, h0);
 		int k = scale(w0, h0);
 		float tan = (float) Math.tan(Math.toRadians(e.fov) / 2), near = e.near;
@@ -241,36 +188,32 @@ final class FarView {
 		u.putFloat(tan * w0 / h0).putFloat(tan).putFloat(w0 * k).putFloat(h0 * k);
 		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f).putFloat(reach).putFloat(side * 2f / SHADOW).putFloat(k);
 		tiles.end(e.x, e.y, e.z);
-		CommandEncoder c = RenderSystem.getDevice().createCommandEncoder();
-		GpuTextureView atlas = Pictures.view();
+		Pic atlas = Pictures.view();
 
 		if (shadows) {
-			try (RenderPass p = c.createRenderPass(() -> "nitrogenium far shadows", shadowColorView, OptionalInt.empty(), shadowDepthView, OptionalDouble.of(1.0))) {
-				p.setPipeline(shade);
-				tiles.bind(p);
+			try (Pass p = Pass.into("far shadows", shadowColor, false, shadowDepth, true)) {
+				p.paint(shade);
+				tiles.view(p);
 				tiles.draw(p, Tiles.SOLID, 2, 1e9f, false, 0, 0, 0);
 			}
 		}
-		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-		var small = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, true);
-		try (RenderPass p = c.createRenderPass(() -> "nitrogenium far", colorView, OptionalInt.of(0), depthView, OptionalDouble.of(1.0))) {
+		try (Pass p = Pass.into("far", color, true, depth, true)) {
 			for (int i = 0; i < 6; i++) {
 				if (i == 4 && look.things == 0) continue;
-				p.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? model : i == 3 ? leaves : i == 4 ? thin : water);
-				tiles.bind(p);
-				if (i == 2) p.bindTexture("Atlas", FarWorld.blocks(net.minecraft.client.Minecraft.getInstance()), small);
-				else p.bindTexture("Pictures", atlas, small);
-				p.bindTexture("Shadows", shadowDepthView != null ? shadowDepthView : atlas, nearest);
-				p.bindTexture("Near", atlas, small);
+				p.paint(i == 0 ? ground : i == 1 ? holes : i == 2 ? model : i == 3 ? leaves : i == 4 ? thin : water);
+				tiles.view(p);
+				p.picture(i == 2 ? "Atlas" : "Pictures", i == 2 ? Pic.blocks() : atlas, Pass.Read.SMALL);
+				p.picture("Shadows", shadowDepth != null ? shadowDepth : atlas, Pass.Read.POINT);
+				p.picture("Near", atlas, Pass.Read.SMALL);
 				tiles.draw(p, FarWorld.KINDS[i], i < 2 ? i : 2, i == 4 ? look.thin : 1e9f, true, e.x, e.y, e.z, i == 2 || i == 3 ? look.things | Shell.SHAPES : look.things);
 			}
 		}
-		try (RenderPass p = c.createRenderPass(() -> "nitrogenium far finish", doneView, OptionalInt.empty())) {
-			p.setPipeline(disc ? round : finish);
-			p.setUniform("FarView", tiles.view());
-			p.bindTexture("Color", colorView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-			p.bindTexture("Depth", depthView, nearest);
-			p.draw(0, 3);
+		try (Pass p = Pass.into("far finish", done, false, null, false)) {
+			p.paint(disc ? round : finish);
+			tiles.view(p);
+			p.picture("Color", color, Pass.Read.SOFT);
+			p.picture("Depth", depth, Pass.Read.POINT);
+			p.all();
 		}
 		return true;
 	}

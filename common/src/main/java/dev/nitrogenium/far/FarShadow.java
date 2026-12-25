@@ -1,9 +1,7 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.opengl.GlBuffer;
-import com.mojang.blaze3d.opengl.GlTexture;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.gfx.Buf;
 import dev.nitrogenium.render.post.GlProgram;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -55,7 +53,7 @@ public final class FarShadow {
 		GL20.glEnableVertexAttribArray(1);
 		boolean things = !Far.android() && NitrogeniumConfig.get().farPlants != NitrogeniumConfig.FarPlants.OFF && Pictures.view() != null, pictures = Pictures.view() != null;
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
-		if (pictures) GL11.glBindTexture(GL11.GL_TEXTURE_2D, ((GlTexture) Pictures.view().texture()).glId());
+		if (pictures) GL11.glBindTexture(GL11.GL_TEXTURE_2D, Pictures.view().gl());
 		program.set("Real", 0);
 		for (Nodes.Node n : FIELDS) {
 			double s = Field.N << n.level;
@@ -90,7 +88,7 @@ public final class FarShadow {
 				GL20.glEnableVertexAttribArray(2);
 			}
 			program.set("Corner", x0, (float) -y, z0, 1);
-			GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlBuffer) n.model).handle);
+			GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, n.model.gl());
 			GL20.glVertexAttribPointer(2, 2, GL11.GL_FLOAT, false, 20, 0L);
 			GL30.glVertexAttribIPointer(0, 2, GL11.GL_SHORT, 20, 8L);
 			GL30.glVertexAttribIPointer(1, 2, GL11.GL_SHORT, 20, 12L);
@@ -106,8 +104,8 @@ public final class FarShadow {
 		GL11.glDrawElements(GL11.GL_TRIANGLES, quads * 6, GL11.GL_UNSIGNED_INT, from * 24L);
 	}
 
-	private static void attributes(GpuBuffer b) {
-		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, ((GlBuffer) b).handle);
+	private static void attributes(Buf b) {
+		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, b.gl());
 		GL30.glVertexAttribIPointer(0, 2, GL11.GL_SHORT, 12, 0L);
 		GL30.glVertexAttribIPointer(1, 2, GL11.GL_SHORT, 12, 4L);
 	}

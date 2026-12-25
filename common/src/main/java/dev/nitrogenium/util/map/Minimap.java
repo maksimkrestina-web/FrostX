@@ -6,11 +6,11 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.far.FarDisc;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.hud.HudLayout;
+import dev.nitrogenium.util.Ui;
 import dev.nitrogenium.util.hud.CompassBar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AgeableMob;
@@ -72,7 +72,7 @@ public final class Minimap {
 		if (!NitrogeniumConfig.get().minimap || failed || client.level == null || client.player == null) return;
 		try {
 			if (texture == null) {
-				texture = new DynamicTexture(() -> "nitrogenium minimap", SIZE, SIZE, false);
+				texture = Ui.texture("minimap", SIZE, SIZE);
 				client.getTextureManager().register(ID, texture);
 			}
 			NativeImage img = texture.getPixels();
@@ -177,15 +177,14 @@ public final class Minimap {
 		}
 
 		MapArt.drawFrame(c, false);
-		var m = c.pose();
-		if (solid) c.blit(model, PAD, PAD, PAD + size, PAD + size, 0f, 1f, 1f, 0f);
+		if (solid) Ui.drawn(c, model, PAD, PAD, size, size);
 		else {
-			m.pushMatrix();
-			m.translate(cx, cy);
-			if (rotate) m.rotate(ang);
-			m.translate(gx - cx, gz - cy);
-			c.blit(RenderPipelines.GUI_TEXTURED, ID, PAD, PAD, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE);
-			m.popMatrix();
+			Ui.push(c);
+			Ui.move(c, cx, cy);
+			if (rotate) Ui.turn(c, ang);
+			Ui.move(c, gx - cx, gz - cy);
+			Ui.picture(c, ID, PAD, PAD, size, size, SIZE, SIZE);
+			Ui.pop(c);
 		}
 
 		// the block under the middle of the map
@@ -251,11 +250,11 @@ public final class Minimap {
 			sx = cx + SPOT[0] * radius;
 			sz = cy + SPOT[1] * radius;
 		}
-		m.pushMatrix();
-		m.translate(sx, sz);
-		if (!rotate) m.rotate((float) Math.toRadians(yaw + 180f));
+		Ui.push(c);
+		Ui.move(c, sx, sz);
+		if (!rotate) Ui.turn(c, (float) Math.toRadians(yaw + 180f));
 		MapArt.sprite(c, MapArt.ARROW, -MapArt.ARROW[1] / 2, -MapArt.ARROW[1] / 2, dev.nitrogenium.egg.Eggs.arrow(0xFFFFFFFF));
-		m.popMatrix();
+		Ui.pop(c);
 
 		// coordinates under the map
 		var p = client.player.blockPosition();
@@ -270,7 +269,7 @@ public final class Minimap {
 		int pillX = (box - pillW) / 2, pillY = box - 2;
 		CryoTheme.tag(c, pillX, pillY, pillW, 12, HudLayout.bg(0xE60A0F16));
 		c.fill(pillX + 3, pillY, pillX + pillW - 3, pillY + 1, 0x33FFFFFF);
-		c.drawString(tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
+		Ui.text(c, tr, coordsText, (box - coordsW) / 2, pillY + 2, CryoTheme.TEXT, false);
 		HudLayout.end(c);
 	}
 
@@ -280,7 +279,7 @@ public final class Minimap {
 		int x = Math.round(cx + (dx * cos - dz * sin) * r), y = Math.round(cy + (dx * sin + dz * cos) * r);
 		MapArt.spriteCentered(c, MapArt.BADGE, x, y, badge);
 		int w = tr.width(s);
-		c.drawString(tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
+		Ui.text(c, tr, s, x - w / 2 + (w % 2 == 0 ? 0 : 1), y - 3, text, false);
 	}
 
 	/** Leaving the world: the next one is composed from scratch (the tile cache is cleared too). */

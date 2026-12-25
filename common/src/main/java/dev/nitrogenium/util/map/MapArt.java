@@ -3,9 +3,9 @@ package dev.nitrogenium.util.map;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.gui.hud.HudLayout;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
@@ -50,11 +50,11 @@ final class MapArt {
 		if (spriteTex != null && s == spriteS) return true;
 		try {
 			int w = ATLAS_W * s, h = ATLAS_H * s;
-			DynamicTexture tex = new DynamicTexture(() -> "nitrogenium map sprites", w, h, false);
+			DynamicTexture tex = Ui.texture("map sprites", w, h);
 			NativeImage img = tex.getPixels();
 			if (img == null) return false;
 			for (int y = 0; y < h; y++) {
-				for (int x = 0; x < w; x++) img.setPixel(x, y, spritePixel((x + 0.5f) / s, (y + 0.5f) / s, 1f / s));
+				for (int x = 0; x < w; x++) Ui.put(img, x, y, spritePixel((x + 0.5f) / s, (y + 0.5f) / s, 1f / s));
 			}
 			tex.upload();
 			client.getTextureManager().register(SPRITES, tex);
@@ -72,8 +72,7 @@ final class MapArt {
 	/** Draws a sprite cell with its top-left at (x, y) GUI pixels, tinted by {@code color}. */
 	static void sprite(GuiGraphics c, int[] cell, int x, int y, int color) {
 		int s = spriteS;
-		c.blit(RenderPipelines.GUI_TEXTURED, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1],
-				cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
+		Ui.part(c, SPRITES, x, y, cell[0] * s, 0f, cell[1], cell[1], cell[1] * s, cell[1] * s, ATLAS_W * s, ATLAS_H * s, color);
 	}
 
 	/** Same, centred on (x, y). */
@@ -154,7 +153,7 @@ final class MapArt {
 		if (frameTex != null && box == frameBox && s == frameS && bg == frameBg) return true;
 		try {
 			int b = box * s;
-			DynamicTexture tex = new DynamicTexture(() -> "nitrogenium minimap frame", b * 2, b, false);
+			DynamicTexture tex = Ui.texture("minimap frame", b * 2, b);
 			NativeImage img = tex.getPixels();
 			if (img == null) return false;
 			float c = (pad + size / 2f) * s, r = size / 2f * s, one = s;
@@ -168,7 +167,7 @@ final class MapArt {
 					float sh = 1f - smooth(r - 2f * one, r + 4.5f * one, ds);
 					int under = alpha(0xFF000000, 0.5f * sh);
 					under = over(under, alpha(bg, aa(r + 0.6f * one - d)));
-					img.setPixel(x, y, under);
+					Ui.put(img, x, y, under);
 					// over: inner vignette, inner highlight, glass rim with a light top, dark hairline outside
 					int top = 0;
 					if (d < r) {
@@ -180,7 +179,7 @@ final class MapArt {
 					int rim = 0xFF000000 | MapPainter.mix(0xE0F7FF, 0x2C7FB8, t);
 					top = over(top, alpha(rim, band(d, r - 1.2f * one, r + 0.9f * one)));
 					top = over(top, alpha(0xFF02060C, 0.7f * band(d, r + 0.9f * one, r + 1.8f * one)));
-					img.setPixel(b + x, y, top);
+					Ui.put(img, b + x, y, top);
 				}
 			}
 			tex.upload();
@@ -202,7 +201,7 @@ final class MapArt {
 
 	static void drawFrame(GuiGraphics c, boolean overLayer) {
 		int box = frameBox, b = box * frameS;
-		c.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH);
+		Ui.part(c, FRAME, 0, 0, overLayer ? b : 0f, 0f, box, box, b, b, frameW, frameH, 0xFFFFFFFF);
 	}
 
 	// ---------------------------------------------------------------- helpers

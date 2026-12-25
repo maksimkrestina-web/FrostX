@@ -132,7 +132,6 @@ public final class Card {
 		long now = System.nanoTime();
 		float dt = last == 0 ? 0f : Math.min(0.1f, (now - last) / 1e9f);
 		last = now;
-		if (HudLayout.editing) wanted = !isEmpty();
 		there = CryoTheme.approach(there, wanted ? 1f : 0f, wanted ? 14f : 20f, dt);
 		if (there < 0.02f) {
 			wide = 0f;

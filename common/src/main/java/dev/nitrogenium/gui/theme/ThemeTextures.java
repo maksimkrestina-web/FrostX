@@ -2,6 +2,7 @@ package dev.nitrogenium.gui.theme;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.Nitrogenium;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.ReloadableTexture;
@@ -89,12 +90,12 @@ public final class ThemeTextures {
 	private static int[] read(NativeImage image) {
 		int w = image.getWidth(), h = image.getHeight();
 		int[] p = new int[w * h];
-		for (int i = 0; i < p.length; i++) p[i] = image.getPixel(i % w, i / w);
+		for (int i = 0; i < p.length; i++) p[i] = Ui.get(image, i % w, i / w);
 		return p;
 	}
 
 	private static void write(NativeImage image, int[] p) {
 		int w = image.getWidth();
-		for (int i = 0; i < p.length; i++) image.setPixel(i % w, i / w, p[i]);
+		for (int i = 0; i < p.length; i++) Ui.put(image, i % w, i / w, p[i]);
 	}
 }

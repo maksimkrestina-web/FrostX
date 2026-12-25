@@ -162,7 +162,7 @@ public final class HudEditorScreen extends Screen {
 			int dark = CryoTheme.OBSIDIAN & 0xffffff;
 			c.fillGradient(0, height - 84, width, height - 64, dark, 0xD8000000 | dark);
 			c.fill(0, height - 64, width, height, 0xD8000000 | dark);
-			c.drawCenteredString(font, Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none"), width / 2, height - 60, CryoTheme.TEXT_DIM);
+			Ui.centered(c, font, Component.translatable(any ? "nitrogenium.editor.hint" : "nitrogenium.editor.none"), width / 2, height - 60, CryoTheme.TEXT_DIM);
 			number(c, sizeX, Glyph.SEARCH, cfg().hudScale);
 			number(c, clearX, Glyph.BULB, cfg().hudOpacity);
 		}

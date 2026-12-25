@@ -2,6 +2,7 @@ package dev.nitrogenium.util;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -66,6 +68,23 @@ public final class Ui {
 		c.drawString(font, text, x, y, color, shadow);
 	}
 
+	public static void text(GuiGraphics c, Font font, Component text, int x, int y, int color) {
+		text(c, font, text, x, y, color, true);
+	}
+
+	public static void text(GuiGraphics c, Font font, String text, int x, int y, int color) {
+		text(c, font, text, x, y, color, true);
+	}
+
+	/** With its middle at x. */
+	public static void centered(GuiGraphics c, Font font, Component text, int x, int y, int color) {
+		text(c, font, text, x - font.width(text) / 2, y, color, true);
+	}
+
+	public static void centered(GuiGraphics c, Font font, String text, int x, int y, int color) {
+		text(c, font, text, x - font.width(text) / 2, y, color, true);
+	}
+
 	public static void item(GuiGraphics c, ItemStack stack, int x, int y) {
 		c.renderItem(stack, x, y);
 	}
@@ -82,7 +101,35 @@ public final class Ui {
 
 	/** A whole texture of its own into a place. */
 	public static void picture(GuiGraphics c, Identifier id, int x, int y, int w, int h, int tw, int th) {
-		c.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, h, tw, th, tw, th);
+		part(c, id, x, y, 0f, 0f, w, h, tw, th, tw, th, 0xFFFFFFFF);
+	}
+
+	/** A part of a texture, from (u, v) on and pw by ph large, in a colour. */
+	public static void part(GuiGraphics c, Identifier id, int x, int y, float u, float v, int w, int h, int pw, int ph, int tw, int th, int color) {
+		c.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, pw, ph, tw, th, color);
+	}
+
+	/** A whole texture that has been drawn into: its first row is the lowest. */
+	public static void drawn(GuiGraphics c, Identifier id, int x, int y, int w, int h) {
+		c.blit(id, x, y, x + w, y + h, 0f, 1f, 1f, 0f);
+	}
+
+	/** An empty picture to paint in. */
+	public static DynamicTexture texture(String name, int w, int h) {
+		return new DynamicTexture(() -> "nitrogenium " + name, w, h, false);
+	}
+
+	public static DynamicTexture texture(String name, NativeImage image) {
+		return new DynamicTexture(() -> "nitrogenium " + name, image);
+	}
+
+	/** One point, as 0xAARRGGBB. */
+	public static void put(NativeImage image, int x, int y, int color) {
+		image.setPixel(x, y, color);
+	}
+
+	public static int get(NativeImage image, int x, int y) {
+		return image.getPixel(x, y);
 	}
 
 	public static Identifier id(String path) {

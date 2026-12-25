@@ -5,6 +5,7 @@ import dev.nitrogenium.far.Far;
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.render.light.LightSettings;
 import dev.nitrogenium.render.light.Lighting;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
@@ -188,8 +189,8 @@ public final class Eggs {
 		if (Lighting.shown() != LightSettings.Look.NIGHTCAM || !NitrogeniumConfig.get().shaders.enabled || client.screen != null) return;
 		int x = 10, y = c.guiHeight() - 40, green = 0xD0B8FFC4;
 		if (System.currentTimeMillis() / 700 % 2 == 0) c.fill(x, y + 1, x + 6, y + 7, 0xE0FF4040);
-		c.drawString(client.font, "REC", x + 10, y, green, false);
-		c.drawString(client.font, CLOCK.format(LocalDateTime.now()), x, y + 11, green, false);
+		Ui.text(c, client.font, "REC", x + 10, y, green, false);
+		Ui.text(c, client.font, CLOCK.format(LocalDateTime.now()), x, y + 11, green, false);
 		int w = c.guiWidth() - 6, h = c.guiHeight() - 6, l = 16;
 		int dim = CryoTheme.withAlpha(green, 0.55f);
 		c.fill(6, 6, 6 + l, 7, dim);

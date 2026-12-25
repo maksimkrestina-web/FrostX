@@ -3,6 +3,7 @@ package dev.nitrogenium.far;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gui.cryo.CryoButton;
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.util.Ui;
 import dev.nitrogenium.util.map.FullMapScreen;
 import dev.nitrogenium.util.map.MapMarks;
 import dev.nitrogenium.util.map.WaypointKeys;
@@ -233,7 +234,7 @@ public final class FarScreen extends Screen {
 		int alpha = Math.round(255 * FarView.step(0f, 0.12f, flight));
 		if (alpha > 0) {
 			c.fillGradient(0, 0, width, height, sky[0] & 0xFFFFFF | alpha << 24, sky[1] & 0xFFFFFF | alpha << 24);
-			if (drawn) c.blit(FarView.MAP.id, 0, 0, width, height, 0f, 1f, 1f, 0f);
+			if (drawn) Ui.drawn(c, FarView.MAP.id, 0, 0, width, height);
 		}
 		float over = FarView.step(0.75f, 1f, flight);
 		for (var w0 : children()) if (w0 instanceof net.minecraft.client.gui.components.AbstractWidget b) b.visible = over > 0.3f;
@@ -245,13 +246,13 @@ public final class FarScreen extends Screen {
 		int py = height - 16;
 		if (!text.isEmpty()) {
 			CryoTheme.tag(c, 6, py, font.width(text) + 12, 12, 0xC00A0F16);
-			c.drawString(font, text, 12, py + 2, CryoTheme.TEXT, false);
+			Ui.text(c, font, text, 12, py + 2, CryoTheme.TEXT, false);
 		}
 		if (started) {
 			String hint = CryoTheme.fit(font, Component.translatable("nitrogenium.map3d.hint").getString(), Math.max(0, width - 190));
 			int hw = font.width(hint);
 			CryoTheme.tag(c, width - hw - 18, py, hw + 12, 12, 0x900A0F16);
-			c.drawString(font, hint, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
+			Ui.text(c, font, hint, width - hw - 12, py + 2, CryoTheme.TEXT_DIM, false);
 		}
 	}
 
@@ -278,7 +279,7 @@ public final class FarScreen extends Screen {
 			MapMarks.pin(c, sx, sy, w.color & 0xFFFFFF | white & 0xFF000000, white);
 			int tw = font.width(w.name);
 			CryoTheme.tag(c, sx - tw / 2 - 4, sy + 6, tw + 8, 11, 0xB80A0F16);
-			c.drawString(font, w.name, sx - tw / 2, sy + 8, CryoTheme.TEXT, false);
+			Ui.text(c, font, w.name, sx - tw / 2, sy + 8, CryoTheme.TEXT, false);
 		}
 		double a = Math.toRadians(player.getYRot()), ahead = Math.max(1, distance * 0.03);
 		double px = player.getX(), py = player.getY() + 1, pz = player.getZ();

@@ -2,6 +2,7 @@ package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.textures.GpuSampler;
 import dev.nitrogenium.far.FarWorld;
+import dev.nitrogenium.gfx.Pass;
 import dev.nitrogenium.render.light.EntityCapture;
 import dev.nitrogenium.render.light.Lighting;
 import dev.nitrogenium.terrain.Terrain;
@@ -21,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChunkSectionsToRenderMixin {
 	@Inject(method = "renderGroup", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$draw(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
-		FarWorld.sampler(sampler);
+		Pass.blocks(sampler);
 		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
 			EntityCapture.end();
 			Lighting.solidDone();

@@ -1,6 +1,7 @@
 package dev.nitrogenium.gui.hud;
 
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -92,15 +93,14 @@ public final class HudLayout {
 		r[2] = pw;
 		r[3] = ph;
 		SEEN[panel.ordinal()] = frame;
-		var m = c.pose();
-		m.pushMatrix();
-		m.translate(x, y);
-		m.scale(s, s);
+		Ui.push(c);
+		Ui.move(c, x, y);
+		Ui.grow(c, s, s);
 		return r; // x, y, width, height: shared per panel, read-only for callers (no array per frame)
 	}
 
 	public static void end(GuiGraphics c) {
-		c.pose().popMatrix();
+		Ui.pop(c);
 	}
 
 	public static boolean isCustom(Panel panel) {

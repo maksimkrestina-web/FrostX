@@ -1,9 +1,8 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.gfx.Buf;
 import dev.nitrogenium.mesh.Swatch;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.joml.FrustumIntersection;
@@ -46,7 +45,7 @@ final class Nodes {
 
 	static final class Node {
 		final int level, x, z;
-		GpuBuffer solid, water, thin, model;
+		Buf solid, water, thin, model;
 		int solidCount, waterCount, thinCount, modelCount, bytes;
 		/** Quads of {@link #thin} and of {@link #model} that are plants, they come first; what it was made with ({@link Shell#PLANTS}...). */
 		int plantCount, modelPlants, made;
@@ -85,7 +84,7 @@ final class Nodes {
 		}
 
 		void free() {
-			for (GpuBuffer b : new GpuBuffer[]{solid, water, thin, model}) if (b != null) b.close();
+			for (Buf b : new Buf[]{solid, water, thin, model}) if (b != null) b.close();
 			solid = water = thin = model = null;
 			solidCount = waterCount = thinCount = modelCount = plantCount = modelPlants = 0;
 		}
@@ -521,12 +520,12 @@ final class Nodes {
 		return any;
 	}
 
-	private static GpuBuffer buffer(int[] data) {
+	private static Buf buffer(int[] data) {
 		if (data.length == 0) return null;
 		ByteBuffer b = MemoryUtil.memAlloc(data.length * 4);
 		try {
 			b.asIntBuffer().put(data);
-			return RenderSystem.getDevice().createBuffer(() -> "nitrogenium far", GpuBuffer.USAGE_VERTEX, b);
+			return Buf.shapes("far", b);
 		} finally {
 			MemoryUtil.memFree(b);
 		}

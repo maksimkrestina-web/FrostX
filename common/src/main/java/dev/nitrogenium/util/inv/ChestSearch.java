@@ -26,6 +26,8 @@ public final class ChestSearch {
 	private static EditBox field;
 	private static AbstractContainerScreen<?> window;
 	private static String words = "";
+	/** The field was shown or hidden: who gets the keys is decided when the click is over, for the window gives them to the button. */
+	private static boolean focus;
 
 	private ChestSearch() {
 	}
@@ -64,6 +66,11 @@ public final class ChestSearch {
 	}
 
 	private static void frame(GuiGraphics c) {
+		if (focus && field != null && window != null) {
+			focus = false;
+			window.setFocused(field.visible ? field : null);
+			field.setFocused(field.visible);
+		}
 		if (field == null || !field.visible) return;
 		CryoTheme.glass(c, field.getX() - 4, field.getY() - 4, field.getWidth() + 8, 15, CryoTheme.PANEL, field.isFocused() ? CryoTheme.BORDER_HI : CryoTheme.BORDER);
 	}
@@ -74,8 +81,7 @@ public final class ChestSearch {
 		boolean on = !field.visible;
 		field.visible = field.active = on;
 		field.setValue("");
-		if (window != null) window.setFocused(on ? field : null);
-		field.setFocused(on);
+		focus = true;
 		return on;
 	}
 

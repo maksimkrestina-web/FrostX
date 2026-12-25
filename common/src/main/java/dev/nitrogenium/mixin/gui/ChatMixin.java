@@ -2,6 +2,7 @@ package dev.nitrogenium.mixin.gui;
 
 import dev.nitrogenium.gui.cryo.CryoTheme;
 import dev.nitrogenium.gui.theme.Theme;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,14 +37,14 @@ public abstract class ChatMixin {
 		float t = (System.nanoTime() - nitrogenium$came) / 1e6f / SLIDE;
 		nitrogenium$moved = Theme.chat() && Theme.smooth() && t < 1f && chatScrollbarPos == 0;
 		if (!nitrogenium$moved) return;
-		g.pose().pushMatrix();
-		g.pose().translate(0f, 9f * (1f - CryoTheme.easeOutCubic(t)));
+		Ui.push(g);
+		Ui.move(g, 0f, 9f * (1f - CryoTheme.easeOutCubic(t)));
 	}
 
 	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("RETURN"))
 	private void nitrogenium$end(GuiGraphics g, Font font, int ticks, int mouseX, int mouseY, boolean open, boolean click, CallbackInfo ci) {
 		Theme.inChat = false;
-		if (nitrogenium$moved) g.pose().popMatrix();
+		if (nitrogenium$moved) Ui.pop(g);
 		nitrogenium$moved = false;
 	}
 }

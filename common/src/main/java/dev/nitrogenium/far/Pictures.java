@@ -1,10 +1,6 @@
 package dev.nitrogenium.far;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import dev.nitrogenium.gfx.Pic;
 import dev.nitrogenium.mesh.Swatch;
 import org.lwjgl.system.MemoryUtil;
 
@@ -20,8 +16,7 @@ final class Pictures {
 	private static final int SIZE = Swatch.SIZE;
 
 	private static final ArrayDeque<Swatch> NEW = new ArrayDeque<>();
-	private static GpuTexture texture;
-	private static GpuTextureView view;
+	private static Pic picture;
 	private static ByteBuffer bytes;
 
 	private Pictures() {
@@ -34,10 +29,9 @@ final class Pictures {
 	}
 
 	/** Render thread, outside a pass. */
-	static GpuTextureView view() {
-		if (texture == null) {
-			texture = RenderSystem.getDevice().createTexture(() -> "nitrogenium far pictures", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, ROW * SIZE, ROW * SIZE, 1, MIPS);
-			view = RenderSystem.getDevice().createTextureView(texture);
+	static Pic view() {
+		if (picture == null) {
+			picture = Pic.color("far pictures", ROW * SIZE, ROW * SIZE, MIPS);
 			bytes = MemoryUtil.memAlloc(SIZE * SIZE * 4);
 		}
 		for (Swatch s; (s = NEW.poll()) != null; ) {
@@ -47,16 +41,16 @@ final class Pictures {
 			}
 			s.pictures = null;
 		}
-		return view;
+		return picture;
 	}
 
-	private static void upload(int x, int y, int[][] picture) {
+	private static void upload(int x, int y, int[][] mips) {
 		for (int mip = 0, size = SIZE; mip < MIPS; mip++, size >>= 1) {
-			int[] p = picture[mip];
+			int[] p = mips[mip];
 			bytes.clear();
 			for (int i = 0; i < size * size; i++) bytes.put((byte) (p[i] >> 16)).put((byte) (p[i] >> 8)).put((byte) p[i]).put((byte) (p[i] >>> 24));
 			bytes.flip();
-			RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, bytes, NativeImage.Format.RGBA, mip, 0, x * size, y * size, size, size);
+			picture.write(bytes, mip, x * size, y * size, size, size);
 		}
 	}
 }
