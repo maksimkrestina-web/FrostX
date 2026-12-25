@@ -116,7 +116,7 @@ public final class NitrogeniumConfig {
 	public long lastSeen, lastJerk;
 	/** The minimap as a model seen from above at a slant, and how steeply, in degrees. */
 	public boolean minimap3d = false;
-	public int minimapTilt = 52;
+	public int minimapTilt = 46;
 	/** Waypoint markers in the world and on the minimap. */
 	public boolean waypoints = true;
 	/** Adds a waypoint where the player dies. */

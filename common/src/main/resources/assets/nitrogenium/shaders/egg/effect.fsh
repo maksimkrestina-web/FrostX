@@ -54,7 +54,7 @@ void main() {
         c = texture(Picture, uv).rgb;
         float s = smoothstep(0.0, 1.0, t) * smoothstep(0.0, 1.6, left), d = at.y - Where.x;
         float glow = exp(-abs(d) * (d > 0.0 ? 9.0 : 16.0)) * (0.65 + 0.35 * exp(-pow((at.x - 0.5) * 3.0, 2.0)));
-        c = 1.0 - (1.0 - c) * (1.0 - vec3(0.10, 0.62, 0.26) * glow * s * 0.75);
+        c = mix(c, vec3(0.16, 0.92, 0.44) * (0.55 + 0.6 * luma(c)), glow * s * 0.72);
     }
     color = vec4(c, 1.0);
 }
