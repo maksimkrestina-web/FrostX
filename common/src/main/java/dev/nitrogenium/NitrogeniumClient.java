@@ -159,6 +159,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.Reminders.onTick(client);
 		dev.nitrogenium.far.Far.onTick(client);
 		dev.nitrogenium.egg.Eggs.onTick(client);
+		dev.nitrogenium.cpu.threading.SmartThreads.onTick(client);
 		dev.nitrogenium.core.Faults.onTick(client);
 		dev.nitrogenium.util.DangerAlerts.onTick(client);
 		dev.nitrogenium.util.tool.AutoTool.onTick(client);

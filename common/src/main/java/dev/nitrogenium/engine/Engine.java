@@ -388,6 +388,16 @@ public final class Engine implements AutoCloseable {
 		if (told) host.installed(s, null);
 	}
 
+	/** Threads that may build at the same time. */
+	public void builders(int count) {
+		builders.limit(count);
+	}
+
+	/** Sections in the picture that are not there yet or are being made. */
+	public int missing() {
+		return (current == null ? 0 : current.missingCount) + inFlight;
+	}
+
 	/** Gives the workers something to do: what the player changed, what is in the picture, then the rest, each near to far. */
 	private void hand() {
 		for (int r = 0; r < grid.regions; r++) if (grid.regionDirty[r]) changed(r);

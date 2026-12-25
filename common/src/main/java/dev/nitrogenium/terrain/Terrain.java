@@ -10,7 +10,7 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.Faults;
 import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.core.detect.EnvironmentInfo;
-import dev.nitrogenium.cpu.threading.ThreadBudget;
+import dev.nitrogenium.cpu.threading.SmartThreads;
 import dev.nitrogenium.engine.Engine;
 import dev.nitrogenium.engine.Format;
 import dev.nitrogenium.far.FarWorld;
@@ -137,7 +137,7 @@ public final class Terrain {
 			o.sorted[i] = TerrainPass.LAYERS[i] == ChunkSectionLayer.TRANSLUCENT;
 			o.formats[i] = light || o.sorted[i] ? Format.WIDE : Format.NARROW;
 		}
-		o.threads = ThreadBudget.workerThreads(cfg, env);
+		o.threads = SmartThreads.builders(cfg, env);
 		NitrogeniumConfig.DrawWay way = DrawChoice.way();
 		o.indirect = way == NitrogeniumConfig.DrawWay.ALL;
 		o.single = way == NitrogeniumConfig.DrawWay.SINGLE;

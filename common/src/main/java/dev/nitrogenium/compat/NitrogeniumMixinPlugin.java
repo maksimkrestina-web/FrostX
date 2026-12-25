@@ -95,9 +95,9 @@ public final class NitrogeniumMixinPlugin implements IMixinConfigPlugin {
 		try {
 			if (!cfg.limitWorkerThreads || System.getProperty("max.bg.threads") != null) return;
 			dev.nitrogenium.core.detect.EnvironmentInfo env = dev.nitrogenium.core.detect.EnvironmentDetector.detectEarly();
-			int workers = dev.nitrogenium.cpu.threading.ThreadBudget.workerThreads(cfg, env);
+			int workers = dev.nitrogenium.cpu.threading.SmartThreads.pool(cfg, env);
 			System.setProperty("max.bg.threads", Integer.toString(workers));
-			Nitrogenium.LOGGER.info("[Nitrogenium] Worker threads: {} of {} cores ({} performance cores)", workers, env.cpuCores(), env.bigCores());
+			Nitrogenium.LOGGER.info("[Nitrogenium] Worker threads: at most {} of {} cores ({} performance cores)", workers, env.cpuCores(), env.bigCores());
 		} catch (Throwable t) {
 			Nitrogenium.LOGGER.warn("[Nitrogenium] Could not apply worker thread budget", t);
 		}

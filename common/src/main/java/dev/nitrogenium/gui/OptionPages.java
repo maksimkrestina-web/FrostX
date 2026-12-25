@@ -50,6 +50,12 @@ public final class OptionPages {
 		return dev.nitrogenium.gui.option.ConfigView.get();
 	}
 
+	/** What the threads are doing right now. */
+	private static Component threads() {
+		int[] n = dev.nitrogenium.cpu.threading.SmartThreads.now();
+		return n == null ? Component.empty() : Component.translatable("nitrogenium.status.threads" + n[0], n[1], n[2]);
+	}
+
 	/** Empty in normal mode; in companion mode says Sodium draws the world. */
 	private static Component sodiumStatus() {
 		return dev.nitrogenium.compat.Compat.SODIUM
@@ -462,6 +468,7 @@ public final class OptionPages {
 									: Component.literal(Integer.toString((int) Math.round(v))),
 							() -> cfg().chunkUpdateThreads, v -> cfg().chunkUpdateThreads = v,
 							Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)),
+					new BooleanOption("smart_threads", () -> cfg().smartThreads, v -> cfg().smartThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.MEDIUM)).withStatus(OptionPages::threads),
 					new BooleanOption("limit_worker_threads", () -> cfg().limitWorkerThreads,
 							v -> cfg().limitWorkerThreads = v, Impact.of(Level.MEDIUM, Target.CPU, Level.HIGH)));
 

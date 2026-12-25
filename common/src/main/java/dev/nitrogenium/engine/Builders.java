@@ -22,7 +22,9 @@ final class Builders implements AutoCloseable {
 	private final Host host;
 	private final Thread[] threads;
 	private final ReentrantLock lock = new ReentrantLock();
-	private final Condition work = lock.newCondition();
+	private final Condition work = lock.newCondition(), rest = lock.newCondition();
+	/** The first ones work, the others rest. */
+	private volatile int allowed;
 	private final ArrayDeque<Job> urgent = new ArrayDeque<>(), normal = new ArrayDeque<>();
 	private volatile boolean closed;
 	volatile Host.Camera camera = new Host.Camera(0, 0, 0);
@@ -33,8 +35,10 @@ final class Builders implements AutoCloseable {
 	Builders(Host host, int count, int priority) {
 		this.host = host;
 		threads = new Thread[count];
+		allowed = count;
 		for (int i = 0; i < count; i++) {
-			Thread t = threads[i] = new Thread(this::run, "Nitrogenium builder " + (i + 1));
+			int number = i;
+			Thread t = threads[i] = new Thread(() -> run(number), "Nitrogenium builder " + (i + 1));
 			t.setDaemon(true);
 			t.setPriority(priority);
 			t.start();
@@ -42,7 +46,21 @@ final class Builders implements AutoCloseable {
 	}
 
 	int count() {
-		return threads.length;
+		return Math.min(allowed, threads.length);
+	}
+
+	/** From now on that many work at the same time, at least one. */
+	void limit(int count) {
+		int n = Math.max(1, Math.min(threads.length, count));
+		if (n == allowed) return;
+		lock.lock();
+		try {
+			allowed = n;
+			rest.signalAll();
+			work.signalAll(); // those that no longer may go to rest: a call for work must not reach them
+		} finally {
+			lock.unlock();
+		}
 	}
 
 	void build(Mesh mesh, Object prepared) {
@@ -79,23 +97,33 @@ final class Builders implements AutoCloseable {
 		return b.toString().strip();
 	}
 
-	private void run() {
+	private void run(int number) {
+		// what a worker needs is not made before it is
+		lock.lock();
+		try {
+			while (number >= allowed && !closed) rest.await();
+			if (closed) return;
+		} catch (InterruptedException e) {
+			return;
+		} finally {
+			lock.unlock();
+		}
 		Host.Worker worker = host.worker();
 		try {
-			serve(worker, new Packer());
+			serve(number, worker, new Packer());
 		} finally {
 			worker.close();
 		}
 	}
 
-	private void serve(Host.Worker worker, Packer packer) {
+	private void serve(int number, Host.Worker worker, Packer packer) {
 		while (true) {
-			Job j;
+			Job j = null;
 			lock.lock();
 			try {
-				while ((j = urgent.poll()) == null && (j = normal.poll()) == null) {
+				while (number >= allowed || (j = urgent.poll()) == null && (j = normal.poll()) == null) {
 					if (closed) return;
-					work.await();
+					(number >= allowed ? rest : work).await();
 				}
 				if (closed) return;
 			} catch (InterruptedException e) {
@@ -130,6 +158,7 @@ final class Builders implements AutoCloseable {
 			urgent.clear();
 			normal.clear();
 			work.signalAll();
+			rest.signalAll();
 		} finally {
 			lock.unlock();
 		}

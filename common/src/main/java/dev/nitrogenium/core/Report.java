@@ -68,6 +68,7 @@ public final class Report {
 		s.append("Java ").append(System.getProperty("java.version")).append(", tuning ").append(JvmTuner.status()).append('\n');
 		s.append("World: ").append(DrawChoice.way()).append(DrawChoice.measured() ? " (measured)" : "").append(", ").append(Terrain.active() ? "engine " + Terrain.statistics() : "game")
 				.append(", distance ").append(client.options.getEffectiveRenderDistance()).append('\n');
+		s.append("Threads: ").append(dev.nitrogenium.cpu.threading.SmartThreads.state()).append('\n');
 		s.append("Far world: ").append(FarWorld.distance()).append(" chunks, ").append(FarWorld.state()).append("; remembered: ").append(Far.state()).append('\n');
 		if (Benchmark.farResult() != null) s.append(Benchmark.farResult());
 		String[] faults = Faults.ids();

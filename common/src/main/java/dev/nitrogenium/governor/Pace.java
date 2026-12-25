@@ -74,6 +74,11 @@ public final class Pace {
 		return 1000f / Math.max(10, fps);
 	}
 
+	/** Frames take clearly longer than they may, for whatever reason. */
+	public static boolean late(Minecraft client) {
+		return usual > target(client, NitrogeniumConfig.get()) * 1.2f;
+	}
+
 	/** Everything back at once, as before a measurement. */
 	public static void reset() {
 		steering.reset();

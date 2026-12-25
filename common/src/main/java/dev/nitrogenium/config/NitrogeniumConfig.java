@@ -137,6 +137,8 @@ public final class NitrogeniumConfig {
 	public boolean infoHudNether = true;
 	/** Cap Minecraft's background worker pool on phones (applies after restart). */
 	public boolean limitWorkerThreads = true;
+	/** Threads for making and building chunks follow what the player does. */
+	public boolean smartThreads = true;
 	/** Write tuned G1 garbage-collector flags into the launcher profile (Pojav-family launchers). */
 	public boolean jvmTuning = true;
 
