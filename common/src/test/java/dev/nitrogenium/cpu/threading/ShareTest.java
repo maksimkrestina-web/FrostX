@@ -24,11 +24,15 @@ class ShareTest {
 		assertEquals(3, s.building);
 		run(s, 4, 25, false, false, true, 40, true);
 		assertEquals(Share.Mode.RUSH, s.mode());
-		assertEquals(6, s.making + s.building);
-		assertTrue(s.making > s.building);
+		assertEquals(6, s.making);
+		assertEquals(2, s.building);
+		// a pause of a second in the work changes nothing
+		run(s, 4, 25, false, false, false, 40, true);
+		assertEquals(6, s.making);
+		assertEquals(2, s.building);
 		// frames suffer: not more than usual any longer, but not less either
 		run(s, 10, 25, false, true, true, 40, true);
-		assertEquals(4, s.making + s.building);
+		assertEquals(4, s.making);
 		run(s, 9, 0, false, false, true, 40, true);
 		assertEquals(Share.Mode.WALK, s.mode());
 	}

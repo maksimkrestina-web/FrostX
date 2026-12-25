@@ -28,7 +28,11 @@ public final class ThreadBudget {
 	private ThreadBudget() {
 	}
 
+	/** For measurements: this many instead of what suits the device, 0 for none. */
+	private static int forced;
+
 	public static int workerThreads(NitrogeniumConfig cfg, EnvironmentInfo env) {
+		if (forced > 0) return forced;
 		return compute(env.cpuCores(), env.bigCores(), env.android(), cfg.reservedCores, cfg.chunkUpdateThreads);
 	}
 
