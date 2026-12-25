@@ -44,11 +44,84 @@
 		[
 			"\\bgetChat\\(\\)\\.addMessage\\(",
 			"getChat().addClientSystemMessage("
+		],
+		[
+			"\\bvoid renderBackground\\(GuiGraphicsExtractor ",
+			"void extractBackground(GuiGraphicsExtractor "
+		],
+		[
+			"\\bvoid render\\(GuiGraphicsExtractor (\\w+), int mouseX, int mouseY, float delta\\)",
+			"void extractRenderState(GuiGraphicsExtractor \\1, int mouseX, int mouseY, float delta)"
+		],
+		[
+			"\\bsuper\\.render\\((\\w+), mouseX, mouseY, delta\\)",
+			"super.extractRenderState(\\1, mouseX, mouseY, delta)"
+		],
+		[
+			"\\bgetPos\\(\\)\\.([xz])\\b(?!\\()",
+			"getPos().\\1()"
+		],
+		[
+			"\\bnet\\.minecraft\\.client\\.GuiMessage\\b",
+			"net.minecraft.client.multiplayer.chat.GuiMessage"
+		],
+		[
+			"\\bfor \\(ItemStack (\\w+) : ([\\w.]+)\\.nonEmptyItems\\(\\)\\)",
+			"for (ItemStack \\1 : (Iterable<ItemStack>) \\2.nonEmptyItemCopyStream()::iterator)"
+		],
+		[
+			"\\bvoid renderImage\\(Font ",
+			"void extractImage(Font "
+		],
+		[
+			"\\.renderItemDecorations\\(",
+			".itemDecorations("
+		],
+		[
+			"\"renderItemHotbar\"",
+			"\"extractItemHotbar\""
+		],
+		[
+			"\"renderSelection\"",
+			"\"extractSelection\""
+		],
+		[
+			"\"renderEffects\"",
+			"\"extractEffects\""
+		],
+		[
+			"\"renderDefaultSprite\"",
+			"\"extractDefaultSprite\""
+		],
+		[
+			"\"drawProgressBar\"",
+			"\"extractProgressBar\""
+		],
+		[
+			"\"renderSlot\"",
+			"\"extractSlot\""
+		],
+		[
+			"\\blevel\\.getDayTime\\(\\)",
+			"level.getOverworldClockTime()"
+		],
+		[
+			"(?<!Client)\\bTooltipComponentCallback\\b",
+			"ClientTooltipComponentCallback"
+		],
+		[
+			"\\bScreenEvents\\.afterRender\\(",
+			"ScreenEvents.afterExtract("
+		],
+		[
+			"\\bScreenEvents\\.beforeRender\\(",
+			"ScreenEvents.beforeExtract("
 		]
 	],
 	"without": [
 		"src/main/java/dev/nitrogenium/mixin/client/FlipFrameMixin.java",
 		"src/main/java/dev/nitrogenium/mixin/client/FrameLoopMixin.java",
-		"src/main/java/dev/nitrogenium/mixin/render/shader/TaaJitterMixin.java"
+		"src/main/java/dev/nitrogenium/mixin/render/shader/TaaJitterMixin.java",
+		"src/main/java/dev/nitrogenium/mixin/render/terrain/SectionRenderDispatcherMixin.java"
 	]
 }

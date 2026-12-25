@@ -33,7 +33,7 @@ float lit(vec3 n) {
     for (int y = -1; y <= 2; y++) {
         for (int x = -1; x <= 2; x++) {
             vec2 w = vec2(x == -1 ? 1.0 - f.x : x == 2 ? f.x : 1.0, y == -1 ? 1.0 - f.y : y == 2 ? f.y : 1.0);
-            sum += w.x * w.y * step(p.z - 0.00004, texelFetch(Shadows, clamp(i + ivec2(x, y), ivec2(0), ivec2(size) - 1), 0).r);
+            sum += w.x * w.y * step(p.z - 0.00004, farOrder(texelFetch(Shadows, clamp(i + ivec2(x, y), ivec2(0), ivec2(size) - 1), 0).r));
         }
     }
     vec2 edge = smoothstep(vec2(0.5), vec2(0.42), abs(p.xy - 0.5));

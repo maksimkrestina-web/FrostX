@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -200,6 +201,21 @@ public final class Ui {
 
 	public static void sound(Minecraft client, Holder<SoundEvent> sound, float pitch) {
 		client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+	}
+
+	/** Not one of the interface's own sounds, and quieter. */
+	public static void sound(Minecraft client, SoundEvent sound, float pitch, float volume) {
+		client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+	}
+
+	// ---- buttons and fields
+
+	public static void show(AbstractWidget w, boolean on) {
+		w.visible = on;
+	}
+
+	public static boolean shown(AbstractWidget w) {
+		return w.visible;
 	}
 
 	/** Registers a key. */

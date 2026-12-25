@@ -22,7 +22,7 @@ void main() {
     vec2 from = at;
     if (c.a < 0.01) {
         // where two fields meet a point may stay empty: it takes after its neighbour
-        if (texelFetch(Depth, i, 0).r < 1.0) discard;
+        if (!farSky(texelFetch(Depth, i, 0).r)) discard;
         ivec2 x = ivec2(1, 0), y = ivec2(0, 1), o = there(i - x) && there(i + x) ? x : there(i - y) && there(i + y) ? y : ivec2(0);
         if (o == ivec2(0)) discard;
         c = texelFetch(Color, i + o, 0);
@@ -54,8 +54,6 @@ void main() {
 #endif
     // the last chunks of the game lie at the same place: a little nearer than they
     float z = p.z < SunLight.x * 1.6 + 48.0 ? p.z - (0.03 + p.z * p.z * 4.5e-6) : p.z;
-    float near = Sun.x, end = Sun.y;
-    z = max(z, near);
-    gl_FragDepth = min(((end + near) / (end - near) - 2.0 * end * near / ((end - near) * z)) * 0.5 + 0.5, 0.9999999);
+    gl_FragDepth = farLast(farD(max(z, Sun.x), Sun.x, Sun.y));
     color = c;
 }

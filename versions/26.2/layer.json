@@ -2,7 +2,7 @@
 	"parent": "26.1",
 	"rules": [
 		[
-			"\\b(client|minecraft|mc|c)\\.screen\\b(?!\\()",
+			"(?<!api\\.)\\b(client|minecraft|mc|c|Minecraft\\.getInstance\\(\\))\\.screen\\b(?!\\(|\\.v1)",
 			"\\1.gui.screen()"
 		],
 		[
@@ -20,6 +20,22 @@
 		[
 			"\\b(client|minecraft|mc|c)\\.gui\\.getChat\\(\\)",
 			"\\1.gui.hud.getChat()"
+		],
+		[
+			"\\b(client|minecraft|mc|c|Minecraft\\.getInstance\\(\\))\\.getMainRenderTarget\\(\\)",
+			"\\1.gameRenderer.mainRenderTarget()"
+		],
+		[
+			"\\bgameRenderer\\.getMainCamera\\(\\)",
+			"gameRenderer.mainCamera()"
+		],
+		[
+			"\\b(client|minecraft|mc|c)\\.getOverlay\\(\\)",
+			"\\1.gui.overlay()"
+		],
+		[
+			"\\blevelRenderer\\.getVisibleSections\\(\\)",
+			"levelRenderer.visibleSections()"
 		]
 	],
 	"without": [

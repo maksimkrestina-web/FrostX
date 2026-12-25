@@ -8,6 +8,38 @@
 		[
 			"^import net\\.minecraft\\.client\\.renderer\\.RenderPipelines;$",
 			"import net.minecraft.client.gui.GuiPipeline;"
+		],
+		[
+			"\\bvoid (extractBackground|extractRenderState|extractWidgetRenderState)\\(GuiGraphicsExtractor (\\w+), int mouseX, int mouseY, float delta\\) \\{",
+			"void \\1(GuiGraphicsExtractor \\2) {\n\t\tint mouseX = \\2.mouseX(), mouseY = \\2.mouseY();\n\t\tfloat delta = \\2.partialTicks();"
+		],
+		[
+			"\\bsuper\\.(extractRenderState|extractBackground)\\((\\w+), mouseX, mouseY, delta\\)",
+			"super.\\1(\\2)"
+		],
+		[
+			"\\bnet\\.minecraft\\.client\\.renderer\\.texture\\.DynamicTexture\\b",
+			"dev.nitrogenium.compat.DynamicTexture"
+		],
+		[
+			"\\b(client|minecraft)\\.getTextureManager\\(\\)\\.register\\(([^,;]+), (\\w+)\\);",
+			"\\3.register(\\1, \\2);"
+		],
+		[
+			"\\b(client|minecraft)\\.getTextureManager\\(\\)\\.release\\(([^;]+)\\);",
+			"DynamicTexture.release(\\1, \\2);"
+		],
+		[
+			"\\bcom([./])mojang\\1renderpearl\\1api\\1pipeline\\1(RenderPipeline|ShaderSource)\\b",
+			"com\\1mojang\\1blaze3d\\1pipeline\\1\\2"
+		],
+		[
+			"\\bcom([./])mojang\\1renderpearl\\1api\\1vertex\\1(VertexFormatElement|VertexFormat)\\b",
+			"com\\1mojang\\1blaze3d\\1vertex\\1\\2"
+		],
+		[
+			"\\bgetFluidInCamera\\(\\)",
+			"getFogType()"
 		]
 	],
 	"without": [

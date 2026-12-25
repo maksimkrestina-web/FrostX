@@ -35,7 +35,7 @@ public final class ChestSearch {
 	/** A window with a chest has been laid out. */
 	static void opened(Minecraft client, AbstractContainerScreen<?> w) {
 		if (!NitrogeniumConfig.get().chestSearch) return;
-		boolean again = window == w && field != null && field.visible;
+		boolean again = window == w && field != null && Ui.shown(field);
 		String before = again ? words : "";
 		HandledScreenAccessor at = (HandledScreenAccessor) w;
 		window = w;
@@ -46,12 +46,12 @@ public final class ChestSearch {
 		field.setResponder(s -> words = s.trim().toLowerCase(Locale.ROOT));
 		field.setValue(before);
 		words = before;
-		field.visible = again;
+		Ui.show(field, again);
 		field.active = again;
 		Screens.getButtons(w).add(field);
 		// while one writes, no letter closes the window or drops a thing
 		ScreenKeyboardEvents.allowKeyPress(w).register((screen, key) -> {
-			if (field == null || !field.visible || !field.isFocused()) return true;
+			if (field == null || !Ui.shown(field) || !field.isFocused()) return true;
 			if (key.key() == GLFW.GLFW_KEY_ESCAPE) {
 				toggle();
 				return false;
@@ -68,18 +68,19 @@ public final class ChestSearch {
 	private static void frame(GuiGraphics c) {
 		if (focus && field != null && window != null) {
 			focus = false;
-			window.setFocused(field.visible ? field : null);
-			field.setFocused(field.visible);
+			window.setFocused(Ui.shown(field) ? field : null);
+			field.setFocused(Ui.shown(field));
 		}
-		if (field == null || !field.visible) return;
+		if (field == null || !Ui.shown(field)) return;
 		CryoTheme.glass(c, field.getX() - 4, field.getY() - 4, field.getWidth() + 8, 15, CryoTheme.PANEL, field.isFocused() ? CryoTheme.BORDER_HI : CryoTheme.BORDER);
 	}
 
 	/** Shows or hides the field; true if it is there now. */
 	static boolean toggle() {
 		if (field == null) return false;
-		boolean on = !field.visible;
-		field.visible = field.active = on;
+		boolean on = !Ui.shown(field);
+		Ui.show(field, on);
+		field.active = on;
 		field.setValue("");
 		focus = true;
 		return on;

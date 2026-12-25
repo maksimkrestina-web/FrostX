@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.nitrogenium.util.IoExecutor;
 import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -79,7 +80,8 @@ public final class Thumbs {
 				continue;
 			}
 			Identifier id = Ui.id("shot/" + serial++);
-			client.getTextureManager().register(id, Ui.texture("screenshot", r.image));
+			DynamicTexture picture = Ui.texture("screenshot", r.image);
+			client.getTextureManager().register(id, picture);
 			THERE.put(r.key, new Thumb(id, r.image.getWidth(), r.image.getHeight()));
 			trim(client);
 		}

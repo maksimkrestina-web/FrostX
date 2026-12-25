@@ -89,13 +89,13 @@ public final class ScreenshotScreen extends CryoScreen {
 		asked = 0;
 		boolean one = open >= 0;
 		int bw = back.getWidth();
-		folder.visible = !one;
-		delete.visible = one;
-		save.visible = one && phone();
+		Ui.show(folder, !one);
+		Ui.show(delete, one);
+		Ui.show(save, one && phone());
 		save.setMessage(Component.translatable("nitrogenium.shots.to_gallery"));
 		delete.setMessage(Component.translatable("nitrogenium.waypoint.delete"));
-		delete.setX(save.visible ? width / 2 - bw / 2 : width / 2 - bw - 2);
-		back.setX(save.visible ? width / 2 + bw / 2 + 4 : width / 2 + 2);
+		delete.setX(Ui.shown(save) ? width / 2 - bw / 2 : width / 2 - bw - 2);
+		back.setX(Ui.shown(save) ? width / 2 + bw / 2 + 4 : width / 2 + 2);
 		back.setMessage(Component.translatable(one ? "gui.back" : "gui.done"));
 	}
 

@@ -110,7 +110,7 @@ public final class WaypointScreen extends CryoScreen {
 
 	private void choose(Waypoints.Waypoint p) {
 		chosen = p;
-		name.visible = p != null;
+		Ui.show(name, p != null);
 		name.setValue(p == null ? "" : p.name);
 	}
 

@@ -5,6 +5,7 @@ import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.gfx.Paint;
 import dev.nitrogenium.gfx.Pass;
 import dev.nitrogenium.gfx.Pic;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -245,7 +246,7 @@ final class FarView {
 			return;
 		}
 		// the sun is up from 23215 to 12786
-		double t = (level.getDayTime() + 785) % 24000L, a = t < 13571 ? t / 13571 * Math.PI : Math.PI + (t - 13571) / 10429 * Math.PI;
+		double t = (Ui.dayTime(level) + 785) % 24000L, a = t < 13571 ? t / 13571 * Math.PI : Math.PI + (t - 13571) / 10429 * Math.PI;
 		float up = (float) Math.sin(a), day = step(-0.08f, 0.28f, up);
 		boolean moon = up < -0.04f;
 		sun.set((float) Math.cos(a) * (moon ? -1 : 1) + 0.25f, Math.max(0.12f, Math.abs(up)), -0.55f).normalize();

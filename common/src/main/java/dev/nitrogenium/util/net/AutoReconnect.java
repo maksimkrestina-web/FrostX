@@ -79,7 +79,7 @@ public final class AutoReconnect {
 		if (until == 0) return;
 		CryoButton no = new CryoButton(w / 2 + 80, y, 20, 20, Component.translatable("gui.cancel"), b -> {
 			stop();
-			b.visible = false;
+			Ui.show(b, false);
 			again.setWidth(200);
 		}).danger().sign(Glyph.CROSS);
 		Screens.getButtons(screen).add(no);

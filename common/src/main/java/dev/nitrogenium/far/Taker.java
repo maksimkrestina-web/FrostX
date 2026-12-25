@@ -159,6 +159,11 @@ final class Taker {
 		return z < 0 ? 1 : z > 15 ? 2 : x < 0 ? 3 : x > 15 ? 4 : 0;
 	}
 
+	/** The colour a block gives its model at a place, -1 for none. */
+	private static int own(BlockColors colors, BlockState s, ClientLevel level, BlockPos at) {
+		return colors.getColor(s, level, at, 0);
+	}
+
 	private void column(ClientLevel level, int x, int z, Palette palette, BlockColors colors, BlockState water, int floor) {
 		int c = at(x, z);
 		long run = 0L;
@@ -172,7 +177,7 @@ final class Taker {
 				any = false;
 				if (kind == Kinds.THIN || kind == Kinds.FLAT) {
 					BlockState s = state(0, x, y, z);
-					int tint = colors.getColor(s, level, known(x, y, z), 0);
+					int tint = own(colors, s, level, known(x, y, z));
 					run = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), lamp(0, x, y, z), sky(0, x, y, z), Field.THIN, y, y + 1);
 					long last = out.last();
 					if (last != 0L && Field.bottom(last) == y + 1 && Field.look(last) == Field.look(run)) out.change(Coarser.longer(last, y));
@@ -188,7 +193,7 @@ final class Taker {
 						any = false;
 					}
 					BlockState s = state(0, x, y, z);
-					int tint = colors.getColor(s, level, known(x, y, z), 0);
+					int tint = own(colors, s, level, known(x, y, z));
 					grows(Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), lamp(0, x, y, z), sky(0, x, y, z), Field.THIN, y, y + 1));
 				}
 				int tint = level.getBlockTint(known(x, y, z), BiomeColors.WATER_COLOR_RESOLVER);
@@ -225,7 +230,7 @@ final class Taker {
 				if (kind != Kinds.CUBE && kind != Kinds.HOT) s = Blocks.STONE.defaultBlockState();
 				boolean glows = kind == Kinds.HOT || s.getLightEmission() >= 10;
 				if (i + 1 < height && (cells[c + i + 1] & 7) == Kinds.LAYER) s = state(0, x, y + 1, z);
-				int tint = colors.getColor(s, level, known(x, y, z), 0);
+				int tint = own(colors, s, level, known(x, y, z));
 				now = Field.run(palette.number(s, tint == -1 ? 0xffffff : tint(tint)), Math.max(0, lamp), sky, glows ? Field.GLOW : Field.SOLID, y, y + 1);
 				if ((cell & Kinds.LOWER) != 0) now |= Field.LOWER;
 				if ((cell & Kinds.UPPER) != 0) now |= Field.RAISED;

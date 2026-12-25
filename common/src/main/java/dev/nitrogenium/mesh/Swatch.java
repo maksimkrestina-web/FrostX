@@ -1,6 +1,7 @@
 package dev.nitrogenium.mesh;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -292,7 +293,7 @@ public final class Swatch {
 			w >>= 1;
 			h >>= 1;
 		}
-		return all[m].getPixel(Math.clamp((int) (u * w), 0, Math.max(0, w - 1)), Math.clamp((int) (v * h), 0, Math.max(0, h - 1)));
+		return Ui.get(all[m], Math.clamp((int) (u * w), 0, Math.max(0, w - 1)), Math.clamp((int) (v * h), 0, Math.max(0, h - 1)));
 	}
 
 	/** Where a straight look into the block meets a quad: how near, and the place on the texture. */

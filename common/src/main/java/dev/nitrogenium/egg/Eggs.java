@@ -9,7 +9,6 @@ import dev.nitrogenium.util.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.Level;
@@ -95,7 +94,7 @@ public final class Eggs {
 			}
 			// on some evenings the last light of the sun is green, as it can be at sea
 			if (client.level.dimension() == Level.OVERWORLD && !client.level.isRaining()) {
-				long day = client.level.getDayTime() / 24000L, hour = client.level.getDayTime() % 24000L;
+				long clock = Ui.dayTime(client.level), day = clock / 24000L, hour = clock % 24000L;
 				if (hour > 12750 && hour < 13100 && day != flashed && Math.floorMod(day * 2654435761L >> 7, 6) == 0 && west(p.getYRot()) && Math.abs(p.getXRot()) < 35 && p.getY() > 55) {
 					flashed = day;
 					Effect.start(Effect.FLASH);
@@ -109,7 +108,7 @@ public final class Eggs {
 	}
 
 	private static void sound(Minecraft client, float pitch) {
-		client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BEACON_DEACTIVATE, pitch, 0.6f));
+		Ui.sound(client, SoundEvents.BEACON_DEACTIVATE, pitch, 0.6f);
 	}
 
 	/** Colour of the arrow on the maps: golden around the New Year. */

@@ -215,7 +215,7 @@ public final class FarScreen extends Screen {
 	private final int[] sky = new int[2];
 
 	@Override
-	public void renderBackground(GuiGraphics c, int mx, int my, float delta) {
+	public void renderBackground(GuiGraphics c, int mouseX, int mouseY, float delta) {
 		Far.World w = Far.world();
 		if (w == null || minecraft.player == null) return;
 		long now = System.nanoTime();
@@ -237,7 +237,7 @@ public final class FarScreen extends Screen {
 			if (drawn) Ui.drawn(c, FarView.MAP.id, 0, 0, width, height);
 		}
 		float over = FarView.step(0.75f, 1f, flight);
-		for (var w0 : children()) if (w0 instanceof net.minecraft.client.gui.components.AbstractWidget b) b.visible = over > 0.3f;
+		for (var w0 : children()) if (w0 instanceof net.minecraft.client.gui.components.AbstractWidget b) Ui.show(b, over > 0.3f);
 		if (over > 0.05f) marks(c, over);
 		String text;
 		if (!started) text = Component.translatable("nitrogenium.map3d.waiting").getString();

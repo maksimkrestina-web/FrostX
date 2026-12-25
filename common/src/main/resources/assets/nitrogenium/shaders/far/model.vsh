@@ -26,9 +26,9 @@ void main() {
     vec3 at = vec3(float(UV1.x) / 256.0, float(UV2.x) / 32.0, float(UV1.y) / 256.0);
     vec3 p = at + Corner.xyz;
 #ifdef SHADE
-    gl_Position = SunCamera * vec4(p, 1.0);
+    gl_Position = farClip(SunCamera * vec4(p, 1.0));
 #else
-    gl_Position = Camera * vec4(p, 1.0);
+    gl_Position = farClip(Camera * vec4(p, 1.0));
 #endif
     place = p;
     block = at;

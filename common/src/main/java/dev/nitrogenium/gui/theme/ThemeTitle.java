@@ -1,6 +1,7 @@
 package dev.nitrogenium.gui.theme;
 
 import dev.nitrogenium.gui.cryo.CryoTheme;
+import dev.nitrogenium.util.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -56,7 +57,7 @@ public final class ThemeTitle {
 		int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = 0, y1 = 0;
 		float alpha = 0f;
 		for (GuiEventListener e : screen.children()) {
-			if (!(e instanceof AbstractWidget b) || !b.visible || b.getHeight() < 16 || b.getX() + b.getWidth() < w / 2 - 130 || b.getX() > w / 2 + 130) continue;
+			if (!(e instanceof AbstractWidget b) || !Ui.shown(b) || b.getHeight() < 16 || b.getX() + b.getWidth() < w / 2 - 130 || b.getX() > w / 2 + 130) continue;
 			x0 = Math.min(x0, b.getX());
 			y0 = Math.min(y0, b.getY());
 			x1 = Math.max(x1, b.getX() + b.getWidth());

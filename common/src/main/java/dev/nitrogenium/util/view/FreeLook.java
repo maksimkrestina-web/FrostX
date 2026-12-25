@@ -110,6 +110,6 @@ public final class FreeLook {
 	/** As far as the game itself would turn. */
 	public static void turn(double dx, double dy) {
 		yaw += (float) dx * 0.15f;
-		pitch = Mth.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
+		pitch = Math.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
 	}
 }

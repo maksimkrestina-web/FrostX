@@ -157,7 +157,7 @@ public final class HudEditorScreen extends Screen {
 			Ui.text(c, font, text, tx + 4, ty + 2, CryoTheme.TEXT, false);
 		}
 		boolean there = tray > 0.5f;
-		for (CryoButton b : buttons) b.visible = there;
+		for (CryoButton b : buttons) Ui.show(b, there);
 		if (there) {
 			int dark = CryoTheme.OBSIDIAN & 0xffffff;
 			c.fillGradient(0, height - 84, width, height - 64, dark, 0xD8000000 | dark);

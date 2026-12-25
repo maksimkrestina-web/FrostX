@@ -2,6 +2,7 @@ package dev.nitrogenium.far;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
@@ -22,7 +23,6 @@ import net.minecraft.world.level.block.TripWireHookBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -53,7 +53,7 @@ final class Kinds {
 	/** Seagrass, kelp, corals. */
 	static boolean weed(BlockState s) {
 		try {
-			return s.getRenderShape() == RenderShape.MODEL && s.getFluidState().getType().isSame(Fluids.WATER) && !s.getFluidState().isEmpty()
+			return s.getRenderShape() == RenderShape.MODEL && s.getFluidState().is(FluidTags.WATER) && !s.getFluidState().isEmpty()
 					&& s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
 		} catch (RuntimeException e) {
 			return false;
@@ -105,7 +105,7 @@ final class Kinds {
 
 	private static byte kind(BlockState s) {
 		FluidState f = s.getFluidState();
-		boolean wet = !f.isEmpty() && f.getType().isSame(Fluids.WATER);
+		boolean wet = !f.isEmpty() && f.is(FluidTags.WATER);
 		if (!f.isEmpty() && !wet) return HOT;
 		byte dry = wet ? weed(s) ? WET | WEED : WET : thin(s) ? THIN : VOID;
 		if (s.getRenderShape() == RenderShape.INVISIBLE) return dry;

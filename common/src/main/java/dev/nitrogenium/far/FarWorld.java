@@ -5,6 +5,7 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.Faults;
+import dev.nitrogenium.gfx.Gfx;
 import dev.nitrogenium.gfx.Paint;
 import dev.nitrogenium.gfx.Pass;
 import dev.nitrogenium.gfx.Pic;
@@ -275,7 +276,7 @@ public final class FarWorld {
 		Nodes.choose(w, LOOK);
 		if (Nodes.DRAWN.isEmpty()) return;
 
-		float gameFar = client.gameRenderer.getDepthFar();
+		float gameFar = Gfx.farPlane();
 		ByteBuffer u = TILES.begin();
 		CAMERA.get(0, u);
 		CAMERA.invert(p).get(64, u);

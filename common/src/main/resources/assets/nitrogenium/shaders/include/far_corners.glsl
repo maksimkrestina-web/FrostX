@@ -2,9 +2,7 @@
 vec3 farPlace(vec2 at) {
     ivec2 i = ivec2(clamp(at * Lens.zw + 0.25, vec2(0.0), Lens.zw - 1.0));
     vec2 uv = (vec2(i) + 0.5) / Lens.zw;
-    float d = texelFetch(Depth, i, 0).r * 2.0 - 1.0;
-    float near = SkyLight.w, far = LampLight.w;
-    float z = 2.0 * near * far / (far + near - d * (far - near));
+    float z = farZ(texelFetch(Depth, i, 0).r, SkyLight.w, LampLight.w);
     return vec3((uv * 2.0 - 1.0) * Lens.xy * z, z);
 }
 
