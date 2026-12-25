@@ -1,0 +1,29 @@
+name: Light lab
+on: { push: { branches: [ 'lab/port', 'lab/port2', 'lab/p-**' ] } }
+permissions: { contents: write }
+concurrency: { group: 'lab-port-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  light:
+    strategy:
+      fail-fast: false
+      matrix: { mc: ['26.1', '26.2', '26.3', '26.4', ] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults: { run: { working-directory: 'port/${{ matrix.mc }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - run: ./gradlew compileJava --stacktrace 2>&1 | tail -5 || true
+      - shell: bash
+        run: |
+          set +e +o pipefail; mkdir -p /tmp/r; cd /tmp/r; git init -q -b s
+          for j in $(find ~/.gradle /home/runner/work -name "fabric-*-v[0-9]*.jar" | grep -v sources | grep "screen\|rendering\|key\|item\|message\|lifecycle\|fluid\|gametest\|renderer" | sort -u); do
+            echo "##### $j"
+            javap -public -cp "$j" $(unzip -l "$j" | grep -o "net/fabricmc/fabric/api/client/[A-Za-z0-9_/$]*\.class" | sed 's/\.class$//; s#/#.#g' | sort -u) 2>/dev/null
+          done > api.txt
+          wc api.txt; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/$(echo "$GITHUB_REF_NAME" | tr / -)-${{ matrix.mc }}"
