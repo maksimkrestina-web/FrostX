@@ -24,11 +24,11 @@ import org.lwjgl.opengl.GL33;
  */
 public final class LightPasses {
 	/** Texture units for what the world's own shaders read; far above the units the game uses. */
-	static final int SKY = 20, SHADOW_TEST = 22, SHADOW_MAP = 23, CLOUD_SHADOW = 24, NOISE = 25, SCENE = 26, DEPTH = 27;
+	static final int SKY = 20, SHADOW_TEST = 22, SHADOW_MAP = 23, CLOUD_SHADOW = 24, NOISE = 25, SCENE = 26, DEPTH = 27, CLOUDS = 28;
 	/** The light table; its last entry is the exposure of the last frame. */
 	public static final int TABLE = 21;
 	private static final Object[][] SHARED = {{"nitroSkyView", SKY}, {"nitroLightTable", TABLE}, {"nitroShadowTest", SHADOW_TEST},
-			{"nitroShadowMap", SHADOW_MAP}, {"nitroCloudShadow", CLOUD_SHADOW}, {"nitroNoise", NOISE}, {"nitroScene", SCENE}, {"nitroDepth", DEPTH}};
+			{"nitroShadowMap", SHADOW_MAP}, {"nitroCloudShadow", CLOUD_SHADOW}, {"nitroNoise", NOISE}, {"nitroScene", SCENE}, {"nitroDepth", DEPTH}, {"nitroClouds", CLOUDS}};
 
 	private static final String[] VIEW = {"clouds", "depth", "corners", "corners_blur", "solid", "shafts", "shafts_add", "taa", "final"};
 	private static final String[] SCREEN = {"sky_transmittance", "sky_multi", "sky_view", "light_table", "noise3d", "cloud_shadow",
@@ -86,7 +86,7 @@ public final class LightPasses {
 	}
 
 	private final Map<String, GlProgram> programs = new LinkedHashMap<>();
-	private GlProgram map, blocks;
+	private GlProgram map, blocks, land;
 
 	private final Image transmittance = new Image(GL30.GL_RGBA16F, true), multi = new Image(GL30.GL_RGBA16F, true);
 	private final Image sky = new Image(GL30.GL_RGBA16F, true), table = new Image(GL30.GL_RGBA16F, false);
@@ -124,6 +124,8 @@ public final class LightPasses {
 			blocks = GlProgram.begin("shadow_blocks", ShaderFiles.withDefines(ShaderFiles.source("shadow_blocks.vsh"), defines + Format.WIDE.shader(false)),
 					ShaderFiles.source("shadow_map.fsh"), Format.ATTRIBUTES);
 			programs.put("shadow_blocks", blocks);
+			land = GlProgram.begin("shadow_far", ShaderFiles.withDefines(ShaderFiles.source("shadow_far.vsh"), defines), ShaderFiles.source("shadow_far.fsh"));
+			programs.put("shadow_far", land);
 			for (GlProgram p : programs.values()) {
 				p.finish();
 				connect(p.id, false);
@@ -269,6 +271,7 @@ public final class LightPasses {
 		put(NOISE, GL12.GL_TEXTURE_3D, noise, 0);
 		put(SCENE, GL11.GL_TEXTURE_2D, scene.id, 0);
 		put(DEPTH, GL11.GL_TEXTURE_2D, depth.id, 0);
+		put(CLOUDS, GL11.GL_TEXTURE_2D, noClouds.id, 0);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 	}
 
@@ -338,6 +341,11 @@ public final class LightPasses {
 		return blocks;
 	}
 
+	/** And for the land behind the game's chunks. */
+	GlProgram farShadowProgram() {
+		return land;
+	}
+
 	void sharpAtlas(boolean on) {
 		GL33.glBindSampler(0, on ? atlasSampler : 0);
 	}
@@ -374,6 +382,8 @@ public final class LightPasses {
 		p.set("HalfTexel", 1f / clouds.w, 1f / clouds.h);
 		scene.output();
 		GlState.draw();
+		put(CLOUDS, GL11.GL_TEXTURE_2D, withClouds ? clouds.id : noClouds.id, 0);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		target(GL30.GL_DRAW_FRAMEBUFFER, color);
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.fbo);
 		GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);

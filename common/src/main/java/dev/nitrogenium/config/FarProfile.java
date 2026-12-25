@@ -6,7 +6,7 @@ import dev.nitrogenium.config.NitrogeniumConfig.FarPlants;
 
 /** Settings of the far world that go together. */
 public enum FarProfile {
-	PHONE(64, FarDetail.LOW, false, false, false, false, FarPlants.OFF, FarHaze.NORMAL),
+	PHONE(64, FarDetail.LOW, false, false, false, false, FarPlants.NEAR, FarHaze.NORMAL),
 	BALANCED(64, FarDetail.MEDIUM, true, true, true, true, FarPlants.NEAR, FarHaze.NORMAL),
 	BEAUTIFUL(128, FarDetail.HIGH, true, true, true, true, FarPlants.FAR, FarHaze.NORMAL),
 	MAXIMUM(256, FarDetail.ULTRA, true, true, true, true, FarPlants.FAR, FarHaze.LIGHT);
@@ -36,6 +36,7 @@ public enum FarProfile {
 		c.farCorners = corners;
 		c.farSmooth = smooth;
 		c.farTextures = true;
+		c.farShadows = shapes;
 		c.farPlants = plants;
 		c.farHaze = haze;
 	}
@@ -44,7 +45,7 @@ public enum FarProfile {
 	public static FarProfile of(NitrogeniumConfig c) {
 		for (FarProfile p : values()) {
 			if (c.farDistance == p.distance && c.farDetail == p.detail && c.farShapes == p.shapes && c.farWater == p.water && c.farCorners == p.corners && c.farSmooth == p.smooth
-					&& c.farTextures && c.farPlants == p.plants && c.farHaze == p.haze) return p;
+					&& c.farTextures && c.farShadows == p.shapes && c.farPlants == p.plants && c.farHaze == p.haze) return p;
 		}
 		return null;
 	}

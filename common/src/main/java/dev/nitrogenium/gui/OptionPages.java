@@ -483,6 +483,7 @@ public final class OptionPages {
 					new BooleanOption("far_textures", () -> cfg().farTextures, v -> cfg().farTextures = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new CycleOption<>("far_plants", Arrays.asList(NitrogeniumConfig.FarPlants.values()), OptionPages::farText, () -> cfg().farPlants, v -> cfg().farPlants = v, Impact.of(Level.MEDIUM, Target.GPU, Level.LOW)),
 					new BooleanOption("far_forms", () -> cfg().farShapes, v -> cfg().farShapes = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
+					new BooleanOption("far_shadows", () -> cfg().farShadows, v -> cfg().farShadows = v, Impact.of(Level.LOW, Target.GPU, Level.MEDIUM)),
 					new BooleanOption("far_smooth", () -> cfg().farSmooth, v -> cfg().farSmooth = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),
 					new SectionOption("far_look"),
 					new BooleanOption("far_water", () -> cfg().farWater, v -> cfg().farWater = v, Impact.of(Level.LOW, Target.GPU, Level.LOW)),

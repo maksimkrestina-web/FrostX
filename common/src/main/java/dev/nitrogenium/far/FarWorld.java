@@ -47,7 +47,7 @@ public final class FarWorld {
 	private static final Nodes.Look LOOK = new Nodes.Look(Nodes.WORLD);
 	private static final Matrix4f CAMERA = new Matrix4f(), TURN = new Matrix4f(), PROJECTION = new Matrix4f();
 
-	private static RenderPipeline seed, ground, holes, thin, water, compose, composeLit;
+	private static RenderPipeline seed, ground, holes, thin, water, sea, compose, composeLit;
 	private static GpuTexture color, depth;
 	private static GpuTextureView colorView, depthView;
 	private static int width, height;
@@ -58,6 +58,9 @@ public final class FarWorld {
 	private static float reach;
 	/** Whether this frame has been given a camera. */
 	private static boolean aimed;
+	/** With the mod's light: the land of this frame is drawn, its water is still to come. */
+	private static boolean dry;
+	private static int turn;
 	private static byte[] loaded = new byte[0];
 
 	private FarWorld() {
@@ -148,9 +151,10 @@ public final class FarWorld {
 		holes = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_holes")).withSampler("Near").withShaderDefine("HOLES").withoutBlend().build();
 		thin = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_thin")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("THIN").withCull(false).withoutBlend().build();
 		water = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_water")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("WATER").withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
+		sea = RenderPipeline.builder(s).withLocation(Tiles.id("pipeline/field_sea")).withSampler("Near").withShaderDefine("HOLES").withShaderDefine("SEA").withShaderDefine("WATER").withoutBlend().build();
 		RenderPipeline.Snippet full = RenderPipeline.builder().withVertexShader(Tiles.id("far/finish")).withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
 				.withUniform("FarView", UniformType.UNIFORM_BUFFER).withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).withDepthWrite(true).withCull(false).buildSnippet();
-		seed = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_seed")).withFragmentShader(Tiles.id("far/seed")).withSampler("Depth").withoutBlend().build();
+		seed = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_seed")).withFragmentShader(Tiles.id("far/seed")).withSampler("Depth").withSampler("Near").withoutBlend().build();
 		compose = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_compose")).withFragmentShader(Tiles.id("far/compose")).withSampler("Color").withSampler("Depth")
 				.withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
 		composeLit = RenderPipeline.builder(full).withLocation(Tiles.id("pipeline/field_compose_lit")).withFragmentShader(Tiles.id("far/compose")).withSampler("Color").withSampler("Depth")
@@ -184,6 +188,7 @@ public final class FarWorld {
 
 	/** The solid blocks of the near world have been drawn. */
 	public static void draw(List<SectionRenderDispatcher.RenderSection> visible) {
+		dry = false;
 		if (!on || !aimed) {
 			if (!wanted() && color != null) release();
 			return;
@@ -203,6 +208,11 @@ public final class FarWorld {
 
 	/** What the game really draws: from the engine, or, if the game draws the blocks, from its list of sections. */
 	private static void cover(Minecraft client, Vec3 at, List<SectionRenderDispatcher.RenderSection> visible) {
+		drawn(client, at, visible);
+		COVER.end();
+	}
+
+	private static void drawn(Minecraft client, Vec3 at, List<SectionRenderDispatcher.RenderSection> visible) {
 		int cx = SectionPos.posToSectionCoord(at.x), cz = SectionPos.posToSectionCoord(at.z), d = client.options.getEffectiveRenderDistance();
 		COVER.begin(cx, cz, d);
 		if (Terrain.active()) {
@@ -275,18 +285,21 @@ public final class FarWorld {
 		float gameFar = client.gameRenderer.getDepthFar();
 		ByteBuffer u = TILES.begin();
 		CAMERA.get(0, u);
-		for (int i = 0; i < 16; i++) u.putFloat(64 + i * 4, 0f);
+		CAMERA.invert(p).get(64, u);
 		u.position(128);
 		u.putFloat(0.05f).putFloat(gameFar).putFloat(cfg.farCorners && !light ? 1f : 0f).putFloat(switch (cfg.farBlur) {
 			case OFF -> 0f;
 			case LIGHT -> main.height / 1080f * 5f;
 			case STRONG -> main.height / 1080f * 13f;
 		});
-		u.putFloat(client.options.getEffectiveRenderDistance() * 16f).putFloat(cfg.farWater ? 0f : 1f).putFloat(0f).putFloat(reach);
-		u.putFloat(0f).putFloat(0f).putFloat(0f).putFloat(near);
+		u.putFloat(client.options.getEffectiveRenderDistance() * 16f).putFloat(0f).putFloat(grass).putFloat(reach);
+		double around = Cover.SIDE * 16;
+		u.putFloat((float) (at.x - Math.floor(at.x / around) * around)).putFloat((float) (at.z - Math.floor(at.z / around) * around)).putFloat(0f).putFloat(near);
 		u.putFloat(0f).putFloat(0f).putFloat(0f).putFloat(far);
 		u.putFloat(1f / Math.abs(PROJECTION.m00())).putFloat(1f / Math.abs(PROJECTION.m11())).putFloat(main.width).putFloat(main.height);
-		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f).putFloat(1f).putFloat(0f).putFloat(1f);
+		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
+				// how far the water mirrors the land; with averaged frames every frame takes other points
+				.putFloat(client.options.getEffectiveRenderDistance() * 16f + (cfg.farWater ? 400f : 48f)).putFloat(light && Lighting.settings().smoothEdges ? (turn++ & 63) * 0.618034f % 1f : 0f).putFloat(1f);
 		TILES.end(at.x, at.y, at.z);
 
 		CommandEncoder c = RenderSystem.getDevice().createCommandEncoder();
@@ -298,9 +311,10 @@ public final class FarWorld {
 			pass.setPipeline(seed);
 			pass.setUniform("FarView", TILES.view());
 			pass.bindTexture("Depth", main.getDepthTextureView(), nearest);
+			pass.bindTexture("Near", mask, nearest);
 			pass.draw(0, 3);
 			for (int i = 0; i < 4; i++) {
-				if (i == 2 && things == 0) continue;
+				if (i == 2 && things == 0 || i == 3 && light) continue;
 				pass.setPipeline(i == 0 ? ground : i == 1 ? holes : i == 2 ? thin : water);
 				TILES.bind(pass);
 				pass.setUniform("Fog", RenderSystem.getShaderFog());
@@ -316,6 +330,41 @@ public final class FarWorld {
 			pass.bindTexture("Color", colorView, nearest);
 			pass.bindTexture("Depth", depthView, nearest);
 			pass.draw(0, 3);
+		}
+		dry = light;
+	}
+
+	/** The fields around a place as the far world shows them, without those the game's chunks cover. */
+	static void around(double x, double z, float reach, List<Nodes.Node> to) {
+		Nodes.around(LOOK, x, z, Math.min(reach, FarWorld.reach), to);
+	}
+
+	/** The solid world is finished with sky and air, the water nearby follows: the far water, which looks into the picture too. */
+	public static void water() {
+		if (!dry) return;
+		dry = false;
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (!on || !Lighting.drawing() || main.width != width || main.height != height) return;
+		Phases.begin(Phases.DRAW);
+		try {
+			Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+			var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "nitrogenium far water", main.getColorTextureView(), OptionalInt.empty(), depthView, OptionalDouble.empty())) {
+				pass.setPipeline(sea);
+				TILES.bind(pass);
+				pass.setUniform("Fog", RenderSystem.getShaderFog());
+				pass.bindTexture("Pictures", Pictures.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
+				pass.bindTexture("Light", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView(), nearest);
+				pass.bindTexture("Near", COVER.view(), nearest);
+				TILES.draw(pass, Tiles.SEA, 2, 1e9f, true, at.x, at.y, at.z);
+			}
+		} catch (Throwable t) {
+			Nitrogenium.LOGGER.error("[Nitrogenium] The far world is switched off", t);
+			Faults.report("far");
+			failed = true;
+			on = false;
+		} finally {
+			Phases.end(Phases.DRAW);
 		}
 	}
 

@@ -24,6 +24,7 @@ public abstract class ChunkSectionsToRenderMixin {
 		if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
 			EntityCapture.end();
 			Lighting.solidDone();
+			FarWorld.water();
 		}
 		if ((Object) this != Terrain.SECTIONS) return;
 		Terrain.draw(group, sampler);

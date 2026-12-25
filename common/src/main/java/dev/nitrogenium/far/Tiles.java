@@ -23,7 +23,7 @@ final class Tiles {
 	static final int VIEW = 256;
 	private static final int TILE = 32, MOST = Nodes.MOST + 300;
 
-	static final int SOLID = 0, WATER = 1, THIN = 2;
+	static final int SOLID = 0, WATER = 1, THIN = 2, SEA = 3; // SEA: water that nothing shines through, near before far
 
 	private final GpuBuffer[] buffers = new GpuBuffer[3];
 	private ByteBuffer bytes;
@@ -109,8 +109,10 @@ final class Tiles {
 	/** @param things which of the thin things: {@link Shell#PLANTS}, {@link Shell#SHAPES} */
 	void draw(RenderPass p, int kind, int holes, float reach, boolean cull, double x, double y, double z, int things) {
 		int count = drawn + going;
+		boolean back = kind == WATER;
+		if (kind == SEA) kind = WATER;
 		for (int k = 0; k < count; k++) {
-			int i = kind == WATER ? count - 1 - k : k; // water far before near, the rest near before far
+			int i = back ? count - 1 - k : k; // water far before near, the rest near before far
 			Nodes.Node n = node(i);
 			int quads = kind == SOLID ? n.solidCount : kind == WATER ? n.waterCount : n.thinCount;
 			Nodes.Seat in = n.in();

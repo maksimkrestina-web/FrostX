@@ -20,7 +20,11 @@ float farCorners(vec2 at, vec3 p) {
     float sum = 0.0;
     for (int i = 0; i < 10; i++) {
         float a = turn + float(i) * 2.3999632, q = sqrt((float(i) + 0.5) / 10.0) * size;
-        vec3 v = farPlace(at + vec2(cos(a) * Lens.y / Lens.x, sin(a)) * q) - p;
+        vec2 o = at + vec2(cos(a) * Lens.y / Lens.x, sin(a)) * q;
+#ifdef PLANT
+        if (PLANT(texelFetch(Color, ivec2(clamp(o * Lens.zw + 0.25, vec2(0.0), Lens.zw - 1.0)), 0).a)) continue; // plants shade nothing nearby either
+#endif
+        vec3 v = farPlace(o) - p;
         float d = dot(v, v);
         sum += max(0.0, dot(v, n) - 0.03 * reach - 0.0006 * p.z) / (d / reach + 0.25 * reach) * smoothstep(6.0 * reach, 2.0 * reach, sqrt(d));
     }

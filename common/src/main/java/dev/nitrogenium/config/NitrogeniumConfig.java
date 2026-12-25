@@ -91,7 +91,7 @@ public final class NitrogeniumConfig {
 	/** The far world: chunks one can see (0: off, -1: 64 on a computer, off on a phone). */
 	public int farDistance = -1;
 	public FarDetail farDetail = FarDetail.MEDIUM;
-	public boolean farTextures = true, farShapes = true, farWater = true, farCorners = true, farSmooth = true;
+	public boolean farTextures = true, farShapes = true, farWater = true, farCorners = true, farSmooth = true, farShadows = true;
 	public FarPlants farPlants = FarPlants.NEAR;
 	/** Grass, flowers and fences on the 3D map, apart from those in the world. */
 	public FarPlants mapPlants = FarPlants.NEAR;

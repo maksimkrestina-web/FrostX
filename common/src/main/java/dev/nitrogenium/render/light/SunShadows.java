@@ -1,6 +1,7 @@
 package dev.nitrogenium.render.light;
 
 import dev.nitrogenium.engine.Engine;
+import dev.nitrogenium.far.FarShadow;
 import dev.nitrogenium.render.post.GlProgram;
 import dev.nitrogenium.terrain.Terrain;
 import java.nio.ByteBuffer;
@@ -155,12 +156,12 @@ public final class SunShadows {
 	 * Draws the maps {@link #aim} chose. The frame block must be up to date (the wind moves leaves the same way in both).
 	 * {@code others} and {@code own}: quads of creatures, the first relative to a point (ox, oy, oz) away from the camera.
 	 */
-	public static void draw(GlProgram program, GlProgram blocks, int atlas, float[] others, int otherVertices, float ox, float oy, float oz, float[] own, int ownVertices) {
+	public static void draw(GlProgram program, GlProgram blocks, GlProgram far, int atlas, float[] others, int otherVertices, float ox, float oy, float oz, float[] own, int ownVertices) {
 		drawCalls = entityQuads = 0;
 		for (int i = 0; i < used; i++) {
 			Map m = MAP[i];
 			if (!m.due) continue;
-			draw(i, m, program, blocks, atlas, i < 2 ? others : null, otherVertices, ox, oy, oz, i < 2 ? own : null, ownVertices);
+			draw(i, m, program, blocks, far, atlas, i < 2 ? others : null, otherVertices, ox, oy, oz, i < 2 ? own : null, ownVertices);
 			m.valid = true;
 		}
 	}
@@ -215,7 +216,7 @@ public final class SunShadows {
 		}
 	}
 
-	private static void draw(int layer, Map m, GlProgram program, GlProgram blocks, int atlas, float[] others, int otherVertices, float ox, float oy, float oz,
+	private static void draw(int layer, Map m, GlProgram program, GlProgram blocks, GlProgram far, int atlas, float[] others, int otherVertices, float ox, float oy, float oz,
 			float[] own, int ownVertices) {
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 		GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, texture, 0, layer);
@@ -236,6 +237,11 @@ public final class SunShadows {
 		GL30.glBindVertexArray(vao);
 		draws = 0;
 		blocks(layer, m, blocks, atlas);
+		if (layer > 0 && far != null && FarShadow.wanted()) {
+			draws += FarShadow.cast(far, M, m.x, m.y, m.z, m.half, m.light.x, m.light.y, m.light.z, SunShadows::bindQuadIndices);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas);
+			GL30.glBindVertexArray(vao);
+		}
 		GL20.glUseProgram(program.id);
 		if (others != null && otherVertices >= 4) entities(others, otherVertices, ox, oy, oz, program);
 		if (own != null && ownVertices >= 4) entities(own, ownVertices, 0, 0, 0, program);

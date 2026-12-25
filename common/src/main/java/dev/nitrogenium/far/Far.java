@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Far {
 	/** From a change until the chunk is taken: light and neighbours need a moment, and changes come in crowds. */
-	private static final long DELAY = 2_000L, LONGEST = 12_000L, SPREAD = 1_000L, SAVE = 5_000L;
+	private static final long DELAY = 2_000L, SOON = 400L, LONGEST = 12_000L, SPREAD = 1_000L, SAVE = 5_000L;
 	private static final int WAITING = 6, ERRORS = 40;
 
 	/** One dimension of one world. */
@@ -47,8 +47,10 @@ public final class Far {
 		}
 	}
 
-	/** Chunks to be taken: when, and when that was first wanted. The next one is in front. */
+	/** Chunks to be taken: when, and when that was first wanted. */
 	private static final LinkedHashMap<Long, long[]> DUE = new LinkedHashMap<>();
+	/** Chunks that have just come: land nobody knows yet is taken at once, or it would stay a hole when the player flies on. */
+	private static final LinkedHashMap<Long, Long> FRESH = new LinkedHashMap<>();
 	private static final java.util.ArrayList<Long> DARK = new java.util.ArrayList<>();
 	private static ExecutorService thread;
 	private static Taker taker;
@@ -83,6 +85,7 @@ public final class Far {
 	public static void chunkLoaded(int x, int z) {
 		if (world == null) return;
 		due(x, z);
+		FRESH.put((long) x << 32 | z & 0xffffffffL, System.currentTimeMillis() + SOON);
 		// they had an open side until now
 		due(x - 1, z);
 		due(x + 1, z);
@@ -118,6 +121,15 @@ public final class Far {
 		FarView.prepare();
 		Swatch.work(level, 1_000_000L, Pictures::add);
 		long now = System.currentTimeMillis();
+		for (var i = FRESH.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
+			var e = i.next();
+			if (e.getValue() > now) break;
+			int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey();
+			LevelChunk c = chunk(level, x, z);
+			if (c != null && !level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(x, z))) continue;
+			i.remove();
+			if (c != null) take(w, level, c, x, z, true);
+		}
 		for (var i = DUE.entrySet().iterator(); i.hasNext() && WAIT.get() < WAITING; ) {
 			var e = i.next();
 			if (e.getValue()[0] > now) break;
@@ -129,10 +141,8 @@ public final class Far {
 				DARK.add(e.getKey());
 				continue;
 			}
-			LevelChunk[] around = {chunk(level, x, z - 1), chunk(level, x, z + 1), chunk(level, x - 1, z), chunk(level, x + 1, z)};
-			boolean[] corners = {chunk(level, x - 1, z - 1) != null, chunk(level, x + 1, z - 1) != null, chunk(level, x - 1, z + 1) != null, chunk(level, x + 1, z + 1) != null};
-			WAIT.incrementAndGet();
-			run(() -> take(w, c, around, corners, x, z));
+			FRESH.remove(e.getKey());
+			take(w, level, c, x, z, false);
 		}
 		for (long k : DARK) due((int) (k >> 32), (int) k);
 		DARK.clear();
@@ -154,6 +164,17 @@ public final class Far {
 				w.store.save(64);
 			});
 		}
+	}
+
+	/** @param unknown only if nothing is known there yet */
+	private static void take(World w, ClientLevel level, LevelChunk c, int x, int z, boolean unknown) {
+		LevelChunk[] around = {chunk(level, x, z - 1), chunk(level, x, z + 1), chunk(level, x - 1, z), chunk(level, x + 1, z)};
+		boolean[] corners = {chunk(level, x - 1, z - 1) != null, chunk(level, x + 1, z - 1) != null, chunk(level, x - 1, z + 1) != null, chunk(level, x + 1, z + 1) != null};
+		WAIT.incrementAndGet();
+		run(() -> {
+			if (unknown && knows(x, z)) WAIT.decrementAndGet();
+			else take(w, c, around, corners, x, z);
+		});
 	}
 
 	private static LevelChunk chunk(ClientLevel level, int x, int z) {
@@ -218,6 +239,7 @@ public final class Far {
 		World w = world;
 		world = null;
 		DUE.clear();
+		FRESH.clear();
 		Nodes.forget();
 		if (w == null) return;
 		run(() -> {
@@ -243,6 +265,11 @@ public final class Far {
 	/** Chunks that will be taken next (tests); -1 if nothing is being remembered. */
 	public static int pending() {
 		return world == null || !world.ready() ? -1 : DUE.size() + WAIT.get();
+	}
+
+	/** Whether a chunk has ever been remembered (tests). */
+	public static boolean knows(int x, int z) {
+		return world != null && world.ready() && world.store.get(0, x >> 2, z >> 2).height((x & 3) << 4 | 8, (z & 3) << 4 | 8, Integer.MIN_VALUE) != Integer.MIN_VALUE;
 	}
 
 	/** Chunks that have been remembered since the game was started. */

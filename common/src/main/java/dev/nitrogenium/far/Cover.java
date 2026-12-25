@@ -19,6 +19,8 @@ public final class Cover {
 
 	/** 1 where a chunk is drawn; place: (z &amp; 127) * 128 + (x &amp; 127). */
 	private final byte[] now = new byte[SIDE * SIDE], sent = new byte[SIDE * SIDE];
+	/** 1 where a chunk is drawn and all around it are too: here nothing of the far world is seen, in the others both mix. */
+	private final byte[] inner = new byte[SIDE * SIDE], before = new byte[SIDE * SIDE];
 	private int centerX, centerZ, distance;
 	private GpuTexture texture;
 	private GpuTextureView view;
@@ -36,6 +38,24 @@ public final class Cover {
 		now[(z & SIDE - 1) * SIDE + (x & SIDE - 1)] = (byte) (drawn ? 1 : 0);
 	}
 
+	/** All chunks are set. */
+	void end() {
+		if (Arrays.equals(now, before)) return;
+		System.arraycopy(now, 0, before, 0, now.length);
+		Arrays.fill(inner, (byte) 0);
+		for (int z = centerZ - distance; z <= centerZ + distance; z++) {
+			for (int x = centerX - distance; x <= centerX + distance; x++) {
+				int all = 0;
+				for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) all += now[(z + j & SIDE - 1) * SIDE + (x + i & SIDE - 1)];
+				if (all == 9) inner[(z & SIDE - 1) * SIDE + (x & SIDE - 1)] = 1;
+			}
+		}
+	}
+
+	private boolean inner(int x, int z) {
+		return Math.abs(x - centerX) <= distance && Math.abs(z - centerZ) <= distance && inner[(z & SIDE - 1) * SIDE + (x & SIDE - 1)] != 0;
+	}
+
 	public boolean get(int x, int z) {
 		return Math.abs(x - centerX) <= distance && Math.abs(z - centerZ) <= distance && now[(z & SIDE - 1) * SIDE + (x & SIDE - 1)] != 0;
 	}
@@ -46,11 +66,16 @@ public final class Cover {
 		return (x + 1 << s) > centerX - d && x << s <= centerX + d && (z + 1 << s) > centerZ - d && z << s <= centerZ + d;
 	}
 
-	/** Of a field of level 0: 0 nothing, 1 a part, 2 all of it is drawn already. */
+	/** Of a field of level 0: 0 nothing, 1 a part, 2 all of it is drawn already and away from the edge. */
 	int state(int x, int z) {
-		int n = 0;
-		for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (get((x << 2) + i, (z << 2) + j)) n++;
-		return n == 0 ? 0 : n == 16 ? 2 : 1;
+		int n = 0, whole = 0;
+		for (int j = 0; j < 4; j++) {
+			for (int i = 0; i < 4; i++) {
+				if (get((x << 2) + i, (z << 2) + j)) n++;
+				if (inner((x << 2) + i, (z << 2) + j)) whole++;
+			}
+		}
+		return n == 0 ? 0 : whole == 16 ? 2 : 1;
 	}
 
 	/** Chunks from the edge of what is drawn to the middle of a field of level 0. */
@@ -58,9 +83,9 @@ public final class Cover {
 		return distance - Math.max(Math.abs((x << 2) + 2 - centerX), Math.abs((z << 2) + 2 - centerZ));
 	}
 
-	/** Whether a chunk next to the camera is not drawn. */
+	/** Whether something of the far world may be seen next to the camera. */
 	boolean openHere() {
-		for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) if (!get(centerX + x, centerZ + z)) return true;
+		for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) if (!inner(centerX + x, centerZ + z)) return true;
 		return false;
 	}
 
@@ -79,7 +104,8 @@ public final class Cover {
 		}
 		if (!known || !Arrays.equals(now, sent)) {
 			ByteBuffer b = MemoryUtil.memAlloc(SIDE * SIDE * 4);
-			for (byte c : now) b.putInt(c != 0 ? -1 : 0);
+			// red: 1 inside, a half at the edge, 0 outside; between the middles of the chunks this makes a slope
+			for (int i = 0; i < now.length; i++) b.putInt(inner[i] != 0 ? -1 : now[i] != 0 ? 0xffffff80 : 0);
 			b.flip();
 			RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, b, NativeImage.Format.RGBA, 0, 0, 0, 0, SIDE, SIDE);
 			MemoryUtil.memFree(b);

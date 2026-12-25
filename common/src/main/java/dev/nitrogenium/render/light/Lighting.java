@@ -346,7 +346,7 @@ public final class Lighting {
 			if (maps > 0) {
 				GlState.markCapsChanged();
 				PASSES.sharpAtlas(true);
-				SunShadows.draw(PASSES.shadowProgram(), PASSES.blockShadowProgram(), atlas(client), EntityCapture.OTHERS.data, EntityCapture.OTHERS.vertices(),
+				SunShadows.draw(PASSES.shadowProgram(), PASSES.blockShadowProgram(), PASSES.farShadowProgram(), atlas(client), EntityCapture.OTHERS.data, EntityCapture.OTHERS.vertices(),
 						(float) (EntityCapture.camX - at.x), (float) (EntityCapture.camY - at.y), (float) (EntityCapture.camZ - at.z),
 						EntityCapture.OWN.data, EntityCapture.OWN.vertices());
 				PASSES.sharpAtlas(false);

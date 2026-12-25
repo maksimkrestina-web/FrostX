@@ -33,7 +33,7 @@ void main() {
     if (abs(tag - TAG_WATER) < 0.5) {
         vec3 light = waterSurface(nitroRel, n, tint, nitroLevels.y, nitroLevels.x, nitroLamp, luma(tex.rgb), noise);
         vec4 air = haze(nitroRel);
-        fragColor = vec4(light * air.a + air.rgb, 1.0);
+        fragColor = vec4(cloudsBefore(light * air.a + air.rgb), 1.0);
         return;
     }
     Surface s;

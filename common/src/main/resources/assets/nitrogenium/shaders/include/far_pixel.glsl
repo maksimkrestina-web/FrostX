@@ -16,16 +16,16 @@ vec4 farPicture(int picture, int side, vec3 at) {
 }
 
 #ifdef HOLES
-uniform sampler2D Near;
+#moj_import <nitrogenium:far_edge.glsl>
 
 /** Whether this point is left out: the game draws the chunk, or another level of detail takes over. */
 bool farHole(vec3 at, vec3 n) {
     if (Grid.z > 0.5) {
-        vec2 b = Grid.xy + at.xz * Corner.w - n.xz * 0.02;
-        if (texelFetch(Near, ivec2(floor(b / 16.0)) & 127, 0).r > 0.5) return true;
+        float share = farShare(Grid.xy + at.xz * Corner.w - n.xz * 0.02);
+        if (share < 1.0 && farNoise() >= share) return true;
     }
     if (Grid.w != 0.0) {
-        float noise = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+        float noise = farNoise();
         return Grid.w > 0.0 ? noise >= Grid.w : noise < -Grid.w;
     }
     return false;

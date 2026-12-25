@@ -9,13 +9,28 @@ in vec2 at;
 
 out vec4 color;
 
+#define PLANT(a) (abs((a) - 0.984) < 0.004)
 #moj_import <nitrogenium:far_corners.glsl>
+
+bool there(ivec2 i) {
+    return texelFetch(Color, i, 0).a > 0.5;
+}
 
 void main() {
     ivec2 i = ivec2(gl_FragCoord.xy);
     vec4 c = texelFetch(Color, i, 0);
-    if (c.a < 0.01) discard;
-    vec3 p = farPlace(at);
+    vec2 from = at;
+    if (c.a < 0.01) {
+        // where two fields meet a point may stay empty: it takes after its neighbour
+        if (texelFetch(Depth, i, 0).r < 1.0) discard;
+        ivec2 x = ivec2(1, 0), y = ivec2(0, 1), o = there(i - x) && there(i + x) ? x : there(i - y) && there(i + y) ? y : ivec2(0);
+        if (o == ivec2(0)) discard;
+        c = texelFetch(Color, i + o, 0);
+        from += vec2(o) / Lens.zw;
+    }
+    vec3 p = farPlace(from);
+    bool plant = PLANT(c.a);
+    if (plant) c /= c.a;
 #ifdef LIT
     // the sky comes later and only where nothing is: the last chunks go point by point
     if (c.a < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
@@ -35,9 +50,12 @@ void main() {
             if (sum.a > 0.01) c = vec4(sum.rgb / sum.a, 1.0) * c.a;
         }
     }
-    if (Sun.z > 0.0) c.rgb *= mix(1.0, farCorners(at, p), 0.7 * smoothstep(1.0, 0.5, p.z / SunLight.w));
+    if (Sun.z > 0.0 && !plant) c.rgb *= mix(1.0, farCorners(from, p), 0.7 * smoothstep(1.0, 0.5, p.z / SunLight.w));
 #endif
-    float near = Sun.x, end = Sun.y, z = max(p.z, near);
+    // the last chunks of the game lie at the same place: a little nearer than they
+    float z = p.z < SunLight.x * 1.6 + 48.0 ? p.z - (0.03 + p.z * p.z * 4.5e-6) : p.z;
+    float near = Sun.x, end = Sun.y;
+    z = max(z, near);
     gl_FragDepth = min(((end + near) / (end - near) - 2.0 * end * near / ((end - near) * z)) * 0.5 + 0.5, 0.9999999);
     color = c;
 }

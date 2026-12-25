@@ -1,6 +1,7 @@
 // Water: waves, what lies under it, what it mirrors.
 uniform sampler2D nitroScene;  // the solid world with sky and clouds, before anything transparent
 uniform sampler2D nitroDepth;  // its distance along the view, blocks
+uniform sampler2D nitroClouds; // the clouds of the picture, half size
 
 #ifndef NITRO_MIRROR_STEPS
 #define NITRO_MIRROR_STEPS 24
@@ -99,6 +100,25 @@ float caustics(vec3 p, float depth) {
     return mix(1.0, 0.55 + 2.6 * net, sat(depth * 0.6) * exp(-depth * 0.09));
 }
 
+/** From above the clouds one sees them before the water. */
+vec3 cloudsBefore(vec3 light) {
+    if (nfCamera.y < nfClouds.y || nfMedium.x > 0.5) return light;
+    vec4 c = textureLod(nitroClouds, gl_FragCoord.xy * nfScreen.zw, 0.0);
+    return light * c.a + c.rgb;
+}
+
+#ifdef NITRO_FAR_WATER
+/** The far world keeps light in four steps; this makes the bottom as light as the ones nearby, which know every step. */
+vec3 farBottom(float depth, float range) {
+    float level = max(14.9 - depth, 0.0), s = level / 15.0, f = level > 11.0 ? 1.0 : level > 7.0 ? 0.667 : level > 3.0 ? 0.4 : 0.133;
+    float w = smoothstep(0.85, 1.0, range); // where the maps of the shadows end the light level says whether the sun gets there
+    vec3 soft = skyLight(vec3(0.0, 1.0, 0.0)), hard = directLight() * max(nfLight.y, 0.0) * step(0.001, nfLight.w);
+    vec3 to = soft * s * s * mix(s, 1.0, 0.35) + hard * mix(1.0, smoothstep(0.90, 0.97, s), w) * smoothstep(0.02, 0.3, s);
+    vec3 is = soft * f * f * mix(f, 1.0, 0.35) + hard * mix(1.0, step(0.9, f), w) * smoothstep(0.02, 0.3, f);
+    return min(to / max(is, vec3(1e-5)), vec3(4.0));
+}
+#endif
+
 vec3 waterSurface(vec3 rel, vec3 face, vec3 tint, float sky, float lamp, vec3 lampColor, float ripple, float noise) {
     float dist = length(rel);
     vec3 v = rel / dist, block = rel + nfCamera.xyz;
@@ -148,6 +168,9 @@ vec3 waterSurface(vec3 rel, vec3 face, vec3 tint, float sky, float lamp, vec3 la
     } else {
         vec3 bottom = block + v * thick;
         float depth = max(block.y - bottom.y, 0.0);
+#ifdef NITRO_FAR_WATER
+        if (behind < 1e5) scene *= farBottom(depth, length(bottom - nfCamera.xyz) / nfRange.y);
+#endif
         if (behind < 1e5 && nfLight.w > 0.0) scene *= mix(1.0, caustics(bottom, depth), shaded * sat(nfLight.y * 3.0) * 0.8);
         vec3 left = exp(-thick * waterDim(body));
         vec3 glow = waterGlow(body, sky) * (0.35 + 0.65 * shaded) + body * lampColor * lampFalloff(lamp) * 0.04 * nfLook.x;
@@ -166,8 +189,16 @@ vec3 waterSurface(vec3 rel, vec3 face, vec3 tint, float sky, float lamp, vec3 la
     } else {
         image = mirrorSky(normalize(r + vec3(0.0, rough * 0.5, 0.0)), sky);
 #if NITRO_MIRROR_STEPS > 0
+#ifdef NITRO_FAR_WATER
+        float mirrors = 1.0 - smoothstep(0.6, 1.0, dist / More.y);
+        if (mirrors > 0.0) {
+            vec4 hit = traceScreen(rel + n * 0.02, r, noise);
+            image = mix(image, hit.rgb, hit.a * mirrors);
+        }
+#else
         vec4 hit = traceScreen(rel + n * 0.02, r, noise);
         image = mix(image, hit.rgb, hit.a);
+#endif
 #endif
     }
     vec3 light = mix(deep, image, mirror * mix(0.35, 1.0, nfWater.w));

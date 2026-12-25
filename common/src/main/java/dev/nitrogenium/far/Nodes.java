@@ -453,6 +453,29 @@ final class Nodes {
 		return count;
 	}
 
+	/** What a look shows within some blocks of a place, in all directions; of the two finest levels only. */
+	static void around(Look v, double x, double z, float reach, List<Node> to) {
+		if (v.cover == null) return;
+		int s = Field.N * 2;
+		for (int j = (int) Math.floor((z - reach) / s); j <= (int) Math.floor((z + reach) / s); j++) {
+			for (int i = (int) Math.floor((x - reach) / s); i <= (int) Math.floor((x + reach) / s); i++) {
+				double dx = beyond((double) i * s - x, s), dz = beyond((double) j * s - z, s), d = Math.sqrt(dx * dx + dz * dz);
+				if (d > reach) continue;
+				boolean fine = v.cover.touches(1, i, j) || 2 * v.focal > v.coarse * Math.max(d, 1);
+				Node whole = fine ? null : ALL.get(Store.key(1, i, j));
+				if (whole != null && whole.ready() && !whole.empty()) {
+					to.add(whole);
+					continue;
+				}
+				for (int k = 0; k < 4; k++) {
+					int a = i * 2 + (k & 1), b = j * 2 + (k >> 1);
+					Node n = ALL.get(Store.key(0, a, b));
+					if (n != null && n.ready() && !n.empty() && v.cover.state(a, b) != 2) to.add(n);
+				}
+			}
+		}
+	}
+
 	/** Height of the ground at a place as finely as it is known, {@code none} if it is not. */
 	static int ground(double x, double z, int none) {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
