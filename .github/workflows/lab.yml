@@ -1,0 +1,33 @@
+name: Light lab
+on: { push: { branches: [ 'lab/port', 'lab/port2', 'lab/p-**' ] } }
+permissions: { contents: write }
+concurrency: { group: 'lab-port-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  light:
+    strategy:
+      fail-fast: false
+      matrix: { mc: ['1.21.11', ] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults: { run: { working-directory: 'port/${{ matrix.mc }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: .
+        run: mkdir -p ~/.gradle/init.d && cp .github/scripts/mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ startsWith(matrix.mc, '26') && '25' || '21' }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1 libegl-mesa0 >/dev/null
+      - run: ./gradlew build --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} = 0
+      - shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: '1', NITROGENIUM_TEST_BACKEND: opengl, SDL_VIDEO_X11_FORCE_EGL: '1', SDL_VIDEO_FORCE_EGL: '1', JAVA_TOOL_OPTIONS: '-Dfabric.client.gametest.disableNetworkSynchronizer=true' }
+        run: timeout -k 20 40m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; grep -q "BUILD SUCCESSFUL" gametest.log
+      - if: always()
+        shell: bash
+        run: |
+          P="$PWD"; mkdir -p /tmp/r && cd /tmp/r; git init -q -b s; touch "$P/gametest.log"
+          { echo "commit: $GITHUB_SHA"; grep -n "\[Light\]\|error:\|warning: \[\|Exception\|AssertionError\|BUILD\|\[Nitrogenium\]\|Couldn't\|InjectionError\|at dev.nitro\|0:[0-9]*(" "$P/gametest.log" | grep -v ALSA | cut -c1-400 | head -420; } > result.txt
+          tail -c 200000 "$P/gametest.log" > log.txt
+          for h in $(find "$P/build/run" -name "hs_err*.log" | head -2); do head -c 60000 "$h" >> crash.txt; done
+          S="$(find "$P/build/run" -type d -name screenshots | head -1)"; [ -n "$S" ] && cp "$S"/*.png .
+          cp "$P"/build/libs/*.jar . || true; grep -h -A3 'error:\|FAILED\|BUILD' "$P/build.log" >> result.txt || true; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-results/$(echo "$GITHUB_REF_NAME" | tr / -)-${{ matrix.mc }}"
