@@ -4,6 +4,9 @@
 
 uniform sampler2D Color;
 uniform sampler2D Depth;
+#ifdef SKY
+uniform sampler2D Sky;    // the game puts it there later, where nothing is
+#endif
 
 in vec2 at;
 
@@ -55,5 +58,8 @@ void main() {
     // the last chunks of the game lie at the same place: a little nearer than they
     float z = p.z < SunLight.x * 1.6 + 48.0 ? p.z - (0.03 + p.z * p.z * 4.5e-6) : p.z;
     gl_FragDepth = farLast(farD(max(z, Sun.x), Sun.x, Sun.y));
+#ifdef SKY
+    c = vec4(c.rgb + texelFetch(Sky, i, 0).rgb * (1.0 - c.a), 1.0);
+#endif
     color = c;
 }

@@ -35,7 +35,7 @@ public final class FarWorld {
 	private static final Nodes.Look LOOK = new Nodes.Look(Nodes.WORLD);
 	private static final Matrix4f CAMERA = new Matrix4f(), TURN = new Matrix4f(), PROJECTION = new Matrix4f();
 
-	private static Paint seed, ground, holes, thin, leaves, model, water, sea, compose, composeLit;
+	private static Paint seed, ground, holes, thin, leaves, model, water, sea, compose, composeLit, composeSky;
 	private static Pic color, depth;
 	private static int width, height;
 	private static boolean bright;
@@ -318,9 +318,12 @@ public final class FarWorld {
 			}
 		}
 		try (Pass pass = Pass.into("far world into the frame", screen, false, screenDepth, false)) {
-			pass.paint(light ? composeLit : compose);
+			Pic sky = light ? null : Pic.behind();
+			if (sky != null && composeSky == null) composeSky = full("field_compose_sky", "far/compose").pictures("Color", "Depth", "Sky").with("SKY").make();
+			pass.paint(light ? composeLit : sky != null ? composeSky : compose);
 			TILES.view(pass);
 			pass.picture("Color", color, Pass.Read.POINT);
+			if (sky != null) pass.picture("Sky", sky, Pass.Read.POINT);
 			pass.picture("Depth", depth, Pass.Read.POINT);
 			pass.all();
 		}

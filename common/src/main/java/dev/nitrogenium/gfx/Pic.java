@@ -58,6 +58,14 @@ public final class Pic implements AutoCloseable {
 		return new Pic(t.getDepthTexture(), t.getDepthTextureView(), true);
 	}
 
+	/**
+	 * What is seen where nothing is, if the game keeps it apart until everything solid is drawn. Null: it is on the screen already, as in
+	 * most versions.
+	 */
+	public static Pic behind() {
+		return null;
+	}
+
 	/** The textures of all blocks. */
 	public static Pic blocks() {
 		AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
