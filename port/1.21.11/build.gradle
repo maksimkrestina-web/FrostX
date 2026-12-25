@@ -1,0 +1,97 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+// Produces build/libs/Nitrogenium-1.21.11-<mod_version>.jar
+version = "${project.minecraft_version}-${project.mod_version}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	accessWidenerPath = file('src/main/resources/nitrogenium.accesswidener')
+}
+
+// Headless client game tests (CI only): ./gradlew runClientGameTest
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'nitrogenium-gametest'
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+		// the Iris CI variant pre-fills mods/, shaderpacks/ and config/ in the run directory
+		clearRunDirectory = project.findProperty('keepRunDir') != 'true'
+	}
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+		content {
+			includeGroup 'com.terraformersmc'
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mod Menu: only the API is needed at compile time. Nitrogenium works without it.
+	modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+		transitive = false
+	}
+
+	// Plain unit tests for logic that needs no running game (./gradlew test, part of build)
+	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def modVersion = project.mod_version
+	inputs.property 'version', modVersion
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': modVersion
+	}
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = 'UTF-8'
+}
+
+jar {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+	from('LICENSE') {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+// CI diagnostics: periodic thread dumps in the game test log
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+	jvmArgs '-XX:StartFlightRecording=filename=nitrogenium.jfr,settings=profile,dumponexit=true'
+	// the allocation monitor is opt-in; CI keeps its per-thread MB/s lines in the log
+	jvmArgs '-Dnitrogenium.allocMonitor=true'
+	// short benchmark runs: the test checks that it works, not how fast a CI machine is
+	jvmArgs '-Dnitrogenium.benchTurn=2'
+}
