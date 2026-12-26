@@ -303,7 +303,7 @@ public final class Lighting {
 		if (projection == null) return false;
 
 		LightSettings s = settings();
-		long now = System.nanoTime();
+		long now = dev.nitrogenium.film.Clock.nanos();
 		dt = lastNanos == 0 ? 0.05f : Math.min(0.25f, (now - lastNanos) / 1e9f);
 		lastNanos = now;
 		var camera = client.gameRenderer.getMainCamera();

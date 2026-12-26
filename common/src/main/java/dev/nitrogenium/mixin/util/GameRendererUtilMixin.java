@@ -37,7 +37,7 @@ public abstract class GameRendererUtilMixin {
 
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"), require = 0)
 	private float nitrogenium$zoomFov(float fov) {
-		return Zoom.applyToFov(fov);
+		return dev.nitrogenium.film.Film.camera() != null ? minecraft.options.fov().get() : Zoom.applyToFov(fov);
 	}
 
 	@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true, require = 0)
@@ -45,11 +45,18 @@ public abstract class GameRendererUtilMixin {
 		if (Zoom.hideHand()) ci.cancel();
 	}
 
+	/** A film: the camera takes its place, and the world goes into another picture than the window. */
+	@Inject(method = "render", at = @At("HEAD"))
+	private void nitrogenium$film(DeltaTracker counter, boolean world, CallbackInfo ci) {
+		dev.nitrogenium.film.Film.before(minecraft);
+	}
+
 	/** Behind the open 3D map nothing of the world can be seen. What the game does besides drawing there goes on. */
 	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
 	private void nitrogenium$behindMap(GameRenderer renderer, DeltaTracker counter, Operation<Void> original) {
-		if (!dev.nitrogenium.far.FarScreen.covers(minecraft)) {
+		if (!dev.nitrogenium.far.FarScreen.covers(minecraft) && !dev.nitrogenium.film.Film.skips()) {
 			original.call(renderer, counter);
+			dev.nitrogenium.film.Film.after(minecraft);
 		} else if (minecraft.level != null) {
 			minecraft.level.pollLightUpdates();
 			minecraft.level.getChunkSource().getLightEngine().runLightUpdates();

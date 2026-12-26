@@ -111,6 +111,7 @@ public final class Pace {
 
 	/** Resolution of the world. */
 	public static double scale() {
+		if (dev.nitrogenium.film.Film.drawing()) return 1;
 		NitrogeniumConfig cfg = NitrogeniumConfig.get();
 		return cfg.governorEnabled && cfg.dynamicResolution ? Math.min(cfg.renderScale, steering.scale()) : cfg.renderScale;
 	}

@@ -13,6 +13,7 @@ public abstract class FramebufferOverrideMixin {
 	@ModifyReturnValue(method = "getMainRenderTarget", at = @At("RETURN"))
 	private RenderTarget nitrogenium$scaledWorldFramebuffer(RenderTarget original) {
 		RenderTarget scaled = RenderScaler.override();
+		if (scaled == null) scaled = dev.nitrogenium.film.Film.target();
 		return scaled != null ? scaled : original;
 	}
 }

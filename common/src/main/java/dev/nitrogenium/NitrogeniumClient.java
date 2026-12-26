@@ -137,6 +137,8 @@ public final class NitrogeniumClient implements ClientModInitializer {
 	private static void onWorldLeave() {
 		Minecraft client = Minecraft.getInstance();
 		dev.nitrogenium.util.Utilities.leave(client);
+		dev.nitrogenium.film.Film.leave(client);
+		dev.nitrogenium.film.Stay.forget();
 		dev.nitrogenium.far.Far.leave();
 		dev.nitrogenium.util.map.MapTiles.clear();
 		dev.nitrogenium.util.map.Minimap.reset();
@@ -158,6 +160,7 @@ public final class NitrogeniumClient implements ClientModInitializer {
 		dev.nitrogenium.util.map.WaypointKeys.onTick(client);
 		dev.nitrogenium.governor.HealthWarnings.onTick(client);
 		dev.nitrogenium.bench.ChoiceScreen.onTick(client);
+		dev.nitrogenium.film.Film.onTick(client);
 		while (openOptionsKey.consumeClick()) {
 			if (client.screen == null) {
 				client.setScreen(new NitrogeniumOptionsScreen(null));

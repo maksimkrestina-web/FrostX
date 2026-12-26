@@ -221,7 +221,7 @@ public final class Terrain {
 			((FrustumAccessor) frustum).nitrogenium$matrix().get(v.matrix);
 			v.open = insideBlock;
 			v.far = Lighting.running() ? 1e6f : fog;
-			v.now = Util.getMillis();
+			v.now = dev.nitrogenium.film.Clock.millis();
 			engine.begin();
 		} catch (Throwable t) {
 			fail("chunks", t);

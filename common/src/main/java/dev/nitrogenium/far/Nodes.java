@@ -2,6 +2,7 @@ package dev.nitrogenium.far;
 
 import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.config.NitrogeniumConfig;
+import dev.nitrogenium.film.Clock;
 import dev.nitrogenium.gfx.Buf;
 import dev.nitrogenium.mesh.Swatch;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -361,16 +362,17 @@ final class Nodes {
 		if (take(Far.android() ? 1_500_000L : 4_000_000L)) for (Scene s : SCENES) s.dirty = true;
 		if (scene.outdated(v, now)) select(w, v, now);
 		// what this frame sees of it
+		long shown = Clock.millis();
 		scene.drawn.clear();
 		scene.leaving.clear();
 		for (Node n : scene.chosen) {
 			if (scene.drawn.size() >= MOST) break;
 			Seat in = n.in();
-			if (in.comes != 0 && now - in.comes >= TURNING) in.comes = 0;
+			if (in.comes != 0 && shown - in.comes >= TURNING) in.comes = 0;
 			if (!n.empty() && seen(v.cone, n.level, n.x, n.z, n)) scene.drawn.add(n);
 		}
 		for (Node n : scene.going) {
-			if (now - n.in().goes < TURNING && !n.empty() && seen(v.cone, n.level, n.x, n.z, n)) scene.leaving.add(n);
+			if (shown - n.in().goes < TURNING && !n.empty() && seen(v.cone, n.level, n.x, n.z, n)) scene.leaving.add(n);
 		}
 	}
 
@@ -397,7 +399,7 @@ final class Nodes {
 			}
 		}
 		scene.chosen.sort((a, b) -> Float.compare(a.in().distance, b.in().distance));
-		turn(v.smooth, scene.last, now);
+		turn(v.smooth, scene.last, Clock.millis());
 		make(w, now);
 		thin(v.budget);
 		if (v.view == WORLD) ease(v.budget, now);
@@ -450,8 +452,8 @@ final class Nodes {
 	/** Above 0: the part of its points that is there already; below 0: the part that has gone; 0: whole. */
 	static float fade(Node n) {
 		Seat in = n.in();
-		if (in.goes != 0) return -Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - in.goes) / (float) TURNING));
-		return in.comes == 0 ? 0f : Math.max(0.01f, Math.min(1f, (System.currentTimeMillis() - in.comes) / (float) TURNING));
+		if (in.goes != 0) return -Math.max(0.01f, Math.min(1f, (Clock.millis() - in.goes) / (float) TURNING));
+		return in.comes == 0 ? 0f : Math.max(0.01f, Math.min(1f, (Clock.millis() - in.comes) / (float) TURNING));
 	}
 
 	// ---------------------------------------------------------------- making

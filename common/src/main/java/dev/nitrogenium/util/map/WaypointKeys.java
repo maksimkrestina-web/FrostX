@@ -13,9 +13,9 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/** Keys for the marks and the maps, and two buttons in the pause menu for those who have no keys. */
+/** Keys for the marks and the maps, and buttons in the pause menu for those who have no keys. */
 public final class WaypointKeys {
-	private static KeyMapping add, list, small, map;
+	private static KeyMapping add, list, small, map, film;
 
 	private WaypointKeys() {
 	}
@@ -25,11 +25,13 @@ public final class WaypointKeys {
 		list = Ui.key("key.nitrogenium.waypoint_list", GLFW.GLFW_KEY_J, category);
 		small = Ui.unboundKey("key.nitrogenium.minimap", category);
 		map = Ui.key("key.nitrogenium.full_map", GLFW.GLFW_KEY_M, category);
+		film = Ui.unboundKey("key.nitrogenium.film", category);
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (!(screen instanceof PauseScreen) || client.level == null) return;
 			var all = Screens.getButtons(screen);
 			all.add(new CryoButton(4, 4, 90, 20, Component.translatable("nitrogenium.map.title"), b -> client.setScreen(FarScreen.map(screen))));
 			all.add(new CryoButton(4, 26, 90, 20, Component.translatable("nitrogenium.waypoint.title"), b -> client.setScreen(new WaypointScreen(screen))));
+			all.add(new CryoButton(4, 48, 90, 20, Component.translatable("nitrogenium.film.title"), b -> client.setScreen(new dev.nitrogenium.film.FilmScreen(screen))));
 		});
 	}
 
@@ -46,6 +48,7 @@ public final class WaypointKeys {
 		}
 		while (list.consumeClick()) if (Ui.noScreen(client)) client.setScreen(new WaypointScreen(null));
 		while (map.consumeClick()) if (Ui.noScreen(client)) client.setScreen(FarScreen.map(null));
+		while (film.consumeClick()) if (Ui.noScreen(client)) client.setScreen(new dev.nitrogenium.film.FilmScreen(null));
 		while (small.consumeClick()) {
 			NitrogeniumConfig cfg = NitrogeniumConfig.get();
 			cfg.minimap = !cfg.minimap;

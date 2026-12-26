@@ -187,7 +187,7 @@ final class FarView {
 			if (i % 3 == 2) u.putFloat(i == 2 ? e.far : i == 5 ? near : e.far * 1.2f);
 		}
 		u.putFloat(tan * w0 / h0).putFloat(tan).putFloat(w0 * k).putFloat(h0 * k);
-		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f).putFloat(reach).putFloat(side * 2f / SHADOW).putFloat(k);
+		u.putFloat((dev.nitrogenium.film.Clock.nanos() / 1_000_000L % 3_600_000L) / 1000f).putFloat(reach).putFloat(side * 2f / SHADOW).putFloat(k);
 		tiles.end(e.x, e.y, e.z);
 		Pic atlas = Pictures.view();
 

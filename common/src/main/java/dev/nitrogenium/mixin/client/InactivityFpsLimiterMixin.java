@@ -14,7 +14,7 @@ public abstract class InactivityFpsLimiterMixin {
 	private int nitrogenium$menuFps(int limit) {
 		Minecraft client = Minecraft.getInstance();
 		// the game drops to 30 FPS after a minute without input, which is exactly what a benchmark looks like
-		if (dev.nitrogenium.bench.Benchmark.running()) return client.options.framerateLimit().get();
+		if (dev.nitrogenium.bench.Benchmark.running() || dev.nitrogenium.film.Film.busy()) return client.options.framerateLimit().get();
 		// in the background (another window or app in front) nobody looks at the game: save power
 		int background = NitrogeniumConfig.get().backgroundFpsLimit;
 		if (background > 0 && client.level != null && !client.isWindowActive()) limit = Math.min(limit, background);

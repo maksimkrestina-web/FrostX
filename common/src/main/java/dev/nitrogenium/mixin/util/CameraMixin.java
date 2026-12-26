@@ -1,10 +1,14 @@
 package dev.nitrogenium.mixin.util;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import dev.nitrogenium.film.Film;
 import dev.nitrogenium.util.view.FreeLook;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
@@ -27,5 +31,24 @@ public abstract class CameraMixin {
 	@ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true, require = 0)
 	private float nitrogenium$distance(float wanted) {
 		return wanted * FreeLook.distance();
+	}
+
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	/** A film is being made: the camera is where its way leads. */
+	@Inject(method = "setup", at = @At("RETURN"))
+	private void nitrogenium$film(CallbackInfo ci) {
+		double[] at = Film.camera();
+		if (at == null) return;
+		detached = false;
+		setRotation((float) at[3], (float) at[4]);
+		setPosition(at[0], at[1], at[2]);
 	}
 }

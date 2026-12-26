@@ -292,7 +292,7 @@ public final class FarWorld {
 		u.putFloat((float) (at.x - Math.floor(at.x / around) * around)).putFloat((float) (at.z - Math.floor(at.z / around) * around)).putFloat(LOOK.fine).putFloat(near);
 		u.putFloat(0f).putFloat(0f).putFloat(0f).putFloat(far);
 		u.putFloat(1f / Math.abs(PROJECTION.m00())).putFloat(1f / Math.abs(PROJECTION.m11())).putFloat(main.width).putFloat(main.height);
-		u.putFloat((System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
+		u.putFloat((dev.nitrogenium.film.Clock.nanos() / 1_000_000L % 3_600_000L) / 1000f)
 				// how far the water mirrors the land; with averaged frames every frame takes other points
 				.putFloat(client.options.getEffectiveRenderDistance() * 16f + (cfg.farWater ? 400f : 48f)).putFloat(light && Lighting.settings().smoothEdges ? (turn++ & 63) * 0.618034f % 1f : 0f).putFloat(1f);
 		TILES.end(at.x, at.y, at.z);
