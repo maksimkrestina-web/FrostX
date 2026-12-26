@@ -5,6 +5,7 @@ import dev.nitrogenium.Nitrogenium;
 import dev.nitrogenium.compat.Compat;
 import dev.nitrogenium.config.NitrogeniumConfig;
 import dev.nitrogenium.core.Faults;
+import dev.nitrogenium.core.detect.EnvironmentDetector;
 import dev.nitrogenium.gfx.Gfx;
 import dev.nitrogenium.gfx.Paint;
 import dev.nitrogenium.gfx.Pass;
@@ -253,14 +254,14 @@ public final class FarWorld {
 			case MEDIUM -> 2.8f;
 			case HIGH -> 1.7f;
 			case ULTRA -> 1.1f;
-		} * main.height / 1080f;
+		} * main.height / 1080f * Nodes.ease();
 		LOOK.far = reach;
 		LOOK.cover = COVER;
 		LOOK.around = true;
 		LOOK.smooth = cfg.farSmooth;
 		LOOK.budget = (long) budget() << 20;
 		LOOK.aim(CAMERA);
-		LOOK.fine = client.options.getEffectiveRenderDistance() * 16f + 16 * switch (cfg.farDetail) {
+		LOOK.fine = client.options.getEffectiveRenderDistance() * 16f + 16 / Nodes.ease() * switch (cfg.farDetail) {
 			case LOW -> 2;
 			case MEDIUM -> 5;
 			case HIGH -> 9;
@@ -364,10 +365,16 @@ public final class FarWorld {
 		}
 	}
 
+	/** A phone's graphics chip shares the memory with everything else. */
+	private static int phone() {
+		long ram = EnvironmentDetector.get().deviceRamMb();
+		return ram >= 7000 ? 176 : ram >= 5000 ? 128 : 96;
+	}
+
 	/** Megabytes of video memory for shapes. */
 	public static int budget() {
 		int m = NitrogeniumConfig.get().farMemory;
-		return m > 0 ? m : Far.android() ? 96 : distance() > 128 ? 768 : 384;
+		return m > 0 ? m : Far.android() ? phone() : distance() > 128 ? 768 : 384;
 	}
 
 	// ---------------------------------------------------------------- questions

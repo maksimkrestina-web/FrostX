@@ -56,7 +56,7 @@ public final class Looks {
 
 	final ClientLevel level;
 	final BlockColors colors;
-	/** Smooth lighting; nothing is drawn between two blocks of leaves; another mod has a say in which sides are drawn. */
+	/** Smooth lighting; deep inside a crown nothing is drawn between two blocks of leaves; another mod has a say in which sides are drawn. */
 	final boolean smooth, leavesJoined, askSides;
 	/** The fixed shade of a side: twice its direction, one more if the model wants shade. */
 	final float[] shade = new float[12];

@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 final class Nodes {
 	static final int MOST = 1500;
+	/** From this level on fields stay, also behind the camera and when memory is short: there is always something to show. */
+	private static final int KEPT = 3;
 	/** How long one level of detail turns into another, in milliseconds. */
 	private static final long TURNING = 300;
 	/** Pictures that are made side by side, each with a choice of its own. */
@@ -136,6 +138,8 @@ final class Nodes {
 		/** Something has changed: the next frame chooses again. */
 		boolean dirty = true;
 		long time;
+		/** Fields in view that had nothing to show in the last choice, not even something coarse. */
+		int bare;
 		private double x, y, z;
 		private float far, coarse, focal, fine, thin;
 		private int things, cover;
@@ -212,6 +216,7 @@ final class Nodes {
 			s.dirty = true;
 		}
 		held = 0;
+		ease = 1f;
 	}
 
 	/** Under a roof of bedrock: what is above that height is taken off. */
@@ -291,7 +296,8 @@ final class Nodes {
 		boolean edge = v.cover != null && v.cover.touches(n.level, n.x, n.z);
 		Seat in = n.in();
 		in.partly = edge;
-		if (n.level > 0 && (edge || (1 << n.level) * v.focal > v.coarse * Math.max(in.distance, 1f))) {
+		// what is shown finer already stays so for a while: a step back or a wider look changes nothing
+		if (n.level > 0 && (edge || (1 << n.level) * v.focal > v.coarse * (finer(n) ? 0.85f : 1f) * Math.max(in.distance, 1f))) {
 			Node[] finer = FINER[n.level];
 			boolean all = true;
 			for (int i = 0; i < 4; i++) {
@@ -306,7 +312,8 @@ final class Nodes {
 				float d = distance(l, x, z, known);
 				if (d > v.far) continue;
 				boolean seen = in.seen && seen(scene.wide, l, x, z, known);
-				if (!seen && (!v.around || held > v.budget / 4 * 3)) continue;
+				// memory is short: behind the camera nothing new is made, but what is there stays
+				if (!seen && (!v.around || l < KEPT && held > v.budget / 4 * 3 && (known == null || !known.ready()))) continue;
 				finer[i] = node(l, x, z, n, seen, d);
 				all &= finer[i].ready() || !seen;
 			}
@@ -315,7 +322,14 @@ final class Nodes {
 				return;
 			}
 		}
+		if (in.seen && !n.ready()) scene.bare++;
 		if (in.seen && n.ready() && !n.empty()) scene.chosen.add(n);
+	}
+
+	private static boolean finer(Node n) {
+		if (n.kids == null) return false;
+		for (Node c : n.kids) if (c != null && c.in().drawn == scene.last && scene.last != 0) return true;
+		return false;
 	}
 
 	/** Chooses {@link #DRAWN} and sees to it that what is missing gets made. */
@@ -371,6 +385,7 @@ final class Nodes {
 		scene.chosen.clear();
 		scene.going.clear();
 		scene.wanted.clear();
+		scene.bare = 0;
 		int top = Store.LEVELS - 1, s = Field.N << top;
 		for (int z = (int) Math.floor((v.z - v.far) / s); z <= (int) Math.floor((v.z + v.far) / s); z++) {
 			for (int x = (int) Math.floor((v.x - v.far) / s); x <= (int) Math.floor((v.x + v.far) / s); x++) {
@@ -385,6 +400,22 @@ final class Nodes {
 		turn(v.smooth, scene.last, now);
 		make(w, now);
 		thin(v.budget);
+		if (v.view == WORLD) ease(v.budget, now);
+	}
+
+	/** Above 1: what can be seen does not fit into the memory, so everything is a little coarser. */
+	private static float ease = 1f;
+	private static long eased;
+
+	static float ease() {
+		return ease;
+	}
+
+	private static void ease(long most, long now) {
+		if (held > most && now - eased > 1200 && ease < 5f) ease *= 1.25f;
+		else if (held < most / 2 && now - eased > (held < most / 3 ? 2000 : 6000) && ease > 1f) ease = Math.max(1f, ease / 1.15f);
+		else return;
+		eased = now;
 	}
 
 	/** One level of detail takes the place of another: for a moment both are drawn, each a part of the points. */
@@ -534,8 +565,11 @@ final class Nodes {
 	/** What has not been used for longest goes first. */
 	static void thin(long most) {
 		if (held <= most && ALL.size() < 6000) return;
+		// what another picture showed a moment ago is in use too
+		long since = frame, now = System.currentTimeMillis();
+		for (Scene s : SCENES) if (s.now != 0 && now - s.time < 1000) since = Math.min(since, s.now);
 		List<Node> old = new ArrayList<>();
-		for (Node n : ALL.values()) if (n.used < frame && !n.waiting && n.kids == null) old.add(n);
+		for (Node n : ALL.values()) if (n.used < since && !n.waiting && n.kids == null) old.add(n);
 		old.sort((a, b) -> Long.compare(a.used, b.used));
 		for (Node n : old) {
 			if (held <= most / 8 * 7 && ALL.size() < 5000) break;
@@ -663,7 +697,7 @@ final class Nodes {
 			if ((n.made & Shell.FINE) != 0) fine++;
 		}
 		return s.drawn.size() + " drawn " + Arrays.toString(levels) + ", " + quads / 1000 + "k quads, " + thin / 1000 + "k thin, " + fine + " fine with " + model / 1000 + "k, " + ALL.size() + " known, "
-				+ (held >> 20) + " MB, " + s.wanted.size() + " wanted, " + made + " made";
+				+ (held >> 20) + " MB, " + s.wanted.size() + " wanted, " + made + " made, " + s.bare + " bare, ease " + Math.round(ease * 100) + " %";
 	}
 
 	/** Everything that could be seen better is there. */

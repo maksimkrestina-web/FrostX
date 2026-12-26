@@ -103,6 +103,8 @@ final class Shell {
 	private boolean fine;
 	/** Some leaves have holes; the game also draws the sides where they touch. */
 	private boolean leafy, inner;
+	/** The columns before and behind the one whose sides are looked at, for leaves behind leaves; -1: unknown. */
+	private int beyondAt = -1, behindAt = -1;
 
 	/**
 	 * @param around the fields to the north, south, west and east, for {@link #FINE} also those across the corners (north before
@@ -472,6 +474,10 @@ final class Shell {
 				if (a < b) {
 					shadeAt = !fine || layer == WET ? -1 : (alongX ? (line + 1) * E + along + 1 : (along + 1) * E + line + 1) + front;
 					shadeStep = u;
+					if (shadeAt >= 0) {
+						beyondAt = border ? -1 : shadeAt + front;
+						behindAt = shadeAt - 2 * front;
+					}
 					Field o = border ? beside : f;
 					int j = border ? i - step * (N - 1) : i + step;
 					if (o == null) for (int k = a; k < b; k++) {
@@ -502,6 +508,7 @@ final class Shell {
 				int t = Field.top2(other), u = Field.bottom2(other);
 				if (t <= bottom) break;
 				int low = Math.max(bottom, Math.max(u, t - skirt));
+				if (layer == LEAFY && shadeAt >= 0 && layer(other) == LEAFY) between(along, Math.max(bottom, u), Math.min(t, top), run);
 				if (shadeAt < 0) {
 					if (low < top) fresh(along, low, top, look(run), even(run));
 				} else {
@@ -513,6 +520,30 @@ final class Shell {
 			}
 			if (top > bottom) shown(along, bottom, top, run);
 		}
+	}
+
+	/** Sides that touch other leaves: seen through one block of these, or the last ones of the crown (as in the near world). */
+	private void between(int along, int bottom, int top, long run) {
+		int begin = -1;
+		for (int y = bottom; y < top; y += 2 - (y & 1)) {
+			boolean seen = beyondAt >= 0 && !leaf(beyondAt, y >> 1) || behindAt >= 0 && !leaf(behindAt, y >> 1);
+			if (seen && begin < 0) begin = y;
+			if (!seen && begin >= 0) {
+				fresh(along, begin, y, look(run), INSIDE);
+				begin = -1;
+			}
+		}
+		if (begin >= 0) fresh(along, begin, top, look(run), INSIDE);
+	}
+
+	private boolean leaf(int i, int y) {
+		long[] r = runs[i];
+		if (r == null) return false;
+		for (int k = first[i]; k < last[i]; k++) {
+			if (y >= Field.top(r[k])) return false;
+			if (y >= Field.bottom(r[k])) return layer(r[k]) == LEAFY;
+		}
+		return false;
 	}
 
 	/** A part of a side: with shades block by block, as far as they differ. */
@@ -683,9 +714,10 @@ final class Shell {
 				for (int k = a; k < b; k++) {
 					long run = f.runs[k];
 					if (layer(run) != layer) continue;
-					if (layer == LEAFY && inner) {
+					if (layer == LEAFY) {
 						// where one block of leaves lies on another; it is dark there
-						for (int y = Field.bottom(run) + 1; y < Field.top(run); y++) fresh(x, y * 2, y * 2 + 1, look(run), INSIDE);
+						int b0 = Field.bottom(run) + 1, t0 = Field.top(run) - 1;
+						for (int y = b0; y <= t0; y++) if (inner || y == b0 || y == t0) fresh(x, y * 2, y * 2 + 1, look(run), INSIDE);
 					}
 					int y;
 					if (up) {

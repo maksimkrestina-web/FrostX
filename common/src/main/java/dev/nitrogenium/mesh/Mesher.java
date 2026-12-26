@@ -512,9 +512,19 @@ public final class Mesher implements AutoCloseable {
 		if (looks.askSides) return Block.shouldRenderFace(k.state, next.state, Looks.DIRECTIONS[d]);
 		int back = d ^ 1;
 		if ((next.covers >> back & 1) != 0) return false;
-		if (k.leaves && next.leaves && looks.leavesJoined || k.state.skipRendering(next.state, Looks.DIRECTIONS[d])) return false;
+		if (k.leaves && next.leaves && k.layer != 0 && looks.leavesJoined) return !leaf(i + 2 * STEP[d]) || !leaf(i - STEP[d]);
+		if (k.state.skipRendering(next.state, Looks.DIRECTIONS[d])) return false;
 		if (((next.bare >> back | k.bare >> d) & 1) != 0) return true;
 		return Block.shouldRenderFace(k.state, next.state, Looks.DIRECTIONS[d]);
+	}
+
+	/**
+	 * Between two blocks of leaves a side is drawn where one looks at it through a single block, and where the crown ends behind it:
+	 * so there are always leaves behind the holes, and what lies deep inside is left out.
+	 */
+	private boolean leaf(int i) {
+		int c = cell(i);
+		return (c & Look.AIR) == 0 && look(c).leaves;
 	}
 
 	/** Whether a quad gets its light from in front of the block rather than from inside. */

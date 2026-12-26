@@ -34,7 +34,8 @@ public final class Shots {
 	/** The last one, once it is on the disk. */
 	private static volatile File fresh;
 	private static volatile boolean copied;
-	private static File shown;
+	/** What is in the corner; the last one that was, so that it does not come again. */
+	private static File shown, done;
 	private static long shownAt;
 	private static float there;
 	private static long clock;
@@ -97,8 +98,9 @@ public final class Shots {
 		long now = System.currentTimeMillis(), nano = System.nanoTime();
 		float dt = Math.min(0.1f, (nano - clock) / 1e9f);
 		clock = nano;
-		if (f != null && !f.equals(shown) && NitrogeniumConfig.get().shotPreview) {
-			shown = f;
+		if (f != null && !f.equals(done)) {
+			done = f;
+			shown = NitrogeniumConfig.get().shotPreview ? f : null;
 			shownAt = now;
 			there = 0f;
 		}
