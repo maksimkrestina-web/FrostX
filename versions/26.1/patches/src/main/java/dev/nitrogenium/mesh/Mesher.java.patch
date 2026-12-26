@@ -80,7 +80,7 @@
  			Part p = parts.get(from);
  			if (p == null) parts.put(from, p = looks.part(from));
  			list[i] = p;
-@@ -533,7 +542,7 @@
+@@ -543,7 +552,7 @@
  			return;
  		}
  		float s = looks.shade[q.shade];
@@ -89,7 +89,7 @@
  		put(q, c, c, c, c, l, l, l, l);
  	}
  
-@@ -608,7 +617,7 @@
+@@ -618,7 +627,7 @@
  			m2 = glow(m2, e);
  			m3 = glow(m3, e);
  		}
@@ -98,7 +98,7 @@
  	}
  
  	private float share(float[] w, int v) {
-@@ -631,21 +640,28 @@
+@@ -641,21 +650,28 @@
  	private int tint(int index) {
  		if (index != tintIndex) {
  			tintIndex = index;
@@ -133,7 +133,7 @@
  		if (step == Format.WIDE.stride) full(p, step);
  		MemoryUtil.memPutLong(p, q.xy0 + xy & 0xFFFFFFFFL | (long) (q.z0 + z | m0) << 32);
  		MemoryUtil.memPutLong(p + 8, c0 | s & 0xFFFFFFFFL | (long) q.uv0 << 32);
-@@ -672,7 +688,7 @@
+@@ -682,7 +698,7 @@
  		animated |= q.animated;
  		int t = q.tint < 0 ? -1 : tint(q.tint), e = q.emission, material = look.material, xy = shiftXY, z = shiftZ;
  		int color = (t >> 16 & 255 | t & 0xFF00 | (t & 255) << 16) | section;
@@ -142,7 +142,7 @@
  		vertex(p, q.xy0 + xy, q.z0 + z, color, q.uv0, glow(m0, e), o0, material, q.y0 + lift, q.nx, q.ny, q.nz);
  		vertex(p + 20, q.xy1 + xy, q.z1 + z, color, q.uv1, glow(m1, e), o1, material, q.y1 + lift, q.nx, q.ny, q.nz);
  		vertex(p + 40, q.xy2 + xy, q.z2 + z, color, q.uv2, glow(m2, e), o2, material, q.y2 + lift, q.nx, q.ny, q.nz);
-@@ -703,7 +719,7 @@
+@@ -713,7 +729,7 @@
  		int g = Packer.side(xyz[0], xyz[1], xyz[2], xyz[3], xyz[4], xyz[5], xyz[6], xyz[7], xyz[8], xyz[9], xyz[10], xyz[11]);
  		long p = quads.next(k.liquidLayer, g);
  		if (!wide) {

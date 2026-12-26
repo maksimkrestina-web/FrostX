@@ -161,7 +161,7 @@
  		return n;
  	}
  
-@@ -509,12 +505,12 @@
+@@ -509,13 +505,13 @@
  		int n = cell(i + STEP[d]);
  		if ((n & (Look.COVERS | Look.AIR)) != 0) return (n & Look.AIR) != 0;
  		Look next = look(n);
@@ -169,11 +169,12 @@
 +		if (looks.askSides) return Block.shouldRenderFace(k.state, region, pos, Looks.DIRECTIONS[d], place(i + STEP[d]));
  		int back = d ^ 1;
  		if ((next.covers >> back & 1) != 0) return false;
- 		if (k.leaves && next.leaves && looks.leavesJoined || k.state.skipRendering(next.state, Looks.DIRECTIONS[d])) return false;
+ 		if (k.leaves && next.leaves && k.layer != 0 && looks.leavesJoined) return !leaf(i + 2 * STEP[d]) || !leaf(i - STEP[d]);
+ 		if (k.state.skipRendering(next.state, Looks.DIRECTIONS[d])) return false;
 -		if (((next.bare >> back | k.bare >> d) & 1) != 0) return true;
 -		return Block.shouldRenderFace(k.state, next.state, Looks.DIRECTIONS[d]);
 +		if (((next.bare >> back | k.thin >> d) & 1) != 0) return true;
 +		return Block.shouldRenderFace(k.state, region, pos, Looks.DIRECTIONS[d], place(i + STEP[d]));
  	}
  
- 	/** Whether a quad gets its light from in front of the block rather than from inside. */
+ 	/**
