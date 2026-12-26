@@ -1,0 +1,9 @@
+@@ -45,7 +45,7 @@
+ 					if (space < 0) continue;
+ 					BlockState s;
+ 					try {
+-						s = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, line.substring(space + 1), false).blockState();
++						s = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), line.substring(space + 1), false).blockState();
+ 					} catch (CommandSyntaxException e) { // a block that no longer exists
+ 						s = Blocks.STONE.defaultBlockState();
+ 					}

@@ -1,12 +1,63 @@
-@@ -1,6 +1,7 @@
+@@ -1,16 +1,28 @@
  package dev.nitrogenium.mixin.render.terrain;
  
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.sugar.Local;
++import com.llamalad7.mixinextras.sugar.ref.LocalRef;
++import com.mojang.blaze3d.pipeline.RenderTarget;
++import com.mojang.blaze3d.systems.RenderSystem;
  import com.mojang.blaze3d.vertex.PoseStack;
++import com.mojang.renderpearl.api.commands.RenderPass;
+ import dev.nitrogenium.far.FarWorld;
 +import dev.nitrogenium.render.light.Lighting;
  import dev.nitrogenium.render.still.StillModels;
  import dev.nitrogenium.terrain.GameGraph;
  import dev.nitrogenium.terrain.Terrain;
-@@ -95,11 +96,17 @@
++import it.unimi.dsi.fastutil.objects.ObjectArrayList;
++import java.util.Optional;
++import java.util.OptionalDouble;
+ import net.minecraft.client.Camera;
+ import net.minecraft.client.Options;
+ import net.minecraft.client.color.block.BlockColors;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.renderer.CloudRenderer;
+ import net.minecraft.client.renderer.LevelRenderer;
++import net.minecraft.client.renderer.LevelTargetBundle;
+ import net.minecraft.client.renderer.SectionOcclusionGraph;
+ import net.minecraft.client.renderer.SubmitNodeCollector;
+ import net.minecraft.client.renderer.SubmitNodeStorage;
+@@ -19,6 +31,7 @@
+ import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+ import net.minecraft.client.renderer.chunk.RenderRegionCache;
+ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
++import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+ import net.minecraft.client.renderer.state.level.CameraRenderState;
+ import net.minecraft.client.renderer.state.level.LevelRenderState;
+ import net.minecraft.core.BlockPos;
+@@ -56,6 +69,12 @@
+ 	@Shadow
+ 	@Final
+ 	private WorldBorderRenderer worldBorderRenderer;
++	@Shadow
++	@Final
++	private LevelTargetBundle targets;
++	@Shadow
++	@Final
++	private ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
+ 	@Unique
+ 	private long nitrogenium$section = Long.MIN_VALUE;
+ 
+@@ -83,7 +102,7 @@
+ 	}
+ 
+ 	/** Land is behind every new chunk already: it must not come out of the fog. */
+-	@ModifyVariable(method = "compileSections", at = @At("STORE"), ordinal = 0)
++	@ModifyVariable(method = "extractSectionDrawGroups", at = @At("STORE"), ordinal = 0)
+ 	private long nitrogenium$noFade(long millis) {
+ 		return FarWorld.noFade() ? 0L : millis;
+ 	}
+@@ -104,11 +123,30 @@
  		if (viewArea == null) ci.cancel();
  	}
  
@@ -21,14 +72,27 @@
 +		cir.setReturnValue(Terrain.sections(modelView));
 +	}
 +
-+	/** Built-in shaders: the world is finished before anything see-through is drawn. */
-+	@Inject(method = "executeSolid", at = @At("RETURN"))
-+	private void nitrogenium$solidDone(CallbackInfo ci) {
++	/**
++	 * This version draws everything in one go, from the solid blocks to the clouds. The far land comes in between, and the light of
++	 * the built-in shaders after that; both draw into pictures of their own first. So the pass ends here, and another one follows.
++	 */
++	@WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
++			target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
++	private void nitrogenium$between(LevelRenderer self, ChunkSectionsToRender sections, FeatureRenderDispatcher.PreparedFrame features, RenderPass pass, Operation<Void> original, @Local LocalRef<RenderPass> open) {
++		original.call(self, sections, features, pass);
++		if (!FarWorld.on() && !Lighting.drawing()) return;
++		pass.close();
++		RenderTarget target = targets.main.get();
++		FarWorld.draw(viewArea == null ? null : visibleSections);
 +		Lighting.solidDone();
++		FarWorld.water();
++		RenderPass next = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main, after the far land", target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
++		RenderSystem.bindDefaultUniforms(next);
++		open.set(next);
  	}
  
  	@Inject(method = "submitBlockEntities", at = @At("RETURN"))
-@@ -108,7 +115,7 @@
+@@ -117,7 +155,7 @@
  	}
  
  	@Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)

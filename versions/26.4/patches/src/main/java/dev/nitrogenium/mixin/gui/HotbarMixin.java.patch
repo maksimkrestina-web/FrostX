@@ -1,0 +1,25 @@
+@@ -2,12 +2,12 @@
+ 
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+-import com.mojang.blaze3d.pipeline.RenderPipeline;
+ import dev.nitrogenium.gui.cryo.CryoTheme;
+ import dev.nitrogenium.gui.theme.Theme;
+ import dev.nitrogenium.util.Ui;
+ import net.minecraft.client.gui.Hud;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.GuiPipeline;
+ import net.minecraft.resources.Identifier;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Unique;
+@@ -22,8 +22,8 @@
+ 	private long nitrogenium$last;
+ 
+ 	@WrapOperation(method = "extractItemHotbar", at = @At(value = "INVOKE", ordinal = 1,
+-			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+-	private void nitrogenium$glide(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
++			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
++	private void nitrogenium$glide(GuiGraphicsExtractor g, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+ 		if (!Theme.hud() || !Theme.smooth()) {
+ 			nitrogenium$at = Float.NaN;
+ 			original.call(g, pipeline, sprite, x, y, w, h);

@@ -32,6 +32,24 @@ public final class Gfx {
 		RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 	}
 
+	/** A picture of the interface atlas in a colour. */
+	public static void sprite(GuiGraphics c, ResourceLocation id, int x, int y, int w, int h, int argb) {
+		c.flush();
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		RenderSystem.setShaderColor((argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f, (argb >>> 24) / 255f);
+		c.blitSprite(id, x, y, w, h);
+		RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+		RenderSystem.disableBlend();
+	}
+
+	/** A texture that has been drawn into: its first row is the lowest. It covers what is behind it. */
+	public static void drawn(GuiGraphics c, ResourceLocation id, int x, int y, int w, int h) {
+		c.flush();
+		RenderSystem.disableBlend();
+		c.blit(id, x, y, w, h, 0f, h, w, -h, w, h);
+	}
+
 	/** 1.21.1 draws text with (almost) no alpha as opaque; fading text must simply not be there. */
 	private static boolean invisible(int argb) {
 		return (argb >>> 24) < 4;

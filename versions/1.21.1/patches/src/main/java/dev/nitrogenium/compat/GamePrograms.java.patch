@@ -24,7 +24,7 @@
  	}
  
  	/** Lines for the top of every shader with our code in it. */
-@@ -25,9 +21,11 @@
+@@ -25,9 +21,12 @@
  		return "";
  	}
  
@@ -34,6 +34,7 @@
 -		RenderSystem.getDevice().clearPipelineCache();
 +		Minecraft client = Minecraft.getInstance();
 +		client.gameRenderer.reloadShaders(client.getResourceManager());
++		dev.nitrogenium.gfx.Paint.forget();
 +		GlStateCache.afterPasses(); // the ones the game thinks are bound are gone
  	}
  

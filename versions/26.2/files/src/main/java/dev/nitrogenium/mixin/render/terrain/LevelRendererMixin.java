@@ -1,6 +1,7 @@
 package dev.nitrogenium.mixin.render.terrain;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nitrogenium.far.FarWorld;
 import dev.nitrogenium.render.still.StillModels;
 import dev.nitrogenium.terrain.GameGraph;
 import dev.nitrogenium.terrain.Terrain;
@@ -16,6 +17,7 @@ import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.WorldBorderRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.chunk.RenderRegionCache;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -30,6 +32,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -77,6 +80,12 @@ public abstract class LevelRendererMixin {
 		((GameGraph) (Object) sectionOcclusionGraph).nitrogenium$sleep();
 		clearVisibleSections();
 		ci.cancel();
+	}
+
+	/** Land is behind every new chunk already: it must not come out of the fog. */
+	@ModifyVariable(method = "compileSections", at = @At("STORE"), ordinal = 0)
+	private long nitrogenium$noFade(long millis) {
+		return FarWorld.noFade() ? 0L : millis;
 	}
 
 	@Inject(method = "repositionCamera", at = @At("HEAD"), cancellable = true)

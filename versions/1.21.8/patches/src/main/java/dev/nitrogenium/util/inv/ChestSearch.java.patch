@@ -1,0 +1,17 @@
+@@ -50,13 +50,13 @@
+ 		field.active = again;
+ 		Screens.getButtons(w).add(field);
+ 		// while one writes, no letter closes the window or drops a thing
+-		ScreenKeyboardEvents.allowKeyPress(w).register((screen, key) -> {
++		ScreenKeyboardEvents.allowKeyPress(w).register((screen, key, scan, modifiers) -> {
+ 			if (field == null || !Ui.shown(field) || !field.isFocused()) return true;
+-			if (key.key() == GLFW.GLFW_KEY_ESCAPE) {
++			if (key == GLFW.GLFW_KEY_ESCAPE) {
+ 				toggle();
+ 				return false;
+ 			}
+-			field.keyPressed(key);
++			field.keyPressed(key, scan, modifiers);
+ 			return false;
+ 		});
+ 		ScreenEvents.beforeRender(w).register((screen, c, mouseX, mouseY, delta) -> frame(c));

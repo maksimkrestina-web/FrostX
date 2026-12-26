@@ -1,4 +1,12 @@
-@@ -62,7 +62,7 @@
+@@ -14,6 +14,7 @@
+ import dev.nitrogenium.compat.DynamicTexture;
+ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+ import net.minecraft.core.Holder;
++import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.network.chat.contents.objects.PlayerSprite;
+ import net.minecraft.resources.Identifier;
+@@ -200,22 +201,22 @@
  	}
  
  	public static void sound(Minecraft client, Holder<SoundEvent> sound, float pitch) {
@@ -6,4 +14,22 @@
 +		client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 0.25f));
  	}
  
- 	/** Registers a key without a default binding. */
+ 	/** Not one of the interface's own sounds, and quieter. */
+ 	public static void sound(Minecraft client, SoundEvent sound, float pitch, float volume) {
+-		client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
++		client.getSoundManager().play(SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), pitch, volume));
+ 	}
+ 
+ 	// ---- buttons and fields
+ 
+ 	public static void show(AbstractWidget w, boolean on) {
+-		w.visible = on;
++		w.setVisible(on);
+ 	}
+ 
+ 	public static boolean shown(AbstractWidget w) {
+-		return w.visible;
++		return w.isVisible();
+ 	}
+ 
+ 	/** Registers a key. */

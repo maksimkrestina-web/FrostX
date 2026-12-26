@@ -1,9 +1,10 @@
-@@ -1,11 +1,34 @@
+@@ -1,11 +1,35 @@
  package dev.nitrogenium.compat;
  
 +import com.mojang.blaze3d.pipeline.PipelineCache;
  import com.mojang.blaze3d.systems.RenderSystem;
 +import com.mojang.renderpearl.backend.api.SpvModule;
++import dev.nitrogenium.gfx.Paint;
 +import dev.nitrogenium.render.post.GlStateCache;
 +import dev.nitrogenium.terrain.Terrain;
 +import java.util.ArrayList;
@@ -25,7 +26,7 @@
 +
 +	/** Uniforms our code brings into the game's shaders; the place in this list decides the binding. */
 +	private static final String[] OURS = {"NitroFrame", "nitroSkyView", "nitroLightTable", "nitroShadowTest", "nitroShadowMap",
-+			"nitroCloudShadow", "nitroNoise", "nitroScene", "nitroDepth"};
++			"nitroCloudShadow", "nitroNoise", "nitroScene", "nitroDepth", "nitroClouds"};
 +	/** Far above the bindings the game gives its own, which it counts from 0. */
 +	private static final int FIRST = 80;
 +
@@ -35,7 +36,7 @@
  
  	private GamePrograms() {
  	}
-@@ -17,22 +40,57 @@
+@@ -17,22 +41,58 @@
  
  	/** Lines for the top of every shader with our code in it. */
  	public static String defines() {
@@ -48,6 +49,7 @@
  	public static void forget() {
 -		RenderSystem.getDevice().clearPipelineCache();
 +		Terrain.shadersChanged();
++		Paint.forget();
 +		if (RenderSystem.currentPipelineCache == null) return;
 +		RenderSystem.currentPipelineCache.clear();
 +		if (!GlContext.available()) return;

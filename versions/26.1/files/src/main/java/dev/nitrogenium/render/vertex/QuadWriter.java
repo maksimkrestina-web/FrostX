@@ -3,7 +3,6 @@ package dev.nitrogenium.render.vertex;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import dev.nitrogenium.anim.Animations;
 import dev.nitrogenium.render.light.EntityCapture;
 import net.minecraft.client.model.geom.builders.UVPair;

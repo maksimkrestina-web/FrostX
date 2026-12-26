@@ -1,0 +1,17 @@
+@@ -13,7 +13,6 @@
+ import dev.nitrogenium.render.light.Lighting;
+ import dev.nitrogenium.terrain.Terrain;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.world.phys.Vec3;
+@@ -221,7 +220,7 @@
+ 		}
+ 		if (visible != null) {
+ 			for (SectionRenderDispatcher.RenderSection s : visible) {
+-				if (s.getSectionMesh() == CompiledSectionMesh.UNCOMPILED) COVER.set(SectionPos.x(s.getSectionNode()), SectionPos.z(s.getSectionNode()), false);
++				if (s.getCompiled() == SectionRenderDispatcher.CompiledSection.UNCOMPILED) COVER.set(s.getOrigin().getX() >> 4, s.getOrigin().getZ() >> 4, false);
+ 			}
+ 		}
+ 	}

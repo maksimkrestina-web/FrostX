@@ -5,16 +5,16 @@
  import com.mojang.blaze3d.pipeline.RenderTarget;
  import dev.nitrogenium.Nitrogenium;
  import dev.nitrogenium.compat.Compat;
-@@ -264,7 +263,7 @@
+@@ -266,7 +265,7 @@
  
  	/** Gives a target a colour texture that holds light: numbers far above 1, and fine steps in the dark. */
  	public static void makeBright(RenderTarget target) {
--		int id = ((GlTexture) target.getColorTexture()).glId();
-+		int id = target.getColorTextureId();
- 		int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
- 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
- 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, target.width, target.height, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
-@@ -287,7 +286,7 @@
+-		makeBright(((GlTexture) target.getColorTexture()).glId(), target.width, target.height);
++		makeBright(target.getColorTextureId(), target.width, target.height);
+ 		fresh = true;
+ 	}
+ 
+@@ -293,7 +292,7 @@
  	public static boolean beginWorld(Minecraft client, Matrix4f[] matrices, Vector4f fog) {
  		drawing = false;
  		RenderTarget target = RenderScaler.override();
@@ -23,13 +23,14 @@
  		Matrix4f rotation = null, projection = null;
  		for (Matrix4f m : matrices) {
  			if (m == null) continue;
-@@ -301,10 +300,10 @@
+@@ -307,11 +306,11 @@
  		dt = lastNanos == 0 ? 0.05f : Math.min(0.25f, (now - lastNanos) / 1e9f);
  		lastNanos = now;
  		var camera = client.gameRenderer.getMainCamera();
 -		var at = camera.position();
 +		var at = camera.getPosition();
  		SKY.update(client, s, camera.getPartialTickTime(), dt);
+ 		mood = Mood.at(s.mood, SKY.sun.y, SKY.rain, (float) at.y, SKY.eyeSky, SKY.dimension);
 -		color = ((GlTexture) target.getColorTexture()).glId();
 -		depth = ((GlTexture) target.getDepthTexture()).glId();
 +		color = target.getColorTextureId();
@@ -37,7 +38,7 @@
  		width = target.width;
  		height = target.height;
  
-@@ -417,7 +416,7 @@
+@@ -428,7 +427,7 @@
  
  	private static boolean rainsHere(Minecraft client) {
  		var at = client.gameRenderer.getMainCamera().getBlockPosition();
@@ -46,7 +47,7 @@
  				== net.minecraft.world.level.biome.Biome.Precipitation.RAIN;
  	}
  
-@@ -432,7 +431,7 @@
+@@ -443,7 +442,7 @@
  
  	private static int atlas(Minecraft client) {
  		AbstractTexture t = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
@@ -55,7 +56,7 @@
  	}
  
  	/** Everything solid is drawn; water, glass and particles follow. */
-@@ -478,7 +477,7 @@
+@@ -489,7 +488,7 @@
  		if (!drawing) return false;
  		drawing = prepared = false;
  		boolean same = out.width == width && out.height == height;

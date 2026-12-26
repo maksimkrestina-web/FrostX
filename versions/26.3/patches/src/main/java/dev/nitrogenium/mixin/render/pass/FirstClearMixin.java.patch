@@ -1,0 +1,27 @@
+@@ -3,9 +3,8 @@
+ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+ import com.mojang.renderpearl.api.commands.CommandEncoder;
+ import com.mojang.renderpearl.api.textures.GpuTexture;
+-import net.minecraft.client.DeltaTracker;
+-import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.GameRenderer;
++import net.minecraft.client.renderer.state.GameRenderState;
+ import org.joml.Vector4fc;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -17,12 +16,12 @@
+ public abstract class FirstClearMixin {
+ 	@Shadow
+ 	@Final
+-	private Minecraft minecraft;
++	private GameRenderState gameRenderState;
+ 
+ 	@WrapWithCondition(method = "render", at = @At(value = "INVOKE",
+ 			target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"))
+-	private boolean nitrogenium$once(CommandEncoder encoder, GpuTexture color, Vector4fc value, GpuTexture depth, double far, DeltaTracker time, boolean world) {
+-		return !world || minecraft.level == null || !minecraft.isGameLoadFinished();
++	private boolean nitrogenium$once(CommandEncoder encoder, GpuTexture color, Vector4fc value, GpuTexture depth, double far) {
++		return !gameRenderState.shouldRenderLevel;
+ 	}
+ }
+ 

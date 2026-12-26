@@ -14,12 +14,7 @@
  		return Math.max(MIN_SCALE, Math.min(1.0, Pace.scale()));
  	}
  
-@@ -56,17 +57,20 @@
- 			shown = 1;
- 			return;
- 		}
--		RenderTarget main = client.getMainRenderTarget();
-+		RenderTarget main = client.gameRenderer.mainRenderTarget();
+@@ -60,13 +61,16 @@
  		int w = Math.max(1, (int) Math.round(main.width * scale));
  		int h = Math.max(1, (int) Math.round(main.height * scale));
  		try {
@@ -38,15 +33,6 @@
  			} else if (made) {
  				target.resize(w, h);
  			}
-@@ -86,7 +90,7 @@
- 		if (!active) return;
- 		active = false;
- 		TextureTarget src = target;
--		RenderTarget dst = client.getMainRenderTarget();
-+		RenderTarget dst = client.gameRenderer.mainRenderTarget();
- 		if (src == null) return;
- 		if (bright && Lighting.finish(dst)) {
- 			GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
 @@ -127,7 +131,7 @@
  	 * framebuffer that is in place, or 0 if the game took it away again.
  	 */

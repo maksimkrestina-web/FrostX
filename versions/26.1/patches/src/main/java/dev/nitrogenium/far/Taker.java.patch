@@ -1,0 +1,18 @@
+@@ -2,6 +2,7 @@
+ 
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.color.block.BlockColors;
++import net.minecraft.client.color.block.BlockTintSource;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.renderer.BiomeColors;
+ import net.minecraft.core.BlockPos;
+@@ -161,7 +162,8 @@
+ 
+ 	/** The colour a block gives its model at a place, -1 for none. */
+ 	private static int own(BlockColors colors, BlockState s, ClientLevel level, BlockPos at) {
+-		return colors.getColor(s, level, at, 0);
++		BlockTintSource t = colors.getTintSource(s, 0);
++		return t == null ? -1 : t.colorInWorld(s, level, at);
+ 	}
+ 
+ 	private void column(ClientLevel level, int x, int z, Palette palette, BlockColors colors, BlockState water, int floor) {

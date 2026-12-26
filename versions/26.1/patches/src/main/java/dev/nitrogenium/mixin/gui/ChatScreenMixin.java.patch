@@ -1,0 +1,9 @@
+@@ -12,7 +12,7 @@
+ /** The line one writes in. */
+ @Mixin(ChatScreen.class)
+ public abstract class ChatScreenMixin {
+-	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
++	@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
+ 	private void nitrogenium$field(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color, Operation<Void> original) {
+ 		if (!Theme.chat()) {
+ 			original.call(g, x0, y0, x1, y1, color);

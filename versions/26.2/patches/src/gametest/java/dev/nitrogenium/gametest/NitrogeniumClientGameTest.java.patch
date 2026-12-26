@@ -57,24 +57,6 @@
  			});
  			context.waitTicks(10);
  			context.takeScreenshot("nitrogenium-hud");
-@@ -305,7 +323,7 @@
- 			});
- 			context.waitTicks(10);
- 			boolean sortButton = context.computeOnClient(client -> client.gui.screen() != null
--					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
-+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
- 					.anyMatch(b -> "\u21c5".equals(b.getMessage().getString())));
- 			context.runOnClient(client -> dev.nitrogenium.util.inv.InventoryTweaks.sort(client,
- 					(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen()));
-@@ -315,7 +333,7 @@
- 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
- 			context.waitTicks(5);
- 			boolean chatButton = context.computeOnClient(client -> client.gui.screen() != null
--					&& net.fabricmc.fabric.api.client.gui.screen().v1.Screens.getWidgets(client.gui.screen()).stream()
-+					&& net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(client.gui.screen()).stream()
- 					.anyMatch(b -> "\u29c9".equals(b.getMessage().getString())));
- 			context.setScreen(() -> new dev.nitrogenium.util.chat.ChatCopyScreen(null));
- 			context.waitTicks(5);
 @@ -411,7 +429,7 @@
  			world.getServer().runCommand("tp @a -6 -52 -6 -40 8");
  			world.getServer().runCommand("setblock 4 -44 0 glowstone");

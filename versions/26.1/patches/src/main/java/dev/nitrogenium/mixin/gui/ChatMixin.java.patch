@@ -1,0 +1,22 @@
+@@ -31,8 +31,8 @@
+ 		nitrogenium$came = System.nanoTime();
+ 	}
+ 
+-	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("HEAD"))
+-	private void nitrogenium$begin(GuiGraphicsExtractor g, Font font, int ticks, int mouseX, int mouseY, boolean open, boolean click, CallbackInfo ci) {
++	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("HEAD"))
++	private void nitrogenium$begin(GuiGraphicsExtractor g, Font font, int ticks, int mouseX, int mouseY, ChatComponent.DisplayMode open, boolean click, CallbackInfo ci) {
+ 		Theme.inChat = true;
+ 		float t = (System.nanoTime() - nitrogenium$came) / 1e6f / SLIDE;
+ 		nitrogenium$moved = Theme.chat() && Theme.smooth() && t < 1f && chatScrollbarPos == 0;
+@@ -41,8 +41,8 @@
+ 		Ui.move(g, 0f, 9f * (1f - CryoTheme.easeOutCubic(t)));
+ 	}
+ 
+-	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("RETURN"))
+-	private void nitrogenium$end(GuiGraphicsExtractor g, Font font, int ticks, int mouseX, int mouseY, boolean open, boolean click, CallbackInfo ci) {
++	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("RETURN"))
++	private void nitrogenium$end(GuiGraphicsExtractor g, Font font, int ticks, int mouseX, int mouseY, ChatComponent.DisplayMode open, boolean click, CallbackInfo ci) {
+ 		Theme.inChat = false;
+ 		if (nitrogenium$moved) Ui.pop(g);
+ 		nitrogenium$moved = false;

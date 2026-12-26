@@ -1,12 +1,12 @@
-@@ -6,6 +6,7 @@
- import net.minecraft.client.Camera;
+@@ -13,6 +13,7 @@
  import net.minecraft.client.DeltaTracker;
  import net.minecraft.client.Minecraft;
+ import net.minecraft.client.SectionUpdateTracker;
 +import net.minecraft.client.gui.components.debug.DebugFact;
  import net.minecraft.client.multiplayer.ClientLevel;
  import net.minecraft.client.renderer.LevelRenderer;
  import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-@@ -28,6 +29,8 @@
+@@ -35,6 +36,8 @@
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  
  import java.util.SortedSet;
@@ -15,7 +15,7 @@
  
  /** What the game finds out about the world before it draws it. See {@link LevelRendererMixin}. */
  @Mixin(LevelExtractor.class)
-@@ -110,8 +113,10 @@
+@@ -141,8 +144,10 @@
  	}
  
  	@Inject(method = "sectionStatistics", at = @At("HEAD"), cancellable = true)

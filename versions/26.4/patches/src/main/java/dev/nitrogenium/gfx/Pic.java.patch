@@ -1,0 +1,87 @@
+@@ -8,8 +8,9 @@
+ import com.mojang.renderpearl.api.textures.GpuTexture;
+ import com.mojang.renderpearl.api.textures.GpuTextureView;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.AbstractTexture;
++import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+ import net.minecraft.client.renderer.texture.TextureAtlas;
++import net.minecraft.client.renderer.texture.TextureResources;
+ import net.minecraft.resources.Identifier;
+ 
+ import java.nio.ByteBuffer;
+@@ -20,7 +21,7 @@
+ 	final GpuTextureView view;
+ 	/** It belongs to the game. */
+ 	private final boolean lent;
+-	private Shown shown;
++	private boolean shown;
+ 	private Identifier name;
+ 
+ 	private Pic(GpuTexture texture, GpuTextureView view, boolean lent) {
+@@ -58,17 +59,24 @@
+ 	}
+ 
+ 	/**
+-	 * What is seen where nothing is, if the game keeps it apart until everything solid is drawn. Null: it is on the screen already, as in
+-	 * most versions.
++	 * What is seen where nothing is: with its better air the game keeps it apart until everything solid is drawn. Null: it is on the
++	 * screen already.
+ 	 */
+ 	public static Pic behind() {
+-		return null;
++		return sky == null ? null : new Pic(sky.texture(), sky, true);
++	}
++
++	private static GpuTextureView sky;
++
++	/** Every frame, before the far land. */
++	public static void behind(GpuTextureView view) {
++		sky = view;
+ 	}
+ 
+ 	/** The textures of all blocks. */
+ 	public static Pic blocks() {
+-		AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+-		return new Pic(t.getTexture(), t.getTextureView(), true);
++		GpuTextureView v = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
++		return new Pic(v.texture(), v, true);
+ 	}
+ 
+ 	/** How bright lamps and sky make things: 16 by 16. */
+@@ -102,32 +110,18 @@
+ 		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(screen().texture, texture, 0, 0, 0, 0, 0, width(), height());
+ 	}
+ 
+-	private static final class Shown extends AbstractTexture {
+-		private Shown(Pic p) {
+-			texture = p.texture;
+-			textureView = p.view;
+-			sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+-		}
+-
+-		@Override
+-		public void close() { // the picture belongs to somebody else
+-			texture = null;
+-			textureView = null;
+-		}
+-	}
+-
+ 	/** The interface can draw it under this name from now on. */
+ 	public void show(Identifier name) {
+ 		this.name = name;
+-		shown = new Shown(this);
+-		Minecraft.getInstance().getTextureManager().register(name, shown);
++		shown = true;
++		Minecraft.getInstance().getTextureManager().registerProvider(name, new ExternalTextureProvider(new TextureResources(texture, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))));
+ 	}
+ 
+ 	@Override
+ 	public void close() {
+ 		if (lent) return;
+-		if (shown != null) Minecraft.getInstance().getTextureManager().release(name);
+-		shown = null;
++		if (shown) Minecraft.getInstance().getTextureManager().release(name);
++		shown = false;
+ 		view.close();
+ 		texture.close();
+ 	}

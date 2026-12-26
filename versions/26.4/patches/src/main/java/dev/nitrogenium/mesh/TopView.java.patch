@@ -6,11 +6,11 @@
  import net.minecraft.world.level.block.state.BlockState;
  
  import java.util.Map;
-@@ -73,7 +74,7 @@
+@@ -90,7 +91,7 @@
  
- 	/** Main thread: looks at blocks somebody asked for, for about that long. */
- 	public static void work(ClientLevel level, long nanos) {
--		if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas a)) return;
+ 	/** Main thread: has the block textures of now at hand, false if there are none. */
+ 	static boolean ready(ClientLevel level) {
+-		if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas a)) return false;
 +		TextureAtlas a = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
  		if (a.texturesByName != atlas || looks == null) {
  			atlas = a.texturesByName;

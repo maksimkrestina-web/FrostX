@@ -12,16 +12,16 @@
  
  /**
   * The built-in shaders. The world is drawn once, as ever, with our light in the game's shaders ({@link WorldShaders}),
-@@ -302,7 +301,7 @@
+@@ -308,7 +307,7 @@
  		lastNanos = now;
  		var camera = client.gameRenderer.getMainCamera();
  		var at = camera.position();
 -		SKY.update(client, s, camera.getPartialTickTime(), dt);
 +		SKY.update(client, s, client.getDeltaTracker().getGameTimeDeltaPartialTick(false), dt);
+ 		mood = Mood.at(s.mood, SKY.sun.y, SKY.rain, (float) at.y, SKY.eyeSky, SKY.dimension);
  		color = ((GlTexture) target.getColorTexture()).glId();
  		depth = ((GlTexture) target.getDepthTexture()).glId();
- 		width = target.width;
-@@ -431,8 +430,7 @@
+@@ -442,8 +441,7 @@
  	}
  
  	private static int atlas(Minecraft client) {

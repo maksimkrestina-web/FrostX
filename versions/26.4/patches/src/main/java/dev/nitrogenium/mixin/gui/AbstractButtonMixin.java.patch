@@ -1,0 +1,23 @@
+@@ -2,10 +2,10 @@
+ 
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+-import com.mojang.blaze3d.pipeline.RenderPipeline;
+ import dev.nitrogenium.gui.cryo.CryoTheme;
+ import dev.nitrogenium.gui.theme.Theme;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.GuiPipeline;
+ import net.minecraft.client.gui.components.AbstractButton;
+ import net.minecraft.client.gui.components.AbstractWidget;
+ import net.minecraft.client.gui.components.WidgetSprites;
+@@ -33,8 +33,8 @@
+ 	}
+ 
+ 	@WrapOperation(method = "extractDefaultSprite", at = @At(value = "INVOKE",
+-			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
+-	private void nitrogenium$fade(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, int color, Operation<Void> original) {
++			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
++	private void nitrogenium$fade(GuiGraphicsExtractor g, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, int color, Operation<Void> original) {
+ 		if (!Theme.menus() || !Theme.smooth() || !active) {
+ 			original.call(g, pipeline, sprite, x, y, w, h, color);
+ 			return;

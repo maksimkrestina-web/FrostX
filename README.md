@@ -2,9 +2,9 @@
 
 *[Русская версия](README_RU.md) · formerly FrostX; remove the old jar, its settings are carried over*
 
-A Fabric mod for Minecraft Java Edition made for phones first: Zalith, Amethyst, PojavLauncher, Fold Craft Launcher, MojoLauncher. It works on PC too.
+A Fabric mod for Minecraft Java Edition that makes the game faster, shows the world dozens of chunks beyond the usual distance and tidies up the interface. It runs on PCs and in the Android launchers (Zalith, Amethyst, PojavLauncher, Fold Craft Launcher, MojoLauncher).
 
-It draws the world with an engine of its own, builds chunks faster than the game, watches the phone's temperature and adds useful small things. **How many FPS that is worth on your device, the mod measures itself** (see below).
+It draws the world with an engine of its own, builds chunks faster than the game, remembers everything you have seen and shows it in the distance. **How many FPS that is worth on your device, the mod measures itself** (see below).
 
 ## Versions
 
@@ -13,7 +13,7 @@ It draws the world with an engine of its own, builds chunks faster than the game
 | 1.21.1 · 1.21.8 · 1.21.10 · 1.21.11 | 21 |
 | 26.1.2 · 26.2 · 26.3 · 26.4.1 | 25 |
 
-Every version has the same features. Since 26.2 the game can also draw with Vulkan: the world engine works there too, but the built-in shaders and a lower render scale need OpenGL. Minecraft 26.4 picks Vulkan by itself; the switch is in the mod's settings, on the Shaders page.
+Every version has the same features. Since 26.2 the game can also draw with Vulkan: the world engine, the far chunks and the map work there too; the built-in shaders, the marks of dark places and a lower render scale need OpenGL. Minecraft 26.4 picks Vulkan by itself; the switch is in the mod's settings, on the Shaders page.
 
 ## Installation
 
@@ -36,6 +36,12 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 
 ## What it does
 
+**Far chunks.** The mod remembers the land you have walked and draws it far beyond the usual distance: 8 real chunks and 64 far ones are a normal setup. Next to the border these are the same block models, with light, shaded corners and plants; further away they get simpler step by step. Switch them on in *Advanced → Far chunks*.
+
+**3D map (M) and 3D minimap.** The same land from above: turn it, zoom in, set waypoints. The map also has a flat view.
+
+**The whole game in one style.** One switch, and menus, inventory, chests and furnaces, chat, bars and tooltips look like the menu of the mod. Seven colours, see-through windows, and every part can stay as in the game. Resource packs keep working.
+
 **Speed**
 - A world engine of its own: everything in sight goes to the graphics card in a few commands. Chunks and faces that cannot be seen are not drawn.
 - On phones the mod can measure who draws the world faster there, the engine or the game, and keeps the better one.
@@ -48,7 +54,7 @@ The **Main** page opens first: profile, render distance, FPS, world resolution, 
 
 **Shaders without Iris:** a real sun with shadows of blocks and creatures, sky and air, volumetric clouds, water with waves and reflections, coloured light, moving leaves and grass, beams of light, soft edges. The same on every version. Made for PCs with a graphics card. Off by default, and not tuned for phones.
 
-**Handy:** zoom (Z), free look (left Alt), full brightness, minimap and waypoints (M, J, B), chest sorting, chat search and copying, info panel, flight panel, pickup log, low-health alert.
+**Handy:** zoom with a range finder (Z), free look (left Alt), full brightness, waypoints with a way to the target (J, B), chest sorting and search, locked slots, chat with search, history and player faces, a screenshot viewer inside the game, reconnecting once the server is back, dark places where mobs will appear, panels with an editor of their own.
 
 **Switched on separately**, because they change how the game behaves: compass, auto tool, auto sprint, tool saver, drop guard.
 

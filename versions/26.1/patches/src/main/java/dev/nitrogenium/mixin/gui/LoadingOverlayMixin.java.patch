@@ -1,0 +1,9 @@
+@@ -10,7 +10,7 @@
+ /** The loading screen: the dark of the style instead of red, and a bar in its colour. */
+ @Mixin(LoadingOverlay.class)
+ public abstract class LoadingOverlayMixin {
+-	@ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Ljava/util/function/IntSupplier;getAsInt()I"))
++	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/util/function/IntSupplier;getAsInt()I"))
+ 	private int nitrogenium$ground(int color) {
+ 		return Theme.title() ? 0xff000000 | Theme.base() : color;
+ 	}

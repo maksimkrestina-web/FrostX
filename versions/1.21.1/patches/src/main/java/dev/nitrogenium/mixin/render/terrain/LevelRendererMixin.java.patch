@@ -1,12 +1,17 @@
-@@ -1,35 +1,43 @@
+@@ -1,8 +1,8 @@
  package dev.nitrogenium.mixin.render.terrain;
  
 +import com.llamalad7.mixinextras.sugar.Local;
  import com.mojang.blaze3d.vertex.PoseStack;
- import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
- import com.mojang.blaze3d.vertex.VertexConsumer;
- import com.mojang.blaze3d.vertex.VertexMultiConsumer;
+ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+-import com.llamalad7.mixinextras.sugar.Local;
+ import com.llamalad7.mixinextras.sugar.Share;
+ import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+ import com.llamalad7.mixinextras.sugar.ref.LocalLongRef;
+@@ -12,21 +12,26 @@
  import dev.nitrogenium.cull.Hidden;
+ import dev.nitrogenium.far.FarWorld;
+ import dev.nitrogenium.governor.Budget;
 +import dev.nitrogenium.render.light.EntityCapture;
 +import dev.nitrogenium.render.light.Lighting;
  import dev.nitrogenium.render.still.StillModels;
@@ -30,9 +35,10 @@
 -import net.minecraft.client.renderer.WorldBorderRenderer;
  import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 -import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+ import net.minecraft.client.renderer.chunk.RenderRegionCache;
  import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
  import net.minecraft.client.renderer.culling.Frustum;
- import net.minecraft.client.resources.model.ModelBakery;
+@@ -34,11 +39,12 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.server.level.BlockDestructionProgress;
@@ -41,13 +47,14 @@
 +import net.minecraft.world.entity.Entity;
 +import net.minecraft.world.level.block.entity.BlockEntity;
  import net.minecraft.world.phys.Vec3;
++import org.jetbrains.annotations.Nullable;
+ import org.joml.Matrix4f;
 -import org.joml.Matrix4fc;
- import org.jetbrains.annotations.Nullable;
-+import org.joml.Matrix4f;
+-import org.jetbrains.annotations.Nullable;
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -38,6 +46,7 @@
+@@ -47,6 +53,7 @@
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  
@@ -55,7 +62,7 @@
  import java.util.SortedSet;
  
  /**
-@@ -63,31 +72,29 @@
+@@ -72,31 +79,29 @@
  	private SectionOcclusionGraph sectionOcclusionGraph;
  	@Shadow
  	@Final
@@ -96,7 +103,7 @@
  
  	@Inject(method = "setLevel", at = @At("HEAD"))
  	private void nitrogenium$level(@Nullable ClientLevel next, CallbackInfo ci) {
-@@ -106,15 +113,18 @@
+@@ -115,37 +120,28 @@
  		level.clearTintCaches();
  		ItemBlockRenderTypes.setFancy(Minecraft.useFancyGraphics());
  		if (!Terrain.restart(level, distance)) return;
@@ -114,11 +121,18 @@
 +		}
  		sectionOcclusionGraph.waitAndReset(null);
 -		clearVisibleSections();
+-		ci.cancel();
+-	}
+-
+-	/** What the frame is seen with, for the far world. */
+-	@Inject(method = "renderLevel", at = @At("HEAD"))
+-	private void nitrogenium$aim(CallbackInfo ci, @Local(argsOnly = true, ordinal = 0) Matrix4f turn, @Local(argsOnly = true, ordinal = 1) Matrix4f projection) {
+-		FarWorld.aim(turn, projection);
 +		visibleSections.clear();
- 		ci.cancel();
++		ci.cancel();
  	}
  
-@@ -122,15 +132,9 @@
+ 	@Inject(method = "setupRender", at = @At("HEAD"), cancellable = true)
  	private void nitrogenium$look(Camera camera, Frustum frustum, boolean kept, boolean spectator, CallbackInfo ci) {
  		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
  		if (viewArea != null) return;
@@ -137,8 +151,19 @@
  		ci.cancel();
  	}
  
-@@ -139,17 +143,36 @@
- 		if (viewArea == null) ci.cancel();
+@@ -159,8 +155,8 @@
+ 	 * is the jerk one feels when land comes. Here only so many as fit into a part of the frame, the others wait for the next.
+ 	 */
+ 	@WrapWithCondition(method = "compileSections", at = @At(value = "INVOKE",
+-			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;rebuildSectionAsync(Lnet/minecraft/client/renderer/chunk/RenderRegionCache;)V"))
+-	private boolean nitrogenium$some(SectionRenderDispatcher.RenderSection section, RenderRegionCache blocks, @Share("until") LocalLongRef until, @Share("later") LocalBooleanRef later) {
++			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;rebuildSectionAsync(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;Lnet/minecraft/client/renderer/chunk/RenderRegionCache;)V"))
++	private boolean nitrogenium$some(SectionRenderDispatcher.RenderSection section, SectionRenderDispatcher builders, RenderRegionCache blocks, @Share("until") LocalLongRef until, @Share("later") LocalBooleanRef later) {
+ 		if (until.get() == 0L) until.set(Budget.sections());
+ 		else if (System.nanoTime() > until.get()) later.set(true);
+ 		return !later.get();
+@@ -171,17 +167,43 @@
+ 		return !later.get();
  	}
  
 -	@Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
@@ -159,17 +184,24 @@
 +		if (layer == RenderType.translucent()) {
 +			EntityCapture.end();
 +			Lighting.solidDone();
++			FarWorld.water();
 +		}
++		if (layer == RenderType.solid()) FarWorld.aim(view, projection);
 +		if (viewArea != null) return;
 +		if (layer == RenderType.solid()) Terrain.arrange(view, x, y, z);
 +		Terrain.draw(layer, projection);
-+		if (layer == RenderType.cutout()) EntityCapture.begin();
++		if (layer == RenderType.cutout()) {
++			FarWorld.draw(null);
++			EntityCapture.begin();
++		}
 +		ci.cancel();
 +	}
 +
 +	@Inject(method = "renderSectionLayer", at = @At("RETURN"))
 +	private void nitrogenium$drawn(RenderType layer, double x, double y, double z, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
-+		if (layer == RenderType.cutout() && viewArea != null) EntityCapture.begin();
++		if (layer != RenderType.cutout() || viewArea == null) return;
++		FarWorld.draw(visibleSections);
++		EntityCapture.begin();
 +	}
 +
 +	/** Before the game looks for block entities in its own sections, of which there are none then. */
@@ -183,7 +215,7 @@
  		Terrain.blockEntities(at, partial, destructionProgress, e -> {
  			BlockPos pos = e.getBlockPos();
  			MultiBufferSource source = buffers;
-@@ -157,7 +180,7 @@
+@@ -189,7 +211,7 @@
  			pose.translate(pos.getX() - at.x, pos.getY() - at.y, pos.getZ() - at.z);
  			SortedSet<BlockDestructionProgress> progress = destructionProgress.isEmpty() ? null : destructionProgress.get(pos.asLong());
  			if (progress != null && !progress.isEmpty() && progress.last().getProgress() >= 0) {
@@ -192,7 +224,25 @@
  				source = type -> {
  					VertexConsumer plain = buffers.getBuffer(type);
  					return type.affectsCrumbling() ? VertexMultiConsumer.create(decal, plain) : plain;
-@@ -185,16 +208,10 @@
+@@ -201,17 +223,6 @@
+ 		StillModels.submit(buffers);
+ 	}
+ 
+-	/** A chunk has come: it and all around it are marked, though nothing in them has changed. */
+-	@Inject(method = "setSectionRangeDirty", at = @At("HEAD"))
+-	private void nitrogenium$comes(CallbackInfo ci) {
+-		dev.nitrogenium.far.Far.arriving(true);
+-	}
+-
+-	@Inject(method = "setSectionRangeDirty", at = @At("RETURN"))
+-	private void nitrogenium$came(CallbackInfo ci) {
+-		dev.nitrogenium.far.Far.arriving(false);
+-	}
+-
+ 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$dirty(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
+ 		Hidden.stirred(x, y, z);
+@@ -230,16 +241,10 @@
  		ci.cancel();
  	}
  

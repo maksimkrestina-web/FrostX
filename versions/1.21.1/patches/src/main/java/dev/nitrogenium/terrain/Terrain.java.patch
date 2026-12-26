@@ -6,7 +6,7 @@
  import dev.nitrogenium.Nitrogenium;
  import dev.nitrogenium.anim.Animations;
  import dev.nitrogenium.compat.Compat;
-@@ -21,9 +21,7 @@
+@@ -22,9 +22,7 @@
  import net.minecraft.client.Camera;
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.multiplayer.ClientLevel;
@@ -17,7 +17,7 @@
  import net.minecraft.client.renderer.culling.Frustum;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
-@@ -32,7 +30,6 @@
+@@ -33,7 +31,6 @@
  import net.minecraft.world.phys.Vec3;
  import org.joml.Matrix4fc;
  
@@ -25,7 +25,7 @@
  import java.util.function.Consumer;
  
  /**
-@@ -52,11 +49,8 @@
+@@ -53,11 +50,8 @@
  	private static String made = "";
  	private static float fog = 1e6f;
  
@@ -38,7 +38,7 @@
  
  	private Terrain() {
  	}
-@@ -101,15 +95,17 @@
+@@ -102,15 +96,17 @@
  			if (engine != null && Terrain.level == level && Terrain.distance == distance && made.equals(recipe)) {
  				host.renew();
  				engine.clear();
@@ -57,7 +57,7 @@
  			return true;
  		} catch (Throwable t) {
  			fail("start", t);
-@@ -127,7 +123,7 @@
+@@ -128,7 +124,7 @@
  		o.sorted = new boolean[n];
  		o.formats = new Format[n];
  		for (int i = 0; i < n; i++) {
@@ -65,8 +65,8 @@
 +			o.sorted[i] = TerrainPass.LAYERS[i] == RenderType.translucent();
  			o.formats[i] = light || o.sorted[i] ? Format.WIDE : Format.NARROW;
  		}
- 		o.threads = ThreadBudget.workerThreads(cfg, env);
-@@ -153,6 +149,7 @@
+ 		o.threads = SmartThreads.builders(cfg, env);
+@@ -154,6 +150,7 @@
  		if (pass != null) pass.close();
  		pass = null;
  		if (e != null) e.close();
@@ -74,7 +74,12 @@
  		Animations.unknown();
  	}
  
-@@ -174,9 +171,9 @@
+@@ -171,13 +168,14 @@
+ 	/** Shaders were compiled again. */
+ 	public static void shadersChanged() {
+ 		if (pass != null) pass.forget();
++		dev.nitrogenium.gfx.Paint.forget();
+ 	}
  
  	// ---- what the game tells ----
  
@@ -87,7 +92,7 @@
  	}
  
  	public static void dirty(int x, int y, int z, boolean byPlayer) {
-@@ -218,6 +215,7 @@
+@@ -219,6 +217,7 @@
  		} catch (Throwable t) {
  			fail("chunks", t);
  		} finally {
@@ -95,7 +100,7 @@
  			Phases.end(Phases.CHUNKS);
  		}
  	}
-@@ -233,15 +231,16 @@
+@@ -234,15 +233,16 @@
  		} catch (Throwable t) {
  			fail("draw lists", t);
  		} finally {

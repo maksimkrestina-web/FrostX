@@ -72,12 +72,9 @@
  		}
  		look = k;
  		at = i;
-@@ -422,9 +422,9 @@
- 		Part[] parts;
- 		int n;
+@@ -424,7 +424,7 @@
  		if (k.parts != null) {
--			parts = k.parts[k.upTo == null ? 0 : pick(k)];
-+			parts = k.parts[k.upTo == null ? 0 : pick(k.upTo, k.state.getSeed(pos))];
+ 			parts = k.parts[k.upTo == null ? 0 : pick(k, pos)];
  			n = parts.length;
 -		} else if (k.model != null) {
 +		} else if (k.pieces != null) {
@@ -102,12 +99,10 @@
  		int asked = 0, seen = 0;
  		for (int p = 0; p < n; p++) {
  			Side[][] sides = parts[p].sides;
-@@ -467,40 +467,25 @@
- 		}
- 	}
+@@ -469,38 +469,34 @@
  
--	/** The variant of a model that belongs to this place. */
--	private int pick(Look k) {
+ 	/** The variant of a model that belongs to this place. */
+ 	static int pick(Look k, BlockPos pos) {
 -		int total = k.upTo[k.upTo.length - 1];
 -		long seed = (k.state.getSeed(pos) ^ 0x5DEECE66DL) & (1L << 48) - 1;
 -		int n;
@@ -124,8 +119,11 @@
 -		}
 -		int i = 0;
 -		while (n >= k.upTo[i]) i++;
++		return pick(k.upTo, k.state.getSeed(pos));
++	}
++
 +	/** The variant that belongs to a seed. */
-+	private static int pick(int[] upTo, long seed) {
++	static int pick(int[] upTo, long seed) {
 +		seed = step(step(seed ^ 0x5DEECE66DL));
 +		int n = Math.abs((int) (seed >> 16)) % upTo[upTo.length - 1], i = 0;
 +		while (n >= upTo[i]) i++;
@@ -138,13 +136,19 @@
 +		return seed * 0x5DEECE66DL + 11 & (1L << 48) - 1;
 +	}
 +
++	/** The seed for each piece of a model made of pieces, out of that of its place. */
++	static long ofPieces(long seed) {
++		long a = step(seed ^ 0x5DEECE66DL), b = step(a);
++		return ((long) (int) (a >> 16) << 32) + (int) (b >> 16);
++	}
++
 +	/** The variants of all pieces of a model that belong to this place. */
  	private int ask(Look k) {
 -		random.setSeed(k.state.getSeed(pos));
 -		asked.clear();
 -		k.model.collectParts(random, asked);
 -		int n = asked.size();
-+		long a = step(k.state.getSeed(pos) ^ 0x5DEECE66DL), b = step(a), seed = ((long) (int) (a >> 16) << 32) + (int) (b >> 16);
++		long seed = ofPieces(k.state.getSeed(pos));
 +		int n = k.pieces.length;
  		if (list.length < n) list = new Part[n * 2];
 -		for (int i = 0; i < n; i++) {
@@ -157,7 +161,7 @@
  		return n;
  	}
  
-@@ -509,12 +494,12 @@
+@@ -509,12 +505,12 @@
  		int n = cell(i + STEP[d]);
  		if ((n & (Look.COVERS | Look.AIR)) != 0) return (n & Look.AIR) != 0;
  		Look next = look(n);

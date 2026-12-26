@@ -1,38 +1,36 @@
-@@ -299,7 +299,7 @@
- 				below.set(pos.getX(), y - 1, pos.getZ());
- 				BlockState ground = world.getBlockState(below);
- 				if (!ground.isFaceSturdy(world, below, Direction.UP)) continue;
--				if (!ground.isValidSpawn(world, below, EntityType.ZOMBIE)) continue;
-+				if (!ground.isValidSpawn(world, below, net.minecraft.world.entity.EntityTypes.ZOMBIE)) continue;
- 				if (world.getBrightness(LightLayer.BLOCK, pos) > 0) continue;
- 				boolean yellow = world.getBrightness(LightLayer.SKY, pos) > 0;
- 				sec.add(lx | ly << 4 | lz << 8 | (yellow ? 1 << 12 : 0));
-@@ -390,8 +390,8 @@
+@@ -18,7 +18,7 @@
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+-import net.minecraft.world.entity.EntityType;
++import net.minecraft.world.entity.EntityTypes;
+ import net.minecraft.world.level.LightLayer;
+ import net.minecraft.world.level.block.state.BlockState;
  
- 	/** Right after the world is drawn. */
+@@ -128,7 +128,7 @@
+ 				BlockState here = world.getBlockState(pos);
+ 				if (!ground.isAir() && here.getFluidState().isEmpty() && (here.isAir() || here.getCollisionShape(world, pos).isEmpty()) && world.getBrightness(LightLayer.BLOCK, pos) == 0) {
+ 					pos.setY(low + h - 1);
+-					if (ground.isFaceSturdy(world, pos, Direction.UP) && ground.isValidSpawn(world, pos, EntityType.ZOMBIE)) {
++					if (ground.isFaceSturdy(world, pos, Direction.UP) && ground.isValidSpawn(world, pos, EntityTypes.ZOMBIE)) {
+ 						pos.setY(low + h);
+ 						if (world.getBrightness(LightLayer.SKY, pos) > 0) night |= 1 << h;
+ 						else dark |= 1 << h;
+@@ -256,7 +256,7 @@
+ 
+ 	/** Render thread, right after the world. */
  	public static void render(Minecraft client, Matrix4f[] matrices) {
--		if (broken || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
--		RenderTarget fb = client.getMainRenderTarget();
-+		if (broken || !dev.nitrogenium.compat.GlContext.available() || redVerts + yellowVerts + iceVerts + violetVerts == 0) return;
-+		RenderTarget fb = client.gameRenderer.mainRenderTarget();
+-		if (broken || vertices == 0) return;
++		if (broken || !dev.nitrogenium.compat.GlContext.available() || vertices == 0) return;
+ 		RenderTarget fb = client.gameRenderer.mainRenderTarget();
  		if (fb.getColorTexture() == null || fb.getDepthTexture() == null) return;
- 		Matrix4f proj = null, viewRot = null;
- 		for (Matrix4f m : matrices) {
-@@ -402,7 +402,7 @@
- 		if (proj == null) return;
- 		Matrix4f vp = VIEW_PROJ.set(proj);
- 		if (viewRot != null) vp.mul(viewRot);
--		var cam = client.gameRenderer.getMainCamera().position();
-+		var cam = client.gameRenderer.mainCamera().position();
- 		GlState.save(1);
- 		try {
- 			if (program == null) init();
-@@ -415,7 +415,7 @@
+ 		Matrix4f proj = null, view = null;
+@@ -279,7 +279,7 @@
  			GL11.glViewport(0, 0, fb.width, fb.height);
  			GlState.markCapsChanged();
  			GL11.glEnable(GL11.GL_DEPTH_TEST);
 -			GL11.glDepthFunc(GL11.GL_LEQUAL);
 +			GL11.glDepthFunc(dev.nitrogenium.compat.DepthConvention.NEARER_OR_EQUAL);
+ 			GlState.over();
  			GL20.glUseProgram(program.id);
- 			program.set("ViewProj", vp.get(VIEW_PROJ_ARRAY));
- 			program.set("Linear", dev.nitrogenium.render.light.Lighting.drawing() ? 1 : 0);
+ 			program.set("ViewProj", VIEW_PROJ.get(MATRIX));

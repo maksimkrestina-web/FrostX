@@ -1,14 +1,14 @@
-@@ -1,6 +1,9 @@
- package dev.nitrogenium.mixin.render.terrain;
- 
- import com.mojang.blaze3d.vertex.PoseStack;
+@@ -6,6 +6,9 @@
+ import com.llamalad7.mixinextras.sugar.Share;
+ import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+ import com.llamalad7.mixinextras.sugar.ref.LocalLongRef;
 +import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 +import com.mojang.blaze3d.vertex.VertexConsumer;
 +import com.mojang.blaze3d.vertex.VertexMultiConsumer;
  import dev.nitrogenium.cull.Hidden;
- import dev.nitrogenium.render.still.StillModels;
- import dev.nitrogenium.terrain.Terrain;
-@@ -11,17 +14,15 @@
+ import dev.nitrogenium.far.FarWorld;
+ import dev.nitrogenium.governor.Budget;
+@@ -18,18 +21,16 @@
  import net.minecraft.client.renderer.CloudRenderer;
  import net.minecraft.client.renderer.ItemBlockRenderTypes;
  import net.minecraft.client.renderer.LevelRenderer;
@@ -20,6 +20,7 @@
  import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 -import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
  import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+ import net.minecraft.client.renderer.chunk.RenderRegionCache;
  import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
  import net.minecraft.client.renderer.culling.Frustum;
 -import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -28,8 +29,8 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.server.level.BlockDestructionProgress;
-@@ -117,8 +118,8 @@
- 		ci.cancel();
+@@ -132,8 +133,8 @@
+ 		FarWorld.aim(turn, projection);
  	}
  
 -	@Inject(method = "cullTerrain", at = @At("HEAD"), cancellable = true)
@@ -39,7 +40,7 @@
  		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
  		if (viewArea != null) return;
  		Vec3 at = camera.getPosition();
-@@ -145,29 +146,27 @@
+@@ -177,29 +178,27 @@
  		cir.setReturnValue(Terrain.SECTIONS);
  	}
  
@@ -84,4 +85,4 @@
 +		StillModels.submit(buffers);
  	}
  
- 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
+ 	/** A chunk has come: it and all around it are marked, though nothing in them has changed. */

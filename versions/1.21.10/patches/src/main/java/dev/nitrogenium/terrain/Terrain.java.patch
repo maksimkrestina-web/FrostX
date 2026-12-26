@@ -6,7 +6,7 @@
  import dev.nitrogenium.Nitrogenium;
  import dev.nitrogenium.anim.Animations;
  import dev.nitrogenium.compat.Compat;
-@@ -54,10 +53,10 @@
+@@ -55,10 +54,10 @@
  	private static float fog = 1e6f;
  
  	/** Handed to the game in place of its own list of sections to draw. */
@@ -19,7 +19,7 @@
  
  	private Terrain() {
  	}
-@@ -75,11 +74,7 @@
+@@ -76,12 +75,7 @@
  	/** Everything that an engine keeps for its whole life. */
  	private static String recipe(Minecraft client) {
  		NitrogeniumConfig cfg = NitrogeniumConfig.get();
@@ -27,12 +27,13 @@
 -	}
 -
 -	private static int fade(Minecraft client) {
--		return (int) (client.options.chunkSectionFadeInTime().get() * 1000.0);
+-		// with land behind it a new chunk needs no time to appear
+-		return FarWorld.wanted() ? 0 : (int) (client.options.chunkSectionFadeInTime().get() * 1000.0);
 +		return Lighting.running() + " " + DrawChoice.way() + " " + cfg.chunkUpdateThreads;
  	}
  
  	/** Before the world is looked at: whether all of it has to be built again, because of a setting or after a failure. */
-@@ -146,7 +141,6 @@
+@@ -148,7 +142,6 @@
  			o.biggestHeap = 32 << 20;
  			o.stream = 8 << 20;
  		}
@@ -40,7 +41,7 @@
  		return o;
  	}
  
-@@ -156,7 +150,7 @@
+@@ -158,7 +151,7 @@
  		engine = null;
  		host = null;
  		level = null;
@@ -49,7 +50,7 @@
  		pass = null;
  		if (e != null) e.close();
  		Animations.unknown();
-@@ -212,7 +206,7 @@
+@@ -214,7 +207,7 @@
  		Phases.begin(Phases.CHUNKS);
  		try {
  			Engine.View v = engine.view();
@@ -58,7 +59,7 @@
  			v.x = at.x;
  			v.y = at.y;
  			v.z = at.z;
-@@ -229,11 +223,11 @@
+@@ -231,11 +224,11 @@
  	}
  
  	/** Right before the first layer. {@code modelView}: turns positions relative to the camera. */
@@ -72,7 +73,7 @@
  			engine.arrange();
  			Animations.shown(engine.animations());
  		} catch (Throwable t) {
-@@ -243,11 +237,11 @@
+@@ -245,11 +238,11 @@
  		}
  	}
  

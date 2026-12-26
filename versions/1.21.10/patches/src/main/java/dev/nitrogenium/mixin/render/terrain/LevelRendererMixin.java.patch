@@ -1,16 +1,23 @@
-@@ -26,10 +26,9 @@
+@@ -34,17 +34,15 @@
  import net.minecraft.core.SectionPos;
  import net.minecraft.server.level.BlockDestructionProgress;
  import net.minecraft.world.level.ChunkPos;
 -import net.minecraft.world.level.block.LeavesBlock;
  import net.minecraft.world.phys.Vec3;
+ import org.joml.Matrix4f;
  import org.joml.Matrix4fc;
 -import org.jspecify.annotations.Nullable;
 +import org.jetbrains.annotations.Nullable;
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -103,10 +102,8 @@
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+@@ -113,10 +111,8 @@
  	private void nitrogenium$restart(CallbackInfo ci) {
  		if (level == null) return;
  		int distance = minecraft.options.getEffectiveRenderDistance();
@@ -22,7 +29,17 @@
  		if (!Terrain.restart(level, distance)) return;
  		cloudRenderer.markForRebuild();
  		lastViewDistance = distance;
-@@ -124,7 +121,7 @@
+@@ -136,17 +132,11 @@
+ 		FarWorld.aim(turn, projection);
+ 	}
+ 
+-	/** Land is behind every new chunk already: it must not come out of the fog. */
+-	@ModifyVariable(method = "compileSections", at = @At("STORE"), ordinal = 0)
+-	private long nitrogenium$noFade(long millis) {
+-		return FarWorld.noFade() ? 0L : millis;
+-	}
+-
+ 	@Inject(method = "cullTerrain", at = @At("HEAD"), cancellable = true)
  	private void nitrogenium$look(Camera camera, Frustum frustum, boolean spectator, CallbackInfo ci) {
  		if (Terrain.outdated(viewArea == null) || viewArea == null && minecraft.options.getEffectiveRenderDistance() != lastViewDistance) allChanged();
  		if (viewArea != null) return;
@@ -31,7 +48,7 @@
  		int x = SectionPos.posToSectionCoord(at.x), y = SectionPos.posToSectionCoord(at.y), z = SectionPos.posToSectionCoord(at.z);
  		if (x != lastCameraSectionX || y != lastCameraSectionY || z != lastCameraSectionZ) {
  			lastCameraSectionX = x;
-@@ -132,7 +129,7 @@
+@@ -154,7 +144,7 @@
  			lastCameraSectionZ = z;
  			worldBorderRenderer.invalidate();
  		}
@@ -40,7 +57,7 @@
  		ci.cancel();
  	}
  
-@@ -144,14 +141,14 @@
+@@ -183,14 +173,14 @@
  	@Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
  	private void nitrogenium$arrange(Matrix4fc modelView, double x, double y, double z, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
  		if (viewArea != null) return;
@@ -57,7 +74,7 @@
  		Terrain.blockEntities(at, partial, destructionProgress, e -> {
  			ModelFeatureRenderer.CrumblingOverlay cracks = null;
  			if (!destructionProgress.isEmpty()) {
-@@ -201,7 +198,7 @@
+@@ -253,7 +243,7 @@
  		ci.cancel();
  	}
  

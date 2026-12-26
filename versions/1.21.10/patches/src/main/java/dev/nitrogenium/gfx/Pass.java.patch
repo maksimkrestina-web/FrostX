@@ -1,0 +1,38 @@
+@@ -4,7 +4,6 @@
+ import com.mojang.blaze3d.systems.RenderPass;
+ import com.mojang.blaze3d.systems.RenderSystem;
+ import com.mojang.blaze3d.textures.FilterMode;
+-import com.mojang.blaze3d.textures.GpuSampler;
+ import com.mojang.blaze3d.vertex.VertexFormat;
+ 
+ import java.util.OptionalDouble;
+@@ -17,17 +16,11 @@
+ 
+ 	private static GpuBuffer indices;
+ 	private static VertexFormat.IndexType type;
+-	private static GpuSampler blocks;
+ 
+ 	private final RenderPass pass;
+ 
+ 	private Pass(RenderPass pass) {
+ 		this.pass = pass;
+-	}
+-
+-	/** How the game reads the textures of its blocks in this frame. */
+-	public static void blocks(GpuSampler s) {
+-		blocks = s;
+ 	}
+ 
+ 	/** Before a pass: it will draw quads, no more than so many at once. */
+@@ -64,8 +57,9 @@
+ 	}
+ 
+ 	public void picture(String name, Pic p, Read how) {
+-		var all = RenderSystem.getSamplerCache();
+-		pass.bindTexture(name, p.view, how == Read.BLOCKS && blocks != null ? blocks : how == Read.POINT ? all.getClampToEdge(FilterMode.NEAREST) : all.getClampToEdge(FilterMode.LINEAR, how != Read.SOFT));
++		// how it is read belongs to the picture here; the game's own stay as the game wants them
++		if (!p.lent && how != Read.POINT) p.texture.setTextureFilter(how == Read.SOFT ? FilterMode.LINEAR : FilterMode.NEAREST, how != Read.SOFT);
++		pass.bindSampler(name, p.view);
+ 	}
+ 
+ 	public void shapes(Buf b) {

@@ -1,4 +1,4 @@
-@@ -7,6 +7,7 @@
+@@ -11,6 +11,7 @@
  import net.minecraft.client.input.MouseButtonEvent;
  import net.minecraft.world.inventory.AbstractContainerMenu;
  import net.minecraft.world.inventory.ContainerInput;
@@ -6,27 +6,38 @@
  import net.minecraft.world.inventory.Slot;
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
-@@ -34,8 +35,8 @@
- 	private void nitrogenium$dragStart(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
- 		nitrogenium$dragged.clear();
- 		// the slot under the press is handled by vanilla's own click
--		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
--		if (slot != null) nitrogenium$dragged.add(slot.index);
-+		SlotWidget slot = ((HandledScreenAccessor) this).nitrogenium$hoveredSlot();
-+		if (slot != null) nitrogenium$dragged.add(slot.slot().index);
- 	}
- 
- 	@Inject(method = "mouseReleased", at = @At("HEAD"))
-@@ -48,9 +49,10 @@
- 		if (click.button() != 0 || !NitrogeniumConfig.get().dragMove) return;
- 		if ((Object) this instanceof CreativeModeInventoryScreen) return;
- 		if (!menu.getCarried().isEmpty()) return;
--		Slot slot = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
-+		SlotWidget widget = ((HandledScreenAccessor) this).nitrogenium$hoveredSlot();
-+		Slot slot = widget != null ? widget.slot() : null;
- 		if (slot == null || !slot.hasItem() || !nitrogenium$dragged.add(slot.index)) return;
--		((HandledScreenAccessor) this).nitrogenium$click(slot, slot.index, 0, ContainerInput.QUICK_MOVE);
-+		((HandledScreenAccessor) this).nitrogenium$click(widget, slot.index, 0, ContainerInput.QUICK_MOVE);
+@@ -37,8 +38,9 @@
+ 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+ 	private void nitrogenium$press(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+ 		nitrogenium$been.clear();
+-		Slot s = ((HandledScreenAccessor) this).nitrogenium$slotAt(click.x(), click.y());
+-		if (s == null) return;
++		SlotWidget at = ((HandledScreenAccessor) this).nitrogenium$hoveredSlot();
++		if (at == null) return;
++		Slot s = at.slot();
+ 		// the game itself takes care of the first one
+ 		nitrogenium$been.add(s.index);
+ 		if (SlotLocks.touched(Minecraft.getInstance(), s)) cir.setReturnValue(true);
+@@ -53,17 +55,12 @@
+ 	private void nitrogenium$stroke(MouseButtonEvent click, double dx, double dy, CallbackInfoReturnable<Boolean> cir) {
+ 		if (click.button() != 0 || !NitrogeniumConfig.get().dragMove || !menu.getCarried().isEmpty() || (Object) this instanceof CreativeModeInventoryScreen) return;
+ 		HandledScreenAccessor self = (HandledScreenAccessor) this;
+-		Slot s = self.nitrogenium$slotAt(click.x(), click.y());
+-		if (s == null || !s.hasItem() || !nitrogenium$been.add(s.index) || SlotLocks.touched(Minecraft.getInstance(), s)) return;
+-		self.nitrogenium$click(s, s.index, 0, ContainerInput.QUICK_MOVE);
++		SlotWidget at = self.nitrogenium$hoveredSlot();
++		if (at == null) return;
++		Slot s = at.slot();
++		if (!s.hasItem() || !nitrogenium$been.add(s.index) || SlotLocks.touched(Minecraft.getInstance(), s)) return;
++		self.nitrogenium$click(at, s.index, 0, ContainerInput.QUICK_MOVE);
  		cir.setReturnValue(true);
+-	}
+-
+-	@Inject(method = "extractSlot", at = @At("RETURN"))
+-	private void nitrogenium$mark(GuiGraphicsExtractor c, Slot s, int mouseX, int mouseY, CallbackInfo ci) {
+-		if ((Object) this instanceof CreativeModeInventoryScreen) return;
+-		ChestSearch.draw(c, (AbstractContainerScreen<?>) (Object) this, s);
+-		SlotLocks.draw(c, s);
  	}
  }
+ 

@@ -171,7 +171,16 @@
  			for (BlockStateModel piece : ((MultiPartModel) m).models) check(piece);
  		} else if (m.getClass() == WeightedVariants.class) {
  			for (Weighted<BlockStateModel> w : ((WeightedVariants) m).list.unwrap()) check(w.value());
-@@ -249,7 +267,7 @@
+@@ -250,14 +268,15 @@
+ 
+ 	/** The parts of a model that looks different at every place. Any thread. */
+ 	Part[] parts(Look k, long seed) {
+-		List<BlockModelPart> list = k.model.collectParts(RandomSource.create(seed));
++		List<BlockStateModelPart> list = new ArrayList<>();
++		k.model.collectParts(RandomSource.create(seed), list);
+ 		Part[] out = new Part[list.size()];
+ 		for (int i = 0; i < out.length; i++) out[i] = part(list.get(i));
+ 		return out;
  	}
  
  	/** A part of a model as the mesher wants it. Any thread. */
@@ -180,7 +189,7 @@
  		Part p = parts.get(from);
  		if (p != null) return p;
  		if (from.getClass() != SimpleModelWrapper.class || ((SimpleModelWrapper) from).quads().getClass() != QuadCollection.class) throw new Foreign(from.getClass().getName());
-@@ -275,7 +293,8 @@
+@@ -283,7 +302,8 @@
  			uv[v] = Packer.texture(UVPair.unpackU(t)) | Packer.texture(UVPair.unpackV(t)) << 16;
  			for (int i = v * 3; i < v * 3 + 3; i++) if (!(at[i] > -7f && at[i] < 8f)) throw new Foreign("a very large model");
  		}

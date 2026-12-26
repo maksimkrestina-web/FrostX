@@ -1,0 +1,47 @@
+@@ -1,13 +1,12 @@
+ package dev.nitrogenium.gfx;
+ 
++import com.mojang.blaze3d.GpuFormat;
+ import com.mojang.blaze3d.opengl.GlTexture;
+-import com.mojang.blaze3d.platform.NativeImage;
+ import com.mojang.blaze3d.systems.GpuDevice;
+ import com.mojang.blaze3d.systems.RenderSystem;
+ import com.mojang.blaze3d.textures.FilterMode;
+ import com.mojang.blaze3d.textures.GpuTexture;
+ import com.mojang.blaze3d.textures.GpuTextureView;
+-import com.mojang.blaze3d.textures.TextureFormat;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.texture.AbstractTexture;
+ import net.minecraft.client.renderer.texture.TextureAtlas;
+@@ -30,7 +29,7 @@
+ 		this.lent = lent;
+ 	}
+ 
+-	private static Pic make(String name, TextureFormat format, int w, int h, int mips) {
++	private static Pic make(String name, GpuFormat format, int w, int h, int mips) {
+ 		GpuDevice d = RenderSystem.getDevice();
+ 		GpuTexture t = d.createTexture(() -> "nitrogenium " + name, GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC, format, w, h, 1, mips);
+ 		return new Pic(t, d.createTextureView(t), false);
+@@ -38,11 +37,11 @@
+ 
+ 	/** Colours, with so many smaller copies (the picture itself is the first). */
+ 	public static Pic color(String name, int w, int h, int mips) {
+-		return make(name, TextureFormat.RGBA8, w, h, mips);
++		return make(name, GpuFormat.RGBA8_UNORM, w, h, mips);
+ 	}
+ 
+ 	public static Pic depth(String name, int w, int h) {
+-		return make(name, TextureFormat.DEPTH32, w, h, 1);
++		return make(name, GpuFormat.D32_FLOAT, w, h, 1);
+ 	}
+ 
+ 	// ---- the game's own, asked for anew in every frame
+@@ -95,7 +94,7 @@
+ 
+ 	/** Red, green, blue and how solid, one byte each. */
+ 	public void write(ByteBuffer rgba, int mip, int x, int y, int w, int h) {
+-		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, mip, 0, x, y, w, h);
++		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, mip, 0, x, y, w, h);
+ 	}
+ 
+ 	/** Becomes what is on the screen now; both have to be of the same size. */

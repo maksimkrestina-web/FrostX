@@ -1,0 +1,30 @@
+@@ -4,7 +4,6 @@
+ import dev.nitrogenium.gui.theme.Theme;
+ import dev.nitrogenium.util.Ui;
+ import net.minecraft.client.GuiMessage;
+-import net.minecraft.client.gui.Font;
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.components.ChatComponent;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -31,8 +30,8 @@
+ 		nitrogenium$came = System.nanoTime();
+ 	}
+ 
+-	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("HEAD"))
+-	private void nitrogenium$begin(GuiGraphics g, Font font, int ticks, int mouseX, int mouseY, boolean open, boolean click, CallbackInfo ci) {
++	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIIZ)V", at = @At("HEAD"))
++	private void nitrogenium$begin(GuiGraphics g, int ticks, int mouseX, int mouseY, boolean open, CallbackInfo ci) {
+ 		Theme.inChat = true;
+ 		float t = (System.nanoTime() - nitrogenium$came) / 1e6f / SLIDE;
+ 		nitrogenium$moved = Theme.chat() && Theme.smooth() && t < 1f && chatScrollbarPos == 0;
+@@ -41,8 +40,8 @@
+ 		Ui.move(g, 0f, 9f * (1f - CryoTheme.easeOutCubic(t)));
+ 	}
+ 
+-	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("RETURN"))
+-	private void nitrogenium$end(GuiGraphics g, Font font, int ticks, int mouseX, int mouseY, boolean open, boolean click, CallbackInfo ci) {
++	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIIZ)V", at = @At("RETURN"))
++	private void nitrogenium$end(GuiGraphics g, int ticks, int mouseX, int mouseY, boolean open, CallbackInfo ci) {
+ 		Theme.inChat = false;
+ 		if (nitrogenium$moved) Ui.pop(g);
+ 		nitrogenium$moved = false;

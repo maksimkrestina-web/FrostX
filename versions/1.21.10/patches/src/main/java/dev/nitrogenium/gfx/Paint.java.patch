@@ -1,0 +1,8 @@
+@@ -45,6 +45,7 @@
+ 		private Maker(String name, Form form, String vertex, String fragment) {
+ 			b = RenderPipeline.builder().withLocation(id("pipeline/" + name)).withVertexShader(id(vertex)).withFragmentShader(id(fragment));
+ 			b.withVertexFormat(form == Form.ALL ? DefaultVertexFormat.EMPTY : form == Form.FIELD ? FIELD : MODEL, form == Form.ALL ? VertexFormat.Mode.TRIANGLES : VertexFormat.Mode.QUADS);
++			b.withShaderDefine("FAR_PLAIN");
+ 			if (form == Form.ALL) b.withCull(false);
+ 			else b.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST);
+ 		}

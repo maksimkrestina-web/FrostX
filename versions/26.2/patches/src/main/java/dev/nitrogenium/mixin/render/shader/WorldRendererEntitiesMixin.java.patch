@@ -15,7 +15,7 @@
  public abstract class WorldRendererEntitiesMixin {
  	@ModifyExpressionValue(method = "extractVisibleEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;isDetached()Z"))
  	private boolean nitrogenium$includeSelf(boolean thirdPerson) {
-@@ -21,11 +21,11 @@
+@@ -21,8 +21,8 @@
  	}
  
  	@WrapOperation(method = "extractVisibleEntities", at = @At(value = "INVOKE",
@@ -25,8 +25,4 @@
 +	private EntityRenderState nitrogenium$liftSelf(LevelExtractor renderer, Entity entity, float tickProgress, Operation<EntityRenderState> original) {
  		EntityRenderState state = original.call(renderer, entity, tickProgress);
  		Minecraft mc = Minecraft.getInstance();
--		Camera camera = mc.gameRenderer.getMainCamera();
-+		Camera camera = mc.gameRenderer.mainCamera();
- 		if (entity == camera.entity() && !camera.isDetached() && OwnShadow.wanted(mc)) {
- 			state.y += OwnShadow.OFFSET;
- 		}
+ 		Camera camera = mc.gameRenderer.mainCamera();

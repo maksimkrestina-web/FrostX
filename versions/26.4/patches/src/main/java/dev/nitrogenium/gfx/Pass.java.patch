@@ -1,0 +1,19 @@
+@@ -7,6 +7,7 @@
+ import com.mojang.blaze3d.systems.RenderSystem;
+ import com.mojang.renderpearl.api.textures.FilterMode;
+ import com.mojang.renderpearl.api.textures.GpuSampler;
++import net.minecraft.client.renderer.RenderPassLayouts;
+ import java.util.Optional;
+ import org.joml.Vector4f;
+ import org.joml.Vector4fc;
+@@ -48,8 +49,8 @@
+ 	public static Pass into(String name, Pic color, boolean empty, Pic depth, boolean far) {
+ 		var c = RenderSystem.getDevice().createCommandEncoder();
+ 		Optional<Vector4fc> clear = empty ? Optional.of(NOTHING) : Optional.empty();
+-		return new Pass(depth == null ? c.createRenderPass(() -> "nitrogenium " + name, color.view, clear)
+-				: c.createRenderPass(() -> "nitrogenium " + name, color.view, clear, depth.view, far ? OptionalDouble.of(0.0) : OptionalDouble.empty()));
++		return new Pass(depth == null ? c.createRenderPass(() -> "nitrogenium " + name, RenderPassLayouts.COLOR_ONLY, color.view, clear)
++				: c.createRenderPass(() -> "nitrogenium " + name, RenderPassLayouts.COLOR_DEPTH, color.view, clear, depth.view, far ? OptionalDouble.of(0.0) : OptionalDouble.empty()));
+ 	}
+ 
+ 	/** What follows is drawn so. */

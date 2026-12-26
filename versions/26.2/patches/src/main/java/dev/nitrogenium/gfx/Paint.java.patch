@@ -1,0 +1,78 @@
+@@ -1,5 +1,8 @@
+ package dev.nitrogenium.gfx;
+ 
++import com.mojang.blaze3d.GpuFormat;
++import com.mojang.blaze3d.PrimitiveTopology;
++import com.mojang.blaze3d.pipeline.BindGroupLayout;
+ import com.mojang.blaze3d.pipeline.BlendFunction;
+ import com.mojang.blaze3d.pipeline.ColorTargetState;
+ import com.mojang.blaze3d.pipeline.DepthStencilState;
+@@ -7,9 +10,8 @@
+ import com.mojang.blaze3d.platform.CompareOp;
+ import com.mojang.blaze3d.shaders.UniformType;
+ import com.mojang.blaze3d.systems.RenderSystem;
+-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+ import com.mojang.blaze3d.vertex.VertexFormat;
+-import com.mojang.blaze3d.vertex.VertexFormatElement;
++import dev.nitrogenium.compat.DepthConvention;
+ import net.minecraft.resources.Identifier;
+ 
+ import java.util.Optional;
+@@ -19,10 +21,10 @@
+ 	/** One triangle over everything; quads of the far land; quads of real models. */
+ 	public enum Form { ALL, FIELD, MODEL }
+ 
+-	private static final VertexFormat FIELD = VertexFormat.builder().add("UV1", VertexFormatElement.UV1).add("UV2", VertexFormatElement.UV2).add("Color", VertexFormatElement.COLOR).build();
+-	private static final VertexFormat MODEL = VertexFormat.builder().add("UV0", VertexFormatElement.UV0).add("UV1", VertexFormatElement.UV1).add("UV2", VertexFormatElement.UV2).add("Color", VertexFormatElement.COLOR).build();
++	private static final VertexFormat FIELD = VertexFormat.builder(0).addAttribute("UV1", GpuFormat.RG16_SINT).addAttribute("UV2", GpuFormat.RG16_SINT).addAttribute("Color", GpuFormat.RGBA8_UNORM).build();
++	private static final VertexFormat MODEL = VertexFormat.builder(0).addAttribute("UV0", GpuFormat.RG32_FLOAT).addAttribute("UV1", GpuFormat.RG16_SINT).addAttribute("UV2", GpuFormat.RG16_SINT).addAttribute("Color", GpuFormat.RGBA8_UNORM).build();
+ 
+-	private static final DepthStencilState NEAREST = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true);
++	private static final DepthStencilState NEAREST = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
+ 
+ 	final RenderPipeline pipeline;
+ 
+@@ -46,11 +48,16 @@
+ 
+ 	public static final class Maker {
+ 		private final RenderPipeline.Builder b;
++		private final BindGroupLayout.Builder read = BindGroupLayout.builder();
+ 		private boolean blend, color = true;
+ 
+ 		private Maker(String name, Form form, String vertex, String fragment) {
+ 			b = RenderPipeline.builder().withLocation(id("pipeline/" + name)).withVertexShader(id(vertex)).withFragmentShader(id(fragment));
+-			b.withVertexFormat(form == Form.ALL ? DefaultVertexFormat.EMPTY : form == Form.FIELD ? FIELD : MODEL, form == Form.ALL ? VertexFormat.Mode.TRIANGLES : VertexFormat.Mode.QUADS);
++			b.withPrimitiveTopology(form == Form.ALL ? PrimitiveTopology.TRIANGLES : PrimitiveTopology.QUADS);
++			if (form != Form.ALL) b.withVertexBinding(0, form == Form.FIELD ? FIELD : MODEL);
++			// the shaders have to know that depth is turned round here
++			b.withShaderDefine("FAR_TURNED");
++			if (DepthConvention.zeroToOne()) b.withShaderDefine("FAR_HALF");
+ 			if (form == Form.ALL) b.withCull(false);
+ 			else b.withDepthStencilState(NEAREST);
+ 		}
+@@ -63,12 +70,12 @@
+ 
+ 		/** Blocks of numbers they read; "Fog" is the game's. */
+ 		public Maker numbers(String... names) {
+-			for (String n : names) b.withUniform(n, UniformType.UNIFORM_BUFFER);
++			for (String n : names) read.withUniform(n, UniformType.UNIFORM_BUFFER);
+ 			return this;
+ 		}
+ 
+ 		public Maker pictures(String... names) {
+-			for (String n : names) b.withSampler(n);
++			for (String n : names) read.withSampler(n);
+ 			return this;
+ 		}
+ 
+@@ -103,8 +110,8 @@
+ 		}
+ 
+ 		public Paint make() {
+-			b.withColorTargetState(new ColorTargetState(blend ? Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA) : Optional.empty(), color ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
+-			return new Paint(b.build());
++			b.withColorTargetState(new ColorTargetState(blend ? Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA) : Optional.empty(), GpuFormat.RGBA8_UNORM, color ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
++			return new Paint(b.withBindGroupLayout(read.build()).build());
+ 		}
+ 	}
+ }

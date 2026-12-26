@@ -1,11 +1,25 @@
-@@ -1,5 +1,6 @@
- package dev.nitrogenium.mixin.render.terrain;
- 
+@@ -6,9 +6,12 @@
+ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+ import com.mojang.blaze3d.systems.RenderSystem;
 +import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
  import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.renderpearl.api.commands.RenderPass;
++import com.mojang.renderpearl.api.textures.FilterMode;
+ import dev.nitrogenium.far.FarWorld;
++import dev.nitrogenium.gfx.Pic;
  import dev.nitrogenium.render.light.Lighting;
  import dev.nitrogenium.render.still.StillModels;
-@@ -24,7 +25,9 @@
+ import dev.nitrogenium.terrain.GameGraph;
+@@ -23,6 +26,7 @@
+ import net.minecraft.client.renderer.CloudRenderer;
+ import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.client.renderer.LevelTargetBundle;
++import net.minecraft.client.renderer.RenderPassLayouts;
+ import net.minecraft.client.renderer.SectionOcclusionGraph;
+ import net.minecraft.client.renderer.SubmitNodeCollector;
+ import net.minecraft.client.renderer.SubmitNodeStorage;
+@@ -38,7 +42,9 @@
  import net.minecraft.core.SectionPos;
  import net.minecraft.world.level.block.LeavesBlock;
  import org.joml.Matrix4fc;
@@ -15,8 +29,8 @@
  import org.spongepowered.asm.mixin.Final;
  import org.spongepowered.asm.mixin.Mixin;
  import org.spongepowered.asm.mixin.Shadow;
-@@ -56,6 +59,8 @@
- 	private WorldBorderRenderer worldBorderRenderer;
+@@ -77,6 +83,8 @@
+ 	private ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
  	@Unique
  	private long nitrogenium$section = Long.MIN_VALUE;
 +	@Unique
@@ -24,17 +38,36 @@
  
  	@Shadow
  	public abstract void clearVisibleSections();
-@@ -103,6 +108,13 @@
- 		cir.setReturnValue(Terrain.sections(modelView));
- 	}
- 
+@@ -135,18 +143,28 @@
+ 	 * the built-in shaders after that; both draw into pictures of their own first. So the pass ends here, and another one follows.
+ 	 */
+ 	@WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
+-			target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+-	private void nitrogenium$between(LevelRenderer self, ChunkSectionsToRender sections, FeatureRenderDispatcher.PreparedFrame features, RenderPass pass, Operation<Void> original, @Local LocalRef<RenderPass> open) {
+-		original.call(self, sections, features, pass);
++			target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
++	private void nitrogenium$between(LevelRenderer self, ChunkSectionsToRender sections, ChunkSectionsToRender.ImprovedFogTextures sky, FeatureRenderDispatcher.PreparedFrame features, RenderPass pass, boolean water,
++			Operation<Void> original, @Local LocalRef<RenderPass> open) {
++		original.call(self, sections, sky, features, pass, water);
+ 		if (!FarWorld.on() && !Lighting.drawing()) return;
+ 		pass.close();
+ 		RenderTarget target = targets.main.get();
++		Pic.behind(sky == null ? null : sky.skyView());
+ 		FarWorld.draw(viewArea == null ? null : visibleSections);
+ 		Lighting.solidDone();
+ 		FarWorld.water();
+-		RenderPass next = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main, after the far land", target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
++		RenderPass next = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main, after the far land", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
+ 		RenderSystem.bindDefaultUniforms(next);
++		next.setUniform("WaterMaskSampler", targets.waterMask.get().getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+ 		open.set(next);
++	}
++
 +	/** The sky of the built-in shaders comes when the solid blocks are drawn. */
 +	@ModifyExpressionValue(method = "lambda$addMainPass$0", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
 +			target = "Lnet/minecraft/client/renderer/fog/FogData;color:Lorg/joml/Vector4f;"))
 +	private Vector4f nitrogenium$startFromNothing(Vector4f fog) {
 +		return Lighting.drawing() ? NITROGENIUM$NOTHING.set(0f, 0f, 0f, 0f) : fog;
-+	}
-+
- 	/** Built-in shaders: the world is finished before anything see-through is drawn. */
- 	@Inject(method = "executeSolid", at = @At("RETURN"))
- 	private void nitrogenium$solidDone(CallbackInfo ci) {
+ 	}
+ 
+ 	@Inject(method = "submitBlockEntities", at = @At("RETURN"))

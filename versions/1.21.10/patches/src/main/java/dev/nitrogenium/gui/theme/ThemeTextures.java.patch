@@ -1,0 +1,9 @@
+@@ -70,7 +70,7 @@
+ 		if (atlas == null || client.getTextureManager() == null) return;
+ 		try {
+ 			dress();
+-			atlas.uploadInitialContents();
++			for (TextureAtlasSprite s : sprites) s.uploadFirstFrame(atlas.getTexture());
+ 			List<ReloadableTexture> own = new ArrayList<>();
+ 			for (Map.Entry<ResourceLocation, AbstractTexture> e : client.getTextureManager().byPath.entrySet()) {
+ 				if (e.getValue() instanceof ReloadableTexture t && e.getKey().getPath().startsWith(FOLDER) && !e.getKey().getPath().startsWith(FOLDER + "title/")) own.add(t);

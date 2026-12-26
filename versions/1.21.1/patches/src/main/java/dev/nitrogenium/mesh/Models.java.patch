@@ -1,0 +1,26 @@
+@@ -1,6 +1,7 @@
+ package dev.nitrogenium.mesh;
+ 
+ import net.minecraft.core.BlockPos;
++import net.minecraft.world.level.EmptyBlockGetter;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.phys.Vec3;
+ 
+@@ -33,7 +34,7 @@
+ 		}
+ 		BlockPos pos = new BlockPos(x, y, z);
+ 		Part[] parts;
+-		if (k.model != null) {
++		if (k.pieces != null) {
+ 			try {
+ 				parts = looks.parts(k, s.getSeed(pos));
+ 			} catch (RuntimeException e) {
+@@ -46,7 +47,7 @@
+ 		if (parts.length == 0) return false;
+ 		float dx = 0f, dy = 0f, dz = 0f;
+ 		if (k.moved) {
+-			Vec3 by = s.getOffset(pos);
++			Vec3 by = s.getOffset(EmptyBlockGetter.INSTANCE, pos);
+ 			dx = (float) by.x;
+ 			dy = (float) by.y;
+ 			dz = (float) by.z;

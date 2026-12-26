@@ -4,9 +4,9 @@
  import dev.nitrogenium.render.light.Lighting;
 -import org.joml.Vector4f;
  import dev.nitrogenium.render.scale.RenderScaler;
- import dev.nitrogenium.util.Zoom;
- import net.minecraft.client.renderer.state.level.CameraRenderState;
-@@ -66,14 +65,13 @@
+ import dev.nitrogenium.util.view.Zoom;
+ import net.minecraft.client.Camera;
+@@ -80,15 +79,14 @@
  
  	/** Built-in shaders: sky and shadows right before the world, beams of light right after it, before the hand. */
  	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
@@ -18,9 +18,10 @@
  			Operation<Void> original) {
  		boolean light = nitrogenium$projection != null && Lighting.beginWorld(minecraft, new Matrix4f[]{camera.viewRotationMatrix, nitrogenium$projection},
 -				fogColor);
++				camera.fogData != null ? camera.fogData.color : null);
+ 		if (nitrogenium$projection != null) dev.nitrogenium.far.FarWorld.aim(camera.viewRotationMatrix, nitrogenium$projection);
 -		// with light the world starts from nothing: the sky comes when the solid blocks are drawn
 -		original.call(renderer, allocator, outline, camera, fog, light ? new Vector4f(0f, 0f, 0f, 0f) : fogColor, thickFog, flag);
-+				camera.fogData != null ? camera.fogData.color : null);
 +		original.call(renderer, allocator, outline, camera, fog, flag);
  		if (light) Lighting.worldDone();
  		nitrogenium$projection = null;

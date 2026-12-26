@@ -82,7 +82,7 @@
  	private static final Pattern FACE_LIGHT = Pattern.compile("\\bminecraft_mix_light\\w*\\s*\\(");
  	/** Names the mod's files declare on the top level. */
  	private static final Pattern DECLARED = Pattern.compile(
-@@ -152,9 +151,11 @@
+@@ -154,9 +153,11 @@
  		if (fades) keep += " chunkVisibility = mix(1.0, ChunkVisibility, clamp(length(pos) / 16.0 - 1.0, 0.0, 1.0));";
  		String v = ShaderFiles.withDefines(vertex.substring(0, vm[0]), defines) + vertex.substring(vm[2]) + "\n" + ShaderFiles.source("frame.glsl")
  				+ own("terrain.vsh", "#define NITRO_POSITION (" + position + ")\n#define NITRO_GAME_OUTPUTS " + keep + "\n");

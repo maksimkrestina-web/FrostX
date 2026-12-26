@@ -49,15 +49,6 @@
  					String.format(java.util.Locale.ROOT, "%.2f", imageDiff(regions, leavesOffShot) * 100));
  			context.runOnClient(client -> client.options.graphicsMode().set(graphicsBefore));
  			context.waitTicks(10);
-@@ -258,7 +256,7 @@
- 			float camYaw = context.computeOnClient(client -> FreeLook.yaw());
- 			context.takeScreenshot("nitrogenium-freelook");
- 			context.getInput().releaseKey(Utilities.freelookKey());
--			context.waitTicks(5);
-+			context.waitTicks(30); // the camera glides back first
- 			boolean firstAgain = context.computeOnClient(client -> client.options.getCameraType().isFirstPerson());
- 			Nitrogenium.LOGGER.info("[Nitrogenium-Test] free look: third person {}, player yaw {} -> {}, camera yaw {}, first person after {}",
- 					third, yawBefore, yawDuring, camYaw, firstAgain);
 @@ -312,7 +310,7 @@
  				NitrogeniumConfig.get().durabilityHud = true;
  				NitrogeniumConfig.get().lightOverlay = true;

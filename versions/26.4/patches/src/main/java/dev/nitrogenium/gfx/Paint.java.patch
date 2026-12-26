@@ -1,0 +1,64 @@
+@@ -15,11 +15,12 @@
+ import com.mojang.renderpearl.api.pipeline.ShaderType;
+ import com.mojang.renderpearl.api.pipeline.UniformType;
+ import com.mojang.blaze3d.vertex.VertexFormat;
++import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+ import dev.nitrogenium.compat.DepthConvention;
+ import dev.nitrogenium.render.light.Lighting;
+ import net.minecraft.client.Minecraft;
++import net.minecraft.client.renderer.RenderPassLayouts;
+ import net.minecraft.resources.Identifier;
+-import net.minecraft.util.Util;
+ 
+ import java.io.IOException;
+ import java.io.Reader;
+@@ -53,9 +54,12 @@
+ 	private final RenderPipeline pipeline;
+ 	private final Form form;
+ 	private final String vertex, fragment;
++	/** What it draws into: colours, or colours and depth. */
++	private final RenderPassLayout into;
+ 	private CompiledRenderPipeline ready;
+ 
+-	private Paint(RenderPipeline pipeline, Form form, String vertex, String fragment) {
++	private Paint(RenderPipeline pipeline, Form form, String vertex, String fragment, RenderPassLayout into) {
++		this.into = into;
+ 		this.pipeline = pipeline;
+ 		this.form = form;
+ 		this.vertex = vertex;
+@@ -95,7 +99,7 @@
+ 			throw new java.io.UncheckedIOException(e);
+ 		}
+ 		if (Lighting.running()) f = Lighting.patch("nitrogenium", fragment, false, f, v);
+-		ready = RenderSystem.getDevice().compilePipeline(pipeline, new Source(RenderSystem.currentPipelineCache.shaderSource, v, f), Util.backgroundExecutor()).join().finishCompile();
++		ready = RenderSystem.getPipelineBuilder().compilePipeline(pipeline, into.subpass(0), new Source(RenderSystem.currentPipelineCache.shaderSource, v, f)).finishCompile();
+ 		if (ready == null) throw new IllegalStateException("the graphics driver refuses " + pipeline.getLocation());
+ 		return ready;
+ 	}
+@@ -149,6 +153,7 @@
+ 		private final Form form;
+ 		private final String vertex, fragment;
+ 		private boolean blend, color = true;
++		private RenderPassLayout into = RenderPassLayouts.COLOR_DEPTH;
+ 
+ 		private Maker(String name, Form form, String vertex, String fragment) {
+ 			this.form = form;
+@@ -195,6 +200,7 @@
+ 		/** Neither looks at the depth nor changes it. */
+ 		public Maker flat() {
+ 			b.withDepthStencilState(Optional.empty());
++			into = RenderPassLayouts.COLOR_ONLY;
+ 			return this;
+ 		}
+ 
+@@ -211,8 +217,8 @@
+ 		}
+ 
+ 		public Paint make() {
+-			b.withColorTargetState(new ColorTargetState(blend ? Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA) : Optional.empty(), GpuFormat.RGBA8_UNORM, color ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
+-			return new Paint(b.withBindGroupLayout(read.build()).build(), form, vertex, fragment);
++			b.withColorTargetState(new ColorTargetState(blend ? Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA) : Optional.empty(), color ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
++			return new Paint(b.withBindGroupLayout(read.build()).build(), form, vertex, fragment, into);
+ 		}
+ 	}
+ }

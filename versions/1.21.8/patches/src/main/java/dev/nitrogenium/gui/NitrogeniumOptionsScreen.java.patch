@@ -1,107 +1,26 @@
-@@ -21,9 +21,9 @@
+@@ -22,6 +22,7 @@
  import net.minecraft.client.gui.GuiGraphics;
  import net.minecraft.client.gui.screens.Screen;
  import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
--import net.minecraft.client.input.CharacterEvent;
--import net.minecraft.client.input.KeyEvent;
--import net.minecraft.client.input.MouseButtonEvent;
-+import dev.nitrogenium.compat.input.CharacterEvent;
-+import dev.nitrogenium.compat.input.KeyEvent;
-+import dev.nitrogenium.compat.input.MouseButtonEvent;
- import net.minecraft.client.resources.language.I18n;
- import net.minecraft.client.resources.sounds.SimpleSoundInstance;
- import net.minecraft.network.chat.Component;
-@@ -611,8 +611,12 @@
- 	}
- 
++import dev.nitrogenium.compat.input.InputScreen;
+ import dev.nitrogenium.compat.input.CharacterEvent;
+ import dev.nitrogenium.compat.input.KeyEvent;
+ import dev.nitrogenium.compat.input.MouseButtonEvent;
+@@ -57,7 +58,7 @@
+  * small windows, icon-only sidebar and footer when narrow, text always clipped with an ellipsis.
+  * Every animation is time based ({@link CryoTheme#approach}), so it runs the same at 20 and 240 FPS.
+  */
+-public final class NitrogeniumOptionsScreen extends Screen {
++public final class NitrogeniumOptionsScreen extends InputScreen {
+ 	private static final int M = 8;
+ 	private static final int CARD_GAP = 4;
+ 	private static Tab lastTab = Tab.SIMPLE;
+@@ -823,7 +824,7 @@
  	@Override
--	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
--		if (click.button() != 0) return super.mouseClicked(click, doubled);
-+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-+		return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
-+	}
-+
-+	private boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-+		if (click.button() != 0) return super.mouseClicked(click.x(), click.y(), click.button());
- 		double mx = click.x();
- 		double my = click.y();
- 		keyboardMode = false;
-@@ -691,11 +695,15 @@
- 			}
- 			return true;
- 		}
--		return super.mouseClicked(click, doubled);
-+		return super.mouseClicked(click.x(), click.y(), click.button());
- 	}
- 
- 	@Override
--	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-+	public boolean mouseDragged(double mouseX, double mouseY, int button, double offsetX, double offsetY) {
-+		return mouseDragged(new MouseButtonEvent(mouseX, mouseY, button), offsetX, offsetY);
-+	}
-+
-+	private boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
- 		if (sliderDrag != null) {
- 			sliderDrag.control.preview(sliderDrag.progressAt(click.x()));
- 			return true;
-@@ -718,11 +726,15 @@
- 			}
- 			return true;
- 		}
--		return super.mouseDragged(click, offsetX, offsetY);
-+		return super.mouseDragged(click.x(), click.y(), click.button(), offsetX, offsetY);
- 	}
- 
- 	@Override
--	public boolean mouseReleased(MouseButtonEvent click) {
-+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-+		return mouseReleased(new MouseButtonEvent(mouseX, mouseY, button));
-+	}
-+
-+	private boolean mouseReleased(MouseButtonEvent click) {
- 		boolean handled = false;
- 		if (sliderDrag != null) {
- 			sliderDrag.control.preview(sliderDrag.progressAt(click.x()));
-@@ -748,7 +760,7 @@
- 			listMoved = false;
- 			handled = true;
- 		}
--		return handled || super.mouseReleased(click);
-+		return handled || super.mouseReleased(click.x(), click.y(), click.button());
- 	}
- 
- 	/**
-@@ -804,9 +816,13 @@
- 	// =============================================================================================
- 
- 	@Override
--	public boolean keyPressed(KeyEvent input) {
-+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-+		return keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
-+	}
-+
-+	private boolean keyPressed(KeyEvent input) {
+ 	public boolean keyPressed(KeyEvent input) {
  		int key = input.input();
 -		boolean ctrl = minecraft.hasControlDown();
 +		boolean ctrl = input.hasControlDown();
  		keyboardMode = true;
  
  		if (confirmReset) {
-@@ -945,11 +961,15 @@
- 				return true;
- 			}
- 		}
--		return super.keyPressed(input);
-+		return super.keyPressed(input.key(), input.scancode(), input.modifiers());
- 	}
- 
- 	@Override
--	public boolean charTyped(CharacterEvent input) {
-+	public boolean charTyped(char character, int modifiers) {
-+		return charTyped(new CharacterEvent(character, modifiers));
-+	}
-+
-+	private boolean charTyped(CharacterEvent input) {
- 		if (!input.isAllowedChatCharacter()) return false;
- 		String s = input.codepointAsString();
- 		if (s.isEmpty()) return false;

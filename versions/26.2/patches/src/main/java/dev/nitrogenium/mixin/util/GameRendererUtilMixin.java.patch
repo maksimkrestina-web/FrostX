@@ -1,12 +1,22 @@
-@@ -8,7 +8,6 @@
- import org.joml.Vector4f;
+@@ -9,7 +9,6 @@
  import dev.nitrogenium.render.scale.RenderScaler;
- import dev.nitrogenium.util.Zoom;
+ import dev.nitrogenium.util.view.Zoom;
+ import net.minecraft.client.Camera;
 -import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
  import net.minecraft.client.renderer.state.level.CameraRenderState;
  import net.minecraft.client.DeltaTracker;
  import net.minecraft.client.Minecraft;
-@@ -66,14 +65,14 @@
+@@ -51,7 +50,8 @@
+ 	/** Behind the open 3D map nothing of the world can be seen. What the game does besides drawing there goes on. */
+ 	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
+ 	private void nitrogenium$behindMap(GameRenderer renderer, DeltaTracker counter, Operation<Void> original) {
+-		if (!dev.nitrogenium.far.FarScreen.covers(minecraft)) {
++		// the game itself notes in this version which sections to build, for this frame only: it has to have its turn
++		if (!dev.nitrogenium.far.FarScreen.covers(minecraft) || !dev.nitrogenium.terrain.Terrain.active()) {
+ 			original.call(renderer, counter);
+ 		} else if (minecraft.level != null) {
+ 			minecraft.level.pollLightUpdates();
+@@ -79,15 +79,15 @@
  
  	/** Built-in shaders: sky and shadows right before the world, beams of light right after it, before the hand. */
  	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
@@ -18,6 +28,7 @@
 +			Operation<Void> original) {
  		boolean light = nitrogenium$projection != null && Lighting.beginWorld(minecraft, new Matrix4f[]{camera.viewRotationMatrix, nitrogenium$projection},
  				fogColor);
+ 		if (nitrogenium$projection != null) dev.nitrogenium.far.FarWorld.aim(camera.viewRotationMatrix, nitrogenium$projection);
  		// with light the world starts from nothing: the sky comes when the solid blocks are drawn
 -		original.call(renderer, allocator, counter, outline, camera, modelView, fog, light ? new Vector4f(0f, 0f, 0f, 0f) : fogColor, thickFog, sections);
 +		original.call(renderer, allocator, counter, outline, camera, modelView, fog, light ? new Vector4f(0f, 0f, 0f, 0f) : fogColor, thickFog);

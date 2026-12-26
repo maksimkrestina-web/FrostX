@@ -1,11 +1,18 @@
 package dev.nitrogenium.mixin.render.terrain;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalLongRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.nitrogenium.cull.Hidden;
+import dev.nitrogenium.far.Far;
+import dev.nitrogenium.governor.Budget;
 import dev.nitrogenium.terrain.Terrain;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.SectionUpdateTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -83,9 +90,32 @@ public abstract class LevelExtractorMixin {
 		if (levelRenderer.viewArea() == null) ci.cancel();
 	}
 
+	/**
+	 * The game copies the blocks of all sections of new chunks in one frame: that is the jerk one feels when land comes. Here only
+	 * so many as fit into a part of the frame, the others wait for the next.
+	 */
+	@WrapOperation(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/SectionUpdateTracker$SectionDirtyState;isDirty()Z"))
+	private boolean nitrogenium$some(SectionUpdateTracker.SectionDirtyState section, Operation<Boolean> original, @Share("until") LocalLongRef until) {
+		if (!original.call(section)) return false;
+		if (until.get() == 0L) until.set(Budget.sections());
+		return section.isDirtyFromPlayer() || System.nanoTime() <= until.get();
+	}
+
+	/** A chunk has come: it and all around it are marked, though nothing in them has changed. */
+	@Inject(method = "setSectionRangeDirty", at = @At("HEAD"))
+	private void nitrogenium$comes(CallbackInfo ci) {
+		Far.arriving(true);
+	}
+
+	@Inject(method = "setSectionRangeDirty", at = @At("RETURN"))
+	private void nitrogenium$came(CallbackInfo ci) {
+		Far.arriving(false);
+	}
+
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
 	private void nitrogenium$dirty(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
 		Hidden.stirred(x, y, z);
+		Far.dirty(x, z);
 		if (!Terrain.active()) return;
 		Terrain.dirty(x, y, z, byPlayer);
 		ci.cancel();
@@ -96,6 +126,7 @@ public abstract class LevelExtractorMixin {
 		if (!Terrain.active()) return;
 		Hidden.stirred(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
 		Terrain.dirty(pos, byPlayer);
+		Far.dirty(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
 		ci.cancel();
 	}
 

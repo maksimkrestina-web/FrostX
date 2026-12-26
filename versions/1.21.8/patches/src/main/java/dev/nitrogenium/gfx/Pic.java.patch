@@ -1,0 +1,9 @@
+@@ -96,7 +96,7 @@
+ 
+ 	/** Red, green, blue and how solid, one byte each. */
+ 	public void write(ByteBuffer rgba, int mip, int x, int y, int w, int h) {
+-		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, mip, 0, x, y, w, h);
++		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba.asIntBuffer(), NativeImage.Format.RGBA, mip, 0, x, y, w, h);
+ 	}
+ 
+ 	/** Becomes what is on the screen now; both have to be of the same size. */

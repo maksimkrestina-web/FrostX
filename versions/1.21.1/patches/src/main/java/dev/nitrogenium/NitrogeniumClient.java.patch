@@ -1,24 +1,23 @@
-@@ -15,7 +15,7 @@
+@@ -14,8 +14,7 @@
  import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
  import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
  import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 -import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 +import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
  import net.minecraft.client.KeyMapping;
  import net.minecraft.client.Minecraft;
  import net.minecraft.client.OptionInstance;
-@@ -46,9 +46,13 @@
+@@ -46,8 +45,12 @@
  		dev.nitrogenium.util.map.Waypoints.register();
  		dev.nitrogenium.util.map.WaypointKeys.register(category);
  
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "telemetry"), NitrogeniumHudOverlay::render);
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "info"), dev.nitrogenium.util.InfoHud::render);
--		HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "extras"), dev.nitrogenium.util.HudExtras::render);
+-		// before the chat: after the last element of the game they would be drawn over the shade behind windows
+-		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, ResourceLocation.fromNamespaceAndPath(Nitrogenium.MOD_ID, "panels"), dev.nitrogenium.util.hud.HudPanels::render);
++		// the shade behind windows is drawn over them: the depth is cleared in between
 +		HudRenderCallback.EVENT.register((c, tick) -> {
 +			dev.nitrogenium.gui.hud.HudLayout.beginLayers(c);
-+			NitrogeniumHudOverlay.render(c, tick);
-+			dev.nitrogenium.util.InfoHud.render(c, tick);
-+			dev.nitrogenium.util.HudExtras.render(c, tick);
++			dev.nitrogenium.util.hud.HudPanels.render(c, tick);
 +			dev.nitrogenium.gui.hud.HudLayout.endLayers(c);
 +		});
  

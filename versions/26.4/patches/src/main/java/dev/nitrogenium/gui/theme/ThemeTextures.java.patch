@@ -1,0 +1,40 @@
+@@ -4,14 +4,13 @@
+ import dev.nitrogenium.Nitrogenium;
+ import dev.nitrogenium.util.Ui;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.texture.AbstractTexture;
+-import net.minecraft.client.renderer.texture.ReloadableTexture;
+ import net.minecraft.client.renderer.texture.SpriteContents;
+ import net.minecraft.client.renderer.texture.TextureAtlas;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
++import net.minecraft.client.renderer.texture.TextureManager;
++import net.minecraft.client.renderer.texture.TextureProvider2d;
+ import net.minecraft.resources.Identifier;
+ 
+-import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.IdentityHashMap;
+ import java.util.List;
+@@ -71,17 +70,12 @@
+ 		try {
+ 			dress();
+ 			atlas.uploadInitialContents();
+-			List<ReloadableTexture> own = new ArrayList<>();
+-			for (Map.Entry<Identifier, AbstractTexture> e : client.getTextureManager().byPath.entrySet()) {
+-				if (e.getValue() instanceof ReloadableTexture t && e.getKey().getPath().startsWith(FOLDER) && !e.getKey().getPath().startsWith(FOLDER + "title/")) own.add(t);
++			// they are read again when they are drawn next
++			List<Identifier> own = new ArrayList<>();
++			for (Map.Entry<Identifier, TextureManager.Entry<?, ?>> e : client.getTextureManager().byPath.entrySet()) {
++				if (e.getValue().provider == TextureProvider2d.INSTANCE && e.getKey().getPath().startsWith(FOLDER) && !e.getKey().getPath().startsWith(FOLDER + "title/")) own.add(e.getKey());
+ 			}
+-			for (ReloadableTexture t : own) {
+-				try {
+-					t.apply(t.loadContents(client.getResourceManager()));
+-				} catch (IOException e) { // it is gone: it stays as it is
+-					Nitrogenium.LOGGER.debug("[Nitrogenium] {} cannot be read again", t.resourceId());
+-				}
+-			}
++			for (Identifier id : own) client.getTextureManager().release(id);
+ 		} catch (RuntimeException e) {
+ 			Nitrogenium.LOGGER.warn("[Nitrogenium] The interface keeps its old pictures", e);
+ 		}

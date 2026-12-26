@@ -15,12 +15,29 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(GameRenderer.class)
 public abstract class FogValuesMixin {
 	@Unique
-	private static final FogData NITROGENIUM$CLEAR = new FogData();
+	private static final FogData NITROGENIUM$CLEAR = new FogData(), NITROGENIUM$FAR = new FogData();
 
 	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V"))
 	private void nitrogenium$clearAir(FogRenderer renderer, FogData fog, Operation<Void> original) {
-		if (fog != null) Terrain.fog(FogRenderer.fogEnabled ? fog.environmentalEnd : 1e6f, FogRenderer.fogEnabled ? fog.renderDistanceEnd : 1e6f);
+		if (fog != null) {
+			var client = net.minecraft.client.Minecraft.getInstance();
+			boolean open = client.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.NONE
+					&& !(client.getCameraEntity() instanceof net.minecraft.world.entity.LivingEntity e
+					&& (e.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || e.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)));
+			float[] f = {fog.environmentalStart, fog.environmentalEnd, fog.renderDistanceStart, fog.renderDistanceEnd, fog.skyEnd};
+			dev.nitrogenium.far.FarWorld.fog(f, open);
+			FogData far = NITROGENIUM$FAR;
+			far.color = fog.color;
+			far.environmentalStart = f[0];
+			far.environmentalEnd = f[1];
+			far.renderDistanceStart = f[2];
+			far.renderDistanceEnd = f[3];
+			far.skyEnd = f[4];
+			far.cloudEnd = fog.cloudEnd;
+			fog = far;
+			Terrain.fog(FogRenderer.fogEnabled ? fog.environmentalEnd : 1e6f, FogRenderer.fogEnabled ? fog.renderDistanceEnd : 1e6f);
+		}
 		if (fog != null && Lighting.running()) {
 			Lighting.fog(fog.environmentalStart, fog.environmentalEnd);
 			FogData clear = NITROGENIUM$CLEAR;
