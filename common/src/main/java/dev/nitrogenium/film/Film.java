@@ -269,7 +269,7 @@ public final class Film {
 		int cores = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() - 1));
 		threads = Executors.newFixedThreadPool(cores, r -> thread(r, "Nitrogenium film band"));
 		writer = Executors.newSingleThreadExecutor(r -> thread(r, "Nitrogenium film"));
-		Encoder encoder = new Encoder(w, h, WISH.rate, 0.6, threads, cores);
+		Encoder encoder = new Encoder(w, h, WISH.rate, 0.2, threads, cores);
 		file = new Mp4(path, w, h, WISH.rate, encoder.sequence(), encoder.picture());
 		coder = encoder;
 		sheets = new ArrayBlockingQueue<>(3);
